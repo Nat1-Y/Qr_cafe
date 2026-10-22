@@ -47,5 +47,12 @@ EXPOSE 3000
 ENV NODE_ENV=production
 ENV PORT=3000
 
-# Start command running NestJS server directly
-CMD ["pnpm", "start"]
+# Run as the unprivileged user that ships with the node image
+USER node
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
+  CMD wget -q -O /dev/null http://127.0.0.1:${PORT}/api/docs || exit 1
+
+# Prepare the database (schema on first boot, then pending migrations), then
+# start the NestJS server
+CMD ["sh", "-c", "node scripts/docker-entrypoint.js && exec node dist/main.js"]

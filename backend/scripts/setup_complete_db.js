@@ -20,6 +20,16 @@ async function init() {
   await client.query(ddl);
   console.log('   Schema applied successfully.');
 
+  await seedDefaults(client);
+
+  await client.end();
+}
+
+/**
+ * Default tenant + one login per role. Shared with docker-entrypoint.js, which
+ * runs it once on a brand-new database.
+ */
+async function seedDefaults(client) {
   console.log('4. Seeding default tenant...');
   const BIZ_ID = '00000000-0000-0000-0000-000000000001';
   const BRANCH_ID = '00000000-0000-0000-0000-000000000002';
@@ -86,11 +96,13 @@ async function init() {
   console.log('  Cashier:     cashier1   / password123 (PIN: 1234)');
   console.log('  Waiter:      waiter1    / password123 (PIN: 1234)');
   console.log('=========================================\n');
-
-  await client.end();
 }
 
-init().catch(err => {
-  console.error('Fatal initialization error:', err);
-  process.exit(1);
-});
+module.exports = { seedDefaults };
+
+if (require.main === module) {
+  init().catch(err => {
+    console.error('Fatal initialization error:', err);
+    process.exit(1);
+  });
+}

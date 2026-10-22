@@ -21,6 +21,8 @@ WORKDIR /app
 # supplied as a build argument (not just a runtime env var).
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ARG NEXT_PUBLIC_GUEST_BASE_URL
+ENV NEXT_PUBLIC_GUEST_BASE_URL=${NEXT_PUBLIC_GUEST_BASE_URL}
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
