@@ -3,7 +3,7 @@
 // in this folder plus its env vars — nothing else changes: the registry,
 // webhook route, intent bookkeeping and settlement are shared.
 
-export type PaymentProviderId = "counter" | "telebirr" | "chapa" | "cbe_birr";
+export type PaymentProviderId = "counter" | "mock" | "telebirr" | "chapa" | "cbe_birr";
 
 export const PAYMENT_INTENT_STATUS = [
   "created",

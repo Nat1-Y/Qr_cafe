@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MessageSquareTextIcon, PlusIcon, ReceiptTextIcon, SendIcon } from "lucide-react";
+import { AlertCircleIcon, LockIcon, MessageSquareTextIcon, PlusIcon, ReceiptTextIcon, SendIcon, ShieldCheckIcon } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { formatETB } from "@/lib/format";
 import { useI18n } from "@/lib/customer/i18n";
@@ -28,6 +28,8 @@ export function ReviewScreen({
   onChangeTable,
   onSend,
   sending,
+  payFirst = false,
+  notice = null,
 }: {
   landing: Landing;
   table: GuestTable;
@@ -42,6 +44,10 @@ export function ReviewScreen({
   onChangeTable: () => void;
   onSend: () => void;
   sending: boolean;
+  /** Guests pay online before the order goes in. */
+  payFirst?: boolean;
+  /** e.g. "Payment cancelled. Nothing was ordered." */
+  notice?: string | null;
 }) {
   const { t } = useI18n();
   const showPrices = landing.options.show_prices;
@@ -56,6 +62,13 @@ export function ReviewScreen({
           <StepDots step={3} />
           <h1 className="text-xl font-semibold tracking-tight text-foreground">{t("reviewTitle")}</h1>
         </div>
+
+        {notice ? (
+          <p role="alert" className="flex items-start gap-2.5 rounded-xl bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
+            <AlertCircleIcon className="mt-px size-4 shrink-0" aria-hidden />
+            {notice}
+          </p>
+        ) : null}
 
         <section className="flex items-center justify-between gap-4 rounded-2xl bg-highlight/50 px-4 py-3.5">
           <div className="min-w-0">
@@ -140,8 +153,8 @@ export function ReviewScreen({
                 <p className="text-sm text-body">{t("pricesHidden")}</p>
               )}
               <p className="flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
-                <ReceiptTextIcon className="size-4 shrink-0" aria-hidden />
-                {t("payLater")}
+                {payFirst ? <ShieldCheckIcon className="size-4 shrink-0" aria-hidden /> : <ReceiptTextIcon className="size-4 shrink-0" aria-hidden />}
+                {payFirst ? t("payFirstNote") : t("payLater")}
               </p>
             </section>
           </>
@@ -154,11 +167,25 @@ export function ReviewScreen({
             <BigButton onClick={onSend} disabled={sending} aria-busy={sending}>
               {sending ? (
                 <span aria-hidden className="size-[1.125rem] animate-spin rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground" />
+              ) : payFirst ? (
+                <LockIcon aria-hidden />
               ) : (
                 <SendIcon aria-hidden />
               )}
-              {sending ? t("sending") : t("sendOrder")}
+              {sending
+                ? t("sending")
+                : payFirst
+                  ? landing.options.show_prices
+                    ? t("payNow", { amount: formatETB(total) })
+                    : t("payNow", { amount: "" }).trim()
+                  : t("sendOrder")}
             </BigButton>
+            {payFirst ? (
+              <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                <ShieldCheckIcon className="size-3.5" aria-hidden />
+                {t("securedOnline")}
+              </p>
+            ) : null}
           </div>
         </div>
       ) : null}

@@ -7,6 +7,8 @@ import { CustomerController } from "./customer.controller";
 import { QrSettingsController } from "./qr-settings.controller";
 import { GuestMenuController } from "./guest-menu.controller";
 import { BranchImagesService } from "./branch-images.service";
+import { GuestCheckoutService } from "./guest-checkout.service";
+import { MockGatewayController } from "./mock-gateway.controller";
 import { CustomerAccessService } from "./customer-access.service";
 import { CustomerSessionService } from "./customer-session.service";
 import { CustomerMenuService } from "./customer-menu.service";
@@ -18,10 +20,11 @@ import { RateLimiter } from "./rate-limiter";
 // plus the owner's controls for the guest page (settings, logo, guest menu).
 @Module({
   imports: [OrderModule, InventoryModule, PaymentModule, MenuModule],
-  controllers: [CustomerController, QrSettingsController, GuestMenuController],
+  controllers: [CustomerController, QrSettingsController, GuestMenuController, MockGatewayController],
   providers: [
     CustomerAccessService,
     BranchImagesService,
+    GuestCheckoutService,
     CustomerSessionService,
     CustomerMenuService,
     CustomerOrderService,

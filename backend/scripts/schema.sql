@@ -538,7 +538,7 @@ CREATE TABLE "payment_intents" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"business_id" uuid NOT NULL,
 	"branch_id" uuid NOT NULL,
-	"order_id" uuid NOT NULL,
+	"order_id" uuid,
 	"provider" varchar(32) NOT NULL,
 	"amount_cents" integer NOT NULL,
 	"currency" varchar(3) DEFAULT 'ETB' NOT NULL,
@@ -547,7 +547,9 @@ CREATE TABLE "payment_intents" (
 	"checkout_url" text,
 	"raw" jsonb,
 	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT now() NOT NULL
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	"checkout" jsonb,
+	"customer_session_id" uuid
 );
 
 CREATE TABLE "organizations" (
@@ -745,6 +747,7 @@ ALTER TABLE "customer_sessions" ADD CONSTRAINT "customer_sessions_table_id_dinin
 ALTER TABLE "payment_intents" ADD CONSTRAINT "payment_intents_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "payment_intents" ADD CONSTRAINT "payment_intents_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "payment_intents" ADD CONSTRAINT "payment_intents_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "payment_intents" ADD CONSTRAINT "payment_intents_customer_session_id_customer_sessions_id_fk" FOREIGN KEY ("customer_session_id") REFERENCES "public"."customer_sessions"("id") ON DELETE set null ON UPDATE no action;
 ALTER TABLE "organizations" ADD CONSTRAINT "organizations_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "organizations" ADD CONSTRAINT "organizations_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "org_credit_payments" ADD CONSTRAINT "org_credit_payments_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
@@ -821,6 +824,7 @@ CREATE UNIQUE INDEX "customer_sessions_token_hash_idx" ON "customer_sessions" US
 CREATE INDEX "customer_sessions_branch_table_idx" ON "customer_sessions" USING btree ("branch_id","table_id");
 CREATE UNIQUE INDEX "payment_intents_provider_ref_idx" ON "payment_intents" USING btree ("provider","provider_ref");
 CREATE INDEX "payment_intents_order_id_idx" ON "payment_intents" USING btree ("order_id");
+CREATE INDEX "payment_intents_session_idx" ON "payment_intents" USING btree ("customer_session_id");
 CREATE INDEX "organizations_active_name_idx" ON "organizations" USING btree ("is_active","name");
 CREATE INDEX "org_credit_payments_org_idx" ON "org_credit_payments" USING btree ("organization_id");
 CREATE INDEX "org_credit_txn_org_idx" ON "org_credit_transactions" USING btree ("organization_id");

@@ -59,7 +59,12 @@ export class PaymentService {
     }
   }
 
-  async create(paymentData: any) {
+  /**
+   * `keepOrderOpen` (server callers only — never from a request body): record
+   * the money but leave the order's lifecycle alone. Used when a guest pays
+   * online before the kitchen has made anything.
+   */
+  async create(paymentData: any, opts: { keepOrderOpen?: boolean } = {}) {
     const {
       order_id,
       amount,
@@ -233,7 +238,7 @@ export class PaymentService {
           await tx
             .update(orders)
             .set({
-              status: "done",
+              ...(opts.keepOrderOpen ? {} : { status: "done" }),
               payment_status: "paid",
               updated_at: new Date(),
             })

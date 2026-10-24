@@ -7,6 +7,7 @@ import { CounterProvider } from "./counter.provider";
 import { TelebirrProvider } from "./telebirr.provider";
 import { ChapaProvider } from "./chapa.provider";
 import { CbeBirrProvider } from "./cbe-birr.provider";
+import { MockGatewayProvider } from "./mock.provider";
 
 export interface ProviderOption {
   id: PaymentProviderId;
@@ -35,6 +36,7 @@ export class PaymentProviderRegistry {
   constructor() {
     for (const p of [
       new CounterProvider(),
+      new MockGatewayProvider(),
       new TelebirrProvider(),
       new ChapaProvider(),
       new CbeBirrProvider(),

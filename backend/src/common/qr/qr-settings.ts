@@ -12,6 +12,7 @@ export const QR_SETTING_KEYS = {
   maxItemsPerOrder: "qr_max_items_per_order",
   orderingHours: "qr_ordering_hours",
   autoPrint: "qr_auto_print",
+  payFirst: "qr_pay_first",
 } as const;
 
 /** Opening window in branch-local time, "HH:MM". Closes past midnight if close < open. */
@@ -31,6 +32,8 @@ export interface QrSettings {
   maxItemsPerOrder: number;
   orderingHours: QrOrderingHours | null;
   autoPrint: boolean;
+  /** Guests pay online before their order goes to the kitchen. */
+  payFirst: boolean;
 }
 
 export const QR_SETTING_DEFAULTS: QrSettings = {
@@ -45,6 +48,7 @@ export const QR_SETTING_DEFAULTS: QrSettings = {
   maxItemsPerOrder: 30,
   orderingHours: null,
   autoPrint: true,
+  payFirst: false,
 };
 
 export const QR_MAX_ITEMS_LIMIT = 100;
@@ -90,6 +94,7 @@ export function parseQrSettings(rows: Record<string, string | null | undefined>)
     maxItemsPerOrder: parseMaxItems(rows[QR_SETTING_KEYS.maxItemsPerOrder]),
     orderingHours: parseOrderingHours(rows[QR_SETTING_KEYS.orderingHours]),
     autoPrint: parseBool(rows[QR_SETTING_KEYS.autoPrint], d.autoPrint),
+    payFirst: parseBool(rows[QR_SETTING_KEYS.payFirst], d.payFirst),
   };
 }
 

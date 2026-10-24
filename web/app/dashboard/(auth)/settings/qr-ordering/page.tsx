@@ -15,6 +15,7 @@ import { CafeQrCard } from "@/components/tables/CafeQrCard";
 import { GuestPageCard } from "@/components/guest-page/GuestPageCard";
 import { QrOrdering } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 import type { QrSettings, QrSettingsResponse } from "@/lib/qr";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -187,21 +188,59 @@ export default function QrOrderingSettingsPage() {
                 <CardTitle className="flex items-center gap-2">
                   <WalletCardsIcon className="size-5 text-muted-foreground" /> How guests pay
                 </CardTitle>
-                <CardDescription>With only one way to pay, guests skip the payment step.</CardDescription>
+                <CardDescription>Choose when guests pay for what they order from their phone.</CardDescription>
               </CardHeader>
-              <CardContent>
-                <ul className="divide-y divide-border">
-                  {data.providers.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between gap-3 py-3">
-                      <span className="font-medium text-foreground">{p.name}</span>
-                      {p.available ? (
-                        <Badge variant={p.enabled ? "success" : "muted"}>{p.enabled ? "On" : "Off"}</Badge>
-                      ) : (
-                        <Badge variant="secondary">Coming soon</Badge>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+              <CardContent className="space-y-3">
+                {[
+                  {
+                    payFirst: false,
+                    title: "At the counter, after eating",
+                    hint: "Orders go to the kitchen straight away. Guests pay the cashier when they're ready.",
+                  },
+                  {
+                    payFirst: true,
+                    title: "Online, before ordering",
+                    hint: "Guests pay on their phone first. The order reaches the kitchen only once it's paid.",
+                  },
+                ].map((o) => {
+                  const on = draft.payFirst === o.payFirst;
+                  return (
+                    <button
+                      key={String(o.payFirst)}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      disabled={saving}
+                      onClick={() => !on && void save({ payFirst: o.payFirst })}
+                      className={cn(
+                        "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
+                        on ? "border-primary bg-highlight/30 ring-1 ring-primary" : "border-border hover:bg-row-hover",
+                      )}>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border-2",
+                          on ? "border-primary" : "border-muted-foreground/40",
+                        )}>
+                        {on ? <span className="size-2 rounded-full bg-primary" /> : null}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-2 font-medium text-foreground">
+                          {o.title}
+                          {o.payFirst ? <Badge variant="warning">Mock payments</Badge> : null}
+                        </span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">{o.hint}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+                {draft.payFirst ? (
+                  <p className="flex gap-2 rounded-xl bg-warning-soft px-3.5 py-3 text-sm text-warning">
+                    <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
+                    Payments are mocked for now: guests see a test payment page and no real money is taken. Connect a
+                    real payment gateway before taking real orders.
+                  </p>
+                ) : null}
               </CardContent>
             </Card>
 

@@ -413,7 +413,9 @@ const shouldAutoPrintOrder = (order: any) => {
     .trim()
     .toLowerCase();
   if (!KITCHEN_PRINT_STATUSES.has(status)) return false;
-  if (paymentStatus === "paid") return false;
+  // A paid order is normally finished — except a QR order the guest paid
+  // online before ordering: that one still has to be made.
+  if (paymentStatus === "paid" && order?.meta?.paid_online !== true) return false;
   if (isOrderMarkedPrinted(order)) return false;
   // QR orders held for a cashier to accept print on accept, not on create;
   // and the owner can switch off automatic printing of QR orders entirely.

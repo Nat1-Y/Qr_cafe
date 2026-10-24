@@ -1,5 +1,7 @@
 import {
+  BadRequestException,
   Body,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
@@ -31,6 +33,8 @@ import { PaymentProviderRegistry } from "../payment/providers/payment-provider.r
 import { PaymentIntentsService } from "../payment/providers/payment-intents.service";
 import type { QrSettings } from "../../common/qr/qr-settings";
 import { BranchImagesService } from "./branch-images.service";
+import { GuestCheckoutService } from "./guest-checkout.service";
+import { ONLINE_GATEWAY_ID } from "../payment/providers/mock.provider";
 
 const SESSION_HEADER = "x-customer-session";
 
@@ -38,6 +42,7 @@ const SLOW_DOWN = "You're going a bit fast. Please wait a moment and try again."
 const TOO_MANY_ORDERS =
   "That's a lot of orders in a short time. Please wait a few minutes, or ask a member of staff.";
 const ASSIST_WAIT = "We've let the staff know. Please give them a minute.";
+const PAY_FIRST = "Please pay to send your order.";
 
 const CLOSED_MESSAGES = {
   not_available: "Ordering from your phone isn't available right now. Please order with a member of staff.",
@@ -66,6 +71,7 @@ export class CustomerController {
     private readonly payments: PaymentProviderRegistry,
     private readonly intents: PaymentIntentsService,
     private readonly images: BranchImagesService,
+    private readonly checkout: GuestCheckoutService,
   ) {}
 
   @Get("c/:cafeToken")
@@ -175,6 +181,7 @@ export class CustomerController {
 
     const settings = await this.access.settings(cafe.branchId);
     await this.assertOpen(cafe, settings);
+    this.assertPayLater(settings);
     const table = await this.access.table(cafe, tableFromBody(body));
     const input = parseGuestOrder(body, {
       allowNotes: settings.allowNotes,
@@ -188,6 +195,52 @@ export class CustomerController {
       this.intents.checkoutOptions(cafe.branchId, order),
     );
     return { status: "success", data: { order, replay, payment } };
+  }
+
+  /**
+   * Pay-first: price the guest's cart and start paying for it. Nothing is
+   * ordered yet — the order is created once the payment succeeds.
+   */
+  @Post("c/:cafeToken/checkout")
+  async startCheckout(
+    @Param("cafeToken") token: string,
+    @Body() body: unknown,
+    @Req() req: Request,
+    @Headers(SESSION_HEADER) headerSession?: string,
+  ) {
+    const cafe = await this.access.resolve(token);
+    const session = await this.sessions.require(cafe, headerSession ?? sessionFromBody(body));
+    this.limiter.consume(`order:ip:${req.ip}`, RATE_RULES.orderPerIp, TOO_MANY_ORDERS);
+    this.limiter.consume(`order:s:${session.id}`, RATE_RULES.orderPerSession, TOO_MANY_ORDERS);
+
+    const settings = await this.access.settings(cafe.branchId);
+    await this.assertOpen(cafe, settings);
+    if (!settings.payFirst) throw new BadRequestException("Paying online isn't available here. Please send your order instead.");
+    const table = await this.access.table(cafe, tableFromBody(body));
+    const input = parseGuestOrder(body, { allowNotes: settings.allowNotes, maxItems: settings.maxItemsPerOrder });
+    const started = await this.access.run(cafe, () =>
+      this.checkout.start(table, session, input, {
+        providerId: ONLINE_GATEWAY_ID,
+        returnUrl: (body as { return_url?: unknown } | null)?.return_url,
+        requireAccept: settings.requireCashierAccept,
+        autoPrint: settings.autoPrint,
+      }),
+    );
+    await this.sessions.rememberTable(session, table.tableId);
+    return { status: "success", data: started };
+  }
+
+  /** Back from paying: has it gone through? (Re-checks with the provider.) */
+  @Get("c/:cafeToken/checkout/:intentId")
+  async checkoutStatus(
+    @Param("cafeToken") token: string,
+    @Param("intentId", new ParseUUIDPipe()) intentId: string,
+    @Headers(SESSION_HEADER) headerSession?: string,
+  ) {
+    const cafe = await this.access.resolve(token);
+    const session = await this.sessions.require(cafe, headerSession);
+    this.limiter.consume(`read:s:${session.id}`, RATE_RULES.readPerSession, SLOW_DOWN);
+    return { status: "success", data: await this.checkout.status(cafe, session, intentId) };
   }
 
   @Get("c/:cafeToken/orders")
@@ -218,6 +271,7 @@ export class CustomerController {
 
     const settings = await this.access.settings(cafe.branchId);
     await this.assertOpen(cafe, settings);
+    this.assertPayLater(settings);
     const input = parseGuestAddItems(body, {
       allowNotes: settings.allowNotes,
       maxItems: settings.maxItemsPerOrder,
@@ -291,6 +345,8 @@ export class CustomerController {
       rawBody: req.rawBody,
       body: req.body,
     });
+    // A paid pay-first checkout becomes its order now.
+    if (result.intentId) await this.checkout.fulfill(result.intentId);
     return { received: result.accepted };
   }
 
@@ -325,8 +381,17 @@ export class CustomerController {
         show_prices: settings.showPrices,
         allow_notes: settings.allowNotes,
         max_items: settings.maxItemsPerOrder,
+        // Guests pay online before their order goes in.
+        pay_first: settings.payFirst,
       },
     };
+  }
+
+  /** With pay-first on, orders only come in through a paid checkout. */
+  private assertPayLater(settings: QrSettings) {
+    if (settings.payFirst) {
+      throw new ConflictException({ statusCode: 409, code: "pay_first", message: PAY_FIRST });
+    }
   }
 
   private async assertOpen(cafe: CafeAccess, settings: QrSettings) {

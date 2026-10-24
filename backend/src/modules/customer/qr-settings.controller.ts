@@ -96,6 +96,7 @@ export class QrSettingsController {
     bool("showPrices", body.showPrices);
     bool("allowNotes", body.allowNotes);
     bool("autoPrint", body.autoPrint);
+    bool("payFirst", body.payFirst);
     if (body.displayName !== undefined) {
       const name = cleanText(body.displayName);
       if (name.length > QR_DISPLAY_NAME_MAX) {

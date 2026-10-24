@@ -12,6 +12,7 @@ import type { GuestTable, Landing, Menu, MenuChange, MenuItem, OrderLineInput, P
 import { addToCart, cartCount, cartTotal, setLineQuantity, type CartLine } from "@/lib/ordering/cart";
 import { LiveRegion, MenuSkeleton, OfflineBanner, WelcomeSkeleton } from "./bits";
 import { CartBar } from "./CartBar";
+import { PaymentScreen } from "./PaymentScreen";
 import { BrokenQr, LoadError, Welcome } from "./Welcome";
 
 // Sheets and dialogs load on first use, keeping the first paint small.
@@ -116,7 +117,11 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
   const sendLock = useRef(false);
   // The "Try again" toast action re-runs the latest send().
   const retrySend = useRef<() => void>(() => {});
-  const [celebrate, setCelebrate] = useState<{ id: string; kind: "sent" | "added" } | null>(null);
+  const [celebrate, setCelebrate] = useState<{ id: string; kind: "sent" | "added" | "paid" } | null>(null);
+  // Pay-first: opening the payment page, confirming on return, or stuck.
+  const [paying, setPaying] = useState<{ phase: "opening" | "confirming" | "waiting" | "help"; intentId: string } | null>(null);
+  const [payNotice, setPayNotice] = useState<string | null>(null);
+  const confirmStarted = useRef(false);
   const [payInstructions, setPayInstructions] = useState<string | null>(null);
   const [payOptions, setPayOptions] = useState<PaymentOption[]>([]);
   const [assistSent, setAssistSent] = useState<"call_waiter" | "request_bill" | null>(null);
@@ -346,10 +351,82 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
 
   // More items for an order this guest already sent to the same table go onto
   // that order (one bill, "ITEMS ADDED" tickets); otherwise it's a new order.
+  // (Not when guests pay first: every paid checkout is its own order.)
+  const payFirst = Boolean(landing?.options.pay_first);
   const openOrder = useMemo(
-    () => (table ? (orders.find((o) => o.can_add_items && o.table_number === table.number) ?? null) : null),
-    [orders, table],
+    () => (table && !payFirst ? (orders.find((o) => o.can_add_items && o.table_number === table.number) ?? null) : null),
+    [orders, table, payFirst],
   );
+
+  /**
+   * Back from the payment page (or reopened while paying): ask the café
+   * whether the payment went through. Paid → the order is in; cancelled or
+   * failed → nothing was ordered and the dishes are still in the basket.
+   */
+  const confirmCheckout = useCallback(
+    async (intentId: string) => {
+      if (!session) return;
+      setPaying({ phase: "confirming", intentId });
+      const deadline = Date.now() + 45_000;
+      for (;;) {
+        try {
+          const st = await guestApi.checkoutStatus(token, session, intentId);
+          if (st.status === "succeeded") {
+            removeKey(storageKeys.checkout(token));
+            if (!st.order) {
+              setPaying({ phase: "help", intentId });
+              return;
+            }
+            upsert(st.order);
+            setCelebrate({ id: st.order.id, kind: "paid" });
+            setPayInstructions(null);
+            setAnnounce(`${t("thanksTitle")} ${t("yourNumber")}: ${st.order.order_number ?? ""}`);
+            removeKey(storageKeys.pending(token));
+            setLines([]);
+            setOrderNote("");
+            setPaying(null);
+            go("orders", { replace: true });
+            return;
+          }
+          if (st.status === "cancelled" || st.status === "failed" || st.status === "expired") {
+            removeKey(storageKeys.checkout(token));
+            setPaying(null);
+            setPayNotice(t(st.status === "cancelled" ? "paymentCancelled" : st.status === "failed" ? "paymentFailed" : "paymentExpired"));
+            go("review", { replace: true });
+            return;
+          }
+        } catch (err) {
+          if (err instanceof GuestApiError && (err.status === 404 || err.status === 401)) {
+            removeKey(storageKeys.checkout(token));
+            setPaying(null);
+            return;
+          }
+        }
+        if (Date.now() > deadline) {
+          setPaying({ phase: "waiting", intentId });
+          return;
+        }
+        await new Promise((r) => window.setTimeout(r, 1500));
+      }
+    },
+    [session, token, upsert, t, go],
+  );
+
+  // Once the session is known: a payment returning (?checkout=…) or one left open.
+  useEffect(() => {
+    if (!session || !restored || confirmStarted.current) return;
+    const url = new URL(window.location.href);
+    const fromUrl = url.searchParams.get("checkout");
+    const intentId = fromUrl || readJSON<string | null>(storageKeys.checkout(token), null);
+    if (!intentId) return;
+    confirmStarted.current = true;
+    if (fromUrl) {
+      url.searchParams.delete("checkout");
+      window.history.replaceState(null, "", url.toString());
+    }
+    const id = window.setTimeout(() => void confirmCheckout(intentId), 0);
+    return () => window.clearTimeout(id);
+  }, [session, restored, token, confirmCheckout]);
 
   const send = useCallback(async () => {
     if (!landing || !session || !table || lines.length === 0 || sendLock.current) return;
@@ -369,6 +446,41 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
     const prior = readJSON<Pending | null>(storageKeys.pending(token), null);
     const pending: Pending = prior && prior.signature === signature ? prior : { id: newId(), signature };
     writeJSON(storageKeys.pending(token), pending);
+
+    if (payFirst) {
+      try {
+        const started = await guestApi.startCheckout(token, session, {
+          client_order_id: pending.id,
+          table_id: table.id,
+          items,
+          ...(note ? { order_note: note } : {}),
+          return_url: `${window.location.origin}/c/${encodeURIComponent(token)}`,
+        });
+        writeJSON(storageKeys.checkout(token), started.intent_id);
+        setPayNotice(null);
+        if (started.checkout_url && started.status !== "succeeded") {
+          setPaying({ phase: "opening", intentId: started.intent_id });
+          window.location.href = started.checkout_url;
+        } else {
+          void confirmCheckout(started.intent_id);
+        }
+      } catch (err) {
+        if (err instanceof GuestApiError && err.code === "menu_changed" && err.changes) {
+          applyChanges(err.changes);
+          setChanges(err.changes);
+          void loadMenu();
+        } else if (err instanceof GuestApiError && err.code === "table_unavailable") {
+          askForTableAgain();
+        } else {
+          toast.error(errorText(err));
+          if (err instanceof GuestApiError && (err.status === 401 || err.status === 403)) void load();
+        }
+      } finally {
+        sendLock.current = false;
+        setSending(false);
+      }
+      return;
+    }
 
     const placeNew = async (clientOrderId: string) => {
       const result = await guestApi.placeOrder(token, session, {
@@ -414,6 +526,10 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
         void loadMenu();
       } else if (err instanceof GuestApiError && err.code === "table_unavailable") {
         askForTableAgain();
+      } else if (err instanceof GuestApiError && err.code === "pay_first") {
+        // The café switched to paying first while this page was open.
+        toast(t("payFirstNote"));
+        void load();
       } else {
         const retry = err instanceof GuestApiError && (err.isNetwork || err.status >= 500);
         toast.error(errorText(err), retry ? { action: { label: t("tryAgain"), onClick: () => retrySend.current() } } : undefined);
@@ -423,7 +539,7 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
       sendLock.current = false;
       setSending(false);
     }
-  }, [landing, session, table, lines, openOrder, orderNote, token, upsert, t, go, applyChanges, loadMenu, askForTableAgain, errorText, load]);
+  }, [landing, session, table, lines, openOrder, payFirst, orderNote, token, upsert, t, go, applyChanges, loadMenu, askForTableAgain, errorText, load, confirmCheckout]);
 
   useEffect(() => {
     retrySend.current = () => void send();
@@ -467,6 +583,21 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
   if (phase === "error") return <LoadError message={t("errNetwork")} onRetry={() => void load()} />;
   if (phase === "loading" || !landing) return <WelcomeSkeleton />;
   if (sessionEnded) return <LoadError message={t("errSession")} onRetry={() => window.location.reload()} />;
+  if (paying) {
+    return (
+      <div className="min-h-dvh bg-background text-[0.9375rem] antialiased">
+        <PaymentScreen
+          phase={paying.phase}
+          intentId={paying.intentId}
+          onRetry={() => void confirmCheckout(paying.intentId)}
+          onDone={() => {
+            setPaying(null);
+            go("menu", { replace: true });
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-dvh bg-background text-[0.9375rem] antialiased">
@@ -527,6 +658,8 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
           onChangeTable={() => changeTable("review")}
           onSend={() => void send()}
           sending={sending}
+          payFirst={payFirst}
+          notice={payNotice}
         />
       ) : null}
 

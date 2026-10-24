@@ -2,6 +2,8 @@
 // QR token in the URL plus a session token header are the only credentials.
 import type {
   CheckoutStart,
+  CheckoutStarted,
+  CheckoutState,
   GuestOrder,
   Landing,
   Menu,
@@ -157,6 +159,20 @@ export const guestApi = {
     return call<PlaceOrderResult>(`${t(token)}/orders`, { method: "POST", session, body: JSON.stringify(body) });
   },
 
+  /** Pay-first: price the cart and get the payment page. Nothing is ordered yet. */
+  startCheckout(
+    token: string,
+    session: string,
+    body: { client_order_id: string; table_id: string; items: OrderLineInput[]; order_note?: string; return_url: string },
+  ) {
+    return call<CheckoutStarted>(`${t(token)}/checkout`, { method: "POST", session, body: JSON.stringify(body) });
+  },
+
+  /** Back from paying: has it gone through, and is the order in? */
+  checkoutStatus(token: string, session: string, intentId: string) {
+    return call<CheckoutState>(`${t(token)}/checkout/${encodeURIComponent(intentId)}`, { session });
+  },
+
   addItems(token: string, session: string, orderId: string, body: { addition_id: string; items: OrderLineInput[] }) {
     return call<{ order: GuestOrder }>(`${t(token)}/orders/${orderId}/items`, {
       method: "POST",
@@ -186,6 +202,21 @@ export const guestApi = {
       method: "POST",
       session,
       body: JSON.stringify({ provider, return_url: typeof window !== "undefined" ? window.location.href : "" }),
+    });
+  },
+};
+
+/** The mock payment gateway's checkout page calls (see backend mock.provider.ts). */
+export const testGateway = {
+  details(ref: string) {
+    return call<{ reference: string; merchant: string; amount: number; currency: string; status: string; return_url: string | null }>(
+      `/public/payments/mock-gateway/${encodeURIComponent(ref)}`,
+    );
+  },
+  complete(ref: string, outcome: "success" | "failed" | "cancelled") {
+    return call<{ status: string; return_url: string | null }>(`/public/payments/mock-gateway/${encodeURIComponent(ref)}/complete`, {
+      method: "POST",
+      body: JSON.stringify({ outcome }),
     });
   },
 };

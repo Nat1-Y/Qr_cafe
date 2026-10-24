@@ -80,7 +80,7 @@ from that same address (or set `NEXT_PUBLIC_GUEST_BASE_URL` / `GUEST_BASE_URL`).
 
 ## Deploying
 
-1. **Run migrations 0017 to 0020 on the real database:** `pnpm db:migrate` in `backend/`.
+1. **Run migrations 0017 to 0021 on the real database:** `pnpm db:migrate` in `backend/`.
    The server does **not** migrate on start (the call in `db.module.ts` is
    commented out). Try it on a copy first.
 2. Backend env: `WEB_ORIGIN` (the guest app's public origin(s)), `GUEST_BASE_URL`
@@ -101,6 +101,26 @@ are refused, except sign-in, enrollment, health and the guest API.
 ```bash
 cd backend && pnpm test     # needs the qr-test-pg container; uses its own qr_e2e database
 ```
+
+## Pay first (mock payment gateway for now)
+
+Settings › QR ordering › "How guests pay" › "Online, before ordering". Guests
+then check their order, tap "Pay", pay on the gateway's page and come back to
+their order. **Nothing is ordered until the payment succeeds**: the priced cart
+waits on the payment attempt (`payment_intents.checkout`, migration 0021), and
+the order is created — paid, open for the kitchen, `meta.paid_online` — only
+once the gateway confirms, from its signed webhook or the guest's return
+(whichever comes first; it's created exactly once). Cancelled, failed or
+abandoned payments (30 min) create nothing. With pay-first on, the API refuses
+orders that skip paying. The till prints paid-online orders (new till build
+needed).
+
+**The gateway is a mock** (`backend/src/modules/payment/providers/mock.provider.ts`):
+guests see a "Test payment" page at `/pay/test/<ref>`, and the mock sends an
+HMAC-signed callback (`x-mock-signature`, secret `MOCK_GATEWAY_SECRET`) just
+like a real gateway. No money moves — never run a real café on it. To plug in a
+real gateway: implement its adapter (see the Chapa/Telebirr TODOs below) and
+point `ONLINE_GATEWAY_ID` in `mock.provider.ts` at it.
 
 ## Adding Telebirr, Chapa or CBE Birr later
 

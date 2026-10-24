@@ -148,6 +148,13 @@
       "when": 1792851354570,
       "tag": "0020_branch_images",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1792853788980,
+      "tag": "0021_pay_first_checkout",
+      "breakpoints": true
     }
   ]
 }

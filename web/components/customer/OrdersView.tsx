@@ -109,7 +109,7 @@ function MainOrder({
   payInstructions,
 }: {
   order: GuestOrder;
-  celebrate: "sent" | "added" | null;
+  celebrate: "sent" | "added" | "paid" | null;
   showPrices: boolean;
   payInstructions: string | null;
 }) {
@@ -127,7 +127,9 @@ function MainOrder({
           <h1 className="text-[1.375rem] leading-tight font-semibold tracking-tight text-foreground motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:delay-200 motion-safe:duration-500 motion-safe:fill-mode-backwards">
             {celebrate === "added" ? t("addedTitle") : t("thanksTitle")}
           </h1>
-          <p className="text-[0.9375rem] text-muted-foreground">{celebrate === "added" ? t("addedBody") : t("sentBody")}</p>
+          <p className="text-[0.9375rem] text-muted-foreground">
+            {celebrate === "added" ? t("addedBody") : celebrate === "paid" ? t("paidSentBody") : t("sentBody")}
+          </p>
         </div>
       ) : (
         <h1 className="text-xl font-semibold tracking-tight text-foreground">{t("yourOrders")}</h1>
@@ -211,7 +213,7 @@ export function OrdersView({
   table: GuestTable | null;
   orders: GuestOrder[];
   /** The order just sent or added to, to celebrate at the top. */
-  celebrate: { id: string; kind: "sent" | "added" } | null;
+  celebrate: { id: string; kind: "sent" | "added" | "paid" } | null;
   payInstructions: string | null;
   payOptions: PaymentOption[];
   onPay: (order: GuestOrder, provider: string) => void;
@@ -273,15 +275,18 @@ export function OrdersView({
             </p>
           ) : null}
           {table ? (
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className={cn("grid gap-2.5", unpaid.length > 0 ? "grid-cols-2" : "grid-cols-1")}>
               <BigButton variant="secondary" size="lg" disabled={assistBusy} onClick={() => onAssist("call_waiter")} className="px-3 leading-tight">
                 <BellRingIcon aria-hidden />
                 {t("callWaiter")}
               </BigButton>
-              <BigButton variant="secondary" size="lg" disabled={assistBusy} onClick={() => onAssist("request_bill")} className="px-3 leading-tight">
-                <ReceiptTextIcon aria-hidden />
-                {t("askBill")}
-              </BigButton>
+              {/* Nothing left to pay (e.g. paid online first): no bill to ask for. */}
+              {unpaid.length > 0 ? (
+                <BigButton variant="secondary" size="lg" disabled={assistBusy} onClick={() => onAssist("request_bill")} className="px-3 leading-tight">
+                  <ReceiptTextIcon aria-hidden />
+                  {t("askBill")}
+                </BigButton>
+              ) : null}
             </div>
           ) : null}
           {landing.ordering.open ? (

@@ -38,7 +38,7 @@ export interface MenuChange {
   price?: number;
 }
 
-interface PricedLine {
+export interface PricedLine {
   menu_item_id: string;
   menu_item_name: string;
   quantity: number;
@@ -51,7 +51,7 @@ interface PricedLine {
 
 export const MENU_CHANGED_MESSAGE = "Some items changed. Check your order and send it again.";
 
-function isUniqueViolation(err: unknown): boolean {
+export function isUniqueViolation(err: unknown): boolean {
   const e = err as { code?: string; cause?: { code?: string } };
   return e?.code === "23505" || e?.cause?.code === "23505";
 }
@@ -311,7 +311,7 @@ export class CustomerOrderService {
    * with that id is a replay ONLY if it belongs to this branch and this
    * session; anything else is an error, never a successful replay.
    */
-  private async findReplay(clientOrderId: string, session: CustomerSession): Promise<GuestOrder | null> {
+  async findReplay(clientOrderId: string, session: CustomerSession): Promise<GuestOrder | null> {
     const [existing] = await db
       .select({ id: orders.id, branch_id: orders.branch_id, session: orders.customer_session_id })
       .from(orders)

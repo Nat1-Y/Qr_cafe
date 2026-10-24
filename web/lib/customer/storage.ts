@@ -33,5 +33,7 @@ export const storageKeys = {
   table: (token: string) => `buna.qr.table.${token}`,
   cart: (token: string) => `buna.qr.cart.${token}`,
   pending: (token: string) => `buna.qr.pending.${token}`,
+  /** The pay-first checkout this phone is paying for (until it ends). */
+  checkout: (token: string) => `buna.qr.checkout.${token}`,
   lang: "buna.lang",
 };

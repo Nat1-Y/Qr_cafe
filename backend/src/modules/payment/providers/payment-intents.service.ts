@@ -123,10 +123,76 @@ export class PaymentIntentsService {
   }
 
   /**
+   * A guest's pay-first checkout: there's no order yet, only the priced cart
+   * (`checkout`), which becomes the order once the payment succeeds (see
+   * GuestCheckoutService). Returns where to send the guest to pay.
+   */
+  async startCheckout(input: {
+    businessId: string;
+    branchId: string;
+    providerId: string;
+    amountCents: number;
+    sessionId: string;
+    checkout: Record<string, unknown>;
+    /** Where the provider sends the guest back; `checkout=<intent id>` is added. */
+    returnUrl: string;
+  }): Promise<CheckoutStart> {
+    const provider = this.registry.get(input.providerId);
+    if (!provider || !provider.implemented || !provider.external || !(await provider.isEnabled(input.branchId))) {
+      throw new BadRequestException("Paying online isn't available here right now.");
+    }
+    const [intent] = await db
+      .insert(paymentIntents)
+      .values({
+        business_id: input.businessId,
+        branch_id: input.branchId,
+        order_id: null,
+        customer_session_id: input.sessionId,
+        provider: provider.id,
+        amount_cents: input.amountCents,
+        currency: "ETB",
+        status: "created",
+      })
+      .returning();
+    const url = new URL(input.returnUrl);
+    url.searchParams.set("checkout", intent.id);
+    const returnUrl = url.toString();
+    const r = await provider.createIntent({
+      intentId: intent.id,
+      orderId: "",
+      orderNumber: null,
+      amountCents: input.amountCents,
+      currency: "ETB",
+      returnUrl,
+    });
+    await db
+      .update(paymentIntents)
+      .set({
+        status: r.status,
+        provider_ref: r.providerRef ?? null,
+        checkout_url: r.checkoutUrl ?? null,
+        checkout: { ...input.checkout, return_url: returnUrl },
+        raw: (r.raw ?? null) as object | null,
+        updated_at: new Date(),
+      })
+      .where(eq(paymentIntents.id, intent.id));
+    return {
+      provider: provider.id,
+      status: r.status,
+      intent_id: intent.id,
+      checkout_url: r.checkoutUrl ?? null,
+      instructions: r.instructions ?? null,
+    };
+  }
+
+  /**
    * Provider webhook. The adapter verifies the signature; anything it can't
    * verify is dropped. Returns whether an intent changed — a replay never does.
    */
-  async handleWebhook(providerId: string, req: RawRequest): Promise<{ accepted: boolean; changed: boolean }> {
+  async handleWebhook(
+    providerId: string,
+    req: RawRequest,
+  ): Promise<{ accepted: boolean; changed: boolean; intentId?: string }> {
     const provider = this.registry.get(providerId);
     if (!provider || !provider.implemented) throw new NotFoundException("Unknown payment provider.");
     const result = await provider.handleWebhook(req);
@@ -146,7 +212,7 @@ export class PaymentIntentsService {
       .limit(1);
     if (!intent) return { accepted: false, changed: false };
     const changed = await this.applyStatus(intent.id, result.status, result.raw);
-    return { accepted: true, changed };
+    return { accepted: true, changed, intentId: intent.id };
   }
 
   /**
@@ -171,7 +237,9 @@ export class PaymentIntentsService {
       if (intent.status === status) return false;
 
       let extraRaw: Record<string, unknown> = {};
-      if (status === "succeeded") {
+      // A pay-first checkout has no order yet: GuestCheckoutService creates
+      // it (and records the payment) once the intent has succeeded.
+      if (status === "succeeded" && intent.order_id) {
         const [order] = await tx
           .select({
             total: orders.total_amount,

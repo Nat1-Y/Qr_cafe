@@ -28,7 +28,13 @@ export interface Landing {
     message: string | null;
     hours: { open: string; close: string } | null;
   };
-  options: { show_prices: boolean; allow_notes: boolean; max_items: number };
+  options: {
+    show_prices: boolean;
+    allow_notes: boolean;
+    max_items: number;
+    /** Guests pay online before their order goes to the kitchen. */
+    pay_first?: boolean;
+  };
   session: { token: string; expires_at: string };
 }
 
@@ -101,6 +107,23 @@ export interface PlaceOrderResult {
   order: GuestOrder;
   replay: boolean;
   payment: { options: PaymentOption[]; auto: CheckoutStart | null };
+}
+
+/** A pay-first checkout: where to pay (until it's paid). */
+export interface CheckoutStarted {
+  intent_id: string;
+  status: PaymentStatus;
+  checkout_url: string | null;
+  total: number;
+}
+
+export type PaymentStatus = "created" | "pending" | "succeeded" | "failed" | "cancelled" | "expired";
+
+export interface CheckoutState {
+  status: PaymentStatus;
+  order: GuestOrder | null;
+  /** Paid, but the order couldn't be placed — staff will help. */
+  needs_help: boolean;
 }
 
 export type ChangeReason = "sold_out" | "unavailable" | "price_changed";

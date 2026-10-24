@@ -14,6 +14,8 @@ export interface QrSettings {
   maxItemsPerOrder: number;
   orderingHours: { open: string; close: string } | null;
   autoPrint: boolean;
+  /** Guests pay online before their order goes to the kitchen. */
+  payFirst: boolean;
 }
 
 export interface ProviderRow {
