@@ -28,19 +28,23 @@ async function tableRow(token: string) {
   return row;
 }
 
-describe("owner table QR controls", () => {
-  it("making a new QR code kills the old one", async () => {
-    const t = await tableRow(A.tableToken);
-    const res = await http().post(`/api/tables/${t.id}/rotate-qr`).set("X-Device-Token", A.deviceToken).expect(201);
-    const fresh = res.body.data.table.qr_token as string;
-    expect(fresh).not.toBe(A.tableToken);
-    expect(res.body.data.table.qr_rotated_at).toBeTruthy();
-    await http().get(`/api/public/t/${A.tableToken}`).expect(404);
-    await http().get(`/api/public/t/${fresh}`).expect(200);
-    A.tableToken = fresh;
+describe("owner QR controls", () => {
+  it("shows the café's one QR code, and making a new one kills the old one", async () => {
+    const get = await http().get("/api/settings/qr").set("X-Device-Token", A.deviceToken).expect(200);
+    expect(get.body.data.cafe_qr).toEqual({ token: A.cafeToken, rotated_at: null });
+    const res = await http().post("/api/settings/qr/new-code").set("X-Device-Token", A.deviceToken).expect(201);
+    const fresh = res.body.data.cafe_qr.token as string;
+    expect(fresh).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(res.body.data.cafe_qr.rotated_at).toBeTruthy();
+    await http().get(`/api/public/c/${A.cafeToken}`).expect(404);
+    await http().get(`/api/public/c/${fresh}`).expect(200);
+    A.cafeToken = fresh;
+    // Old per-table cards get new tokens too.
+    A.tableToken = (await db.select().from(diningTables).where(eq(diningTables.id, A.tableId)))[0].qr_token;
+    A.offTableToken = (await db.select().from(diningTables).where(eq(diningTables.id, A.offTableId)))[0].qr_token;
   });
 
-  it("sets a label and turns QR ordering off for one table", async () => {
+  it("sets a label and hides one table from guests", async () => {
     const t = await tableRow(A.tableToken);
     await http()
       .put(`/api/tables/${t.id}`)
@@ -49,10 +53,12 @@ describe("owner table QR controls", () => {
       .expect(200);
     const after = await tableRow(A.tableToken);
     expect(after).toMatchObject({ label: "Garden 4", qr_enabled: false, table_number: t.table_number });
-    const landing = await http().get(`/api/public/t/${A.tableToken}`).expect(200);
-    expect(landing.body.data.ordering.reason).toBe("table_off");
+    const landing = await http().get(`/api/public/c/${A.cafeToken}`).expect(200);
+    expect(landing.body.data.tables).toEqual([]);
     await http().put(`/api/tables/${t.id}`).set("X-Device-Token", A.deviceToken).send({ qr_enabled: true, label: "" }).expect(200);
     expect((await tableRow(A.tableToken)).label).toBeNull();
+    const back = await http().get(`/api/public/c/${A.cafeToken}`).expect(200);
+    expect(back.body.data.tables).toEqual([{ id: t.id, number: 7, label: null }]);
   });
 
   it("the desktop's table sync can't touch tokens", async () => {
@@ -120,11 +126,11 @@ describe("waiters assigned to tables", () => {
     expect(row).toMatchObject({ assigned_waiter_id: A.waiterId, assigned_waiter_name: "Waiter W" });
 
     // Order from it: attributed to the waiter, visible in the cashier queue with their name.
-    const s = (await http().get(`/api/public/t/${A.offTableToken}`).expect(200)).body.data.session.token;
+    const s = (await http().get(`/api/public/c/${A.cafeToken}`).expect(200)).body.data.session.token;
     const placed = await http()
-      .post(`/api/public/t/${A.offTableToken}/orders`)
+      .post(`/api/public/c/${A.cafeToken}/orders`)
       .set("X-Customer-Session", s)
-      .send({ client_order_id: randomUUID(), items: [{ menu_item_id: A.items.tea, quantity: 1 }] })
+      .send({ client_order_id: randomUUID(), table_id: t8.id, items: [{ menu_item_id: A.items.tea, quantity: 1 }] })
       .expect(201);
     const order = await http().get(`/api/orders/${placed.body.data.order.id}`).set("X-Device-Token", A.deviceToken).expect(200);
     const o = order.body.data?.order ?? order.body.data;
@@ -134,9 +140,9 @@ describe("waiters assigned to tables", () => {
     await http().put(`/api/tables/${t8.id}`).set("X-Device-Token", A.deviceToken).send({ assigned_waiter_id: "" }).expect(200);
     resetRateLimits(app);
     const placed2 = await http()
-      .post(`/api/public/t/${A.offTableToken}/orders`)
+      .post(`/api/public/c/${A.cafeToken}/orders`)
       .set("X-Customer-Session", s)
-      .send({ client_order_id: randomUUID(), items: [{ menu_item_id: A.items.tea, quantity: 1 }] })
+      .send({ client_order_id: randomUUID(), table_id: t8.id, items: [{ menu_item_id: A.items.tea, quantity: 1 }] })
       .expect(201);
     const o2 = (await http().get(`/api/orders/${placed2.body.data.order.id}`).set("X-Device-Token", A.deviceToken).expect(200)).body.data;
     expect((o2.order ?? o2).waiter_id).toBeNull();

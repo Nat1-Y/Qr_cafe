@@ -2,97 +2,176 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { ClockIcon, PhoneIcon, QrCodeIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AlertCircleIcon, BookOpenIcon, CheckIcon, ClockIcon, PhoneIcon, QrCodeIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/customer/i18n";
-import type { Landing } from "@/lib/customer/types";
-import { LanguageToggle } from "./bits";
-import { TableChip } from "./GuestHeader";
+import type { GuestTable, Landing } from "@/lib/customer/types";
+import { BigButton, LanguageToggle, StepDots } from "./bits";
 
-function CafeMark({ landing }: { landing: Landing }) {
+export function CafeMark({ landing, size = "lg" }: { landing: Pick<Landing, "cafe">; size?: "lg" | "sm" }) {
   const [failed, setFailed] = useState(false);
   const initial = landing.cafe.name.trim().charAt(0).toUpperCase() || "☕";
+  const box = size === "lg" ? "size-16 text-2xl" : "size-9 text-base";
   if (landing.cafe.logo_url && !failed) {
     return (
-      <span className="relative block size-20 overflow-hidden rounded-full border border-border bg-card shadow-pop">
-        <Image src={landing.cafe.logo_url} alt="" fill sizes="80px" unoptimized priority onError={() => setFailed(true)} className="object-cover" />
+      <span className={cn("relative block shrink-0 overflow-hidden rounded-full bg-card shadow-sm ring-1 ring-border", box)}>
+        <Image src={landing.cafe.logo_url} alt="" fill sizes={size === "lg" ? "64px" : "36px"} unoptimized priority onError={() => setFailed(true)} className="object-cover" />
       </span>
     );
   }
   return (
-    <span aria-hidden className="flex size-20 items-center justify-center rounded-full bg-primary text-[2rem] font-semibold text-primary-foreground shadow-pop">
+    <span aria-hidden className={cn("flex shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground shadow-sm", box)}>
       {initial}
     </span>
   );
 }
 
-/** First screen after scanning: who, where, and one big button. */
+/** Warm band at the top of the first screen: who you're ordering from. */
+function Hero({ landing }: { landing: Landing }) {
+  const { t } = useI18n();
+  return (
+    <header className="relative overflow-hidden bg-[linear-gradient(180deg,var(--highlight)_0%,var(--background)_100%)] px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-6">
+      {/* Soft coffee-cup rings in the background: decoration only. */}
+      <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full border-[14px] border-primary/[0.05]" />
+      <div aria-hidden className="pointer-events-none absolute top-20 -left-24 size-44 rounded-full border-[10px] border-accent/[0.06]" />
+      <div className="relative flex justify-end">
+        <LanguageToggle />
+      </div>
+      <div className="relative mx-auto flex max-w-md flex-col items-center gap-3 text-center">
+        <CafeMark landing={landing} />
+        <h1 className="text-[1.625rem] leading-tight font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">
+          {t("welcomeTitle", { cafe: landing.cafe.name })}
+        </h1>
+        <p className="max-w-xs text-[0.9375rem] leading-relaxed text-muted-foreground">{landing.cafe.welcome_message || t("welcomeSub")}</p>
+      </div>
+    </header>
+  );
+}
+
+function TableTile({ table, picked, onPick }: { table: GuestTable; picked: boolean; onPick: () => void }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-pressed={picked}
+      aria-label={table.label ? `${t("table", { n: table.number })} · ${table.label}` : t("table", { n: table.number })}
+      className={cn(
+        "relative flex min-h-[5.75rem] flex-col items-center justify-start rounded-2xl border px-2 pt-3.5 pb-3 text-center transition-[border-color,background-color,box-shadow,transform] outline-none focus-visible:ring-4 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
+        picked
+          ? "border-primary bg-highlight/50 text-foreground ring-1 ring-primary"
+          : "border-border bg-card text-foreground shadow-sm hover:border-primary/40",
+      )}>
+      {picked ? (
+        <span aria-hidden className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <CheckIcon className="size-3" strokeWidth={3.5} />
+        </span>
+      ) : null}
+      <span className="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">{t("tableWord")}</span>
+      <span className="mt-0.5 text-[1.75rem] leading-none font-semibold tracking-tight tabular-nums">{table.number}</span>
+      {table.label ? <span className="mt-1.5 line-clamp-1 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">{table.label}</span> : null}
+    </button>
+  );
+}
+
+/**
+ * The first screen after scanning: who you're ordering from, and one question —
+ * "Which table are you at?" — answered with a single tap on its number.
+ */
 export function Welcome({
   landing,
-  onStart,
+  pickedTableId,
+  notice,
+  onPick,
+  onBrowse,
 }: {
   landing: Landing;
-  onStart: () => void;
+  pickedTableId: string | null;
+  /** Shown above the tables, e.g. "Please choose your table again." */
+  notice?: string | null;
+  onPick: (table: GuestTable) => void;
+  /** Closed: look at the menu without ordering. */
+  onBrowse: () => void;
 }) {
   const { t } = useI18n();
   const closed = !landing.ordering.open;
+  const few = landing.tables.length <= 4;
+
   return (
-    <main className="relative flex min-h-dvh flex-col px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <div className="flex justify-end">
-        <LanguageToggle />
-      </div>
-      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-4 text-center">
-        <CafeMark landing={landing} />
-        <h1 className="text-title text-foreground">{t("welcomeTitle", { cafe: landing.cafe.name })}</h1>
-        <TableChip landing={landing} />
+    <main className="min-h-dvh pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <Hero landing={landing} />
+
+      <div className="mx-auto max-w-md px-5">
         {closed ? (
-          <div role="status" className="w-full space-y-3 rounded-card border border-border bg-card p-5 text-left">
-            <p className="flex items-center gap-2 font-semibold text-foreground">
-              <ClockIcon className="size-4 shrink-0 text-warning" aria-hidden />
+          <section role="status" className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <p className="flex items-center gap-2 text-base font-semibold text-foreground">
+              <ClockIcon className="size-[1.125rem] shrink-0 text-warning" aria-hidden />
               {t("closedTitle")}
             </p>
-            <p className="text-body">{landing.ordering.reason ? t(`closed_${landing.ordering.reason}`) : null}</p>
+            <p className="text-[0.9375rem] text-body">{landing.ordering.reason ? t(`closed_${landing.ordering.reason}`) : null}</p>
             {landing.ordering.reason === "closed_now" && landing.ordering.hours ? (
-              <p className="text-meta text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {t("closedHours", { open: landing.ordering.hours.open, close: landing.ordering.hours.close })}
               </p>
             ) : null}
-            {landing.cafe.phone ? (
-              <Button asChild variant="outline" size="lg" className="w-full">
-                <a href={`tel:${landing.cafe.phone.replace(/\s+/g, "")}`}>
-                  <PhoneIcon aria-hidden />
-                  {t("callCafe")} · {landing.cafe.phone}
+            <div className="space-y-2.5 pt-2">
+              <BigButton variant="primary" onClick={onBrowse}>
+                <BookOpenIcon aria-hidden />
+                {t("seeMenu")}
+              </BigButton>
+              {landing.cafe.phone ? (
+                <a
+                  href={`tel:${landing.cafe.phone.replace(/\s+/g, "")}`}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card px-5 text-[0.9375rem] font-medium text-foreground shadow-sm hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
+                  <PhoneIcon className="size-[1.125rem]" aria-hidden />
+                  {t("callCafe")}
                 </a>
-              </Button>
-            ) : null}
-          </div>
+              ) : null}
+            </div>
+          </section>
         ) : (
-          <p className="text-body">{landing.cafe.welcome_message || t("welcomeSub")}</p>
+          <section aria-labelledby="pick-table">
+            <div className="flex justify-center">
+              <StepDots step={1} />
+            </div>
+            <h2 id="pick-table" className="mt-5 text-center text-xl font-semibold tracking-tight text-foreground">
+              {t("pickTableTitle")}
+            </h2>
+            <p className="mt-1 text-center text-sm text-muted-foreground">{t("pickTableHint")}</p>
+
+            {notice ? (
+              <p role="alert" className="mt-4 flex items-start gap-2.5 rounded-xl bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
+                <AlertCircleIcon className="mt-px size-4 shrink-0" aria-hidden />
+                {notice}
+              </p>
+            ) : null}
+
+            <div className={cn("mt-5 grid gap-2.5", few ? "grid-cols-2" : "grid-cols-3")}>
+              {landing.tables.map((table) => (
+                <TableTile key={table.id} table={table} picked={table.id === pickedTableId} onPick={() => onPick(table)} />
+              ))}
+            </div>
+          </section>
         )}
-      </div>
-      <div className="mx-auto w-full max-w-sm">
-        <Button size="charge" variant={closed ? "outline" : "default"} className="w-full" onClick={onStart}>
-          {closed ? t("lookAtMenu") : t("seeMenu")}
-        </Button>
       </div>
     </main>
   );
 }
 
-/** Unknown, rotated or disabled-at-the-root QR codes. */
+/** Unknown or replaced QR codes. */
 export function BrokenQr() {
   const { t } = useI18n();
   return (
-    <main className="flex min-h-dvh flex-col px-6 pt-[max(1rem,env(safe-area-inset-top))]">
+    <main className="flex min-h-dvh flex-col px-6 pt-[max(0.75rem,env(safe-area-inset-top))]">
       <div className="flex justify-end">
         <LanguageToggle />
       </div>
-      <div className="mx-auto flex max-w-sm flex-1 flex-col items-center justify-center gap-4 text-center">
-        <span className="flex size-20 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-          <QrCodeIcon className="size-9" aria-hidden />
+      <div className="mx-auto flex max-w-xs flex-1 flex-col items-center justify-center gap-3 text-center">
+        <span className="mb-1 flex size-16 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+          <QrCodeIcon className="size-7" aria-hidden />
         </span>
-        <h1 className="text-title text-foreground">{t("qrBrokenTitle")}</h1>
-        <p className="text-body">{t("qrBrokenBody")}</p>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">{t("qrBrokenTitle")}</h1>
+        <p className="text-[0.9375rem] text-muted-foreground">{t("qrBrokenBody")}</p>
       </div>
     </main>
   );
@@ -101,11 +180,14 @@ export function BrokenQr() {
 export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useI18n();
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
-      <p className="text-body">{message}</p>
-      <Button size="lg" onClick={onRetry}>
+    <main className="mx-auto flex min-h-dvh max-w-xs flex-col items-center justify-center gap-4 px-6 text-center">
+      <span className="flex size-14 items-center justify-center rounded-full bg-warning-soft text-warning">
+        <AlertCircleIcon className="size-6" aria-hidden />
+      </span>
+      <p className="text-[0.9375rem] text-foreground">{message}</p>
+      <BigButton onClick={onRetry} className="mt-2">
         {t("tryAgain")}
-      </Button>
+      </BigButton>
     </main>
   );
 }

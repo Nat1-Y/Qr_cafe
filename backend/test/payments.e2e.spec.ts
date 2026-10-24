@@ -53,11 +53,11 @@ let A: BranchFixture;
 const http = () => request(app.getHttpServer());
 
 async function qrOrder(f: BranchFixture) {
-  const s = (await http().get(`/api/public/t/${f.tableToken}`).expect(200)).body.data.session.token;
+  const s = (await http().get(`/api/public/c/${f.cafeToken}`).expect(200)).body.data.session.token;
   const res = await http()
-    .post(`/api/public/t/${f.tableToken}/orders`)
+    .post(`/api/public/c/${f.cafeToken}/orders`)
     .set("X-Customer-Session", s)
-    .send({ client_order_id: randomUUID(), items: [{ menu_item_id: f.items.macchiato, quantity: 2 }] })
+    .send({ client_order_id: randomUUID(), table_id: f.tableId, items: [{ menu_item_id: f.items.macchiato, quantity: 2 }] })
     .expect(201);
   return res.body.data as { order: { id: string; order_number: number; total: number; paid: boolean }; payment: { options: Array<{ id: string }>; auto: { provider: string; instructions: string } | null } };
 }
@@ -91,7 +91,7 @@ describe("payment providers", () => {
     const [row] = await db.select().from(orders).where(eq(orders.id, order.id));
     expect(row.payment_status).toBeNull();
 
-    const opts = await http().get(`/api/public/t/${A.tableToken}/payment-options`).expect(200);
+    const opts = await http().get(`/api/public/c/${A.cafeToken}/payment-options`).expect(200);
     expect(opts.body.data.options).toEqual([{ id: "counter", name: "Pay at the counter" }]);
   });
 

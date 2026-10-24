@@ -41,4 +41,4 @@ export * from "./org-credit-payments.table";
 export * from "./org-credit-transactions.table";
 export * from "./expenses.table";
 export * from "./staff-penalties.table";
-
+export * from "./branch-images.table";

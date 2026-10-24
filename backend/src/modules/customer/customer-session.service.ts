@@ -7,7 +7,7 @@ import {
   hashToken,
   isWellFormedToken,
 } from "../../common/qr/qr-token";
-import type { TableAccess } from "./customer-access.service";
+import type { CafeAccess } from "./customer-access.service";
 
 // Sliding: every use pushes expiry out again, so a guest lingering over coffee
 // keeps their orders; a phone that walks away loses access after this long.
@@ -15,28 +15,29 @@ export const SESSION_TTL_MS = 12 * 60 * 60_000;
 const TOUCH_EVERY_MS = 60_000;
 
 export const SESSION_ENDED_MESSAGE =
-  "Your visit timed out. Scan the QR code on your table again.";
+  "Your visit timed out. Scan the café's QR code again.";
 
 export interface CustomerSession {
   id: string;
-  tableId: string;
   branchId: string;
+  /** The table of the guest's last order, if any. */
+  tableId: string | null;
   expiresAt: Date;
 }
 
 @Injectable()
 export class CustomerSessionService {
   /**
-   * Resume the session the browser already holds (same table, not expired) or
+   * Resume the session the browser already holds (same café, not expired) or
    * start a new one. Returns the raw token only when a new one was minted.
    */
   async startOrResume(
-    access: TableAccess,
+    cafe: CafeAccess,
     presented: string | null | undefined,
     userAgent: string | undefined,
   ): Promise<{ session: CustomerSession; token: string }> {
     if (presented && isWellFormedToken(presented)) {
-      const existing = await this.find(access, presented);
+      const existing = await this.find(cafe, presented);
       if (existing) {
         const touched = await this.touch(existing, true);
         return { session: touched, token: presented };
@@ -48,9 +49,8 @@ export class CustomerSessionService {
     const [row] = await db
       .insert(customerSessions)
       .values({
-        business_id: access.businessId,
-        branch_id: access.branchId,
-        table_id: access.tableId,
+        business_id: cafe.businessId,
+        branch_id: cafe.branchId,
         token_hash: hashToken(token),
         user_agent_hash: userAgent ? hashToken(userAgent.slice(0, 512)) : null,
         created_at: now,
@@ -61,25 +61,31 @@ export class CustomerSessionService {
     return { session: this.toSession(row), token };
   }
 
-  /** The session for a guest request, or 401. Must belong to the scanned table. */
-  async require(access: TableAccess, presented: string | null | undefined): Promise<CustomerSession> {
+  /** The session for a guest request, or 401. Must belong to the scanned café. */
+  async require(cafe: CafeAccess, presented: string | null | undefined): Promise<CustomerSession> {
     if (!presented || !isWellFormedToken(presented)) {
       throw new UnauthorizedException(SESSION_ENDED_MESSAGE);
     }
-    const existing = await this.find(access, presented);
+    const existing = await this.find(cafe, presented);
     if (!existing) throw new UnauthorizedException(SESSION_ENDED_MESSAGE);
     return this.touch(existing, false);
   }
 
-  private async find(access: TableAccess, token: string) {
+  /** Remember which table the guest is ordering from. */
+  async rememberTable(session: CustomerSession, tableId: string): Promise<void> {
+    if (session.tableId === tableId) return;
+    await db.update(customerSessions).set({ table_id: tableId }).where(eq(customerSessions.id, session.id));
+    session.tableId = tableId;
+  }
+
+  private async find(cafe: CafeAccess, token: string) {
     const [row] = await db
       .select()
       .from(customerSessions)
       .where(
         and(
           eq(customerSessions.token_hash, hashToken(token)),
-          eq(customerSessions.branch_id, access.branchId),
-          eq(customerSessions.table_id, access.tableId),
+          eq(customerSessions.branch_id, cafe.branchId),
           gt(customerSessions.expires_at, new Date()),
         ),
       )
@@ -104,8 +110,8 @@ export class CustomerSessionService {
   private toSession(row: typeof customerSessions.$inferSelect): CustomerSession {
     return {
       id: row.id,
-      tableId: row.table_id,
       branchId: row.branch_id,
+      tableId: row.table_id ?? null,
       expiresAt: new Date(row.expires_at),
     };
   }

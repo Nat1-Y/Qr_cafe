@@ -23,6 +23,7 @@ import {
   CreditCardIcon,
   CoffeeIcon,
   UtensilsCrossedIcon,
+  SmartphoneIcon,
   BikeIcon,
   BoxesIcon,
   WarehouseIcon,
@@ -111,6 +112,7 @@ const ownerNav: NavGroup[] = [
     title: "Menu & stock",
     items: [
       { title: "Menu", href: "/dashboard/menu", icon: UtensilsCrossedIcon, resource: "menu" },
+      { title: "Guest menu", href: "/dashboard/menu/guest", icon: SmartphoneIcon, resource: "menu" },
       { title: "Stock", href: "/dashboard/inventory", icon: BoxesIcon, resource: "inventory" },
       { title: "Stock places", href: "/dashboard/inventory/locations", icon: WarehouseIcon, resource: "stock_locations" },
       { title: "Move stock", href: "/dashboard/inventory/transfers", icon: ArrowLeftRightIcon, resource: "transfers" },

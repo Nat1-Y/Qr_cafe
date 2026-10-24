@@ -1,5 +1,5 @@
 import { apiFetch } from "./api";
-import type { QrSettings } from "./qr";
+import type { CafeQr, GuestMenuItem, GuestMenuPatch, GuestMenuResponse, QrSettings } from "./qr";
 
 // Centralized resource calls. The backend wraps lists as
 // { status, data: { <key>, count } }; these unwrap to the inner payload.
@@ -97,8 +97,6 @@ export const Tables = {
   create: (b: any) => apiFetch("/tables", j(b)),
   update: (id: string, b: any) => apiFetch(`/tables/${id}`, put(b)),
   remove: (id: string) => apiFetch(`/tables/${id}`, del),
-  // New QR code: the old printed card stops working at once.
-  rotateQr: (id: string) => apiFetch(`/tables/${id}/rotate-qr`, j({})).then((d) => d.data.table),
 };
 
 // QR self-ordering settings for the current branch (see web/lib/qr.ts).
@@ -106,6 +104,25 @@ export const QrOrdering = {
   get: () => apiFetch("/settings/qr").then((d) => d.data),
   update: (b: Partial<QrSettings>) => apiFetch("/settings/qr", put(b)).then((d) => d.data.settings as QrSettings),
   testTicket: (section: string) => apiFetch("/settings/qr/test-ticket", j({ section })),
+  // New café QR code: every printed copy of the old one stops working at once.
+  newCode: () => apiFetch("/settings/qr/new-code", j({})).then((d) => d.data.cafe_qr as CafeQr),
+  // The guest page's logo: the picture itself (see lib/image-prep.ts).
+  putLogo: (image: Blob) =>
+    apiFetch("/settings/qr/logo", { method: "PUT", body: image, headers: { "Content-Type": image.type } }).then(
+      (d) => d.data.logo as { version: string },
+    ),
+  deleteLogo: () => apiFetch("/settings/qr/logo", del),
+};
+
+// What guests see on the QR menu: photos, descriptions, hidden, recommended.
+export const GuestMenu = {
+  list: () => apiFetch("/guest-menu").then((d) => d.data as GuestMenuResponse),
+  update: (id: string, b: GuestMenuPatch) => apiFetch(`/guest-menu/items/${id}`, patch(b)).then((d) => d.data.item as GuestMenuItem),
+  putPhoto: (id: string, image: Blob) =>
+    apiFetch(`/guest-menu/items/${id}/photo`, { method: "PUT", body: image, headers: { "Content-Type": image.type } }).then(
+      (d) => d.data.item as GuestMenuItem,
+    ),
+  deletePhoto: (id: string) => apiFetch(`/guest-menu/items/${id}/photo`, del).then((d) => d.data.item as GuestMenuItem),
 };
 
 export const Users = {

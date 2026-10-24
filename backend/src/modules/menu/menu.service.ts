@@ -5,6 +5,7 @@ import { categories } from "../../db/tables/categories.table";
 import { mainCategories } from "../../db/tables/main-categories.table";
 import { menuItemCategories } from "../../db/tables/menu-item-categories.table";
 import { menuItems } from "../../db/tables/menu-items.table";
+import { branchImages } from "../../db/tables/branch-images.table";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
 import { requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
 
@@ -270,7 +271,15 @@ export class MenuService {
 
     const categoryInputs = asCategoryInputs(menuData);
 
+    // meta holds the predefined notes and the guest (QR) menu flags: hidden
+    // from guests (waiters can still sell it) and recommended by the café.
+    const metaPatch: Record<string, unknown> = {};
     if (menuData.predefined_notes !== undefined) {
+      metaPatch.predefined_notes = normalizePredefinedNotes(menuData.predefined_notes);
+    }
+    if (menuData.qr_hidden !== undefined) metaPatch.qr_hidden = menuData.qr_hidden === true;
+    if (menuData.qr_recommended !== undefined) metaPatch.qr_recommended = menuData.qr_recommended === true;
+    if (Object.keys(metaPatch).length > 0) {
       const [existing] = await db
         .select({ meta: menuItems.meta })
         .from(menuItems)
@@ -278,10 +287,7 @@ export class MenuService {
         .limit(1);
       const currentMeta =
         existing?.meta && typeof existing.meta === "object" ? existing.meta : {};
-      updates.meta = {
-        ...currentMeta,
-        predefined_notes: normalizePredefinedNotes(menuData.predefined_notes),
-      };
+      updates.meta = { ...currentMeta, ...metaPatch };
     }
 
     if (Object.keys(updates).length === 0 && categoryInputs.length === 0) {
@@ -315,6 +321,12 @@ export class MenuService {
       .delete(menuItems)
       .where(and(eq(menuItems.id, id), eq(menuItems.branch_id, requireBranchId())))
       .returning({ id: menuItems.id });
+    // Its guest-menu photo goes with it.
+    if (deleted) {
+      await db
+        .delete(branchImages)
+        .where(and(eq(branchImages.branch_id, requireBranchId()), eq(branchImages.kind, "menu_item"), eq(branchImages.ref_id, id)));
+    }
     return deleted;
   }
 

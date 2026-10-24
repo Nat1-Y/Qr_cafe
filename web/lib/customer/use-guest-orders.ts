@@ -78,7 +78,7 @@ export function useGuestOrders(token: string, session: string | null) {
       .then(({ io }) => {
         if (closed) return;
         socket = io(`${apiOrigin()}/customer`, {
-          auth: { qrToken: token, session },
+          auth: { cafeToken: token, session },
           transports: ["websocket", "polling"],
           reconnectionDelayMax: 10_000,
         });

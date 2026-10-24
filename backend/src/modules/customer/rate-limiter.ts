@@ -12,6 +12,8 @@ export const RATE_RULES = {
   orderPerSession: { limit: 5, windowMs: 10 * 60_000 },
   orderPerIp: { limit: 20, windowMs: 10 * 60_000 },
   menuPerIp: { limit: 30, windowMs: 60_000 },
+  // A menu full of photos is one request per picture; phones cache them after.
+  imagePerIp: { limit: 600, windowMs: 60_000 },
   landingPerIp: { limit: 30, windowMs: 60_000 },
   readPerSession: { limit: 60, windowMs: 60_000 },
   assistPerSession: { limit: 1, windowMs: 60_000 },

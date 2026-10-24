@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PlusIcon, PencilIcon, Trash2Icon, UtensilsCrossedIcon, UploadIcon } from "lucide-react";
+import { PlusIcon, PencilIcon, Trash2Icon, UtensilsCrossedIcon, UploadIcon, SmartphoneIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -234,7 +234,11 @@ export default function MenuPage() {
         title="Menu"
         description="What you sell, its categories, and which section prints it."
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => router.push("/dashboard/menu/guest")}>
+              <SmartphoneIcon />
+              Guest menu &amp; photos
+            </Button>
             <Button
               variant="outline"
               onClick={() => router.push("/dashboard/menu/bulk-import")}>

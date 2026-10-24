@@ -15,7 +15,7 @@ import {
 } from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
 import type { Request, Response } from "express";
-import { CustomerAccessService, TableAccess } from "./customer-access.service";
+import { CafeAccess, CustomerAccessService } from "./customer-access.service";
 import { CustomerSessionService } from "./customer-session.service";
 import { CustomerMenuService } from "./customer-menu.service";
 import { CustomerOrderService } from "./customer-order.service";
@@ -29,6 +29,8 @@ import {
 } from "./customer.validation";
 import { PaymentProviderRegistry } from "../payment/providers/payment-provider.registry";
 import { PaymentIntentsService } from "../payment/providers/payment-intents.service";
+import type { QrSettings } from "../../common/qr/qr-settings";
+import { BranchImagesService } from "./branch-images.service";
 
 const SESSION_HEADER = "x-customer-session";
 
@@ -38,17 +40,17 @@ const TOO_MANY_ORDERS =
 const ASSIST_WAIT = "We've let the staff know. Please give them a minute.";
 
 const CLOSED_MESSAGES = {
-  not_available: "Ordering from your table isn't available right now. Please order with a member of staff.",
-  table_off: "Ordering from this table is turned off. Please order with a member of staff.",
-  closed_now: "We're not taking orders from the table right now. Please order with a member of staff.",
+  not_available: "Ordering from your phone isn't available right now. Please order with a member of staff.",
+  closed_now: "We're not taking orders from phones right now. Please order with a member of staff.",
 } as const;
 
 /**
- * Guest QR self-ordering API. Unauthenticated: the table token in the URL is
- * the only credential and the only source of tenancy (TenantMiddleware gives
- * /api/public/* a "public" context with no branch; each handler resolves the
- * token and runs inside that table's branch). No @RequirePermission — and none
- * is needed: there is no staff identity here at all.
+ * Guest QR self-ordering API. Unauthenticated: the café's QR token in the URL
+ * is the only credential and the only source of tenancy (TenantMiddleware
+ * gives /api/public/* a "public" context with no branch; each handler resolves
+ * the token and runs inside that café's branch). The guest picks their table
+ * in the app and sends it with each order. No @RequirePermission — and none is
+ * needed: there is no staff identity here at all.
  */
 @ApiExcludeController()
 @UseFilters(PublicExceptionFilter)
@@ -63,100 +65,64 @@ export class CustomerController {
     private readonly assist: AssistService,
     private readonly payments: PaymentProviderRegistry,
     private readonly intents: PaymentIntentsService,
+    private readonly images: BranchImagesService,
   ) {}
 
-  @Get("t/:qrToken")
+  @Get("c/:cafeToken")
   async landing(
-    @Param("qrToken") token: string,
+    @Param("cafeToken") token: string,
     @Req() req: Request,
     @Headers(SESSION_HEADER) presented?: string,
   ) {
     this.limiter.consume(`landing:ip:${req.ip}`, RATE_RULES.landingPerIp, SLOW_DOWN);
-    const table = await this.access.resolve(token);
-    const settings = await this.access.settings(table.branchId);
-    const ordering = this.access.orderingState(table, settings);
+    const cafe = await this.access.resolve(token);
+    const info = await this.describe(cafe);
     const { session, token: sessionToken } = await this.sessions.startOrResume(
-      table,
+      cafe,
       presented,
       req.headers["user-agent"],
     );
     return {
       status: "success",
-      data: {
-        cafe: {
-          name: table.branchName,
-          logo_url: table.logoUrl,
-          phone: table.phone,
-          currency: table.currency,
-          welcome_message: settings.welcomeMessage || null,
-        },
-        table: { number: table.tableNumber, label: table.label },
-        ordering: {
-          open: ordering.open,
-          reason: ordering.reason,
-          message: ordering.reason ? CLOSED_MESSAGES[ordering.reason] : null,
-          hours: settings.orderingHours,
-        },
-        options: {
-          show_prices: settings.showPrices,
-          allow_notes: settings.allowNotes,
-          max_items: settings.maxItemsPerOrder,
-        },
-        session: { token: sessionToken, expires_at: session.expiresAt.toISOString() },
-      },
+      data: { ...info, session: { token: sessionToken, expires_at: session.expiresAt.toISOString() } },
     };
   }
 
   /**
-   * Who/where for the welcome screen, without starting a session — so the web
-   * app can render it on the server (fast first paint) and cache it briefly.
-   * Called by the web server, so it isn't limited per IP like the guest routes.
+   * The welcome screen and table list, without starting a session — so the
+   * web app can render it on the server (fast first paint) and cache it
+   * briefly. Called by the web server, so it isn't limited per IP like the
+   * guest routes.
    */
-  @Get("t/:qrToken/info")
-  async info(@Param("qrToken") token: string, @Res({ passthrough: true }) res: Response) {
-    const table = await this.access.resolve(token);
-    const settings = await this.access.settings(table.branchId);
-    const ordering = this.access.orderingState(table, settings);
+  @Get("c/:cafeToken/info")
+  async info(@Param("cafeToken") token: string, @Res({ passthrough: true }) res: Response) {
+    const cafe = await this.access.resolve(token);
+    const info = await this.describe(cafe);
     res.setHeader("Cache-Control", "public, max-age=30");
-    return {
-      status: "success",
-      data: {
-        cafe: {
-          name: table.branchName,
-          logo_url: table.logoUrl,
-          phone: table.phone,
-          currency: table.currency,
-          welcome_message: settings.welcomeMessage || null,
-        },
-        table: { number: table.tableNumber, label: table.label },
-        ordering: {
-          open: ordering.open,
-          reason: ordering.reason,
-          message: ordering.reason ? CLOSED_MESSAGES[ordering.reason] : null,
-          hours: settings.orderingHours,
-        },
-        options: {
-          show_prices: settings.showPrices,
-          allow_notes: settings.allowNotes,
-          max_items: settings.maxItemsPerOrder,
-        },
-      },
-    };
+    return { status: "success", data: info };
   }
 
-  @Get("t/:qrToken/menu")
+  /** An old per-table card: where it now leads (the café, with that table picked). */
+  @Get("t/:tableToken/cafe")
+  async fromTableCard(@Param("tableToken") token: string, @Req() req: Request) {
+    this.limiter.consume(`landing:ip:${req.ip}`, RATE_RULES.landingPerIp, SLOW_DOWN);
+    const { cafeToken, tableId } = await this.access.fromTableCard(token);
+    return { status: "success", data: { cafe_token: cafeToken, table_id: tableId } };
+  }
+
+  @Get("c/:cafeToken/menu")
   async getMenu(
-    @Param("qrToken") token: string,
+    @Param("cafeToken") token: string,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
     this.limiter.consume(`menu:ip:${req.ip}`, RATE_RULES.menuPerIp, SLOW_DOWN);
-    const table = await this.access.resolve(token);
-    const settings = await this.access.settings(table.branchId);
-    const menu = await this.access.run(table, () =>
+    const cafe = await this.access.resolve(token);
+    const settings = await this.access.settings(cafe.branchId);
+    const menu = await this.access.run(cafe, () =>
       this.menu.build({
         showPrices: settings.showPrices,
-        imageUrlFor: (id) => `/api/public/t/${token}/menu/items/${id}/image`,
+        imageUrlFor: (id, version) => `/api/public/c/${token}/menu/items/${id}/image${version ? `?v=${version}` : ""}`,
       }),
     );
     const body = { status: "success", data: menu };
@@ -171,97 +137,109 @@ export class CustomerController {
     return body;
   }
 
-  @Get("t/:qrToken/menu/items/:itemId/image")
+  @Get("c/:cafeToken/menu/items/:itemId/image")
   async itemImage(
-    @Param("qrToken") token: string,
+    @Param("cafeToken") token: string,
     @Param("itemId", new ParseUUIDPipe()) itemId: string,
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    this.limiter.consume(`menu:ip:${req.ip}`, RATE_RULES.menuPerIp, SLOW_DOWN);
-    const table = await this.access.resolve(token);
-    const img = await this.access.run(table, () => this.menu.inlineImage(itemId));
+    this.limiter.consume(`image:ip:${req.ip}`, RATE_RULES.imagePerIp, SLOW_DOWN);
+    const cafe = await this.access.resolve(token);
+    const img = await this.access.run(cafe, () => this.menu.itemImage(itemId));
     if (!img) throw new NotFoundException("No picture for this item.");
-    res.setHeader("Content-Type", img.mime);
-    res.setHeader("Cache-Control", "public, max-age=3600");
-    res.send(img.bytes);
+    sendImage(req, res, img);
   }
 
-  @Post("t/:qrToken/orders")
+  /** The café's logo (uploaded by the owner on the dashboard). */
+  @Get("c/:cafeToken/logo")
+  async logo(@Param("cafeToken") token: string, @Req() req: Request, @Res() res: Response) {
+    this.limiter.consume(`image:ip:${req.ip}`, RATE_RULES.imagePerIp, SLOW_DOWN);
+    const cafe = await this.access.resolve(token);
+    const img = await this.images.get(cafe.branchId, "logo", cafe.branchId);
+    if (!img) throw new NotFoundException("This café has no logo.");
+    sendImage(req, res, img);
+  }
+
+  @Post("c/:cafeToken/orders")
   async placeOrder(
-    @Param("qrToken") token: string,
+    @Param("cafeToken") token: string,
     @Body() body: unknown,
     @Req() req: Request,
     @Headers(SESSION_HEADER) headerSession?: string,
   ) {
-    const table = await this.access.resolve(token);
-    const session = await this.sessions.require(table, headerSession ?? sessionFromBody(body));
+    const cafe = await this.access.resolve(token);
+    const session = await this.sessions.require(cafe, headerSession ?? sessionFromBody(body));
     this.limiter.consume(`order:ip:${req.ip}`, RATE_RULES.orderPerIp, TOO_MANY_ORDERS);
     this.limiter.consume(`order:s:${session.id}`, RATE_RULES.orderPerSession, TOO_MANY_ORDERS);
 
-    const settings = await this.access.settings(table.branchId);
-    this.assertOpen(table, settings);
+    const settings = await this.access.settings(cafe.branchId);
+    await this.assertOpen(cafe, settings);
+    const table = await this.access.table(cafe, tableFromBody(body));
     const input = parseGuestOrder(body, {
       allowNotes: settings.allowNotes,
       maxItems: settings.maxItemsPerOrder,
     });
-    const { order, replay } = await this.access.run(table, () =>
+    const { order, replay } = await this.access.run(cafe, () =>
       this.orders.placeOrder(table, session, input, { requireAccept: settings.requireCashierAccept, autoPrint: settings.autoPrint }),
     );
-    const payment = await this.access.run(table, () =>
-      this.intents.checkoutOptions(table.branchId, order),
+    await this.sessions.rememberTable(session, table.tableId);
+    const payment = await this.access.run(cafe, () =>
+      this.intents.checkoutOptions(cafe.branchId, order),
     );
     return { status: "success", data: { order, replay, payment } };
   }
 
-  @Get("t/:qrToken/orders")
+  @Get("c/:cafeToken/orders")
   async listOrders(
-    @Param("qrToken") token: string,
+    @Param("cafeToken") token: string,
     @Headers(SESSION_HEADER) headerSession?: string,
   ) {
-    const table = await this.access.resolve(token);
-    const session = await this.sessions.require(table, headerSession);
+    const cafe = await this.access.resolve(token);
+    const session = await this.sessions.require(cafe, headerSession);
     this.limiter.consume(`read:s:${session.id}`, RATE_RULES.readPerSession, SLOW_DOWN);
-    const orders = await this.access.run(table, () => this.orders.listForSession(session));
+    const orders = await this.access.run(cafe, () => this.orders.listForSession(session));
     return { status: "success", data: { orders } };
   }
 
-  @Post("t/:qrToken/orders/:orderId/items")
+  /** More items for an order the guest already sent (same table, same bill). */
+  @Post("c/:cafeToken/orders/:orderId/items")
   async addItems(
-    @Param("qrToken") token: string,
+    @Param("cafeToken") token: string,
     @Param("orderId", new ParseUUIDPipe()) orderId: string,
     @Body() body: unknown,
     @Req() req: Request,
     @Headers(SESSION_HEADER) headerSession?: string,
   ) {
-    const table = await this.access.resolve(token);
-    const session = await this.sessions.require(table, headerSession ?? sessionFromBody(body));
+    const cafe = await this.access.resolve(token);
+    const session = await this.sessions.require(cafe, headerSession ?? sessionFromBody(body));
     this.limiter.consume(`order:ip:${req.ip}`, RATE_RULES.orderPerIp, TOO_MANY_ORDERS);
     this.limiter.consume(`order:s:${session.id}`, RATE_RULES.orderPerSession, TOO_MANY_ORDERS);
 
-    const settings = await this.access.settings(table.branchId);
-    this.assertOpen(table, settings);
+    const settings = await this.access.settings(cafe.branchId);
+    await this.assertOpen(cafe, settings);
     const input = parseGuestAddItems(body, {
       allowNotes: settings.allowNotes,
       maxItems: settings.maxItemsPerOrder,
     });
-    const order = await this.access.run(table, () => this.orders.addItems(session, orderId, input));
+    const order = await this.access.run(cafe, () => this.orders.addItems(session, orderId, input));
     return { status: "success", data: { order } };
   }
 
-  @Post("t/:qrToken/assist")
+  @Post("c/:cafeToken/assist")
   @HttpCode(200)
   async requestAssist(
-    @Param("qrToken") token: string,
+    @Param("cafeToken") token: string,
     @Body() body: unknown,
     @Headers(SESSION_HEADER) headerSession?: string,
   ) {
-    const table = await this.access.resolve(token);
-    const session = await this.sessions.require(table, headerSession ?? sessionFromBody(body));
+    const cafe = await this.access.resolve(token);
+    const session = await this.sessions.require(cafe, headerSession ?? sessionFromBody(body));
     const type = parseAssist(body);
+    const table = await this.access.table(cafe, tableFromBody(body) ?? session.tableId);
     this.limiter.consume(`assist:s:${session.id}`, RATE_RULES.assistPerSession, ASSIST_WAIT);
-    const orderNumbers = await this.access.run(table, () => this.orders.openOrderNumbers(session));
-    const request = this.assist.raise(table.branchId, {
+    const orderNumbers = await this.access.run(cafe, () => this.orders.openOrderNumbers(session));
+    const request = this.assist.raise(cafe.branchId, {
       type,
       table_number: table.tableNumber,
       table_label: table.label,
@@ -273,31 +251,31 @@ export class CustomerController {
   }
 
   /** The guest picked a way to pay (only shown when more than one is enabled). */
-  @Post("t/:qrToken/orders/:orderId/pay")
+  @Post("c/:cafeToken/orders/:orderId/pay")
   @HttpCode(200)
   async startPayment(
-    @Param("qrToken") token: string,
+    @Param("cafeToken") token: string,
     @Param("orderId", new ParseUUIDPipe()) orderId: string,
     @Body() body: unknown,
     @Headers(SESSION_HEADER) headerSession?: string,
   ) {
-    const table = await this.access.resolve(token);
-    const session = await this.sessions.require(table, headerSession ?? sessionFromBody(body));
+    const cafe = await this.access.resolve(token);
+    const session = await this.sessions.require(cafe, headerSession ?? sessionFromBody(body));
     this.limiter.consume(`order:s:${session.id}`, RATE_RULES.orderPerSession, TOO_MANY_ORDERS);
     const provider = String((body as { provider?: unknown } | null)?.provider ?? "");
-    const started = await this.access.run(table, async () => {
+    const started = await this.access.run(cafe, async () => {
       const mine = (await this.orders.listForSession(session)).find((o) => o.id === orderId);
       if (!mine) throw new NotFoundException("We couldn't find that order.");
-      return this.intents.start(table.branchId, provider, mine, String((body as { return_url?: unknown } | null)?.return_url ?? ""));
+      return this.intents.start(cafe.branchId, provider, mine, String((body as { return_url?: unknown } | null)?.return_url ?? ""));
     });
     return { status: "success", data: started };
   }
 
   /** "How would you like to pay?" — only enabled providers. */
-  @Get("t/:qrToken/payment-options")
-  async paymentOptions(@Param("qrToken") token: string) {
-    const table = await this.access.resolve(token);
-    const options = await this.access.run(table, () => this.payments.enabledOptions(table.branchId));
+  @Get("c/:cafeToken/payment-options")
+  async paymentOptions(@Param("cafeToken") token: string) {
+    const cafe = await this.access.resolve(token);
+    const options = await this.access.run(cafe, () => this.payments.enabledOptions(cafe.branchId));
     return { status: "success", data: { options } };
   }
 
@@ -316,15 +294,67 @@ export class CustomerController {
     return { received: result.accepted };
   }
 
-  private assertOpen(table: TableAccess, settings: Awaited<ReturnType<CustomerAccessService["settings"]>>) {
-    const state = this.access.orderingState(table, settings);
+  /** Who/where for the guest app: the café, its tables, open or closed, and options. */
+  private async describe(cafe: CafeAccess) {
+    const [settings, tables, logoVersion] = await Promise.all([
+      this.access.settings(cafe.branchId),
+      this.access.tables(cafe),
+      this.images.logoVersion(cafe.branchId),
+    ]);
+    const ordering = this.access.orderingState(cafe, settings, tables.length);
+    return {
+      cafe: {
+        // The owner's name for the guest page, else the branch's own name.
+        name: settings.displayName || cafe.branchName,
+        // An uploaded logo is served at /public/c/:token/logo?v=<version>;
+        // logo_url is an older externally hosted one, if set.
+        logo_version: logoVersion,
+        logo_url: cafe.logoUrl,
+        phone: cafe.phone,
+        currency: cafe.currency,
+        welcome_message: settings.welcomeMessage || null,
+      },
+      tables,
+      ordering: {
+        open: ordering.open,
+        reason: ordering.reason,
+        message: ordering.reason ? CLOSED_MESSAGES[ordering.reason] : null,
+        hours: settings.orderingHours,
+      },
+      options: {
+        show_prices: settings.showPrices,
+        allow_notes: settings.allowNotes,
+        max_items: settings.maxItemsPerOrder,
+      },
+    };
+  }
+
+  private async assertOpen(cafe: CafeAccess, settings: QrSettings) {
+    const tables = await this.access.tables(cafe);
+    const state = this.access.orderingState(cafe, settings, tables.length);
     if (!state.open && state.reason) {
       throw new ForbiddenException({ statusCode: 403, code: "ordering_closed", message: CLOSED_MESSAGES[state.reason] });
     }
   }
 }
 
+/**
+ * Send picture bytes. Versioned URLs (?v=…) never change, so phones keep them
+ * for a year; unversioned ones are rechecked hourly.
+ */
+function sendImage(req: Request, res: Response, img: { mime: string; bytes: Buffer }) {
+  res.setHeader("Content-Type", img.mime);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cache-Control", req.query.v ? "public, max-age=31536000, immutable" : "public, max-age=3600");
+  res.send(img.bytes);
+}
+
 function sessionFromBody(body: unknown): string | undefined {
   const s = (body as { session?: unknown } | null)?.session;
   return typeof s === "string" ? s : undefined;
+}
+
+function tableFromBody(body: unknown): string | undefined {
+  const t = (body as { table_id?: unknown } | null)?.table_id;
+  return typeof t === "string" ? t : undefined;
 }

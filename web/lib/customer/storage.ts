@@ -27,9 +27,10 @@ export function removeKey(key: string): void {
   }
 }
 
-/** Keys are per table token, so two tables on one phone never mix carts. */
+/** Keys are per café code, so two cafés on one phone never mix orders. */
 export const storageKeys = {
   session: (token: string) => `buna.qr.session.${token}`,
+  table: (token: string) => `buna.qr.table.${token}`,
   cart: (token: string) => `buna.qr.cart.${token}`,
   pending: (token: string) => `buna.qr.pending.${token}`,
   lang: "buna.lang",

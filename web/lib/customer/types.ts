@@ -1,17 +1,27 @@
 // Shapes returned by the guest QR API (backend/src/modules/customer). Kept in
 // one place so the screens never reach into raw JSON.
 
-export type ClosedReason = "not_available" | "table_off" | "closed_now";
+export type ClosedReason = "not_available" | "closed_now";
+
+/** A table the guest can pick. */
+export interface GuestTable {
+  id: string;
+  number: number;
+  label: string | null;
+}
 
 export interface Landing {
   cafe: {
     name: string;
+    /** Set when the café uploaded a logo; it's served at /c/<token>/logo?v=<version>. */
+    logo_version?: string | null;
+    /** Where the logo is shown from (see withLogoSrc), or an older external URL. */
     logo_url: string | null;
     phone: string | null;
     currency: string;
     welcome_message: string | null;
   };
-  table: { number: number; label: string | null };
+  tables: GuestTable[];
   ordering: {
     open: boolean;
     reason: ClosedReason | null;
@@ -22,7 +32,7 @@ export interface Landing {
   session: { token: string; expires_at: string };
 }
 
-/** The welcome-screen info, without a session (server-rendered). */
+/** The welcome screen and table list, without a session (server-rendered). */
 export type PublicInfo = Omit<Landing, "session">;
 
 export type Availability = "in_stock" | "low" | "out";
@@ -36,6 +46,8 @@ export interface MenuItem {
   prep_minutes: number | null;
   availability: Availability;
   popular: boolean;
+  /** The café recommends it. */
+  recommended: boolean;
   note_presets: string[];
 }
 

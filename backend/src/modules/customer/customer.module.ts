@@ -2,8 +2,11 @@ import { Module } from "@nestjs/common";
 import { OrderModule } from "../order/order.module";
 import { InventoryModule } from "../inventory/inventory.module";
 import { PaymentModule } from "../payment/payment.module";
+import { MenuModule } from "../menu/menu.module";
 import { CustomerController } from "./customer.controller";
 import { QrSettingsController } from "./qr-settings.controller";
+import { GuestMenuController } from "./guest-menu.controller";
+import { BranchImagesService } from "./branch-images.service";
 import { CustomerAccessService } from "./customer-access.service";
 import { CustomerSessionService } from "./customer-session.service";
 import { CustomerMenuService } from "./customer-menu.service";
@@ -11,12 +14,14 @@ import { CustomerOrderService } from "./customer-order.service";
 import { CustomerGateway } from "./customer.gateway";
 import { RateLimiter } from "./rate-limiter";
 
-// Guest QR self-ordering: the public /api/public/* API and the /customer socket.
+// Guest QR self-ordering: the public /api/public/* API and the /customer socket,
+// plus the owner's controls for the guest page (settings, logo, guest menu).
 @Module({
-  imports: [OrderModule, InventoryModule, PaymentModule],
-  controllers: [CustomerController, QrSettingsController],
+  imports: [OrderModule, InventoryModule, PaymentModule, MenuModule],
+  controllers: [CustomerController, QrSettingsController, GuestMenuController],
   providers: [
     CustomerAccessService,
+    BranchImagesService,
     CustomerSessionService,
     CustomerMenuService,
     CustomerOrderService,

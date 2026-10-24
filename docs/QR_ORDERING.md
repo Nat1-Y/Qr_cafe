@@ -1,13 +1,40 @@
 # QR self-ordering
 
-Guests scan the QR code on their table, browse the live menu, order with notes,
-and follow their order until it's served. QR orders use the same pipeline as
-waiter orders: same queue, same order numbers, same printing, same settlement.
+Each café has **one QR code**, the same on every table. Guests scan it, tap
+their table number, browse the live menu, order, and follow their order until
+it's served. The guest app is built to be easy for anyone to use: big text and
+buttons, three plain steps (table → choose → send), English and Amharic.
+QR orders use the same pipeline as waiter orders: same queue, same order
+numbers, same printing, same settlement.
+
+Print the cards from Dashboard › Settings › QR ordering › "Print table cards".
+"Make a new QR code" there replaces the code everywhere at once, for example if
+the link was shared outside the café. Tables guests can pick are managed under
+Dashboard › Tables ("Guests can choose this table").
+
+**The guest page's look** — Dashboard › Settings › QR ordering › "Your guest
+page": upload the café's logo, set the name guests see ("Welcome to …") and a
+welcome message, with a live phone preview. Pictures are shrunk in the browser
+before upload and served to phones from `branch_images` (migration 0020).
+
+**The guest menu** — Dashboard › Menu & stock › Guest menu: every dish as guests
+see it. Add a photo (tap or drop a picture), write a description, switch
+"Show on guest menu" off to hide a dish from the QR menu only (staff can still
+sell it), switch "Available today" off to stop selling it everywhere, and star
+dishes to recommend them (they show first, with a badge). Names and prices stay
+on the Menu page.
+
+Because the code is shared, the table is the guest's own choice: someone holding
+the link could pick any table. If that becomes a problem, turn on "A cashier
+accepts each order first", or make a new code.
+
+Old per-table cards (`/t/<token>`, from before the café-wide code) still work:
+they open the café's page with that table already picked.
 
 ## Waiters and tables
 
 Each table can have an assigned waiter (Dashboard › Tables › edit a table ›
-"Waiter for this table"). A QR order from that table belongs to that waiter:
+"Waiter for this table"). A QR order for that table belongs to that waiter:
 their name is on the kitchen/barista tickets, the till and web cashier alerts
 and the order; it appears in their own orders; and their waiter app shows
 only their tables' QR orders and guest requests (plus tables with no waiter,
@@ -39,7 +66,7 @@ pnpm install --config.node-linker=hoisted     # hoisted: avoids Windows path-len
 pnpm build && pnpm start -p 3100 -H 0.0.0.0   # http://localhost:3100
 ```
 
-`pnpm db:seed-qr-demo` prints every table's guest link (`/t/<token>`) and the logins:
+`pnpm db:seed-qr-demo` prints the café's guest link (`/c/<token>`) and the logins:
 
 | Who | Where | Sign in |
 | --- | --- | --- |
@@ -47,13 +74,13 @@ pnpm build && pnpm start -p 3100 -H 0.0.0.0   # http://localhost:3100
 | Cashier | `/cashier` | setup code `BUNADEMO2026`, then Selam / `cashier123` |
 | Waiter | `/waiter` | setup code `BUNADEMO2026`, then Dawit / PIN `1234` |
 
-To try it on a phone, open `http://<your-LAN-IP>:3100/t/<token>` (the IP must
+To try it on a phone, open `http://<your-LAN-IP>:3100/c/<token>` (the IP must
 be in `WEB_ORIGIN`). For printed cards to work on phones, open the dashboard
 from that same address (or set `NEXT_PUBLIC_GUEST_BASE_URL` / `GUEST_BASE_URL`).
 
 ## Deploying
 
-1. **Run migrations 0017 and 0018 on the real database:** `pnpm db:migrate` in `backend/`.
+1. **Run migrations 0017 to 0020 on the real database:** `pnpm db:migrate` in `backend/`.
    The server does **not** migrate on start (the call in `db.module.ts` is
    commented out). Try it on a copy first.
 2. Backend env: `WEB_ORIGIN` (the guest app's public origin(s)), `GUEST_BASE_URL`
@@ -107,14 +134,14 @@ printers. Run this once in the café before going live.
 2. In the POS, go to Printer settings: barista section → barista printer, kitchen section → kitchen printer.
    Leave one section (e.g. Juice) with no printer.
 3. In the web dashboard, open Settings › QR ordering:
-   - Turn on "Let guests order from their table".
+   - Turn on "Let guests order from their phone".
    - Check that the Juice section shows the "no printer, so its orders will print on the main printer" warning.
 4. Press "Print a test QR ticket" for each section. Check that each test page
    comes out of the right printer, and that Juice prints on the main printer.
 
 **Normal order**
 
-5. Assign a waiter to a table (Tables › edit › "Waiter for this table"). Print that table's card (Tables › QR code › Print table card). Scan it with a phone on the café Wi-Fi.
+5. Assign a waiter to a table (Tables › edit › "Waiter for this table"). Print a card (Settings › QR ordering › Print table cards). Scan it with a phone on the café Wi-Fi and tap that table's number.
 6. Order one coffee with the note "No sugar" and one food item with "Extra spicy".
 7. Check each ticket:
    - The coffee prints **only** on the barista printer and the food **only** on the kitchen printer, each **once**.
@@ -126,7 +153,7 @@ printers. Run this once in the café before going live.
 
 **Adding items**
 
-10. On the phone, press "Add more items" and add one coffee with "Extra hot". Only that item prints, as an "ITEMS ADDED" ticket on the barista printer.
+10. On the phone, press "Order more" and add one coffee with "Extra hot". It joins the same order: only that item prints, as an "ITEMS ADDED" ticket on the barista printer.
 
 **Guest requests**
 

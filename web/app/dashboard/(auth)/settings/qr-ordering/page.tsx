@@ -3,15 +3,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AlertTriangleIcon, CheckCircle2Icon, PrinterIcon, QrCodeIcon, WalletCardsIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckCircle2Icon, PrinterIcon, TableIcon, WalletCardsIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/page-header";
+import { CafeQrCard } from "@/components/tables/CafeQrCard";
+import { GuestPageCard } from "@/components/guest-page/GuestPageCard";
 import { QrOrdering } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import type { QrSettings, QrSettingsResponse } from "@/lib/qr";
@@ -79,11 +80,11 @@ export default function QrOrderingSettingsPage() {
       <PageHeader
         eyebrow={<Link href="/dashboard/settings">Settings</Link>}
         title="QR ordering"
-        description="Let guests scan the code on their table, order, and follow their order on their phone."
+        description="Guests scan your café's QR code, choose their table, order, and follow their order on their phone."
         action={
           <Button variant="outline" asChild>
             <Link href="/dashboard/tables">
-              <QrCodeIcon /> Table QR codes
+              <TableIcon /> Tables guests can choose
             </Link>
           </Button>
         }
@@ -96,13 +97,29 @@ export default function QrOrderingSettingsPage() {
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
+          <div className="lg:col-span-2">
+            <GuestPageCard
+              data={data}
+              onData={(next) => {
+                setData(next);
+                setDraft(next.settings);
+              }}
+            />
+          </div>
+          <div className="lg:col-span-2">
+            <CafeQrCard
+              cafeName={data.settings.displayName || data.branch.name}
+              qr={data.cafe_qr}
+              onChanged={(qr) => setData({ ...data, cafe_qr: qr })}
+            />
+          </div>
           <Card>
             <CardHeader>
               <CardTitle>Guest ordering</CardTitle>
               <CardDescription>QR orders go to the same queue as waiter orders and print the same way.</CardDescription>
             </CardHeader>
             <CardContent className="divide-y divide-border">
-              <Row title="Let guests order from their table" hint="Off: the QR code only shows the menu.">
+              <Row title="Let guests order from their phone" hint="Off: the QR code only shows the menu.">
                 <Switch checked={draft.enabled} disabled={saving} onCheckedChange={(v) => void save({ enabled: v })} />
               </Row>
               <Row title="Print QR orders automatically" hint="Each item prints on its section's printer, like a waiter order.">
@@ -121,21 +138,6 @@ export default function QrOrderingSettingsPage() {
               <Row title="Let guests add notes" hint="For example “No sugar” or “Extra hot”.">
                 <Switch checked={draft.allowNotes} disabled={saving} onCheckedChange={(v) => void save({ allowNotes: v })} />
               </Row>
-              <div className="space-y-2 py-3">
-                <label htmlFor="welcome" className="font-medium text-foreground">
-                  Welcome message
-                </label>
-                <Textarea
-                  id="welcome"
-                  value={draft.welcomeMessage}
-                  maxLength={280}
-                  placeholder="Selam! Order from your table — we'll bring it right over."
-                  onChange={(e) => setDraft({ ...draft, welcomeMessage: e.target.value })}
-                  onBlur={() => {
-                    if (draft.welcomeMessage !== data.settings.welcomeMessage) void save({ welcomeMessage: draft.welcomeMessage });
-                  }}
-                />
-              </div>
               <Row title="Most items in one order" hint="Stops accidental huge orders.">
                 <Input
                   type="number"

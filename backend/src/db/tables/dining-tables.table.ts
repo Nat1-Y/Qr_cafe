@@ -20,15 +20,16 @@ export const diningTables = pgTable(
     ...tenantColumns(),
     table_number: integer("table_number").notNull(),
     status: varchar("status", { length: 50 }).default("available").notNull(),
-    // Printed on the table's QR card; the public customer API resolves the
-    // branch from this alone. Rotating it (qr_rotated_at) kills old cards.
-    // The SQL default (two random UUIDs, 244 random bits) covers rows inserted
-    // outside Drizzle and backfilled existing tables; app inserts use
-    // generateQrToken() instead.
+    // Legacy: before the café-wide QR code (branches.qr_token) each table had
+    // its own card. Old cards still work — /t/<token> sends the guest to the
+    // café's ordering page with this table already picked. Rotating the café
+    // code rotates these too. The SQL default (two random UUIDs, 244 random
+    // bits) covers rows inserted outside Drizzle; app inserts use generateQrToken().
     qr_token: varchar("qr_token", { length: 64 })
       .notNull()
       .default(sql`replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')`)
       .$defaultFn(generateQrToken),
+    // Shown in the guest app's "Which table are you at?" list.
     qr_enabled: boolean("qr_enabled").default(true).notNull(),
     qr_rotated_at: timestamp("qr_rotated_at"),
     // Optional guest-facing name, e.g. "Terrace 4". Falls back to the number.

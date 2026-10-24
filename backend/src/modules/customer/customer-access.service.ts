@@ -1,5 +1,5 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
-import { and, eq, inArray } from "drizzle-orm";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { diningTables } from "../../db/tables/dining-tables.table";
 import { branches } from "../../db/tables/branches.table";
@@ -15,13 +15,10 @@ import {
 } from "../../common/qr/qr-settings";
 import { runWithTenant } from "../../common/tenant/tenant-context";
 import { DEFAULT_BUSINESS_TIMEZONE } from "../../common/time/branch-timezone";
+import { isUuid } from "./customer.validation";
 
-/** Everything a guest request needs about the table it scanned. */
-export interface TableAccess {
-  tableId: string;
-  tableNumber: number;
-  label: string | null;
-  qrEnabled: boolean;
+/** The café a guest scanned: everything a guest request needs about it. */
+export interface CafeAccess {
   branchId: string;
   businessId: string;
   branchName: string;
@@ -29,12 +26,26 @@ export interface TableAccess {
   currency: string;
   timezone: string;
   logoUrl: string | null;
+}
+
+/** The table the guest picked, with the waiter who looks after it. */
+export interface TableAccess extends CafeAccess {
+  tableId: string;
+  tableNumber: number;
+  label: string | null;
   /** The waiter assigned to this table (active staff only), or null. */
   assignedWaiterId: string | null;
   assignedWaiterName: string | null;
 }
 
-export type ClosedReason = "not_available" | "table_off" | "closed_now";
+/** A table as the guest's "Which table are you at?" screen shows it. */
+export interface GuestTable {
+  id: string;
+  number: number;
+  label: string | null;
+}
+
+export type ClosedReason = "not_available" | "closed_now";
 
 export interface OrderingState {
   open: boolean;
@@ -43,6 +54,9 @@ export interface OrderingState {
 
 export const QR_NOT_FOUND_MESSAGE =
   "This QR code isn't working. Please ask a member of staff for help.";
+
+export const TABLE_UNAVAILABLE_MESSAGE =
+  "That table can't take orders from a phone right now. Please choose your table again, or ask a member of staff.";
 
 function logoFrom(...metas: unknown[]): string | null {
   for (const m of metas) {
@@ -71,32 +85,24 @@ function minutesNowIn(timeZone: string, now: Date): number {
 }
 
 /**
- * Resolves a table QR token to its branch — the ONLY way a public request gets
- * a tenant. The lookup is deliberately not tenant-scoped (the token is what
- * picks the tenant); everything after it runs inside that branch's context.
+ * Resolves the café's QR token to its branch — the ONLY way a public request
+ * gets a tenant. The lookup is deliberately not tenant-scoped (the token is
+ * what picks the tenant); everything after it runs inside that branch's context.
  */
 @Injectable()
 export class CustomerAccessService {
-  async resolve(token: string): Promise<TableAccess> {
+  async resolve(token: string): Promise<CafeAccess> {
     if (!isWellFormedToken(token)) throw new NotFoundException(QR_NOT_FOUND_MESSAGE);
 
     const [row] = await db
-      .select({ table: diningTables, branch: branches, business: businesses, waiter: users })
-      .from(diningTables)
-      .innerJoin(branches, eq(diningTables.branch_id, branches.id))
-      .innerJoin(businesses, eq(diningTables.business_id, businesses.id))
-      .leftJoin(
-        users,
-        and(
-          eq(diningTables.assigned_waiter_id, users.id),
-          eq(users.branch_id, diningTables.branch_id),
-          eq(users.is_active, true),
-        ),
-      )
+      .select({ branch: branches, business: businesses })
+      .from(branches)
+      .innerJoin(businesses, eq(branches.business_id, businesses.id))
       .where(
         and(
-          eq(diningTables.qr_token, token),
+          eq(branches.qr_token, token),
           eq(branches.is_active, true),
+          isNull(branches.deleted_at),
           eq(businesses.is_active, true),
         ),
       )
@@ -104,14 +110,8 @@ export class CustomerAccessService {
     if (!row) throw new NotFoundException(QR_NOT_FOUND_MESSAGE);
 
     return {
-      tableId: row.table.id,
-      tableNumber: row.table.table_number,
-      label: row.table.label ?? null,
-      assignedWaiterId: row.waiter?.id ?? null,
-      assignedWaiterName: row.waiter ? staffName(row.waiter) : null,
-      qrEnabled: row.table.qr_enabled,
       branchId: row.branch.id,
-      businessId: row.table.business_id,
+      businessId: row.branch.business_id,
       branchName: row.branch.name,
       phone: row.branch.phone ?? null,
       currency: row.branch.currency || "ETB",
@@ -120,12 +120,81 @@ export class CustomerAccessService {
     };
   }
 
-  /** Run `fn` inside the resolved table's branch context (no user, no role). */
-  run<T>(access: TableAccess, fn: () => Promise<T>): Promise<T> {
+  /** The tables guests can pick, lowest number first. */
+  async tables(cafe: CafeAccess): Promise<GuestTable[]> {
+    const rows = await db
+      .select({ id: diningTables.id, number: diningTables.table_number, label: diningTables.label })
+      .from(diningTables)
+      .where(and(eq(diningTables.branch_id, cafe.branchId), eq(diningTables.qr_enabled, true)))
+      .orderBy(asc(diningTables.table_number));
+    return rows.map((r) => ({ id: r.id, number: r.number, label: r.label ?? null }));
+  }
+
+  /**
+   * The table a guest picked. Must be one of this café's tables that guests
+   * can pick; anything else is a friendly 409 the app answers by asking for
+   * the table again.
+   */
+  async table(cafe: CafeAccess, tableId: unknown): Promise<TableAccess> {
+    const unavailable = () =>
+      new ConflictException({ statusCode: 409, code: "table_unavailable", message: TABLE_UNAVAILABLE_MESSAGE });
+    if (!isUuid(tableId)) throw unavailable();
+
+    const [row] = await db
+      .select({ table: diningTables, waiter: users })
+      .from(diningTables)
+      .leftJoin(
+        users,
+        and(
+          eq(diningTables.assigned_waiter_id, users.id),
+          eq(users.branch_id, diningTables.branch_id),
+          eq(users.is_active, true),
+        ),
+      )
+      .where(and(eq(diningTables.id, tableId), eq(diningTables.branch_id, cafe.branchId)))
+      .limit(1);
+    if (!row || !row.table.qr_enabled) throw unavailable();
+
+    return {
+      ...cafe,
+      tableId: row.table.id,
+      tableNumber: row.table.table_number,
+      label: row.table.label ?? null,
+      assignedWaiterId: row.waiter?.id ?? null,
+      assignedWaiterName: row.waiter ? staffName(row.waiter) : null,
+    };
+  }
+
+  /**
+   * An old per-table QR card (/t/<token>): the café it belongs to and the
+   * table to pre-pick, so cards printed before the café-wide code keep working.
+   */
+  async fromTableCard(token: string): Promise<{ cafeToken: string; tableId: string }> {
+    if (!isWellFormedToken(token)) throw new NotFoundException(QR_NOT_FOUND_MESSAGE);
+    const [row] = await db
+      .select({ cafeToken: branches.qr_token, tableId: diningTables.id })
+      .from(diningTables)
+      .innerJoin(branches, eq(diningTables.branch_id, branches.id))
+      .innerJoin(businesses, eq(diningTables.business_id, businesses.id))
+      .where(
+        and(
+          eq(diningTables.qr_token, token),
+          eq(branches.is_active, true),
+          isNull(branches.deleted_at),
+          eq(businesses.is_active, true),
+        ),
+      )
+      .limit(1);
+    if (!row) throw new NotFoundException(QR_NOT_FOUND_MESSAGE);
+    return row;
+  }
+
+  /** Run `fn` inside the café's branch context (no user, no role). */
+  run<T>(cafe: CafeAccess, fn: () => Promise<T>): Promise<T> {
     return runWithTenant(
       {
-        businessId: access.businessId,
-        branchId: access.branchId,
+        businessId: cafe.businessId,
+        branchId: cafe.branchId,
         scope: "branch",
         userId: null,
         username: null,
@@ -150,10 +219,10 @@ export class CustomerAccessService {
     return parseQrSettings(map);
   }
 
-  orderingState(access: TableAccess, settings: QrSettings, now = new Date()): OrderingState {
-    if (!settings.enabled) return { open: false, reason: "not_available" };
-    if (!access.qrEnabled) return { open: false, reason: "table_off" };
-    if (!isWithinOrderingHours(settings.orderingHours, minutesNowIn(access.timezone, now))) {
+  /** Open when the owner turned ordering on, there's a table to pick, and it's within hours. */
+  orderingState(cafe: CafeAccess, settings: QrSettings, tableCount: number, now = new Date()): OrderingState {
+    if (!settings.enabled || tableCount === 0) return { open: false, reason: "not_available" };
+    if (!isWithinOrderingHours(settings.orderingHours, minutesNowIn(cafe.timezone, now))) {
       return { open: false, reason: "closed_now" };
     }
     return { open: true, reason: null };

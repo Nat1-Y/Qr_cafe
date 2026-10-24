@@ -4,7 +4,8 @@ import type { INestApplication } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import { io, Socket } from "socket.io-client";
 import { db, pool } from "../src/db/drizzle";
-import { orders, order_items, order_item_additions, payments, syncEvents, diningTables } from "../src/db/tables";
+import { orders, order_items, order_item_additions, payments, syncEvents, diningTables, customerSessions } from "../src/db/tables";
+import { hashToken } from "../src/common/qr/qr-token";
 import { InventoryService } from "../src/modules/inventory/inventory.service";
 import { QR_SETTING_KEYS } from "../src/common/qr/qr-settings";
 import { generateQrToken } from "../src/common/qr/qr-token";
@@ -19,16 +20,22 @@ let B: BranchFixture;
 const http = () => request(app.getHttpServer());
 const ORIGIN = "http://localhost:3000";
 
-async function startSession(token: string): Promise<string> {
-  const res = await http().get(`/api/public/t/${token}`).expect(200);
+async function startSession(cafeToken: string): Promise<string> {
+  const res = await http().get(`/api/public/c/${cafeToken}`).expect(200);
   return res.body.data.session.token as string;
 }
 
-function placeOrder(token: string, session: string, body: Record<string, unknown>) {
+/** Order from the café's table 7 unless the body picks another table. */
+function placeOrder(f: BranchFixture, session: string, body: Record<string, unknown>) {
   return http()
-    .post(`/api/public/t/${token}/orders`)
+    .post(`/api/public/c/${f.cafeToken}/orders`)
     .set("X-Customer-Session", session)
-    .send({ client_order_id: randomUUID(), ...body });
+    .send({ client_order_id: randomUUID(), table_id: f.tableId, ...body });
+}
+
+async function sessionId(token: string): Promise<string> {
+  const [row] = await db.select({ id: customerSessions.id }).from(customerSessions).where(eq(customerSessions.token_hash, hashToken(token)));
+  return row.id;
 }
 
 function once<T>(socket: Socket, event: string, ms = 5000): Promise<T> {
@@ -62,71 +69,107 @@ afterAll(async () => {
 beforeEach(() => resetRateLimits(app));
 afterEach(() => jest.restoreAllMocks());
 
-describe("QR token → tenant", () => {
-  it("resolves the table's own branch and ignores tenant headers and staff tokens", async () => {
+describe("café QR code → tenant", () => {
+  it("resolves the café's own branch, lists its tables, and ignores tenant headers and staff tokens", async () => {
     const res = await http()
-      .get(`/api/public/t/${A.tableToken}`)
+      .get(`/api/public/c/${A.cafeToken}`)
       .set("X-Branch-Id", B.branchId)
       .set("X-Business-Id", B.businessId)
       .set("Authorization", "Bearer not-a-real-jwt")
       .set("X-Device-Token", B.deviceToken)
       .expect(200);
     expect(res.body.data.cafe.name).toBe("Café A");
-    expect(res.body.data.table).toEqual({ number: 7, label: "Terrace 7" });
+    // Only tables guests can pick; table 8 is switched off.
+    expect(res.body.data.tables).toEqual([{ id: A.tableId, number: 7, label: "Terrace 7" }]);
     expect(res.body.data.ordering).toMatchObject({ open: true, reason: null });
     expect(res.body.data.session.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
   it("serves server-renderable welcome info without starting a session", async () => {
-    const res = await http().get(`/api/public/t/${A.tableToken}/info`).expect(200);
-    expect(res.body.data).toMatchObject({ cafe: { name: "Café A" }, table: { number: 7 }, ordering: { open: true } });
+    const res = await http().get(`/api/public/c/${A.cafeToken}/info`).expect(200);
+    expect(res.body.data).toMatchObject({ cafe: { name: "Café A" }, tables: [{ number: 7 }], ordering: { open: true } });
     expect(res.body.data.session).toBeUndefined();
     expect(res.headers["cache-control"]).toMatch(/max-age=30/);
-    await http().get(`/api/public/t/${generateQrToken()}/info`).expect(404);
+    await http().get(`/api/public/c/${generateQrToken()}/info`).expect(404);
   });
 
-  it("returns a friendly 404 for unknown or malformed tokens", async () => {
-    const res = await http().get(`/api/public/t/${generateQrToken()}`).expect(404);
+  it("returns a friendly 404 for unknown or malformed codes", async () => {
+    const res = await http().get(`/api/public/c/${generateQrToken()}`).expect(404);
     expect(res.body.message).toMatch(/QR code isn't working/);
-    await http().get(`/api/public/t/short`).expect(404);
+    await http().get(`/api/public/c/short`).expect(404);
+    // A table's old card token is not a café code.
+    await http().get(`/api/public/c/${A.tableToken}`).expect(404);
   });
 
-  it("rotating a token kills the old one immediately", async () => {
+  it("an old per-table card leads to its café with the table picked", async () => {
+    const res = await http().get(`/api/public/t/${A.tableToken}/cafe`).expect(200);
+    expect(res.body.data).toEqual({ cafe_token: A.cafeToken, table_id: A.tableId });
+    await http().get(`/api/public/t/${generateQrToken()}/cafe`).expect(404);
+  });
+
+  it("a new café code kills the old one — and old table cards — immediately", async () => {
     const f = await seedBranch({ businessId: A.businessId });
-    await http().get(`/api/public/t/${f.tableToken}`).expect(200);
-    const fresh = generateQrToken();
-    await db.update(diningTables).set({ qr_token: fresh }).where(eq(diningTables.qr_token, f.tableToken));
-    await http().get(`/api/public/t/${f.tableToken}`).expect(404);
-    await http().get(`/api/public/t/${fresh}`).expect(200);
+    await http().get(`/api/public/c/${f.cafeToken}`).expect(200);
+    const res = await http().post("/api/settings/qr/new-code").set("X-Device-Token", f.deviceToken).expect(201);
+    const fresh = res.body.data.cafe_qr.token as string;
+    expect(fresh).not.toBe(f.cafeToken);
+    await http().get(`/api/public/c/${f.cafeToken}`).expect(404);
+    await http().get(`/api/public/t/${f.tableToken}/cafe`).expect(404);
+    await http().get(`/api/public/c/${fresh}`).expect(200);
   });
 
-  it("resumes the same session on reload", async () => {
-    const s = await startSession(A.tableToken);
-    const again = await http().get(`/api/public/t/${A.tableToken}`).set("X-Customer-Session", s).expect(200);
+  it("resumes the same session on reload, across tables, but never across cafés", async () => {
+    const s = await startSession(A.cafeToken);
+    const again = await http().get(`/api/public/c/${A.cafeToken}`).set("X-Customer-Session", s).expect(200);
     expect(again.body.data.session.token).toBe(s);
-    // ...but a session from another table is never reused
-    const other = await http().get(`/api/public/t/${B.tableToken}`).set("X-Customer-Session", s).expect(200);
+    const other = await http().get(`/api/public/c/${B.cafeToken}`).set("X-Customer-Session", s).expect(200);
     expect(other.body.data.session.token).not.toBe(s);
   });
 
-  it("explains why ordering is closed", async () => {
-    const off = await http().get(`/api/public/t/${A.offTableToken}`).expect(200);
-    expect(off.body.data.ordering).toMatchObject({ open: false, reason: "table_off" });
-    expect(off.body.data.cafe.phone).toBe("+251 911 000 000");
+  it("only takes orders for this café's tables that guests can pick", async () => {
+    const s = await startSession(A.cafeToken);
+    const item = [{ menu_item_id: A.items.tea, quantity: 1 }];
+    for (const table_id of [A.offTableId, B.tableId, "not-a-table", undefined]) {
+      const res = await placeOrder(A, s, { items: item, table_id });
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe("table_unavailable");
+    }
+    expect(await db.select().from(orders).where(eq(orders.customer_session_id, await sessionId(s)))).toHaveLength(0);
+  });
 
+  it("remembers the table the guest ordered from, and lets them switch", async () => {
+    const f = await seedBranch({ businessId: A.businessId });
+    await db.update(diningTables).set({ qr_enabled: true }).where(eq(diningTables.id, f.offTableId));
+    const s = await startSession(f.cafeToken);
+    const first = await placeOrder(f, s, { items: [{ menu_item_id: f.items.tea, quantity: 1 }] }).expect(201);
+    expect(first.body.data.order.table_number).toBe(7);
+    const second = await placeOrder(f, s, { items: [{ menu_item_id: f.items.tea, quantity: 1 }], table_id: f.offTableId }).expect(201);
+    expect(second.body.data.order.table_number).toBe(8);
+    const [row] = await db.select().from(customerSessions).where(eq(customerSessions.id, await sessionId(s)));
+    expect(row.table_id).toBe(f.offTableId);
+  });
+
+  it("explains why ordering is closed", async () => {
     const closed = await seedBranch({ businessId: A.businessId, qrEnabled: false });
-    const r = await http().get(`/api/public/t/${closed.tableToken}`).expect(200);
+    const r = await http().get(`/api/public/c/${closed.cafeToken}`).expect(200);
     expect(r.body.data.ordering.reason).toBe("not_available");
+    expect(r.body.data.cafe.phone).toBe("+251 911 000 000");
     const s = r.body.data.session.token;
-    const res = await placeOrder(closed.tableToken, s, { items: [{ menu_item_id: closed.items.tea, quantity: 1 }] });
+    const res = await placeOrder(closed, s, { items: [{ menu_item_id: closed.items.tea, quantity: 1 }] });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe("ordering_closed");
+
+    // No table guests can pick → nothing to order for.
+    const bare = await seedBranch({ businessId: A.businessId });
+    await db.update(diningTables).set({ qr_enabled: false }).where(eq(diningTables.branch_id, bare.branchId));
+    const none = await http().get(`/api/public/c/${bare.cafeToken}`).expect(200);
+    expect(none.body.data).toMatchObject({ tables: [], ordering: { open: false, reason: "not_available" } });
   });
 
   it("CORS on /api/public only allows the web origin", async () => {
-    const ok = await http().options(`/api/public/t/${A.tableToken}`).set("Origin", ORIGIN).set("Access-Control-Request-Method", "GET");
+    const ok = await http().options(`/api/public/c/${A.cafeToken}`).set("Origin", ORIGIN).set("Access-Control-Request-Method", "GET");
     expect(ok.headers["access-control-allow-origin"]).toBe(ORIGIN);
-    const bad = await http().options(`/api/public/t/${A.tableToken}`).set("Origin", "https://evil.example").set("Access-Control-Request-Method", "GET");
+    const bad = await http().options(`/api/public/c/${A.cafeToken}`).set("Origin", "https://evil.example").set("Access-Control-Request-Method", "GET");
     expect(bad.headers["access-control-allow-origin"]).toBeUndefined();
     // Staff routes keep their existing policy.
     const staff = await http().options(`/api/orders`).set("Origin", "https://pos.example").set("Access-Control-Request-Method", "GET");
@@ -136,7 +179,7 @@ describe("QR token → tenant", () => {
 
 describe("menu", () => {
   it("is grouped, guest-safe and cacheable", async () => {
-    const res = await http().get(`/api/public/t/${A.tableToken}/menu`).expect(200);
+    const res = await http().get(`/api/public/c/${A.cafeToken}/menu`).expect(200);
     const menu = res.body.data;
     expect(menu.sections.map((s: { name: string }) => s.name)).toEqual(["Drinks", "Food", "Juice"]);
     const drinks = menu.sections[0];
@@ -151,6 +194,7 @@ describe("menu", () => {
       prep_minutes: 5,
       availability: "in_stock",
       popular: false,
+      recommended: false,
       note_presets: ["No sugar", "Extra hot"],
     });
     const all = JSON.stringify(menu);
@@ -159,12 +203,12 @@ describe("menu", () => {
 
     const etag = res.headers.etag;
     expect(etag).toBeTruthy();
-    await http().get(`/api/public/t/${A.tableToken}/menu`).set("If-None-Match", etag).expect(304);
+    await http().get(`/api/public/c/${A.cafeToken}/menu`).set("If-None-Match", etag).expect(304);
   });
 
   it("never returns another branch's menu, even when the headers ask for it", async () => {
     const res = await http()
-      .get(`/api/public/t/${A.tableToken}/menu`)
+      .get(`/api/public/c/${A.cafeToken}/menu`)
       .set("X-Branch-Id", B.branchId)
       .set("X-Device-Token", B.deviceToken)
       .expect(200);
@@ -178,7 +222,7 @@ describe("menu", () => {
       { menu_item_id: A.items.firfir, makeable: 0, status: "out" },
       { menu_item_id: A.items.tea, makeable: 2, status: "low" },
     ] as never);
-    const res = await http().get(`/api/public/t/${A.tableToken}/menu`).expect(200);
+    const res = await http().get(`/api/public/c/${A.cafeToken}/menu`).expect(200);
     const items = res.body.data.sections.flatMap((s: { groups: Array<{ items: unknown[] }> }) => s.groups.flatMap((g) => g.items));
     expect(items.find((i: { id: string }) => i.id === A.items.firfir).availability).toBe("out");
     expect(items.find((i: { id: string }) => i.id === A.items.tea).availability).toBe("low");
@@ -187,15 +231,15 @@ describe("menu", () => {
   it("hides prices when the owner turns them off", async () => {
     const f = await seedBranch({ businessId: A.businessId });
     await setBranchSetting(f, QR_SETTING_KEYS.showPrices, "false");
-    const res = await http().get(`/api/public/t/${f.tableToken}/menu`).expect(200);
+    const res = await http().get(`/api/public/c/${f.cafeToken}/menu`).expect(200);
     expect(JSON.stringify(res.body.data)).not.toMatch(/"price":\d/);
   });
 });
 
 describe("placing an order", () => {
   it("recomputes every price on the server and creates a normal pending QR order", async () => {
-    const s = await startSession(A.tableToken);
-    const res = await placeOrder(A.tableToken, s, {
+    const s = await startSession(A.cafeToken);
+    const res = await placeOrder(A, s, {
       items: [
         { menu_item_id: A.items.macchiato, quantity: 2, note: "<b>No sugar</b>", unit_price: 1, subtotal: 2 },
         { menu_item_id: A.items.firfir, quantity: 1, note: "Extra spicy" },
@@ -233,8 +277,8 @@ describe("placing an order", () => {
   });
 
   it("prices a QR order exactly like a waiter order for the same items", async () => {
-    const s = await startSession(A.tableToken);
-    const qr = await placeOrder(A.tableToken, s, {
+    const s = await startSession(A.cafeToken);
+    const qr = await placeOrder(A, s, {
       items: [{ menu_item_id: A.items.macchiato, quantity: 3 }, { menu_item_id: A.items.tea, quantity: 1 }],
     }).expect(201);
 
@@ -266,10 +310,10 @@ describe("placing an order", () => {
   });
 
   it("is idempotent on client_order_id for the same session", async () => {
-    const s = await startSession(A.tableToken);
+    const s = await startSession(A.cafeToken);
     const body = { client_order_id: randomUUID(), items: [{ menu_item_id: A.items.tea, quantity: 1 }] };
-    const first = await placeOrder(A.tableToken, s, body).expect(201);
-    const second = await placeOrder(A.tableToken, s, body).expect(201);
+    const first = await placeOrder(A, s, body).expect(201);
+    const second = await placeOrder(A, s, body).expect(201);
     expect(second.body.data.replay).toBe(true);
     expect(second.body.data.order.id).toBe(first.body.data.order.id);
     expect(second.body.data.order.order_number).toBe(first.body.data.order.order_number);
@@ -278,35 +322,35 @@ describe("placing an order", () => {
   });
 
   it("concurrent double-submit creates exactly one order", async () => {
-    const s = await startSession(A.tableToken);
+    const s = await startSession(A.cafeToken);
     const body = { client_order_id: randomUUID(), items: [{ menu_item_id: A.items.tea, quantity: 1 }] };
-    const [r1, r2] = await Promise.all([placeOrder(A.tableToken, s, body), placeOrder(A.tableToken, s, body)]);
+    const [r1, r2] = await Promise.all([placeOrder(A, s, body), placeOrder(A, s, body)]);
     expect([r1.status, r2.status]).toEqual([201, 201]);
     expect(r1.body.data.order.id).toBe(r2.body.data.order.id);
     expect(await db.select().from(orders).where(eq(orders.id, body.client_order_id))).toHaveLength(1);
   });
 
   it("treats a client_order_id from another session or branch as an error, never a replay", async () => {
-    const s1 = await startSession(A.tableToken);
-    const s2 = await startSession(A.tableToken);
+    const s1 = await startSession(A.cafeToken);
+    const s2 = await startSession(A.cafeToken);
     const body = { client_order_id: randomUUID(), items: [{ menu_item_id: A.items.tea, quantity: 1 }] };
-    await placeOrder(A.tableToken, s1, body).expect(201);
-    const other = await placeOrder(A.tableToken, s2, body);
+    await placeOrder(A, s1, body).expect(201);
+    const other = await placeOrder(A, s2, body);
     expect(other.status).toBe(409);
     expect(JSON.stringify(other.body)).not.toContain(body.client_order_id);
 
-    const sB = await startSession(B.tableToken);
-    const cross = await placeOrder(B.tableToken, sB, { ...body, items: [{ menu_item_id: B.items.tea, quantity: 1 }] });
+    const sB = await startSession(B.cafeToken);
+    const cross = await placeOrder(B, sB, { ...body, table_id: B.tableId, items: [{ menu_item_id: B.items.tea, quantity: 1 }] });
     expect(cross.status).toBe(409);
 
     // An existing staff order id can't be "replayed" by a guest either.
     const [staff] = await db.select({ id: orders.id }).from(orders).where(and(eq(orders.branch_id, A.branchId), eq(orders.source, "waiter"))).limit(1);
-    const hijack = await placeOrder(A.tableToken, s1, { client_order_id: staff.id, items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    const hijack = await placeOrder(A, s1, { client_order_id: staff.id, items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
     expect(hijack.status).toBe(409);
   });
 
   it("rejects bad input with plain messages", async () => {
-    const s = await startSession(A.tableToken);
+    const s = await startSession(A.cafeToken);
     const cases: Array<[Record<string, unknown>, RegExp]> = [
       [{ client_order_id: "not-a-uuid", items: [{ menu_item_id: A.items.tea, quantity: 1 }] }, /try again/],
       [{ items: [{ menu_item_id: A.items.tea, quantity: 0 }] }, /between 1 and 50/],
@@ -315,7 +359,7 @@ describe("placing an order", () => {
       [{ items: [] }, /at least one item/],
     ];
     for (const [body, msg] of cases) {
-      const res = await placeOrder(A.tableToken, s, body);
+      const res = await placeOrder(A, s, body);
       expect(res.status).toBe(400);
       expect(res.body.message).toMatch(msg);
     }
@@ -323,7 +367,7 @@ describe("placing an order", () => {
     resetRateLimits(app);
     await setBranchSetting(A, QR_SETTING_KEYS.maxItemsPerOrder, "3");
     try {
-      const big = await placeOrder(A.tableToken, s, { items: [{ menu_item_id: A.items.tea, quantity: 4 }] });
+      const big = await placeOrder(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 4 }] });
       expect(big.status).toBe(400);
       expect(big.body.message).toMatch(/up to 3/);
     } finally {
@@ -332,11 +376,11 @@ describe("placing an order", () => {
   });
 
   it("refuses unavailable, other-branch, sold-out and fractional-price items as one diff", async () => {
-    const s = await startSession(A.tableToken);
+    const s = await startSession(A.cafeToken);
     jest.spyOn(app.get(InventoryService), "menuAvailability").mockResolvedValue([
       { menu_item_id: A.items.firfir, makeable: 0, status: "out" },
     ] as never);
-    const res = await placeOrder(A.tableToken, s, {
+    const res = await placeOrder(A, s, {
       items: [
         { menu_item_id: A.items.hidden, quantity: 1 },
         { menu_item_id: B.items.macchiato, quantity: 1 },
@@ -361,51 +405,51 @@ describe("placing an order", () => {
     expect(JSON.stringify(res.body)).not.toContain("Café B");
   });
 
-  it("needs a valid session for this table", async () => {
-    const res = await placeOrder(A.tableToken, "bogus-session-token-xxxxxxxxx", { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+  it("needs a valid session for this café", async () => {
+    const res = await placeOrder(A, "bogus-session-token-xxxxxxxxx", { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
     expect(res.status).toBe(401);
-    const sB = await startSession(B.tableToken);
-    const wrongTable = await placeOrder(A.tableToken, sB, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
-    expect(wrongTable.status).toBe(401);
+    const sB = await startSession(B.cafeToken);
+    const wrongCafe = await placeOrder(A, sB, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    expect(wrongCafe.status).toBe(401);
   });
 
   it("rate-limits orders per session with a friendly 429", async () => {
-    const s = await startSession(A.tableToken);
+    const s = await startSession(A.cafeToken);
     for (let i = 0; i < 5; i++) {
-      await placeOrder(A.tableToken, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] }).expect(201);
+      await placeOrder(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] }).expect(201);
     }
-    const res = await placeOrder(A.tableToken, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    const res = await placeOrder(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
     expect(res.status).toBe(429);
     expect(res.body.message).toMatch(/wait a few minutes/);
     expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
   });
 
   it("rate-limits menu reads per IP", async () => {
-    for (let i = 0; i < 30; i++) await http().get(`/api/public/t/${A.tableToken}/menu`).expect(200);
-    await http().get(`/api/public/t/${A.tableToken}/menu`).expect(429);
+    for (let i = 0; i < 30; i++) await http().get(`/api/public/c/${A.cafeToken}/menu`).expect(200);
+    await http().get(`/api/public/c/${A.cafeToken}/menu`).expect(429);
   });
 });
 
 describe("the guest's own orders", () => {
   it("lists only this session's orders", async () => {
-    const s1 = await startSession(A.tableToken);
-    const s2 = await startSession(A.tableToken);
-    const mine = await placeOrder(A.tableToken, s1, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] }).expect(201);
-    await placeOrder(A.tableToken, s2, { items: [{ menu_item_id: A.items.tea, quantity: 2 }] }).expect(201);
-    const res = await http().get(`/api/public/t/${A.tableToken}/orders`).set("X-Customer-Session", s1).expect(200);
+    const s1 = await startSession(A.cafeToken);
+    const s2 = await startSession(A.cafeToken);
+    const mine = await placeOrder(A, s1, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] }).expect(201);
+    await placeOrder(A, s2, { items: [{ menu_item_id: A.items.tea, quantity: 2 }] }).expect(201);
+    const res = await http().get(`/api/public/c/${A.cafeToken}/orders`).set("X-Customer-Session", s1).expect(200);
     expect(res.body.data.orders.map((o: { id: string }) => o.id)).toEqual([mine.body.data.order.id]);
   });
 
   it("adds items idempotently, keeps their notes, and records only the new items", async () => {
-    const s = await startSession(A.tableToken);
-    const created = await placeOrder(A.tableToken, s, {
+    const s = await startSession(A.cafeToken);
+    const created = await placeOrder(A, s, {
       items: [{ menu_item_id: A.items.macchiato, quantity: 1, note: "Extra hot" }],
     }).expect(201);
     const orderId = created.body.data.order.id;
     const additionId = randomUUID();
     const add = () =>
       http()
-        .post(`/api/public/t/${A.tableToken}/orders/${orderId}/items`)
+        .post(`/api/public/c/${A.cafeToken}/orders/${orderId}/items`)
         .set("X-Customer-Session", s)
         .send({
           addition_id: additionId,
@@ -432,13 +476,13 @@ describe("the guest's own orders", () => {
   });
 
   it("can't add to someone else's order, reuse an addition id elsewhere, or add to a paid order", async () => {
-    const s1 = await startSession(A.tableToken);
-    const s2 = await startSession(A.tableToken);
-    const o1 = (await placeOrder(A.tableToken, s1, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] })).body.data.order;
-    const o2 = (await placeOrder(A.tableToken, s2, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] })).body.data.order;
+    const s1 = await startSession(A.cafeToken);
+    const s2 = await startSession(A.cafeToken);
+    const o1 = (await placeOrder(A, s1, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] })).body.data.order;
+    const o2 = (await placeOrder(A, s2, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] })).body.data.order;
     const addTo = (session: string, id: string, additionId = randomUUID()) =>
       http()
-        .post(`/api/public/t/${A.tableToken}/orders/${id}/items`)
+        .post(`/api/public/c/${A.cafeToken}/orders/${id}/items`)
         .set("X-Customer-Session", session)
         .send({ addition_id: additionId, items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
 
@@ -452,7 +496,7 @@ describe("the guest's own orders", () => {
     const closed = await addTo(s1, o1.id);
     expect(closed.status).toBe(409);
     expect(closed.body.message).toMatch(/closed/);
-    const list = await http().get(`/api/public/t/${A.tableToken}/orders`).set("X-Customer-Session", s1).expect(200);
+    const list = await http().get(`/api/public/c/${A.cafeToken}/orders`).set("X-Customer-Session", s1).expect(200);
     expect(list.body.data.orders[0]).toMatchObject({ stage: "served", paid: true, can_add_items: false });
   });
 });
@@ -468,9 +512,9 @@ describe("reaching the cashier and the POS", () => {
     const before = await http().get("/api/sync/changes?since=0&limit=1000").set("X-Device-Token", A.deviceToken).expect(200);
     const cursor = before.body.nextCursor;
 
-    const s = await startSession(A.tableToken);
+    const s = await startSession(A.cafeToken);
     const pushed = once<{ order: { id: string; source: string; order_source: string; table_number: number; customer_session_id: string } }>(posA, "new_order");
-    const res = await placeOrder(A.tableToken, s, { items: [{ menu_item_id: A.items.firfir, quantity: 1 }] }).expect(201);
+    const res = await placeOrder(A, s, { items: [{ menu_item_id: A.items.firfir, quantity: 1 }] }).expect(201);
     const { order } = await pushed;
     expect(order).toMatchObject({ id: res.body.data.order.id, source: "qr", order_source: "qr", table_number: 7 });
 
@@ -487,8 +531,8 @@ describe("reaching the cashier and the POS", () => {
   });
 
   it("shows up in the cashier queue and settles exactly as today", async () => {
-    const s = await startSession(A.tableToken);
-    const o = (await placeOrder(A.tableToken, s, { items: [{ menu_item_id: A.items.firfir, quantity: 2 }] }).expect(201)).body.data.order;
+    const s = await startSession(A.cafeToken);
+    const o = (await placeOrder(A, s, { items: [{ menu_item_id: A.items.firfir, quantity: 2 }] }).expect(201)).body.data.order;
     const queue = await http().get("/api/orders/cashier-queue").set("X-Device-Token", A.deviceToken).expect(200);
     const list = queue.body.data?.orders ?? queue.body.data;
     expect(JSON.stringify(list)).toContain(o.id);
@@ -502,16 +546,16 @@ describe("reaching the cashier and the POS", () => {
   });
 
   it("live-updates only the ordering guest: sent → in the kitchen → served & paid", async () => {
-    const s = await startSession(A.tableToken);
-    const other = await startSession(A.tableToken);
-    const guest = io(`${url}/customer`, { auth: { qrToken: A.tableToken, session: s }, transports: ["websocket"], extraHeaders: { Origin: ORIGIN } });
-    const stranger = io(`${url}/customer`, { auth: { qrToken: A.tableToken, session: other }, transports: ["websocket"], extraHeaders: { Origin: ORIGIN } });
+    const s = await startSession(A.cafeToken);
+    const other = await startSession(A.cafeToken);
+    const guest = io(`${url}/customer`, { auth: { cafeToken: A.cafeToken, session: s }, transports: ["websocket"], extraHeaders: { Origin: ORIGIN } });
+    const stranger = io(`${url}/customer`, { auth: { cafeToken: A.cafeToken, session: other }, transports: ["websocket"], extraHeaders: { Origin: ORIGIN } });
     await Promise.all([connected(guest), connected(stranger)]);
     const leaked: unknown[] = [];
     stranger.on("order_updated", (p) => leaked.push(p));
 
     const firstPush = once<{ order: { stage: string } }>(guest, "order_updated");
-    const o = (await placeOrder(A.tableToken, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] }).expect(201)).body.data.order;
+    const o = (await placeOrder(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] }).expect(201)).body.data.order;
     expect((await firstPush).order.stage).toBe("sent");
 
     const printed = once<{ order: { stage: string } }>(guest, "order_updated");
@@ -533,7 +577,7 @@ describe("reaching the cashier and the POS", () => {
     expect(leaked).toHaveLength(0);
 
     // A bad session can't connect at all.
-    const intruder = io(`${url}/customer`, { auth: { qrToken: A.tableToken, session: "nope-nope-nope-nope-nope" }, transports: ["websocket"], extraHeaders: { Origin: ORIGIN } });
+    const intruder = io(`${url}/customer`, { auth: { cafeToken: A.cafeToken, session: "nope-nope-nope-nope-nope" }, transports: ["websocket"], extraHeaders: { Origin: ORIGIN } });
     await new Promise((r) => intruder.once("disconnect", r));
     guest.close();
     stranger.close();
@@ -543,8 +587,8 @@ describe("reaching the cashier and the POS", () => {
   it("holds QR orders for acceptance when the owner turns that on", async () => {
     const f = await seedBranch({ businessId: A.businessId });
     await setBranchSetting(f, QR_SETTING_KEYS.requireCashierAccept, "true");
-    const s = await startSession(f.tableToken);
-    const o = (await placeOrder(f.tableToken, s, { items: [{ menu_item_id: f.items.tea, quantity: 1 }] }).expect(201)).body.data.order;
+    const s = await startSession(f.cafeToken);
+    const o = (await placeOrder(f, s, { items: [{ menu_item_id: f.items.tea, quantity: 1 }] }).expect(201)).body.data.order;
     expect(o.waiting_for_staff).toBe(true);
     const [row] = await db.select({ meta: orders.meta }).from(orders).where(eq(orders.id, o.id));
     expect(row.meta).toMatchObject({ awaiting_accept: true });
@@ -560,12 +604,12 @@ describe("assist requests", () => {
   it("reaches the branch, de-duplicates per table, and is rate-limited per session", async () => {
     const pos = io(`${url}/orders`, { auth: { deviceToken: A.deviceToken }, transports: ["websocket"] });
     await connected(pos);
-    const s = await startSession(A.tableToken);
+    const s = await startSession(A.cafeToken);
     const got = once<{ request: { type: string; table_number: number; table_label: string } }>(pos, "assist_request");
-    await http().post(`/api/public/t/${A.tableToken}/assist`).set("X-Customer-Session", s).send({ type: "request_bill" }).expect(200);
+    await http().post(`/api/public/c/${A.cafeToken}/assist`).set("X-Customer-Session", s).send({ type: "request_bill", table_id: A.tableId }).expect(200);
     expect((await got).request).toMatchObject({ type: "request_bill", table_number: 7, table_label: "Terrace 7", waiter_id: A.waiterId, waiter_name: "Waiter W" });
 
-    const again = await http().post(`/api/public/t/${A.tableToken}/assist`).set("X-Customer-Session", s).send({ type: "request_bill" });
+    const again = await http().post(`/api/public/c/${A.cafeToken}/assist`).set("X-Customer-Session", s).send({ type: "request_bill", table_id: A.tableId });
     expect(again.status).toBe(429);
     expect(again.body.message).toMatch(/let the staff know/);
 

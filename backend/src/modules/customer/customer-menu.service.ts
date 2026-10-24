@@ -11,6 +11,7 @@ import { orders } from "../../db/tables/orders.table";
 import { InventoryService } from "../inventory/inventory.service";
 import { menuMainCategory, menuUnitPrice } from "../../common/ordering/order-line";
 import { requireBranchId } from "../../common/tenant/tenant-context";
+import { BranchImagesService } from "./branch-images.service";
 
 export type Availability = "in_stock" | "low" | "out";
 
@@ -23,7 +24,10 @@ export interface GuestMenuItem {
   image_url: string | null;
   prep_minutes: number | null;
   availability: Availability;
+  /** Among the café's best sellers lately. */
   popular: boolean;
+  /** The café recommends it (set by the owner). */
+  recommended: boolean;
   note_presets: string[];
 }
 
@@ -42,6 +46,35 @@ export interface GuestMenuSection {
 export interface GuestMenu {
   sections: GuestMenuSection[];
 }
+
+/** One menu item as the owner manages it on the guest menu page. */
+export interface OwnerMenuItem {
+  id: string;
+  name: string;
+  description: string | null;
+  price: number | null;
+  /** The café sells it (all channels: waiters, till and QR). */
+  is_available: boolean;
+  /** Hidden from the QR menu only; staff can still sell it. */
+  hidden: boolean;
+  recommended: boolean;
+  popular: boolean;
+  /** From the recipe's stock, when it has one. */
+  availability: Availability;
+  /** The photo uploaded for guests, if any (its cache version). */
+  photo_version: string | null;
+  /** An older picture set on the item: an external URL, or "inline" for one stored on the item. */
+  legacy_image: string | null;
+}
+
+export interface OwnerMenuSection {
+  key: string;
+  name: string;
+  groups: Array<{ key: string; name: string; items: OwnerMenuItem[] }>;
+}
+
+type ItemRow = typeof menuItems.$inferSelect;
+type ItemMeta = { predefined_notes?: unknown; qr_hidden?: unknown; qr_recommended?: unknown } | null;
 
 const POPULAR_WINDOW_DAYS = 30;
 const POPULAR_MAX = 6;
@@ -66,16 +99,155 @@ export function isInlineImage(url: unknown): boolean {
   return typeof url === "string" && url.startsWith("data:");
 }
 
+const metaOf = (item: ItemRow) => (item.meta ?? null) as ItemMeta;
+const isHidden = (item: ItemRow) => metaOf(item)?.qr_hidden === true;
+const isRecommended = (item: ItemRow) => metaOf(item)?.qr_recommended === true;
+
 @Injectable()
 export class CustomerMenuService {
   private readonly popularCache = new Map<string, { at: number; ids: Set<string> }>();
 
-  constructor(private readonly inventory: InventoryService) {}
+  constructor(
+    private readonly inventory: InventoryService,
+    private readonly images: BranchImagesService,
+  ) {}
 
   /** The guest menu for the current branch context. */
-  async build(opts: { showPrices: boolean; imageUrlFor: (itemId: string) => string }): Promise<GuestMenu> {
+  async build(opts: { showPrices: boolean; imageUrlFor: (itemId: string, version: string | null) => string }): Promise<GuestMenu> {
     const branchId = requireBranchId();
+    const [sections, availability, popular, photos] = await Promise.all([
+      this.collect(branchId, { includeUnavailable: false }),
+      this.availabilityMap(),
+      this.popularIds(branchId),
+      this.images.versions(branchId, "menu_item"),
+    ]);
 
+    return {
+      sections: sections
+        .map((s) => ({
+          key: s.key,
+          name: s.name,
+          groups: s.groups
+            .map((g) => ({
+              key: g.key,
+              name: g.name,
+              items: g.items
+                .filter((item) => !isHidden(item))
+                .map((item): GuestMenuItem => {
+                  const price = menuUnitPrice(item.price);
+                  const notes = metaOf(item)?.predefined_notes;
+                  const photo = photos.get(item.id) ?? null;
+                  return {
+                    id: item.id,
+                    name: item.name,
+                    description: item.description?.trim() || null,
+                    price: opts.showPrices && Number.isFinite(price) ? price : null,
+                    image_url:
+                      photo || isInlineImage(item.image_url)
+                        ? opts.imageUrlFor(item.id, photo)
+                        : item.image_url?.trim() || null,
+                    prep_minutes: item.prep_time_minutes && item.prep_time_minutes > 0 ? item.prep_time_minutes : null,
+                    availability: availability.get(item.id) ?? "in_stock",
+                    popular: popular.has(item.id),
+                    recommended: isRecommended(item),
+                    note_presets: Array.isArray(notes)
+                      ? notes.filter((n): n is string => typeof n === "string" && n.trim() !== "").slice(0, 8)
+                      : [],
+                  };
+                }),
+            }))
+            .filter((g) => g.items.length > 0),
+        }))
+        .filter((s) => s.groups.length > 0),
+    };
+  }
+
+  /**
+   * Every café item as the owner manages it for guests — including the ones
+   * hidden from the QR menu or not on sale today — grouped like the guest menu.
+   */
+  async ownerView(): Promise<OwnerMenuSection[]> {
+    const branchId = requireBranchId();
+    const [sections, availability, popular, photos] = await Promise.all([
+      this.collect(branchId, { includeUnavailable: true }),
+      this.availabilityMap(),
+      this.popularIds(branchId),
+      this.images.versions(branchId, "menu_item"),
+    ]);
+    return sections.map((s) => ({
+      key: s.key,
+      name: s.name,
+      groups: s.groups.map((g) => ({
+        key: g.key,
+        name: g.name,
+        items: g.items.map((item) => {
+          const price = menuUnitPrice(item.price);
+          const legacy = item.image_url?.trim() || null;
+          return {
+            id: item.id,
+            name: item.name,
+            description: item.description?.trim() || null,
+            price: Number.isFinite(price) ? price : null,
+            is_available: item.is_available !== false,
+            hidden: isHidden(item),
+            recommended: isRecommended(item),
+            popular: popular.has(item.id),
+            availability: availability.get(item.id) ?? "in_stock",
+            photo_version: photos.get(item.id) ?? null,
+            legacy_image: legacy ? (isInlineImage(legacy) ? "inline" : legacy) : null,
+          };
+        }),
+      })),
+    }));
+  }
+
+  /** One owner-view item (after a change), or null if it isn't a café item. */
+  async ownerItem(itemId: string): Promise<OwnerMenuItem | null> {
+    for (const s of await this.ownerView()) {
+      for (const g of s.groups) {
+        const found = g.items.find((i) => i.id === itemId);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  /** menu_item_id → availability for items that have a recipe (others are in stock). */
+  async availabilityMap(): Promise<Map<string, Availability>> {
+    const list = await this.inventory.menuAvailability();
+    const map = new Map<string, Availability>();
+    for (const e of list as Array<{ menu_item_id: string; status: Availability }>) {
+      map.set(String(e.menu_item_id), e.status);
+    }
+    return map;
+  }
+
+  /** The guest photo for one item: the uploaded one, else an inline (data:) image on the item. */
+  async itemImage(itemId: string): Promise<{ mime: string; bytes: Buffer } | null> {
+    const branchId = requireBranchId();
+    const photo = await this.images.get(branchId, "menu_item", itemId);
+    if (photo) return photo;
+    const [row] = await db
+      .select({ image_url: menuItems.image_url })
+      .from(menuItems)
+      .where(and(eq(menuItems.id, itemId), eq(menuItems.branch_id, branchId)))
+      .limit(1);
+    const m = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(row?.image_url ?? "");
+    if (!m) return null;
+    return { mime: m[1], bytes: Buffer.from(m[2], "base64") };
+  }
+
+  /** A strong, stable tag for the payload — the menu endpoint's ETag. */
+  static etagOf(payload: unknown): string {
+    return `"${createHash("sha1").update(JSON.stringify(payload)).digest("base64url")}"`;
+  }
+
+  /**
+   * Café items grouped into sections (where they print) and groups (their
+   * category), in the café's order. Within a group the café's recommended
+   * items come first, then A–Z.
+   */
+  private async collect(branchId: string, opts: { includeUnavailable: boolean }) {
     const rows = await db
       .select({ item: menuItems, category: categories })
       .from(menuItems)
@@ -85,7 +257,7 @@ export class CustomerMenuService {
         and(
           eq(menuItems.branch_id, branchId),
           eq(menuItems.type, "cafe"),
-          eq(menuItems.is_available, true),
+          ...(opts.includeUnavailable ? [] : [eq(menuItems.is_available, true)]),
         ),
       )
       .orderBy(asc(menuItems.name));
@@ -96,11 +268,8 @@ export class CustomerMenuService {
       .where(and(eq(mainCategories.branch_id, branchId), eq(mainCategories.is_active, true)));
     const sectionMeta = new Map(sectionRows.map((r) => [r.slug, r]));
 
-    const availability = await this.availabilityMap();
-    const popular = await this.popularIds(branchId);
-
     // Collapse the item x category join into one entry per item.
-    type Acc = { item: typeof menuItems.$inferSelect; group: { name: string; order: number } | null };
+    type Acc = { item: ItemRow; group: { name: string; order: number } | null };
     const byId = new Map<string, Acc>();
     for (const row of rows) {
       const acc = byId.get(row.item.id) ?? { item: row.item, group: null };
@@ -112,7 +281,8 @@ export class CustomerMenuService {
       byId.set(row.item.id, acc);
     }
 
-    const sections = new Map<string, { name: string; order: number; groups: Map<string, GuestMenuGroup & { order: number }> }>();
+    type Group = { key: string; name: string; order: number; items: ItemRow[] };
+    const sections = new Map<string, { name: string; order: number; groups: Map<string, Group> }>();
     for (const { item, group } of byId.values()) {
       const main = menuMainCategory(item);
       const sectionKey = slugify(main) || "other";
@@ -126,64 +296,24 @@ export class CustomerMenuService {
       const groupKey = `${sectionKey}--${slugify(groupName) || "more"}`;
       const g = section.groups.get(groupKey) ?? { key: groupKey, name: groupName, order: group?.order ?? 1000, items: [] };
       section.groups.set(groupKey, g);
-
-      const price = menuUnitPrice(item.price);
-      const notes = (item.meta as { predefined_notes?: unknown } | null)?.predefined_notes;
-      g.items.push({
-        id: item.id,
-        name: item.name,
-        description: item.description?.trim() || null,
-        price: opts.showPrices && Number.isFinite(price) ? price : null,
-        image_url: isInlineImage(item.image_url)
-          ? opts.imageUrlFor(item.id)
-          : item.image_url?.trim() || null,
-        prep_minutes: item.prep_time_minutes && item.prep_time_minutes > 0 ? item.prep_time_minutes : null,
-        availability: availability.get(item.id) ?? "in_stock",
-        popular: popular.has(item.id),
-        note_presets: Array.isArray(notes)
-          ? notes.filter((n): n is string => typeof n === "string" && n.trim() !== "").slice(0, 8)
-          : [],
-      });
+      g.items.push(item);
     }
 
-    return {
-      sections: [...sections.entries()]
-        .sort((a, b) => a[1].order - b[1].order || a[1].name.localeCompare(b[1].name))
-        .map(([key, s]) => ({
-          key,
-          name: s.name,
-          groups: [...s.groups.values()]
-            .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
-            .map(({ key: k, name, items }) => ({ key: k, name, items })),
-        })),
-    };
-  }
-
-  /** menu_item_id → availability for items that have a recipe (others are in stock). */
-  async availabilityMap(): Promise<Map<string, Availability>> {
-    const list = await this.inventory.menuAvailability();
-    const map = new Map<string, Availability>();
-    for (const e of list as Array<{ menu_item_id: string; status: Availability }>) {
-      map.set(String(e.menu_item_id), e.status);
-    }
-    return map;
-  }
-
-  /** Inline (data:) image bytes for one item, or null. */
-  async inlineImage(itemId: string): Promise<{ mime: string; bytes: Buffer } | null> {
-    const [row] = await db
-      .select({ image_url: menuItems.image_url })
-      .from(menuItems)
-      .where(and(eq(menuItems.id, itemId), eq(menuItems.branch_id, requireBranchId())))
-      .limit(1);
-    const m = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(row?.image_url ?? "");
-    if (!m) return null;
-    return { mime: m[1], bytes: Buffer.from(m[2], "base64") };
-  }
-
-  /** A strong, stable tag for the payload — the menu endpoint's ETag. */
-  static etagOf(payload: unknown): string {
-    return `"${createHash("sha1").update(JSON.stringify(payload)).digest("base64url")}"`;
+    return [...sections.entries()]
+      .sort((a, b) => a[1].order - b[1].order || a[1].name.localeCompare(b[1].name))
+      .map(([key, s]) => ({
+        key,
+        name: s.name,
+        groups: [...s.groups.values()]
+          .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+          .map(({ key: k, name, items }) => ({
+            key: k,
+            name,
+            items: items.sort(
+              (a, b) => Number(isRecommended(b)) - Number(isRecommended(a)) || a.name.localeCompare(b.name),
+            ),
+          })),
+      }));
   }
 
   private async popularIds(branchId: string): Promise<Set<string>> {

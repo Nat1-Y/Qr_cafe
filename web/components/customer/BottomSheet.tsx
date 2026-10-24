@@ -41,27 +41,27 @@ export function BottomSheet({
             "duration-200 data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-8 data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom-8 data-[state=closed]:fade-out-0 motion-reduce:animate-none",
             className,
           )}>
-          <div aria-hidden className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border" />
+          <div aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border" />
           {hideTitle ? <Dialog.Title className="sr-only">{title}</Dialog.Title> : null}
           <div className={cn("flex items-start justify-between gap-3 px-5 pt-3", hideTitle && "absolute top-3 right-0 z-10 pt-0")}>
-            {hideTitle ? null : <Dialog.Title className="text-section text-foreground">{title}</Dialog.Title>}
+            {hideTitle ? null : <Dialog.Title className="text-lg font-semibold tracking-tight text-foreground">{title}</Dialog.Title>}
             <Dialog.Close
               className={cn(
-                "-mt-1 -mr-2 ml-auto flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
-                hideTitle && "bg-card/90 shadow-pop backdrop-blur",
+                "-mt-1 -mr-2 ml-auto flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition-colors hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
+                hideTitle && "bg-card/85 shadow-sm backdrop-blur",
               )}
               aria-label={t("close")}>
-              <XIcon className="size-5" />
+              <XIcon className="size-[1.125rem]" />
             </Dialog.Close>
           </div>
           {description ? (
-            <Dialog.Description className="px-5 text-meta text-muted-foreground">{description}</Dialog.Description>
+            <Dialog.Description className="px-5 pt-1 text-sm text-muted-foreground">{description}</Dialog.Description>
           ) : (
             <Dialog.Description className="sr-only">{title}</Dialog.Description>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-4">{children}</div>
           {footer ? (
-            <div className="shrink-0 border-t border-border bg-card px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="shrink-0 border-t border-border/70 bg-card px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
               {footer}
             </div>
           ) : null}

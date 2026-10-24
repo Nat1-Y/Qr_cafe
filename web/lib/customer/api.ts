@@ -1,5 +1,5 @@
-// Client for the guest QR API. Public: no staff auth, no cookies — the table
-// token in the URL plus a session token header are the only credentials.
+// Client for the guest QR API. Public: no staff auth, no cookies — the café's
+// QR token in the URL plus a session token header are the only credentials.
 import type {
   CheckoutStart,
   GuestOrder,
@@ -45,6 +45,16 @@ export function resolveImageUrl(url: string | null): string | null {
   if (!url) return null;
   if (url.startsWith("/api/")) return `${apiOrigin()}${url}`;
   return url;
+}
+
+/**
+ * Point the café's logo at this web app's own /c/<token>/logo, which relays
+ * the uploaded logo from the API. Same-origin, so it works in the first
+ * server-rendered HTML and from any phone on the network.
+ */
+export function withLogoSrc<T extends { cafe: { logo_version?: string | null; logo_url: string | null } }>(token: string, info: T): T {
+  if (!info.cafe.logo_version) return info;
+  return { ...info, cafe: { ...info.cafe, logo_url: `/c/${encodeURIComponent(token)}/logo?v=${encodeURIComponent(info.cafe.logo_version)}` } };
 }
 
 export class GuestApiError extends Error {
@@ -106,13 +116,13 @@ async function call<T>(
   return ((await res.json()) as Envelope<T>).data;
 }
 
-const t = (token: string) => `/public/t/${encodeURIComponent(token)}`;
+const t = (token: string) => `/public/c/${encodeURIComponent(token)}`;
 
 let menuCache: { token: string; etag: string; menu: Menu } | null = null;
 
 export const guestApi = {
-  landing(token: string, session: string | null) {
-    return call<Landing>(t(token), { session });
+  async landing(token: string, session: string | null) {
+    return withLogoSrc(token, await call<Landing>(t(token), { session }));
   },
 
   /** Revalidates with the ETag, so a reload costs a 304 when nothing changed. */
@@ -139,10 +149,9 @@ export const guestApi = {
     session: string,
     body: {
       client_order_id: string;
+      table_id: string;
       items: OrderLineInput[];
       order_note?: string;
-      customer_name?: string;
-      customer_phone?: string;
     },
   ) {
     return call<PlaceOrderResult>(`${t(token)}/orders`, { method: "POST", session, body: JSON.stringify(body) });
@@ -160,11 +169,11 @@ export const guestApi = {
     return (await call<{ orders: GuestOrder[] }>(`${t(token)}/orders`, { session })).orders;
   },
 
-  assist(token: string, session: string, type: "call_waiter" | "request_bill") {
+  assist(token: string, session: string, type: "call_waiter" | "request_bill", tableId: string) {
     return call<{ received: boolean }>(`${t(token)}/assist`, {
       method: "POST",
       session,
-      body: JSON.stringify({ type }),
+      body: JSON.stringify({ type, table_id: tableId }),
     });
   },
 

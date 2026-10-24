@@ -11,7 +11,9 @@ import {
   uniqueIndex,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { businesses } from "./businesses.table";
+import { generateQrToken } from "../../common/qr/qr-token";
 
 // A Branch is one physical cafe: one desktop install + one local SQLite DB.
 // It is the real tenant boundary for operational data (menu, orders, inventory...).
@@ -37,6 +39,15 @@ export const branches = pgTable(
     // its own long-lived token; stays valid until the owner rotates it (null = not
     // set yet). Stored in plaintext so the owner can view/share it repeatedly.
     enrollment_code: varchar("enrollment_code", { length: 40 }),
+    // The café's one guest QR code (/c/<token>): guests scan it, pick their
+    // table and order. The public customer API resolves the branch from this
+    // alone. Rotating it (qr_rotated_at) kills every printed copy at once.
+    // The SQL default backfills existing rows; app inserts use generateQrToken().
+    qr_token: varchar("qr_token", { length: 64 })
+      .notNull()
+      .default(sql`replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')`)
+      .$defaultFn(generateQrToken),
+    qr_rotated_at: timestamp("qr_rotated_at"),
     is_active: boolean("is_active").default(true).notNull(),
     meta: jsonb("meta").default({}),
     version: integer("version").default(1).notNull(),
@@ -53,5 +64,6 @@ export const branches = pgTable(
       table.business_id,
       table.is_active,
     ),
+    qrTokenIdx: uniqueIndex("branches_qr_token_idx").on(table.qr_token),
   }),
 );

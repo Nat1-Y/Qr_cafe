@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { QrCode } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -13,37 +12,31 @@ import {
 } from '@/components/ui/dialog';
 import { api as httpApi } from '@/infrastructure/api/http-client';
 
-interface ServerTable {
-  id: string;
-  table_number: number;
-  label: string | null;
-  qr_token: string;
-  qr_enabled: boolean;
-}
-
 /**
- * The QR code guests scan at each table, straight from the server (tokens
- * live there, not in the till's local copy). Viewing only — printing cards,
- * turning QR off for a table and making new codes are in the web dashboard
- * under Tables, so there's one place to manage them.
+ * The café's one guest QR code, straight from the server (the token lives
+ * there, not in the till's local copy). Guests scan it, choose their table on
+ * their phone and order. Viewing only — printing cards and making a new code
+ * are in the web dashboard under Settings › QR ordering.
  */
 export function TableQrCodes() {
   const [open, setOpen] = useState(false);
-  const [tables, setTables] = useState<ServerTable[] | null>(null);
-  const [base, setBase] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    Promise.all([httpApi.get('/tables'), httpApi.get('/settings/qr')])
-      .then(([t, s]) => {
+    httpApi
+      .get('/settings/qr')
+      .then((s) => {
         if (!alive) return;
-        const rows = (t?.data?.data?.tables ?? []) as ServerTable[];
-        setTables(rows.slice().sort((a, b) => a.table_number - b.table_number));
-        setBase((s?.data?.data?.guest_base_url as string | null) ?? null);
+        const base = (s?.data?.data?.guest_base_url as string | null) ?? null;
+        const token = (s?.data?.data?.cafe_qr?.token as string | null) ?? null;
+        setUrl(base && token ? `${base}/c/${token}` : null);
+        setLoaded(true);
       })
-      .catch(() => alive && setError("Couldn't load the QR codes. Check the internet connection and try again."));
+      .catch(() => alive && setError("Couldn't load the QR code. Check the internet connection and try again."));
     return () => {
       alive = false;
     };
@@ -53,50 +46,36 @@ export function TableQrCodes() {
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
         <QrCode />
-        QR codes
+        QR code
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Table QR codes</DialogTitle>
+            <DialogTitle>Café QR code</DialogTitle>
             <DialogDescription>
-              Guests scan these to order from their table. Print table cards, turn QR ordering off for a table or make a
-              new code in the web dashboard under Tables.
+              One code for every table. Guests scan it, choose their table and order. Print table cards or make a new
+              code in the web dashboard under Settings › QR ordering.
             </DialogDescription>
           </DialogHeader>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
-          {!tables && !error ? (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-56 rounded-card" />
-              ))}
-            </div>
-          ) : null}
-          {tables && !base ? (
+          {!loaded && !error ? <Skeleton className="mx-auto size-60 rounded-card" /> : null}
+          {loaded && !url ? (
             <p className="text-sm text-warning">The server doesn&apos;t know the guest web address yet (GUEST_BASE_URL).</p>
           ) : null}
-          {tables && base ? (
-            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              {tables.map((t) => (
-                <li key={t.id} className="flex flex-col items-center gap-2 rounded-card border border-border bg-card p-4">
-                  <div className="rounded-lg bg-paper p-2">
-                    <QRCodeSVG
-                      value={`${base}/t/${t.qr_token}`}
-                      size={140}
-                      level="M"
-                      marginSize={1}
-                      bgColor="hsl(var(--paper))"
-                      fgColor="hsl(var(--paper-foreground))"
-                    />
-                  </div>
-                  <p className="font-semibold text-foreground">
-                    Table {t.table_number}
-                    {t.label ? ` · ${t.label}` : ''}
-                  </p>
-                  {t.qr_enabled ? <Badge variant="success">QR ordering on</Badge> : <Badge variant="secondary">QR ordering off</Badge>}
-                </li>
-              ))}
-            </ul>
+          {url ? (
+            <div className="flex flex-col items-center gap-3">
+              <div className="rounded-lg bg-paper p-3">
+                <QRCodeSVG
+                  value={url}
+                  size={220}
+                  level="M"
+                  marginSize={1}
+                  bgColor="hsl(var(--paper))"
+                  fgColor="hsl(var(--paper-foreground))"
+                />
+              </div>
+              <p className="text-center text-xs break-all text-muted-foreground">{url}</p>
+            </div>
           ) : null}
         </DialogContent>
       </Dialog>

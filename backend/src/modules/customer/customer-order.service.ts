@@ -99,7 +99,8 @@ export class CustomerOrderService {
         seen.add(key);
         changes.push({ menu_item_id: line.menu_item_id, name: item?.name ?? null, reason, ...extra });
       };
-      if (!item || !item.is_available) {
+      // Not on sale, or hidden from the guest menu by the café.
+      if (!item || !item.is_available || (item.meta as { qr_hidden?: unknown } | null)?.qr_hidden === true) {
         flag("unavailable");
         continue;
       }

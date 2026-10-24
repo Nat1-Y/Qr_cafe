@@ -21,15 +21,22 @@ export interface BranchFixture {
   waiterId: string;
   cashierId: string;
   deviceToken: string;
-  tableToken: string;
+  /** The café's one guest QR code. */
+  cafeToken: string;
+  /** Table 7 ("Terrace 7"), with the waiter assigned. */
+  tableId: string;
   tableNumber: number;
+  /** Table 8: hidden from guests (qr_enabled off). */
+  offTableId: string;
+  /** Old per-table card for table 7 (still leads to the café). */
+  tableToken: string;
   offTableToken: string;
   items: { macchiato: string; firfir: string; juice: string; hidden: string; tea: string };
 }
 
 const sha256 = (v: string) => createHash("sha256").update(v).digest("hex");
 
-/** One branch with a small menu, QR ordering on, a POS device and two staff. */
+/** One branch with a small menu, two tables, QR ordering on, a POS device and two staff. */
 export async function seedBranch(
   opts: { businessId?: string; name?: string; qrEnabled?: boolean } = {},
 ): Promise<BranchFixture> {
@@ -38,6 +45,7 @@ export async function seedBranch(
     await db.insert(businesses).values({ id: businessId, name: "Test Biz", slug: `biz-${businessId.slice(0, 8)}` });
   }
   const branchId = randomUUID();
+  const cafeToken = generateQrToken();
   const t = { business_id: businessId, branch_id: branchId };
   await db.insert(branches).values({
     id: branchId,
@@ -45,6 +53,7 @@ export async function seedBranch(
     name: opts.name ?? "Buna Test Café",
     slug: `br-${branchId.slice(0, 8)}`,
     phone: "+251 911 000 000",
+    qr_token: cafeToken,
   });
 
   const waiterId = randomUUID();
@@ -96,11 +105,13 @@ export async function seedBranch(
     { ...t, menu_item_id: firfir.id, category_id: breakfast.id },
   ]);
 
+  const tableId = randomUUID();
+  const offTableId = randomUUID();
   const tableToken = generateQrToken();
   const offTableToken = generateQrToken();
   await db.insert(diningTables).values([
-    { ...t, table_number: 7, qr_token: tableToken, label: "Terrace 7", assigned_waiter_id: waiterId },
-    { ...t, table_number: 8, qr_token: offTableToken, qr_enabled: false },
+    { ...t, id: tableId, table_number: 7, qr_token: tableToken, label: "Terrace 7", assigned_waiter_id: waiterId },
+    { ...t, id: offTableId, table_number: 8, qr_token: offTableToken, qr_enabled: false },
   ]);
 
   await db.insert(systemSettings).values({
@@ -115,8 +126,11 @@ export async function seedBranch(
     waiterId,
     cashierId,
     deviceToken,
-    tableToken,
+    cafeToken,
+    tableId,
     tableNumber: 7,
+    offTableId,
+    tableToken,
     offTableToken,
     items: { macchiato: macchiato.id, firfir: firfir.id, juice: juice.id, hidden: hidden.id, tea: tea.id },
   };

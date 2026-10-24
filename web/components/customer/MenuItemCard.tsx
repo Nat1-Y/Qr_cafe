@@ -1,95 +1,124 @@
 "use client";
 
 import { memo } from "react";
-import { FlameIcon, PlusIcon, TimerIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { FlameIcon, PlusIcon, StarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatETB } from "@/lib/format";
 import { useI18n } from "@/lib/customer/i18n";
+import { dishIcon, dishTint } from "@/lib/customer/menu-look";
 import type { MenuItem } from "@/lib/customer/types";
-import { ItemImage } from "./bits";
+import { ItemImage, QuantityControl } from "./bits";
 
 /**
- * One dish or drink: name, two-line description, price, small badges and a
- * big photo with a thumb-sized "+" for a one-tap add. Tapping anywhere else
- * opens the detail sheet. Sold-out items stay visible but can't be added.
+ * One dish or drink as a picture tile, two to a row, so about four fit on a
+ * phone screen: photo, name, price and an "Add" button. Once added, the tile
+ * shows how many are in the order and turns the button into − n +. Tapping
+ * the photo or name opens the details (description, "Anything special?").
  */
 export const MenuItemCard = memo(function MenuItemCard({
   item,
   drink,
+  groupName,
   canOrder,
+  showPrice,
+  inOrder,
+  priority = false,
   onOpen,
-  onQuickAdd,
-  inCart,
+  onAdd,
+  onLess,
 }: {
   item: MenuItem;
   drink: boolean;
+  /** The menu section it's in, to pick a fitting picture when there's no photo. */
+  groupName: string;
   canOrder: boolean;
+  showPrice: boolean;
+  /** How many of this item are in the guest's order. */
+  inOrder: number;
+  /** Load the photo straight away (the first tiles on screen). */
+  priority?: boolean;
   onOpen: (item: MenuItem) => void;
-  onQuickAdd: (item: MenuItem) => void;
-  inCart: number;
+  onAdd: (item: MenuItem) => void;
+  onLess: (item: MenuItem) => void;
 }) {
   const { t } = useI18n();
   const out = item.availability === "out";
   const low = item.availability === "low";
+  const chosen = inOrder > 0;
 
   return (
-    <li className="relative">
+    <li
+      className={cn(
+        "flex flex-col rounded-2xl border bg-card p-1.5 shadow-sm transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none",
+        chosen ? "border-primary ring-1 ring-primary" : "border-border",
+      )}>
       <button
         type="button"
         onClick={() => onOpen(item)}
-        className={cn(
-          "flex w-full items-stretch gap-3 rounded-card border border-border bg-card p-3 text-left transition-colors outline-none hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring active:bg-row-hover",
-          out && "opacity-70",
-        )}>
-        <span className="flex min-w-0 flex-1 flex-col gap-1 py-0.5">
-          <span className={cn("text-base leading-snug font-semibold text-foreground [overflow-wrap:anywhere]", out && "text-muted-foreground")}>
-            {item.name}
-          </span>
-          {item.description ? (
-            <span className="line-clamp-2 text-meta text-muted-foreground [overflow-wrap:anywhere]">{item.description}</span>
+        aria-label={t("moreAbout", { name: item.name })}
+        className="block w-full rounded-xl text-left outline-none focus-visible:ring-4 focus-visible:ring-ring">
+        <span className="relative block">
+          <ItemImage
+            src={item.image_url}
+            name={item.name}
+            drink={drink}
+            icon={dishIcon(item, groupName, drink)}
+            tint={dishTint(item.id)}
+            sizes="(max-width: 512px) 50vw, 256px"
+            priority={priority}
+            className={cn("aspect-[4/3] w-full rounded-xl", out && "grayscale")}
+          />
+          {/* Once chosen, the count badge takes that corner's attention instead. */}
+          {!out && (item.recommended || item.popular) && !chosen ? (
+            <span className="absolute top-1.5 left-1.5 inline-flex h-6 items-center gap-1 rounded-full bg-card/90 pr-2 pl-1.5 text-xs font-medium text-primary shadow-sm backdrop-blur">
+              {item.recommended ? <StarIcon className="size-3.5 fill-current" aria-hidden /> : <FlameIcon className="size-3.5" aria-hidden />}
+              {item.recommended ? t("recommended") : t("popular")}
+            </span>
           ) : null}
-          <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-1.5">
-            {item.price != null ? (
-              <span className="mr-1 text-base font-semibold text-foreground tabular-nums">{formatETB(item.price)}</span>
-            ) : null}
-            {out ? (
-              <Badge variant="muted">{t("soldOut")}</Badge>
-            ) : (
-              <>
-                {item.popular ? (
-                  <Badge variant="default">
-                    <FlameIcon aria-hidden />
-                    {t("popular")}
-                  </Badge>
-                ) : null}
-                {low ? <Badge variant="warning">{t("fewLeft")}</Badge> : null}
-                {item.prep_minutes ? (
-                  <Badge variant="secondary">
-                    <TimerIcon aria-hidden />
-                    {t("minutes", { n: item.prep_minutes })}
-                  </Badge>
-                ) : null}
-              </>
-            )}
-          </span>
+          {chosen ? (
+            <span
+              key={inOrder}
+              aria-hidden
+              className="absolute top-1.5 right-1.5 flex h-7 min-w-7 items-center justify-center rounded-full bg-primary px-1.5 text-sm font-semibold text-primary-foreground shadow-sm ring-2 ring-card tabular-nums motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:duration-200">
+              {inOrder}
+            </span>
+          ) : null}
+          {out ? (
+            <span className="absolute inset-x-0 bottom-0 rounded-b-xl bg-foreground/75 py-1 text-center text-xs font-medium tracking-wide text-background uppercase">
+              {t("soldOut")}
+            </span>
+          ) : null}
         </span>
-        <ItemImage
-          src={item.image_url}
-          name={item.name}
-          drink={drink}
-          sizes="112px"
-          className={cn("size-28 shrink-0 rounded-2xl", out && "grayscale")}
-        />
+        <span className="mt-2 line-clamp-2 px-1 text-[0.9375rem] leading-snug font-medium text-foreground [overflow-wrap:anywhere]">
+          {item.name}
+        </span>
+        <span className="mt-0.5 flex items-center gap-2 px-1 text-sm">
+          {showPrice && item.price != null ? <span className="font-semibold text-foreground tabular-nums">{formatETB(item.price)}</span> : null}
+          {!out && low ? <span className="text-xs font-medium text-warning">{t("fewLeft")}</span> : null}
+        </span>
       </button>
+
       {canOrder && !out ? (
-        <button
-          type="button"
-          onClick={() => onQuickAdd(item)}
-          aria-label={t("addItem", { name: item.name })}
-          className="absolute right-4 bottom-4 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-pop ring-2 ring-card transition-transform hover:bg-primary-hover focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none active:scale-95 motion-reduce:transition-none">
-          {inCart > 0 ? <span className="text-meta font-bold tabular-nums">{inCart}</span> : <PlusIcon className="size-5" />}
-        </button>
+        <div className="mt-auto px-0.5 pt-2.5 pb-0.5">
+          {chosen ? (
+            <QuantityControl
+              size="md"
+              value={inOrder}
+              name={item.name}
+              removable
+              onChange={(n) => (n > inOrder ? onAdd(item) : onLess(item))}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => onAdd(item)}
+              aria-label={t("addItem", { name: item.name })}
+              className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-highlight/70 text-[0.9375rem] font-semibold text-highlight-foreground transition-[background-color,color,transform] outline-none hover:bg-primary hover:text-primary-foreground focus-visible:ring-4 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100">
+              <PlusIcon className="size-4" strokeWidth={2.5} aria-hidden />
+              {t("add")}
+            </button>
+          )}
+        </div>
       ) : null}
     </li>
   );

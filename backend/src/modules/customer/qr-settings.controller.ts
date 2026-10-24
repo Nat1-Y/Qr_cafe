@@ -1,19 +1,23 @@
-import { BadRequestException, Body, Controller, Get, Post, Put } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Post, Put } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { systemSettings } from "../../db/tables/system-settings.table";
 import { mainCategories } from "../../db/tables/main-categories.table";
 import { menuItems } from "../../db/tables/menu-items.table";
 import { branches } from "../../db/tables/branches.table";
+import { diningTables } from "../../db/tables/dining-tables.table";
+import { generateQrToken } from "../../common/qr/qr-token";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
 import { requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
 import {
+  QR_DISPLAY_NAME_MAX,
   QR_MAX_ITEMS_LIMIT,
   QR_SETTING_KEYS,
   QR_WELCOME_MESSAGE_MAX,
   parseOrderingHours,
 } from "../../common/qr/qr-settings";
+import { BranchImagesService } from "./branch-images.service";
 import { CustomerAccessService } from "./customer-access.service";
 import { PaymentProviderRegistry } from "../payment/providers/payment-provider.registry";
 import { OrdersGateway } from "../order/orders.gateway";
@@ -48,13 +52,14 @@ export class QrSettingsController {
     private readonly access: CustomerAccessService,
     private readonly providers: PaymentProviderRegistry,
     private readonly gateway: OrdersGateway,
+    private readonly images: BranchImagesService,
   ) {}
 
   @Get()
   async get() {
     const branchId = requireBranchId();
     const [branch] = await db
-      .select({ name: branches.name, phone: branches.phone })
+      .select({ name: branches.name, phone: branches.phone, qr_token: branches.qr_token, qr_rotated_at: branches.qr_rotated_at })
       .from(branches)
       .where(eq(branches.id, branchId))
       .limit(1);
@@ -62,7 +67,11 @@ export class QrSettingsController {
       status: "success",
       data: {
         branch: { name: branch?.name ?? "", phone: branch?.phone ?? null },
-        // Where table QR codes point (the guest web app). GUEST_BASE_URL wins;
+        // The café's one guest QR code: <guest web app>/c/<token>.
+        cafe_qr: { token: branch?.qr_token ?? null, rotated_at: branch?.qr_rotated_at ?? null },
+        // The guest page's logo, served at /public/c/<token>/logo?v=<version>.
+        logo: await this.logoInfo(branchId),
+        // Where the QR code points (the guest web app). GUEST_BASE_URL wins;
         // otherwise the first allowed web origin.
         guest_base_url:
           (process.env.GUEST_BASE_URL || publicAllowedOrigins()[0] || "").replace(/\/+$/, "") || null,
@@ -87,6 +96,13 @@ export class QrSettingsController {
     bool("showPrices", body.showPrices);
     bool("allowNotes", body.allowNotes);
     bool("autoPrint", body.autoPrint);
+    if (body.displayName !== undefined) {
+      const name = cleanText(body.displayName);
+      if (name.length > QR_DISPLAY_NAME_MAX) {
+        throw new BadRequestException(`Keep the name under ${QR_DISPLAY_NAME_MAX} characters.`);
+      }
+      writes.push([QR_SETTING_KEYS.displayName, name]);
+    }
     if (body.welcomeMessage !== undefined) {
       const msg = cleanText(body.welcomeMessage);
       if (msg.length > QR_WELCOME_MESSAGE_MAX) {
@@ -123,6 +139,41 @@ export class QrSettingsController {
     return { status: "success", data: { settings: await this.access.settings(branchId) } };
   }
 
+  /** Upload the guest page's logo: the image bytes, already resized by the dashboard. */
+  @Put("logo")
+  async putLogo(@Body() body: unknown) {
+    const branchId = requireBranchId();
+    await this.images.put("logo", branchId, body);
+    return { status: "success", data: { logo: await this.logoInfo(branchId) } };
+  }
+
+  @Delete("logo")
+  async deleteLogo() {
+    const branchId = requireBranchId();
+    await this.images.remove("logo", branchId);
+    return { status: "success", data: { logo: null } };
+  }
+
+  /**
+   * A new café QR code. Every printed copy of the old one stops working at
+   * once, and so do any old per-table cards — the UI confirms first.
+   */
+  @Post("new-code")
+  async newCode() {
+    const branchId = requireBranchId();
+    const now = new Date();
+    const [updated] = await db
+      .update(branches)
+      .set({ qr_token: generateQrToken(), qr_rotated_at: now, updated_at: now })
+      .where(eq(branches.id, branchId))
+      .returning({ qr_token: branches.qr_token, qr_rotated_at: branches.qr_rotated_at });
+    await db
+      .update(diningTables)
+      .set({ qr_token: sql`replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')`, qr_rotated_at: now })
+      .where(eq(diningTables.branch_id, branchId));
+    return { status: "success", data: { cafe_qr: { token: updated.qr_token, rotated_at: updated.qr_rotated_at } } };
+  }
+
   /**
    * Ask the branch's POS to print a sample QR ticket on one section's printer,
    * so the owner can check routing without placing a real order.
@@ -133,6 +184,11 @@ export class QrSettingsController {
     if (!section) throw new BadRequestException("Choose a section.");
     this.gateway.notifyTestTicket(requireBranchId(), { section });
     return { status: "success", data: { sent: true } };
+  }
+
+  private async logoInfo(branchId: string): Promise<{ version: string } | null> {
+    const version = await this.images.logoVersion(branchId);
+    return version ? { version } : null;
   }
 
   private async sections(branchId: string): Promise<SectionRouting[]> {

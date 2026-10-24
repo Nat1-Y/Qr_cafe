@@ -2,17 +2,17 @@ import { pgTable, uuid, varchar, timestamp, index, uniqueIndex } from "drizzle-o
 import { diningTables } from "./dining-tables.table";
 import { tenantColumns } from "./_tenant";
 
-// One row per QR scan ("a guest at a table"). No account behind it — the
-// browser keeps the raw token, we keep only its hash. Lets a guest see and add
-// to *their own* orders after a reload, and gives the rate limiter a key.
+// One row per guest visit ("a phone that scanned the café's QR code"). No
+// account behind it — the browser keeps the raw token, we keep only its hash.
+// Lets a guest see and add to *their own* orders after a reload, and gives the
+// rate limiter a key. The guest picks their table in the app; table_id is the
+// last table they ordered from (null until their first order).
 export const customerSessions = pgTable(
   "customer_sessions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     ...tenantColumns(),
-    table_id: uuid("table_id")
-      .notNull()
-      .references(() => diningTables.id, { onDelete: "cascade" }),
+    table_id: uuid("table_id").references(() => diningTables.id, { onDelete: "set null" }),
     token_hash: varchar("token_hash", { length: 64 }).notNull(),
     user_agent_hash: varchar("user_agent_hash", { length: 64 }),
     created_at: timestamp("created_at").defaultNow().notNull(),

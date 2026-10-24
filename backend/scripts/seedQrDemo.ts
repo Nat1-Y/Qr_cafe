@@ -1,6 +1,6 @@
 // Demo data for trying QR self-ordering locally: staff logins, a small
-// Ethiopian café menu split across printer sections, tables with QR codes and
-// QR ordering switched on. Safe to re-run (idempotent). Seeds the default
+// Ethiopian café menu split across printer sections, tables, and QR ordering
+// switched on. Safe to re-run (idempotent). Seeds the default
 // business/branch — point DATABASE_URL at a dev database, never production.
 //
 //   pnpm db:seed-qr-demo
@@ -167,18 +167,17 @@ async function main() {
     JSON.stringify({ barista: { printer: "Barista printer", stations: [] }, kitchen: { printer: "Kitchen printer", stations: [] } }),
   );
 
-  const tables = await db
-    .select({ n: diningTables.table_number, token: diningTables.qr_token, label: diningTables.label })
-    .from(diningTables)
-    .where(eq(diningTables.branch_id, DEFAULT_BRANCH_ID))
-    .orderBy(diningTables.table_number);
+  const [cafe] = await db
+    .select({ token: branches.qr_token })
+    .from(branches)
+    .where(eq(branches.id, DEFAULT_BRANCH_ID))
+    .limit(1);
 
   console.log("\nQR demo ready — branch \"Buna House\"\n");
   console.log("  Owner dashboard  :", `${WEB}/login`, " (owner / owner123)");
   console.log("  Web cashier      :", `${WEB}/cashier`, ` (setup code ${ENROLLMENT_CODE}, then Selam / cashier123)`);
   console.log("  Waiter app       :", `${WEB}/waiter`, ` (setup code ${ENROLLMENT_CODE}, then Dawit / PIN 1234)`);
-  console.log("\n  Guest QR links:");
-  for (const tb of tables) console.log(`    Table ${String(tb.n).padStart(2)}${tb.label ? ` (${tb.label})` : ""}: ${WEB}/t/${tb.token}`);
+  console.log("  Guest QR link    :", `${WEB}/c/${cafe.token}`, " (one code for the whole café; guests pick their table)");
   console.log("");
 }
 

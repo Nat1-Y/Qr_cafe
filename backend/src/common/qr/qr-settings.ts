@@ -8,6 +8,7 @@ export const QR_SETTING_KEYS = {
   showPrices: "qr_show_prices",
   allowNotes: "qr_allow_notes",
   welcomeMessage: "qr_welcome_message",
+  displayName: "qr_display_name",
   maxItemsPerOrder: "qr_max_items_per_order",
   orderingHours: "qr_ordering_hours",
   autoPrint: "qr_auto_print",
@@ -25,6 +26,8 @@ export interface QrSettings {
   showPrices: boolean;
   allowNotes: boolean;
   welcomeMessage: string;
+  /** The café's name on the guest page; empty means the branch name. */
+  displayName: string;
   maxItemsPerOrder: number;
   orderingHours: QrOrderingHours | null;
   autoPrint: boolean;
@@ -38,6 +41,7 @@ export const QR_SETTING_DEFAULTS: QrSettings = {
   showPrices: true,
   allowNotes: true,
   welcomeMessage: "",
+  displayName: "",
   maxItemsPerOrder: 30,
   orderingHours: null,
   autoPrint: true,
@@ -45,6 +49,7 @@ export const QR_SETTING_DEFAULTS: QrSettings = {
 
 export const QR_MAX_ITEMS_LIMIT = 100;
 export const QR_WELCOME_MESSAGE_MAX = 280;
+export const QR_DISPLAY_NAME_MAX = 60;
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -81,6 +86,7 @@ export function parseQrSettings(rows: Record<string, string | null | undefined>)
     showPrices: parseBool(rows[QR_SETTING_KEYS.showPrices], d.showPrices),
     allowNotes: parseBool(rows[QR_SETTING_KEYS.allowNotes], d.allowNotes),
     welcomeMessage: String(rows[QR_SETTING_KEYS.welcomeMessage] ?? "").slice(0, QR_WELCOME_MESSAGE_MAX),
+    displayName: String(rows[QR_SETTING_KEYS.displayName] ?? "").slice(0, QR_DISPLAY_NAME_MAX),
     maxItemsPerOrder: parseMaxItems(rows[QR_SETTING_KEYS.maxItemsPerOrder]),
     orderingHours: parseOrderingHours(rows[QR_SETTING_KEYS.orderingHours]),
     autoPrint: parseBool(rows[QR_SETTING_KEYS.autoPrint], d.autoPrint),

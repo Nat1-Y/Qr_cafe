@@ -7,7 +7,6 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { diningTables, users } from "../../db/schema";
 import { requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
-import { generateQrToken } from "../../common/qr/qr-token";
 
 // Guest-facing name on the QR card/app ("Terrace 4"); blank clears it.
 function cleanLabel(value: unknown): string | null {
@@ -102,7 +101,7 @@ export class TablesService {
 
     if (payload?.label !== undefined) updates.label = cleanLabel(payload.label);
 
-    // Owner switch: turn QR ordering off for just this table.
+    // Owner switch: hide this table from the guest app's table list.
     if (payload?.qr_enabled !== undefined) updates.qr_enabled = isOn(payload.qr_enabled);
 
     // The waiter responsible for this table (QR orders are attributed to them).
@@ -116,21 +115,6 @@ export class TablesService {
       .where(and(eq(diningTables.id, id), eq(diningTables.branch_id, requireBranchId())))
       .returning();
 
-    if (!updated) throw new NotFoundException("Table not found");
-    return updated;
-  }
-
-  /**
-   * New QR code for a table. The old token stops resolving immediately, so
-   * every printed card for this table stops working — the UI confirms first.
-   */
-  async rotateQr(id: string) {
-    await this.findById(id);
-    const [updated] = await db
-      .update(diningTables)
-      .set({ qr_token: generateQrToken(), qr_rotated_at: new Date(), updated_at: new Date() })
-      .where(and(eq(diningTables.id, id), eq(diningTables.branch_id, requireBranchId())))
-      .returning();
     if (!updated) throw new NotFoundException("Table not found");
     return updated;
   }

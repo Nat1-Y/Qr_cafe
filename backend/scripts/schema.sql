@@ -24,12 +24,26 @@ CREATE TABLE "branches" (
 	"address" text,
 	"phone" varchar(50),
 	"enrollment_code" varchar(40),
+	"qr_token" varchar(64) DEFAULT replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') NOT NULL,
+	"qr_rotated_at" timestamp,
 	"is_active" boolean DEFAULT true NOT NULL,
 	"meta" jsonb DEFAULT '{}'::jsonb,
 	"version" integer DEFAULT 1 NOT NULL,
 	"deleted_at" timestamp,
 	"created_at" timestamp DEFAULT now(),
 	"updated_at" timestamp DEFAULT now()
+);
+
+CREATE TABLE "branch_images" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"business_id" uuid NOT NULL,
+	"branch_id" uuid NOT NULL,
+	"kind" varchar(20) NOT NULL,
+	"ref_id" uuid NOT NULL,
+	"mime" varchar(40) NOT NULL,
+	"data" text NOT NULL,
+	"bytes" integer NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 
 CREATE TABLE "branch_devices" (
@@ -512,7 +526,7 @@ CREATE TABLE "customer_sessions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"business_id" uuid NOT NULL,
 	"branch_id" uuid NOT NULL,
-	"table_id" uuid NOT NULL,
+	"table_id" uuid,
 	"token_hash" varchar(64) NOT NULL,
 	"user_agent_hash" varchar(64),
 	"created_at" timestamp DEFAULT now() NOT NULL,
@@ -624,6 +638,8 @@ ALTER TABLE "branches" ADD CONSTRAINT "branches_business_id_businesses_id_fk" FO
 ALTER TABLE "branches" ADD CONSTRAINT "branches_parent_branch_id_branches_id_fk" FOREIGN KEY ("parent_branch_id") REFERENCES "public"."branches"("id") ON DELETE set null ON UPDATE no action;
 ALTER TABLE "branch_devices" ADD CONSTRAINT "branch_devices_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "branch_devices" ADD CONSTRAINT "branch_devices_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "branch_images" ADD CONSTRAINT "branch_images_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "branch_images" ADD CONSTRAINT "branch_images_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "data_cleanup_requests" ADD CONSTRAINT "data_cleanup_requests_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "data_cleanup_requests" ADD CONSTRAINT "data_cleanup_requests_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "data_cleanup_requests" ADD CONSTRAINT "data_cleanup_requests_device_id_branch_devices_id_fk" FOREIGN KEY ("device_id") REFERENCES "public"."branch_devices"("id") ON DELETE set null ON UPDATE no action;
@@ -725,7 +741,7 @@ ALTER TABLE "dining_tables" ADD CONSTRAINT "dining_tables_branch_id_branches_id_
 ALTER TABLE "dining_tables" ADD CONSTRAINT "dining_tables_assigned_waiter_id_users_id_fk" FOREIGN KEY ("assigned_waiter_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
 ALTER TABLE "customer_sessions" ADD CONSTRAINT "customer_sessions_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "customer_sessions" ADD CONSTRAINT "customer_sessions_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
-ALTER TABLE "customer_sessions" ADD CONSTRAINT "customer_sessions_table_id_dining_tables_id_fk" FOREIGN KEY ("table_id") REFERENCES "public"."dining_tables"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "customer_sessions" ADD CONSTRAINT "customer_sessions_table_id_dining_tables_id_fk" FOREIGN KEY ("table_id") REFERENCES "public"."dining_tables"("id") ON DELETE set null ON UPDATE no action;
 ALTER TABLE "payment_intents" ADD CONSTRAINT "payment_intents_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "payment_intents" ADD CONSTRAINT "payment_intents_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "payment_intents" ADD CONSTRAINT "payment_intents_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE cascade ON UPDATE no action;
@@ -748,6 +764,8 @@ CREATE UNIQUE INDEX "businesses_slug_idx" ON "businesses" USING btree ("slug");
 CREATE INDEX "businesses_active_name_idx" ON "businesses" USING btree ("is_active","name");
 CREATE UNIQUE INDEX "branches_business_slug_idx" ON "branches" USING btree ("business_id","slug");
 CREATE INDEX "branches_business_active_idx" ON "branches" USING btree ("business_id","is_active");
+CREATE UNIQUE INDEX "branches_qr_token_idx" ON "branches" USING btree ("qr_token");
+CREATE UNIQUE INDEX "branch_images_ref_idx" ON "branch_images" USING btree ("branch_id","kind","ref_id");
 CREATE UNIQUE INDEX "branch_devices_token_idx" ON "branch_devices" USING btree ("token_hash");
 CREATE INDEX "branch_devices_code_idx" ON "branch_devices" USING btree ("code_hash");
 CREATE INDEX "branch_devices_branch_idx" ON "branch_devices" USING btree ("branch_id");

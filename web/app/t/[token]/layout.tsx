@@ -2,18 +2,15 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
 
-// Guest QR ordering. Private to whoever scanned the table — never indexed.
+// Old per-table QR cards: they redirect to the café's ordering page. Never indexed.
 export const metadata: Metadata = {
-  title: "Order at your table",
-  description: "Browse the menu and order from your table.",
+  title: "Order from your table",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "Order" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  // Lets the layout reach under the notch / home bar; spacing uses safe-area insets.
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: BRAND.canvas },
@@ -21,6 +18,6 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function GuestLayout({ children }: { children: ReactNode }) {
+export default function OldTableCardLayout({ children }: { children: ReactNode }) {
   return children;
 }

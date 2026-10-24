@@ -12,11 +12,11 @@ import { guestRoom } from "../order/orders.gateway";
 
 /**
  * Live order updates for guests. A guest's phone connects to `/customer` with
- * its table token + session token and joins ONE room: its own session. It is
+ * the café's QR token + its session token and joins ONE room: its own session. It is
  * never placed in a branch room, so it can't hear other tables' orders or any
  * staff traffic. OrdersGateway pushes the guest view of an order into that
  * room whenever the order changes (see OrdersGateway.notifyGuest). Clients
- * fall back to polling GET /public/t/:token/orders every 15s if this fails.
+ * fall back to polling GET /public/c/:token/orders every 15s if this fails.
  */
 @WebSocketGateway({
   namespace: "/customer",
@@ -40,8 +40,8 @@ export class CustomerGateway implements OnGatewayConnection {
   async handleConnection(client: Socket) {
     try {
       const auth = (client.handshake.auth ?? {}) as Record<string, unknown>;
-      const table = await this.access.resolve(String(auth.qrToken ?? ""));
-      const session = await this.sessions.require(table, String(auth.session ?? ""));
+      const cafe = await this.access.resolve(String(auth.cafeToken ?? ""));
+      const session = await this.sessions.require(cafe, String(auth.session ?? ""));
       client.data.sessionId = session.id;
       await client.join(guestRoom(session.id));
     } catch {

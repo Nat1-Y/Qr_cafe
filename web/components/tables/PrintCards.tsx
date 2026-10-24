@@ -1,44 +1,49 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { AlertTriangleIcon, PrinterIcon, ScanLineIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QrOrdering, Tables } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
-import { guestUrl, pointsAtLocalhost, type QrSettingsResponse, type QrTable } from "@/lib/qr";
+import { cafeGuestUrl, guestLogoUrl, pointsAtLocalhost, type QrSettingsResponse, type QrTable } from "@/lib/qr";
+
+const MAX_COPIES = 100;
 
 /**
- * A6 table cards (105 × 148 mm), one per printed page: café name, the QR,
- * the table, and "Scan to order" in English and Amharic. Prints on any
- * printer; cut along the page edge.
+ * A6 table cards (105 × 148 mm), one per printed page, all with the café's
+ * one QR code: its logo and name, the code, and "Scan · Choose your table ·
+ * Order" in English and Amharic. Print as many as you have tables; cut along the page edge.
  */
 export function PrintCards() {
-  const params = useSearchParams();
-  const idsParam = params.get("ids") ?? "";
-  const [tables, setTables] = useState<QrTable[] | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
   const [cafe, setCafe] = useState("");
+  const [logo, setLogo] = useState<string | null>(null);
+  const [copies, setCopies] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  // Only the browser knows its own address, so this is decided after load
+  // (deciding it while rendering would differ from the prebuilt page).
+  const [localOnly, setLocalOnly] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    const ids = idsParam.split(",").filter(Boolean);
-    Promise.all([Tables.list() as Promise<QrTable[]>, QrOrdering.get() as Promise<QrSettingsResponse>])
-      .then(([rows, qr]) => {
+    Promise.all([QrOrdering.get() as Promise<QrSettingsResponse>, Tables.list() as Promise<QrTable[]>])
+      .then(([qr, tables]) => {
         if (!alive) return;
-        const picked = rows
-          .filter((t) => ids.length === 0 || ids.includes(t.id))
-          .sort((a, b) => a.table_number - b.table_number);
-        setTables(picked);
-        setCafe(qr.branch.name);
+        setLocalOnly(pointsAtLocalhost());
+        setCafe(qr.settings.displayName || qr.branch.name);
+        setLogo(qr.logo && qr.cafe_qr.token ? guestLogoUrl(qr.cafe_qr.token, qr.logo.version) : null);
+        setUrl(qr.cafe_qr.token ? cafeGuestUrl(qr.cafe_qr.token) : null);
+        // One card per table guests can choose, by default.
+        setCopies(Math.min(MAX_COPIES, Math.max(1, tables.filter((t) => t.qr_enabled).length)));
       })
-      .catch((e: unknown) => alive && setError(friendlyError(e, "Couldn't load the tables. Please try again.")));
+      .catch((e: unknown) => alive && setError(friendlyError(e, "Couldn't load your café's QR code. Please try again.")));
     return () => {
       alive = false;
     };
-  }, [idsParam]);
+  }, []);
 
   return (
     <div className="min-h-dvh bg-muted print:bg-paper">
@@ -54,60 +59,73 @@ export function PrintCards() {
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-border bg-card px-6 py-4 print:hidden">
         <div className="min-w-0 flex-1">
           <h1 className="text-section text-foreground">Table QR cards</h1>
-          <p className="text-sm text-muted-foreground">
-            {tables ? `${tables.length} card${tables.length === 1 ? "" : "s"} · A6, one per page` : "Loading…"}
-          </p>
+          <p className="text-sm text-muted-foreground">The same code on every table · A6, one per page</p>
         </div>
-        <Button onClick={() => window.print()} disabled={!tables?.length}>
+        <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+          Cards
+          <Input
+            type="number"
+            min={1}
+            max={MAX_COPIES}
+            value={copies}
+            onChange={(e) => setCopies(Math.min(MAX_COPIES, Math.max(1, Math.floor(Number(e.target.value) || 1))))}
+            className="w-20"
+          />
+        </label>
+        <Button onClick={() => window.print()} disabled={!url}>
           <PrinterIcon /> Print
         </Button>
       </div>
 
-      {pointsAtLocalhost() ? (
+      {localOnly ? (
         <p className="mx-6 mt-4 flex gap-2 rounded-card bg-warning-soft p-3 text-sm text-warning print:hidden">
           <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
-          These codes point to this computer only, so phones can&apos;t open them. Open the dashboard from your
-          network or public address before printing.
+          This code points to this computer only, so phones can&apos;t open it. Open the dashboard from your network or
+          public address before printing.
         </p>
       ) : null}
       {error ? <p className="m-6 text-destructive">{error}</p> : null}
 
       <div className="flex flex-wrap justify-center gap-6 p-6 print:block print:p-0">
-        {tables === null && !error
-          ? [0, 1].map((i) => <Skeleton key={i} className="h-[148mm] w-[105mm] rounded-card" />)
+        {!url && !error ? <Skeleton className="h-[148mm] w-[105mm] rounded-card" /> : null}
+        {url
+          ? Array.from({ length: copies }, (_, i) => (
+              <section
+                key={i}
+                className="qr-card flex h-[148mm] w-[105mm] flex-col items-center justify-between overflow-hidden rounded-card border border-border bg-paper p-[8mm] text-paper-foreground shadow-pop [print-color-adjust:exact]">
+                <header className="w-full text-center">
+                  {logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- printed as-is
+                    <img src={logo} alt="" className="mx-auto mb-[2mm] size-[14mm] rounded-full object-cover" />
+                  ) : null}
+                  <p className="truncate text-[16pt] font-semibold">{cafe}</p>
+                  <div aria-hidden className="mx-auto mt-[2mm] h-[1.2mm] w-[18mm] rounded-full bg-primary" />
+                </header>
+
+                <div className="flex flex-col items-center gap-[3mm]">
+                  <QRCodeSVG
+                    value={url}
+                    size={260}
+                    level="M"
+                    marginSize={0}
+                    bgColor="var(--paper)"
+                    fgColor="var(--paper-foreground)"
+                    style={{ width: "64mm", height: "64mm" }}
+                  />
+                  <p className="flex items-center gap-[2mm] text-[18pt] leading-none font-bold">
+                    <ScanLineIcon className="size-[6mm]" aria-hidden /> Scan to order
+                  </p>
+                  <p lang="am" className="text-[14pt] leading-none font-semibold">ለማዘዝ ይቃኙ</p>
+                </div>
+
+                <footer className="w-full text-center">
+                  <p className="text-[11pt] font-semibold">1 Scan · 2 Choose your table · 3 Order</p>
+                  <p lang="am" className="mt-[1mm] text-[10pt]">1 ይቃኙ · 2 ጠረጴዛዎን ይምረጡ · 3 ይዘዙ</p>
+                  <p className="mt-[2mm] text-[8.5pt] opacity-70">Point your phone camera at the code · No app needed</p>
+                </footer>
+              </section>
+            ))
           : null}
-        {tables?.map((t) => (
-          <section
-            key={t.id}
-            className="qr-card flex h-[148mm] w-[105mm] flex-col items-center justify-between overflow-hidden rounded-card border border-border bg-paper p-[8mm] text-paper-foreground shadow-pop [print-color-adjust:exact]">
-            <header className="w-full text-center">
-              <p className="truncate text-[15pt] font-semibold">{cafe}</p>
-              <div aria-hidden className="mx-auto mt-[2mm] h-[1.2mm] w-[18mm] rounded-full bg-primary" />
-            </header>
-
-            <div className="flex flex-col items-center gap-[3mm]">
-              <QRCodeSVG
-                value={guestUrl(t.qr_token)}
-                size={260}
-                level="M"
-                marginSize={0}
-                bgColor="var(--paper)"
-                fgColor="var(--paper-foreground)"
-                style={{ width: "62mm", height: "62mm" }}
-              />
-              <p className="flex items-center gap-[2mm] text-[13pt] font-semibold">
-                <ScanLineIcon className="size-[5mm]" aria-hidden /> Scan to order
-              </p>
-              <p lang="am" className="text-[12pt] font-medium">ለማዘዝ ይቃኙ</p>
-            </div>
-
-            <footer className="text-center">
-              <p className="text-[26pt] leading-none font-semibold">Table {t.table_number}</p>
-              <p className="mt-[1.5mm] min-h-[5mm] text-[11pt]">{t.label ?? ""}</p>
-              <p className="mt-[2mm] text-[8.5pt] opacity-70">Point your phone camera at the code · No app needed</p>
-            </footer>
-          </section>
-        ))}
       </div>
     </div>
   );

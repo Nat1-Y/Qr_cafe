@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PrinterIcon, QrCodeIcon } from "lucide-react";
+import Link from "next/link";
+import { EyeOffIcon, QrCodeIcon } from "lucide-react";
 import { ResourceManager, type Column } from "@/components/resource-manager";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TableQrDialog } from "@/components/tables/TableQrDialog";
 import { Tables, Users } from "@/lib/resources";
 import type { QrTable } from "@/lib/qr";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ const columns: Column<T>[] = [
   },
   {
     key: "label",
-    label: "Name on card",
+    label: "Name guests see",
     render: (r) => (r.label ? <span className="text-foreground">{r.label}</span> : <span className="text-muted-foreground">—</span>),
   },
   {
@@ -37,8 +37,8 @@ const columns: Column<T>[] = [
   },
   {
     key: "qr_enabled",
-    label: "QR ordering",
-    render: (r) => (r.qr_enabled ? <Badge variant="success">On</Badge> : <Badge variant="muted">Off</Badge>),
+    label: "Guests can choose",
+    render: (r) => (r.qr_enabled ? <Badge variant="success">Yes</Badge> : <Badge variant="muted">Hidden</Badge>),
   },
   {
     key: "status",
@@ -63,11 +63,13 @@ function FloorTiles({ rows, loading }: { rows: T[]; loading: boolean }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Each table has its own QR code. Guests scan it to order.</p>
+        <p className="text-sm text-muted-foreground">
+          Guests scan your café&apos;s QR code and choose their table from this list.
+        </p>
         <Button variant="outline" asChild>
-          <a href="/dashboard/print-cards" target="_blank" rel="noreferrer">
-            <PrinterIcon /> Print all table cards
-          </a>
+          <Link href="/dashboard/settings/qr-ordering">
+            <QrCodeIcon /> Café QR code
+          </Link>
         </Button>
       </div>
       <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
@@ -82,7 +84,7 @@ function FloorTiles({ rows, loading }: { rows: T[]; loading: boolean }) {
               )}>
               <span className="flex items-start justify-between gap-1">
                 <span className="text-kpi leading-none text-foreground">{t.table_number}</span>
-                {!t.qr_enabled ? <QrCodeIcon className="size-4 text-muted-foreground opacity-50" aria-label="QR ordering off" /> : null}
+                {!t.qr_enabled ? <EyeOffIcon className="size-4 text-muted-foreground opacity-60" aria-label="Hidden from guests" /> : null}
               </span>
               <span className="min-w-0">
                 <span className={cn("block text-sm font-semibold", occupied ? "text-highlight-foreground" : "text-accent")}>
@@ -104,7 +106,6 @@ interface WaiterOption {
 }
 
 export default function TablesPage() {
-  const [qrFor, setQrFor] = useState<T | null>(null);
   // Active waiters to assign to tables (QR orders go to the table's waiter).
   const [waiters, setWaiters] = useState<WaiterOption[]>([]);
   useEffect(() => {
@@ -123,43 +124,24 @@ export default function TablesPage() {
   return (
     <ResourceManager<T>
       title="Tables"
-      description="The tables at this branch, and the QR codes guests scan to order."
+      description="The tables at this branch. Guests pick theirs after scanning the café's QR code."
       createLabel="New table"
       columns={columns}
       fields={[
         { key: "table_number", label: "Table number", type: "number", required: true },
-        { key: "label", label: "Name on card (optional)", type: "text" },
+        { key: "label", label: "Name guests see (optional)", type: "text" },
         {
           key: "assigned_waiter_id",
           label: "Waiter for this table",
           type: "select",
           options: waiters.map((w) => ({ value: w.id, label: w.name })),
         },
-        { key: "qr_enabled", label: "Guests can order by QR", type: "switch", default: true },
+        { key: "qr_enabled", label: "Guests can choose this table", type: "switch", default: true },
       ]}
       load={Tables.list}
       create={Tables.create}
       update={Tables.update}
       remove={Tables.remove}
-      rowActions={(row, reload) => (
-        <>
-          <Button variant="outline" size="sm" onClick={() => setQrFor(row)}>
-            <QrCodeIcon /> QR code
-          </Button>
-          {qrFor?.id === row.id ? (
-            <TableQrDialog
-              table={qrFor}
-              open
-              onOpenChange={(o) => !o && setQrFor(null)}
-              onChanged={async () => {
-                await reload();
-                const fresh = (await Tables.list()) as T[];
-                setQrFor(fresh.find((t) => t.id === row.id) ?? null);
-              }}
-            />
-          ) : null}
-        </>
-      )}
       stats={(rows, loading) => <FloorTiles rows={rows} loading={loading} />}
     />
   );

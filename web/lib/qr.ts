@@ -1,5 +1,7 @@
-// Staff-side helpers for QR self-ordering: where table QR codes point, and the
-// typed shapes of the owner's QR settings.
+// Staff-side helpers for QR self-ordering: where the café's QR code points,
+// the guest page's pictures, and the typed shapes of the owner's QR settings
+// and guest menu.
+import { API_BASE } from "./api";
 
 export interface QrSettings {
   enabled: boolean;
@@ -7,6 +9,8 @@ export interface QrSettings {
   showPrices: boolean;
   allowNotes: boolean;
   welcomeMessage: string;
+  /** The café's name on the guest page; empty means the branch name. */
+  displayName: string;
   maxItemsPerOrder: number;
   orderingHours: { open: string; close: string } | null;
   autoPrint: boolean;
@@ -26,8 +30,18 @@ export interface SectionRouting {
   routed: boolean;
 }
 
+/** The café's one guest QR code. */
+export interface CafeQr {
+  token: string | null;
+  rotated_at: string | null;
+}
+
 export interface QrSettingsResponse {
   branch: { name: string; phone: string | null };
+  cafe_qr: CafeQr;
+  guest_base_url: string | null;
+  /** The guest page's logo, if one was uploaded. */
+  logo: { version: string } | null;
   settings: QrSettings;
   providers: ProviderRow[];
   sections: SectionRouting[];
@@ -38,9 +52,8 @@ export interface QrTable {
   table_number: number;
   status: string;
   label: string | null;
-  qr_token: string;
+  /** Shown in the guest app's "Which table are you at?" list. */
   qr_enabled: boolean;
-  qr_rotated_at: string | null;
   /** The waiter responsible for this table; QR orders are attributed to them. */
   assigned_waiter_id: string | null;
   assigned_waiter_name: string | null;
@@ -59,8 +72,9 @@ export function guestBaseUrl(): string {
   return window.location.origin;
 }
 
-export function guestUrl(token: string): string {
-  return `${guestBaseUrl()}/t/${token}`;
+/** The address in the café's QR code: guests open it, pick their table and order. */
+export function cafeGuestUrl(token: string): string {
+  return `${guestBaseUrl()}/c/${token}`;
 }
 
 /** True when the QR would point at this computer only (phones can't open it). */
@@ -77,3 +91,47 @@ export function pointsAtLocalhost(): boolean {
 export function tableTitle(t: Pick<QrTable, "table_number" | "label">): string {
   return t.label ? `Table ${t.table_number} · ${t.label}` : `Table ${t.table_number}`;
 }
+
+/** The guest page's logo as the dashboard shows it (served by the public guest API). */
+export function guestLogoUrl(cafeToken: string, version: string): string {
+  return `${API_BASE}/public/c/${cafeToken}/logo?v=${version}`;
+}
+
+/** A menu item's guest photo. Without a version it's an older picture stored on the item. */
+export function guestPhotoUrl(cafeToken: string, itemId: string, version: string | null): string {
+  return `${API_BASE}/public/c/${cafeToken}/menu/items/${itemId}/image${version ? `?v=${version}` : ""}`;
+}
+
+export type StockLevel = "in_stock" | "low" | "out";
+
+/** One café item as the owner manages it on the guest menu page. */
+export interface GuestMenuItem {
+  id: string;
+  name: string;
+  description: string | null;
+  price: number | null;
+  /** On sale everywhere (waiters, till and QR). */
+  is_available: boolean;
+  /** Hidden from the QR menu only. */
+  hidden: boolean;
+  recommended: boolean;
+  /** Among the café's best sellers lately. */
+  popular: boolean;
+  availability: StockLevel;
+  photo_version: string | null;
+  /** An older picture set on the item: an external URL, or "inline". */
+  legacy_image: string | null;
+}
+
+export interface GuestMenuSection {
+  key: string;
+  name: string;
+  groups: Array<{ key: string; name: string; items: GuestMenuItem[] }>;
+}
+
+export interface GuestMenuResponse {
+  cafe_token: string | null;
+  sections: GuestMenuSection[];
+}
+
+export type GuestMenuPatch = Partial<Pick<GuestMenuItem, "description" | "is_available" | "hidden" | "recommended">>;

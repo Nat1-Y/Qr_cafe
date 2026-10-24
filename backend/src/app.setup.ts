@@ -52,5 +52,8 @@ export function configureApp(app: INestApplication) {
       allowedHeaders: STAFF_ALLOWED_HEADERS,
     });
   });
+  // Logo and menu photo uploads arrive as the image bytes themselves (already
+  // resized on the owner's device), not as JSON — see BranchImagesService.
+  express.useBodyParser("raw", { type: ["image/jpeg", "image/png", "image/webp"], limit: "3mb" });
   app.setGlobalPrefix("api");
 }

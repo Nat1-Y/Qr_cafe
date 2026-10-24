@@ -134,6 +134,20 @@
       "when": 1792178846427,
       "tag": "0018_table_waiter",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1792843949787,
+      "tag": "0019_cafe_qr_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1792851354570,
+      "tag": "0020_branch_images",
+      "breakpoints": true
     }
   ]
 }

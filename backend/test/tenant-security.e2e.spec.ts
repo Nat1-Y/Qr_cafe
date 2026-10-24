@@ -49,7 +49,7 @@ describe("tenant hole closed", () => {
     expect(login.body.message).toMatch(/Wrong username/);
     const enroll = await http().post("/api/devices/enroll").send({ code: "NOPE" });
     expect(enroll.status).toBe(400);
-    await http().get(`/api/public/t/${A.tableToken}`).expect(200);
+    await http().get(`/api/public/c/${A.cafeToken}`).expect(200);
   });
 
   it("the order socket needs a device token, not just a branch id", async () => {
