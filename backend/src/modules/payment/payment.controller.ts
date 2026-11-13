@@ -18,12 +18,17 @@ import {
   QRDataRequestDto,
 } from "./dto/payment.dto";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { requireBranchId } from "../../common/tenant/tenant-context";
+import { PaymentProviderRegistry } from "./providers/payment-provider.registry";
 
 @ApiTags("payments")
 @RequirePermission("payments")
 @Controller("payments")
 export class PaymentController {
-  constructor(private paymentService: PaymentService) {}
+  constructor(
+    private paymentService: PaymentService,
+    private registry: PaymentProviderRegistry,
+  ) {}
 
   @ApiOperation({ summary: "Create a payment" })
   @ApiBody({ type: PaymentRequestDto })
@@ -85,10 +90,47 @@ export class PaymentController {
       "sort_by",
       "sort_dir",
       "amount_mismatch",
+      "channel",
     ].forEach((k) => {
       if (query[k]) filters[k] = query[k];
     });
     const result = await this.paymentService.getPaymentHistory(filters);
+    return { status: "success", data: result };
+  }
+
+  @ApiOperation({
+    summary:
+      "Customer payments: money guests paid online themselves, grouped by way of paying",
+  })
+  @ApiQuery({ name: "date_from", required: false })
+  @ApiQuery({ name: "date_to", required: false })
+  @ApiQuery({ name: "payment_method", required: false })
+  @ApiQuery({ name: "page", required: false })
+  @ApiQuery({ name: "limit", required: false })
+  @Get("customer")
+  async getCustomerPayments(@Query() query: any) {
+    // Every online way of paying (not "pay at the counter"). The test gateway
+    // only shows when it's switched on (or has taken money in this window).
+    const methods = (await this.registry.describe(requireBranchId()))
+      .filter((m) => m.id !== "counter")
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        enabled: m.enabled,
+        hideWhenEmpty: m.id === "mock" && !m.enabled,
+      }));
+    const pick = (k: string) =>
+      typeof query[k] === "string" && query[k] ? (query[k] as string) : undefined;
+    const result = await this.paymentService.getCustomerPayments(
+      {
+        date_from: pick("date_from"),
+        date_to: pick("date_to"),
+        payment_method: pick("payment_method"),
+        page: pick("page"),
+        limit: pick("limit"),
+      },
+      methods,
+    );
     return { status: "success", data: result };
   }
 

@@ -4,7 +4,7 @@ import { db } from "../../../db/drizzle";
 import { paymentIntents } from "../../../db/tables/payment-intents.table";
 import { orders } from "../../../db/tables/orders.table";
 import { runWithTenant } from "../../../common/tenant/tenant-context";
-import { PaymentService } from "../payment.service";
+import { PaymentService, guestPaymentMeta } from "../payment.service";
 import { PaymentProviderRegistry, ProviderOption } from "./payment-provider.registry";
 import {
   PaymentIntentStatus,
@@ -266,13 +266,17 @@ export class PaymentIntentsService {
             role: null,
           },
           () =>
-            this.payments.create({
-              order_id: intent.order_id,
-              amount: Number(order?.total ?? 0),
-              payment_method: intent.provider,
-              processed_by: null,
-              description: `Paid online (${this.registry.get(intent.provider)?.displayName ?? intent.provider})`,
-            }),
+            this.payments.create(
+              {
+                order_id: intent.order_id,
+                amount: Number(order?.total ?? 0),
+                payment_method: intent.provider,
+                processed_by: null,
+                description: `Paid online (${this.registry.get(intent.provider)?.displayName ?? intent.provider})`,
+              },
+              // The guest paid, not a cashier (see GUEST_PAYMENT_SQL).
+              { meta: guestPaymentMeta(intent.id) },
+            ),
         );
       }
 

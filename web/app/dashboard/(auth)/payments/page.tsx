@@ -102,6 +102,7 @@ export default function PaymentsPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState("");
   const [flag, setFlag] = useState("");
+  const [channel, setChannel] = useState("");
   const [dateFrom, setDateFrom] = useState<string | undefined>();
   const [dateTo, setDateTo] = useState<string | undefined>();
   const [sort, setSort] = useState<SortState | null>(null);
@@ -120,6 +121,7 @@ export default function PaymentsPage() {
     if (debouncedSearch) params.search = debouncedSearch;
     if (status) params.status = status;
     if (flag === "amount_mismatch") params.amount_mismatch = "true";
+    if (channel) params.channel = channel;
     if (dateFrom) params.date_from = dateFrom;
     if (dateTo) params.date_to = dateTo;
     if (sort) {
@@ -134,7 +136,7 @@ export default function PaymentsPage() {
       })
       .catch((e: any) => toast.error(friendlyError(e)))
       .finally(() => setLoading(false));
-  }, [page, debouncedSearch, status, flag, dateFrom, dateTo, sort]);
+  }, [page, debouncedSearch, status, flag, channel, dateFrom, dateTo, sort]);
 
   useEffect(() => {
     reload();
@@ -200,6 +202,7 @@ export default function PaymentsPage() {
             setPage(0);
             if (key === "status") setStatus(value);
             if (key === "flag") setFlag(value);
+            if (key === "channel") setChannel(value);
           },
           onRangeChange: (_key, range) => {
             setPage(0);
@@ -218,6 +221,14 @@ export default function PaymentsPage() {
             options: [
               { value: "paid", label: "Paid" },
               { value: "cancelled", label: "Cancelled" },
+            ],
+          },
+          {
+            key: "channel",
+            label: "Who took it",
+            options: [
+              { value: "staff", label: "Staff (cashier, waiter)" },
+              { value: "guest", label: "Customer paid by phone" },
             ],
           },
           {

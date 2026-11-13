@@ -3,7 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { paymentIntents } from "../../db/tables/payment-intents.table";
 import { OrderService } from "../order/order.service";
-import { PaymentService } from "../payment/payment.service";
+import { PaymentService, guestPaymentMeta } from "../payment/payment.service";
 import { PaymentIntentsService } from "../payment/providers/payment-intents.service";
 import { PaymentProviderRegistry } from "../payment/providers/payment-provider.registry";
 import { PaymentIntentStatus, TERMINAL_INTENT_STATUS, birrToCents } from "../payment/providers/payment-provider";
@@ -215,7 +215,9 @@ export class GuestCheckoutService {
               processed_by: null,
               description: `Paid online (${this.registry.get(intent.provider)?.displayName ?? intent.provider})`,
             },
-            { keepOrderOpen: true },
+            // Paid by the guest, not a cashier: kept off cashier screens and
+            // shown to the owner under Customer payments.
+            { keepOrderOpen: true, meta: guestPaymentMeta(intent.id) },
           );
         });
         await tx

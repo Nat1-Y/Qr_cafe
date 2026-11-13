@@ -104,6 +104,7 @@ const ownerNav: NavGroup[] = [
       { title: "Orders", href: "/dashboard/orders", icon: ReceiptTextIcon, resource: "orders" },
       { title: "Deliveries", href: "/dashboard/deliveries", icon: BikeIcon, resource: "deliveries" },
       { title: "Payments", href: "/dashboard/payments", icon: CreditCardIcon, resource: "payments" },
+      { title: "Customer payments", href: "/dashboard/payments/customer", icon: SmartphoneIcon, resource: "payments" },
       { title: "Items sold", href: "/dashboard/payments/items", icon: CoffeeIcon, resource: "items_sold" },
       { title: "Tables", href: "/dashboard/tables", icon: ArmchairIcon, resource: "tables" }
     ]

@@ -263,6 +263,9 @@ export const Payments = {
       stats: d.data.stats ?? {},
     })),
   get: (id: string) => apiFetch(`/payments/${id}`).then((d) => d.data.payment),
+  // Money guests paid online themselves, grouped by way of paying.
+  customer: (params?: Record<string, any>) =>
+    apiFetch(`/payments/customer${qs(params)}`).then((d) => d.data),
   create: (b: any) => apiFetch("/payments", j(b)).then((d) => d.data.payment),
   confirm: (id: string, processed_by?: string) =>
     apiFetch(`/payments/${id}/confirm`, j({ processed_by })),

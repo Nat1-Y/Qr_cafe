@@ -308,6 +308,9 @@ export default function CashierQueuePage() {
         date_from: day,
         date_to: day,
         limit: 100,
+        // Only money staff took. Guests who paid online by phone are not
+        // cashier money; the owner sees those under Customer payments.
+        channel: "staff",
       });
       console.log("loadPayments", res);
       const payload = res?.data ?? res;

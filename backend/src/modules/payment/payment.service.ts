@@ -30,6 +30,33 @@ import {
 } from "../../common/time/branch-timezone";
 const QRCode: any = require("qrcode");
 
+/**
+ * A payment the guest made themselves from their phone (Telebirr, CBE Birr,
+ * Chapa, ...) through the QR ordering page. No cashier took this money, so
+ * cashier screens leave it out and the owner sees it under Customer payments.
+ *
+ * New rows carry meta.channel = "guest". Older rows (from before that tag)
+ * are spotted by having no cashier and a matching successful online payment.
+ */
+export const GUEST_PAYMENT_SQL = sql`(
+  coalesce(${payments.meta} ->> 'channel', '') = 'guest'
+  or (
+    ${payments.processed_by} is null
+    and exists (
+      select 1 from payment_intents pi
+      where pi.order_id = ${payments.order_id}
+        and pi.provider = ${payments.payment_method}
+        and pi.status = 'succeeded'
+    )
+  )
+)`;
+
+/** Meta stamped on a payment the guest made online (see GUEST_PAYMENT_SQL). */
+export const guestPaymentMeta = (intentId: string) => ({
+  channel: "guest" as const,
+  payment_intent_id: intentId,
+});
+
 @Injectable()
 export class PaymentService {
   constructor(
@@ -64,7 +91,10 @@ export class PaymentService {
    * the money but leave the order's lifecycle alone. Used when a guest pays
    * online before the kitchen has made anything.
    */
-  async create(paymentData: any, opts: { keepOrderOpen?: boolean } = {}) {
+  async create(
+    paymentData: any,
+    opts: { keepOrderOpen?: boolean; meta?: Record<string, unknown> } = {},
+  ) {
     const {
       order_id,
       amount,
@@ -211,7 +241,7 @@ export class PaymentService {
             processed_by,
             paid_at: new Date(),
             description: description || null,
-            meta: amountMeta,
+            meta: { ...(opts.meta ?? {}), ...amountMeta },
           })
           .returning();
 
@@ -640,6 +670,11 @@ export class PaymentService {
       conditions.push(lte(displayTime, to));
     }
 
+    // "staff" = money a cashier or waiter took; "guest" = paid online by the
+    // guest (see GUEST_PAYMENT_SQL). Cashier screens ask for "staff" only.
+    if (filters.channel === "guest") conditions.push(GUEST_PAYMENT_SQL);
+    if (filters.channel === "staff") conditions.push(sql`not ${GUEST_PAYMENT_SQL}`);
+
     if (filters.status) conditions.push(eq(payments.status, filters.status));
     if (filters.payment_method)
       conditions.push(eq(payments.payment_method, filters.payment_method));
@@ -740,6 +775,123 @@ export class PaymentService {
         avg: paidCount > 0 ? collected / paidCount : 0,
         mismatch_count: Number(agg?.mismatch_count ?? 0),
       },
+    };
+  }
+
+  /**
+   * Customer payments for the owner: money guests paid online themselves,
+   * grouped by how they paid (Telebirr, CBE Birr, ...). Totals cover the whole
+   * date window (paid only); `payments` is one page of the list, newest first.
+   * `methods` adds every online way of paying this branch has, even with no
+   * money yet, so the owner always sees each one.
+   */
+  async getCustomerPayments(
+    filters: {
+      date_from?: string;
+      date_to?: string;
+      payment_method?: string;
+      page?: string | number;
+      limit?: string | number;
+    },
+    methods: Array<{ id: string; name: string; enabled: boolean; hideWhenEmpty?: boolean }> = [],
+  ) {
+    const branchId = requireBranchId();
+    const timeZone = await resolveBranchTimezone(branchId);
+    const displayTime = sql`coalesce(${orders.created_at}, ${payments.created_at})`;
+
+    const to = filters.date_to
+      ? this.parseDateBound(filters.date_to, true, timeZone)
+      : new Date();
+    // No start date = all time.
+    const from = filters.date_from
+      ? this.parseDateBound(filters.date_from, false, timeZone)
+      : new Date(0);
+
+    const windowConds = [
+      eq(payments.branch_id, branchId),
+      GUEST_PAYMENT_SQL,
+      gte(displayTime, from),
+      lte(displayTime, to),
+    ] as any[];
+    const isPaid = sql`lower(coalesce(${payments.status}, '')) = 'paid'`;
+
+    const grouped = await db
+      .select({
+        method: payments.payment_method,
+        amount: sql<number>`coalesce(sum(case when ${isPaid} then coalesce(${payments.amount}, 0) else 0 end), 0)`,
+        count: sql<number>`count(*) filter (where ${isPaid})`,
+        refunded: sql<number>`count(*) filter (where not ${isPaid})`,
+      })
+      .from(payments)
+      .innerJoin(orders, eq(payments.order_id, orders.id))
+      .where(and(...windowConds))
+      .groupBy(payments.payment_method);
+
+    const nameOf = new Map(methods.map((m) => [m.id, m.name]));
+    const byId = new Map<
+      string,
+      { method: string; name: string; enabled: boolean; amount: number; count: number; refunded: number }
+    >();
+    for (const m of methods) {
+      byId.set(m.id, { method: m.id, name: m.name, enabled: m.enabled, amount: 0, count: 0, refunded: 0 });
+    }
+    for (const g of grouped) {
+      const id = String(g.method || "unknown");
+      const row =
+        byId.get(id) ??
+        { method: id, name: nameOf.get(id) ?? id, enabled: false, amount: 0, count: 0, refunded: 0 };
+      row.amount = Number(g.amount) || 0;
+      row.count = Number(g.count) || 0;
+      row.refunded = Number(g.refunded) || 0;
+      byId.set(id, row);
+    }
+    const hideWhenEmpty = new Set(methods.filter((m) => m.hideWhenEmpty).map((m) => m.id));
+    const byMethod = [...byId.values()]
+      .filter((m) => !(hideWhenEmpty.has(m.method) && m.count === 0 && m.refunded === 0))
+      .sort(
+      (a, b) => b.amount - a.amount || Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name),
+    );
+    const total = byMethod.reduce((s, m) => s + m.amount, 0);
+    const paidCount = byMethod.reduce((s, m) => s + m.count, 0);
+
+    const listConds = [...windowConds];
+    if (filters.payment_method) {
+      listConds.push(eq(payments.payment_method, filters.payment_method));
+    }
+    const listWhere = and(...listConds);
+    const [{ n }] = await db
+      .select({ n: count() })
+      .from(payments)
+      .innerJoin(orders, eq(payments.order_id, orders.id))
+      .where(listWhere);
+
+    const limit = Math.min(Math.max(Number(filters.limit) || 25, 1), 100);
+    const page = Math.max(Number(filters.page) || 1, 1);
+    const rows = await db
+      .select({ payment: payments, order: orders })
+      .from(payments)
+      .innerJoin(orders, eq(payments.order_id, orders.id))
+      .where(listWhere)
+      .orderBy(desc(displayTime))
+      .limit(limit)
+      .offset((page - 1) * limit);
+
+    return {
+      window: { from: from.toISOString(), to: to.toISOString() },
+      total,
+      paid_count: paidCount,
+      average: paidCount > 0 ? total / paidCount : 0,
+      by_method: byMethod.map((m) => ({
+        ...m,
+        share: total > 0 ? m.amount / total : 0,
+      })),
+      payments: rows.map((r: any) => ({
+        ...this.serializePayment(r.payment, r.order, null),
+        method_name: nameOf.get(r.payment.payment_method) ?? r.payment.payment_method,
+      })),
+      count: Number(n) || 0,
+      page,
+      limit,
     };
   }
 
