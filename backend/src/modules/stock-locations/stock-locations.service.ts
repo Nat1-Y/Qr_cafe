@@ -74,20 +74,20 @@ export class StockLocationsService {
   async findById(id: string) {
     console.log(id);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
-      throw new NotFoundException("Stock location not found");
+      throw new NotFoundException("We couldn't find that stock place.");
     }
     const [row] = await db
       .select()
       .from(stockLocations)
       .where(and(eq(stockLocations.id, id), eq(stockLocations.branch_id, requireBranchId())))
       .limit(1);
-    if (!row) throw new NotFoundException("Stock location not found");
+    if (!row) throw new NotFoundException("We couldn't find that stock place.");
     return row;
   }
 
   async create(payload: any) {
     const name = String(payload?.name || "").trim();
-    if (!name) throw new BadRequestException("Location name is required");
+    if (!name) throw new BadRequestException("Enter a name for this stock place.");
 
     const slug = slugify(payload?.slug || name);
     if (!slug) throw new BadRequestException("Enter a name for this stock place.");
@@ -174,7 +174,7 @@ export class StockLocationsService {
 
     if (payload?.name !== undefined) {
       const name = String(payload.name).trim();
-      if (!name) throw new BadRequestException("Location name is required");
+      if (!name) throw new BadRequestException("Enter a name for this stock place.");
       updates.name = name;
     }
 
@@ -240,7 +240,7 @@ export class StockLocationsService {
         .limit(1);
       if (!otherDefault) {
         throw new BadRequestException(
-          "Assign another default location before removing the default flag",
+          "Pick another main stock place first.",
         );
       }
       updates.is_default = false;
@@ -261,7 +261,7 @@ export class StockLocationsService {
         .where(and(eq(stockLocations.id, id), eq(stockLocations.branch_id, branchId)))
         .returning();
 
-      if (!updated) throw new NotFoundException("Stock location not found");
+      if (!updated) throw new NotFoundException("We couldn't find that stock place.");
 
       await emitSyncEvent(tx, {
         eventType: "STOCK_LOCATION_UPDATED",
@@ -282,13 +282,13 @@ export class StockLocationsService {
     const stockQty = await this.getStockQuantityForLocation(id);
     if (stockQty > 0) {
       throw new BadRequestException(
-        `Cannot deactivate "${current.name}" while it holds stock (${stockQty} units). Transfer stock out first.`,
+        `You can't turn off "${current.name}" while it has stock (${stockQty} units). Move the stock out first.`,
       );
     }
 
     if (current.is_default) {
       throw new BadRequestException(
-        "Cannot deactivate the default location. Assign another default first.",
+        "You can't turn off the main stock place. Pick another main place first.",
       );
     }
 

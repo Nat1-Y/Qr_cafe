@@ -43,10 +43,10 @@ export const UserFilters: React.FC<UserFiltersProps> = ({
           </Select>
           <Select value={filterStatus} onValueChange={setFilterStatus}>
             <SelectTrigger className="w-full sm:w-40">
-              <SelectValue placeholder="Active or not" />
+              <SelectValue placeholder="On or off" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Active or not</SelectItem>
+              <SelectItem value="all">On or off</SelectItem>
               <SelectItem value="active">Active</SelectItem>
               <SelectItem value="inactive">Not active</SelectItem>
             </SelectContent>

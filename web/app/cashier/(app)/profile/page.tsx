@@ -155,7 +155,7 @@ export default function CashierProfilePage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="confirm-password">Confirm new password</Label>
+            <Label htmlFor="confirm-password">Type the new password again</Label>
             <Input
               id="confirm-password"
               type="password"

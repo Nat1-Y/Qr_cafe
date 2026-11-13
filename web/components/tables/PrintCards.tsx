@@ -80,8 +80,7 @@ export function PrintCards() {
       {localOnly ? (
         <p className="mx-6 mt-4 flex gap-2 rounded-card bg-warning-soft p-3 text-sm text-warning print:hidden">
           <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
-          This code points to this computer only, so phones can&apos;t open it. Open the dashboard from your network or
-          public address before printing.
+          This code only works on this computer, so phones can&apos;t open it. Open the dashboard with your Wi-Fi or web address before you print.
         </p>
       ) : null}
       {error ? <p className="m-6 text-destructive">{error}</p> : null}

@@ -52,7 +52,7 @@ export class OrganizationController {
     const organization = await this.organizationService.create(body);
     return {
       status: "success",
-      message: "Organization created",
+      message: "Company account added",
       data: { organization },
     };
   }
@@ -66,7 +66,7 @@ export class OrganizationController {
     );
     return {
       status: "success",
-      message: "Organization updated",
+      message: "Company account saved",
       data: { organization },
     };
   }
@@ -77,7 +77,7 @@ export class OrganizationController {
     const organization = await this.organizationService.deactivate(id);
     return {
       status: "success",
-      message: "Organization deactivated",
+      message: "Company account turned off",
       data: { organization },
     };
   }
@@ -129,7 +129,7 @@ export class OrganizationController {
     );
     return {
       status: "success",
-      message: "Transaction recorded",
+      message: "Saved",
       data: { transaction },
     };
   }

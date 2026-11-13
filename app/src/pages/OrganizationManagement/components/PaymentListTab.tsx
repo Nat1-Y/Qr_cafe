@@ -94,7 +94,7 @@ export const PaymentListTab = ({
                             <div className="flex items-center gap-2">
                               {linkedTxns.length > 0 && (
                                 <Badge variant="outline">
-                                  {linkedTxns.length} txn{linkedTxns.length > 1 ? 's' : ''}
+                                  {linkedTxns.length} uses{linkedTxns.length > 1 ? 's' : ''}
                                 </Badge>
                               )}
                               <span className="text-muted-foreground text-xs">

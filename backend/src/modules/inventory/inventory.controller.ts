@@ -101,7 +101,7 @@ export class InventoryController {
     const link = await this.inventoryService.createLink(body);
     return {
       status: "success",
-      message: "Item link saved",
+      message: "Pack contents saved",
       data: { link },
     };
   }
@@ -109,7 +109,7 @@ export class InventoryController {
   @Delete("links/:id")
   async deleteLink(@Param("id") id: string) {
     await this.inventoryService.deleteLink(id);
-    return { status: "success", message: "Item link removed" };
+    return { status: "success", message: "Pack contents removed" };
   }
 
   @Post()
@@ -117,7 +117,7 @@ export class InventoryController {
     const item = await this.inventoryService.create(body);
     return {
       status: "success",
-      message: "Inventory item created",
+      message: "Stock item added",
       data: { item },
     };
   }
@@ -130,7 +130,7 @@ export class InventoryController {
     );
     return {
       status: "success",
-      message: "Inventory items bulk sync successful",
+      message: "Stock items saved",
       data,
     };
   }
@@ -164,7 +164,7 @@ export class InventoryController {
     const item = await this.inventoryService.update(id, body);
     return {
       status: "success",
-      message: "Inventory item updated",
+      message: "Stock item saved",
       data: { item },
     };
   }
@@ -172,7 +172,7 @@ export class InventoryController {
   @Delete(":id")
   async delete(@Param("id") id: string) {
     await this.inventoryService.delete(id);
-    return { status: "success", message: "Inventory item deleted" };
+    return { status: "success", message: "Stock item deleted" };
   }
 
   @Put(":id/quantity")
@@ -180,7 +180,7 @@ export class InventoryController {
     const item = await this.inventoryService.updateQuantity(id, body);
     return {
       status: "success",
-      message: "Inventory quantity updated",
+      message: "Stock amount saved",
       data: { item },
     };
   }
@@ -209,7 +209,7 @@ export class InventoryController {
     const transfer = await this.inventoryService.createTransfer(body);
     return {
       status: "success",
-      message: "Stock transfer created",
+      message: "Stock moved",
       data: { transfer },
     };
   }
@@ -223,7 +223,7 @@ export class InventoryController {
     );
     return {
       status: "success",
-      message: "Stock transfer received",
+      message: "Stock received",
       data: { transfer },
     };
   }

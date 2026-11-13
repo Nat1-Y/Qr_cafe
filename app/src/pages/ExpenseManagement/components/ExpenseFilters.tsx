@@ -79,7 +79,7 @@ export const ExpenseFilters: React.FC<ExpenseFiltersProps> = ({
             <Input name="dateTo" type="date" value={filters.dateTo} onChange={onFilterChange} />
           </div>
           <div className="space-y-1.5">
-            <Label>Min amount</Label>
+            <Label>Lowest amount</Label>
             <Input
               name="minAmount"
               type="number"
@@ -87,11 +87,11 @@ export const ExpenseFilters: React.FC<ExpenseFiltersProps> = ({
               step="0.01"
               value={filters.minAmount}
               onChange={onFilterChange}
-              placeholder="Min ETB"
+              placeholder="Lowest ETB"
             />
           </div>
           <div className="space-y-1.5">
-            <Label>Max amount</Label>
+            <Label>Highest amount</Label>
             <Input
               name="maxAmount"
               type="number"
@@ -99,7 +99,7 @@ export const ExpenseFilters: React.FC<ExpenseFiltersProps> = ({
               step="0.01"
               value={filters.maxAmount}
               onChange={onFilterChange}
-              placeholder="Max ETB"
+              placeholder="Highest ETB"
             />
           </div>
           <Button type="submit" className="sm:col-span-2 md:col-span-4 mt-2">

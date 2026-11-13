@@ -301,8 +301,8 @@ const PrinterSettingsContent: React.FC = () => {
             header: [{ text: 'Item' }, { text: 'Status' }],
             body: [
               [{ text: 'Connection' }, { text: 'OK ✓' }],
-              [{ text: 'Paper Feed' }, { text: 'OK ✓' }],
-              [{ text: 'Cut Mode'   }, { text: 'Partial' }],
+              [{ text: 'Paper' }, { text: 'OK ✓' }],
+              [{ text: 'Paper cut'   }, { text: 'Half' }],
             ]
           }
         },
@@ -416,7 +416,7 @@ const PrinterSettingsContent: React.FC = () => {
                 <p className="font-semibold text-foreground">No printers found</p>
                 <p className="text-xs text-muted-foreground mt-1 max-w-xs">
                   Check the receipt printer is turned on and plugged in, then try again.
-                  <br />For support: run <code className="bg-muted px-1 rounded text-xs">lpstat -p</code> to check.
+                  <br />For the help team: run <code className="bg-muted px-1 rounded text-xs">lpstat -p</code> to check.
                 </p>
               </div>
               <Button variant="outline" size="sm" onClick={loadPrinters} className="mt-2">
@@ -583,11 +583,11 @@ const PrinterSettingsContent: React.FC = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
                             <Label>
-                              Ticket label
+                              Ticket name
                             </Label>
                             <Input
                               value={station.label}
-                              placeholder="e.g. BUTCHER"
+                              placeholder="Example: BUTCHER"
                               onChange={(e) => handleUpdateStation(dept.slug, station.id, { label: e.target.value })}
                               className="mt-1 h-9"
                             />
@@ -601,12 +601,12 @@ const PrinterSettingsContent: React.FC = () => {
                               onChange={(e) => handleUpdateStation(dept.slug, station.id, { printer: e.target.value })}
                               className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 mt-1 w-full"
                             >
-                              <option value="">Select printer…</option>
+                              <option value="">Pick a printer…</option>
                               {printers.map((p) => (
                                 <option key={p.name} value={p.name}>{p.name}</option>
                               ))}
                               {station.printer && !printers.some((p) => p.name === station.printer) && (
-                                <option value={station.printer}>{station.printer} (offline)</option>
+                                <option value={station.printer}>{station.printer} (not connected)</option>
                               )}
                             </select>
                           </div>

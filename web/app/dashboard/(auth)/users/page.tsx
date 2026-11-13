@@ -144,7 +144,7 @@ export default function PlatformUsersPage() {
         body: JSON.stringify({ password: newPassword }),
       });
       toast.success(
-        `Password reset for ${resetTarget.username ?? resetTarget.name}`,
+        `New password set for ${resetTarget.username ?? resetTarget.name}`,
       );
       setResetTarget(null);
       setNewPassword("");
@@ -245,7 +245,7 @@ export default function PlatformUsersPage() {
               setResetTarget(r);
               setNewPassword("");
             }}>
-            Reset password
+            Set new password
           </Button>
         </div>
       ),
@@ -381,7 +381,7 @@ export default function PlatformUsersPage() {
               <Input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="e.g. Abel Tesfaye"
+                placeholder="Example: Abel Tesfaye"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -431,7 +431,7 @@ export default function PlatformUsersPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              Reset password
+              Set new password
               {resetTarget
                 ? ` — ${resetTarget.username ?? resetTarget.name}`
                 : ""}
@@ -463,7 +463,7 @@ export default function PlatformUsersPage() {
               Cancel
             </Button>
             <Button onClick={submitReset} disabled={resetting}>
-              {resetting ? "Resetting…" : "Reset password"}
+              {resetting ? "Saving…" : "Set new password"}
             </Button>
           </DialogFooter>
         </DialogContent>

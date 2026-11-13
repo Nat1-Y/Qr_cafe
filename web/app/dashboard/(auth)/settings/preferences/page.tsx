@@ -258,7 +258,7 @@ function CancelPasswordCard() {
           Staff must type this to cancel an order on the till.{" "}
           {!loading &&
             (isSet
-              ? "A password is currently set. Enter a new one to change it."
+              ? "A password is set. Type a new one to change it."
               : "Not set yet for this branch.")}
         </CardDescription>
       </CardHeader>
@@ -282,7 +282,7 @@ function CancelPasswordCard() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirmCancelPassword">Confirm password</Label>
+              <Label htmlFor="confirmCancelPassword">Type the password again</Label>
               <Input
                 id="confirmCancelPassword"
                 type="password"
@@ -367,7 +367,7 @@ function PrinterPasswordCard() {
           Cashiers must type this password to open printer settings on the till.{" "}
           {!loading &&
             (isSet
-              ? "A password is currently set. Enter a new one to change it."
+              ? "A password is set. Type a new one to change it."
               : "No password yet, so anyone can open printer settings.")}
         </CardDescription>
       </CardHeader>
@@ -391,7 +391,7 @@ function PrinterPasswordCard() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirmPrinterPassword">Confirm password</Label>
+              <Label htmlFor="confirmPrinterPassword">Type the password again</Label>
               <Input
                 id="confirmPrinterPassword"
                 type="password"
@@ -593,7 +593,7 @@ function WaiterVisibleInventoryCard() {
                     Clear this page
                   </Button>
                   <span className="text-muted-foreground text-xs">
-                    {selected.size} selected
+                    {selected.size} picked
                   </span>
                 </div>
               }

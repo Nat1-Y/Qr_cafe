@@ -28,7 +28,7 @@ const HeaderBanner: React.FC<HeaderBannerProps> = ({
       <div className="min-w-0">
         <p className="eyebrow mb-1">{userName || "Waiter"}</p>
         <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground sm:text-title">
-          On the floor
+          At work
         </h1>
         <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <span>{todayLabel()}</span>
@@ -41,20 +41,20 @@ const HeaderBanner: React.FC<HeaderBannerProps> = ({
           <>
             <span className="inline-flex h-12 items-center gap-1.5 rounded-full bg-success-soft px-4 text-sm font-medium text-success">
               <ClockIcon className="size-4" />
-              Clocked in at{" "}
+              Started work at{" "}
               {new Date(attendanceStatus.clock_in_time).toLocaleTimeString([], {
                 hour: "2-digit",
                 minute: "2-digit",
               })}
             </span>
             <Button variant="outline" size="lg" className="h-12" onClick={onClockOut}>
-              Clock out
+              End work
             </Button>
           </>
         ) : (
           <Button variant="outline" size="lg" className="h-12" onClick={onClockIn}>
             <ClockIcon />
-            Clock in
+            Start work
           </Button>
         )}
         <Button

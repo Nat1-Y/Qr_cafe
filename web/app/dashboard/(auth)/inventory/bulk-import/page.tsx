@@ -198,8 +198,8 @@ export default function BulkInventoryImportPage() {
           </div>
 
           <p className="text-muted-foreground text-xs">
-            Must have: item name (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">name</code>). Can also have: buying unit, e.g. kg bag{" "}
-            (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">unit</code>), small unit, e.g. gram (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">base_unit</code>), how many small
+            Must have: item name (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">name</code>). Can also have: buying unit, for example kg bag{" "}
+            (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">unit</code>), small unit, for example gram (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">base_unit</code>), how many small
             units in one buying unit (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">pieces_per_unit</code>), warn me when below{" "}
             (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">min_quantity</code>), starting amount (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">quantity</code>), stock place
             (one you already have, or the main one is used) (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">location</code>), and notes{" "}
@@ -315,7 +315,7 @@ export default function BulkInventoryImportPage() {
                         <TableHead className="w-10">#</TableHead>
                         <TableHead>Name</TableHead>
                         <TableHead>Unit</TableHead>
-                        <TableHead className="text-right">Qty</TableHead>
+                        <TableHead className="text-right">How many</TableHead>
                         <TableHead>Stock place</TableHead>
                         <TableHead className="text-right">Warn below</TableHead>
                         <TableHead>Status</TableHead>
@@ -348,7 +348,7 @@ export default function BulkInventoryImportPage() {
             ) : (
               <UploadIcon />
             )}
-            Import {validRows.length} item{validRows.length === 1 ? "" : "s"}
+            Add all {validRows.length} item{validRows.length === 1 ? "" : "s"}
           </Button>
         </div>
       )}

@@ -49,18 +49,18 @@ export class StaffPenaltiesController {
   @Post()
   async create(@Body() body: any) {
     const penalty = await this.staffPenaltiesService.create(body);
-    return { status: "success", message: "Penalty recorded", data: { penalty } };
+    return { status: "success", message: "Saved", data: { penalty } };
   }
 
   @Put(":id")
   async update(@Param("id") id: string, @Body() body: any) {
     const penalty = await this.staffPenaltiesService.update(id, body);
-    return { status: "success", message: "Penalty updated", data: { penalty } };
+    return { status: "success", message: "Saved", data: { penalty } };
   }
 
   @Delete(":id")
   async remove(@Param("id") id: string) {
     const penalty = await this.staffPenaltiesService.remove(id);
-    return { status: "success", message: "Penalty deleted", data: { penalty } };
+    return { status: "success", message: "Deleted", data: { penalty } };
   }
 }

@@ -15,11 +15,11 @@ export const StaffAttendancePanel: React.FC<StaffAttendancePanelProps> = ({
     <Card>
       <CardHeader className="pb-3 border-b flex flex-row items-center justify-between">
         <div>
-          <CardTitle>Staff on shift</CardTitle>
-          <CardDescription>Who clocked in today</CardDescription>
+          <CardTitle>Staff at work</CardTitle>
+          <CardDescription>Who started work today</CardDescription>
         </div>
         <Badge variant="info">
-          {attendanceData.length} on duty
+          {attendanceData.length} at work
         </Badge>
       </CardHeader>
       <CardContent className="pt-6 space-y-3">
@@ -60,14 +60,14 @@ export const StaffAttendancePanel: React.FC<StaffAttendancePanelProps> = ({
                   variant={attendance.clock_out_time ? 'secondary' : 'success'}
                  
                 >
-                  {attendance.clock_out_time ? 'Clocked out' : 'Working now'}
+                  {attendance.clock_out_time ? 'Work ended' : 'Working now'}
                 </Badge>
               </div>
             </div>
           ))
         ) : (
           <div className="p-8 text-center text-xs text-muted-foreground font-semibold border border-dashed rounded-xl bg-muted/20">
-            No one has clocked in today
+            No one has started work today
           </div>
         )}
       </CardContent>

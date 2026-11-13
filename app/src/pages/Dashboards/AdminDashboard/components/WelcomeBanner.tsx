@@ -21,7 +21,7 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({ context }) => {
   return (
     <PageHeader
       eyebrow={user?.full_name}
-      title="Overview"
+      title="Summary"
       description={[date, context].filter(Boolean).join(' · ')}
       actions={<BranchBadge />}
     />

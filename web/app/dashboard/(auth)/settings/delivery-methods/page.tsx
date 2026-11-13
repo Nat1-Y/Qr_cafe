@@ -94,8 +94,7 @@ function WaiterAccessCard() {
       <CardHeader>
         <CardTitle>Waiters who can take deliveries</CardTitle>
         <CardDescription>
-          Only these waiters see the delivery option on their own order screen.
-          cashiers and orders placed from the dashboard are never restricted.
+          Only these waiters see the delivery choice on their order screen. Cashiers and orders from the dashboard can always use delivery.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -132,7 +131,7 @@ function WaiterAccessCard() {
         <div className="flex justify-end">
           <Button onClick={save} disabled={saving || loading}>
             {saving ? <Loader2 className="animate-spin" /> : null}
-            Save access
+            Save
           </Button>
         </div>
       </CardContent>
@@ -145,13 +144,13 @@ export default function DeliveryMethodsPage() {
     <div className="space-y-6">
       <ResourceManager<DM>
         title="Delivery services"
-        description="Delivery services this branch uses (e.g. a delivery app, your own driver)."
+        description="Delivery services this branch uses (for example a delivery app, your own driver)."
         createLabel="Add delivery service"
         columns={columns}
         fields={[
-          { key: "name", label: "Code name (e.g. beu)", required: true },
-          { key: "display_name", label: "Display name", required: true },
-          { key: "icon", label: "Icon (optional)" },
+          { key: "name", label: "Code name (for example beu)", required: true },
+          { key: "display_name", label: "Name people see", required: true },
+          { key: "icon", label: "Picture (optional)" },
         ]}
         load={Settings.deliveryMethods}
         create={Settings.createDeliveryMethod}

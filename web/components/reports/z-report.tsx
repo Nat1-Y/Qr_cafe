@@ -153,7 +153,7 @@ export function ZReport({ dateFrom = "", dateTo = "" }: { dateFrom?: string; dat
               </div>
               <div className="text-muted-foreground mt-4 space-y-0.5 text-sm">
                 <p>
-                  Period: {fmtDate(zReport.period_start)} – {fmtDate(zReport.period_end)}
+                  Dates: {fmtDate(zReport.period_start)} – {fmtDate(zReport.period_end)}
                 </p>
                 <p>Made: {fmtDate(zReport.report_date)}</p>
               </div>

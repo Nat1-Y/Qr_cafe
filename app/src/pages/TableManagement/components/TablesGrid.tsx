@@ -75,7 +75,7 @@ export const TablesGrid: React.FC<TablesGridProps> = ({
             </div>
             <div className="mt-3">
               <p className={cn('text-sm font-semibold', occupied ? 'text-highlight-foreground' : 'text-accent')}>
-                {occupied ? 'Occupied' : 'Free'}
+                {occupied ? 'In use' : 'Free'}
               </p>
               <p className="truncate text-meta text-muted-foreground">
                 {occupied && table.waiter_name ? table.waiter_name : table.capacity ? `${table.capacity} seats` : null}

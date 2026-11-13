@@ -112,7 +112,7 @@ export class UsersController {
       const user = await this.usersService.register(body);
       return {
         status: "success",
-        message: "User created successfully",
+        message: "Account added",
         data: {
           user: {
             id: user.id,
@@ -130,7 +130,7 @@ export class UsersController {
         },
       };
     } catch (error: any) {
-      throw new BadRequestException(error.message || "Failed to create user");
+      throw new BadRequestException(error.message || "Couldn't add the account. Please try again.");
     }
   }
 
@@ -142,7 +142,7 @@ export class UsersController {
     const data = await this.usersService.syncBulk(body.users || []);
     return {
       status: "success",
-      message: "Users bulk sync successful",
+      message: "Staff saved",
       data,
     };
   }
@@ -152,7 +152,7 @@ export class UsersController {
   @Get(":id")
   async getById(@Param("id") id: string) {
     const user = await this.usersService.findById(id);
-    if (!user) throw new NotFoundException("User not found");
+    if (!user) throw new NotFoundException("We couldn't find that person.");
     return {
       status: "success",
       data: {
@@ -187,7 +187,7 @@ export class UsersController {
       const updated = await this.usersService.updateProfile(id, body);
       return {
         status: "success",
-        message: "User updated successfully",
+        message: "Account saved",
         data: {
           user: {
             id: updated.id,
@@ -203,7 +203,7 @@ export class UsersController {
         },
       };
     } catch (error: any) {
-      throw new BadRequestException(error.message || "Failed to update user");
+      throw new BadRequestException(error.message || "Couldn't save the account. Please try again.");
     }
   }
 
@@ -214,7 +214,7 @@ export class UsersController {
   @Delete(":id")
   async delete(@Param("id") id: string) {
     await this.usersService.deleteUser(id);
-    return { status: "success", message: "User deleted successfully" };
+    return { status: "success", message: "Account deleted" };
   }
 
   // ─── Toggle active status ─────────────────────────────────────────────────
@@ -227,11 +227,11 @@ export class UsersController {
       const result = await this.usersService.toggleStatus(id);
       return {
         status: "success",
-        message: `User ${result.is_active ? "activated" : "deactivated"} successfully`,
+        message: `Account turned ${result.is_active ? "on" : "off"}`,
         data: result,
       };
     } catch (error: any) {
-      throw new NotFoundException(error.message || "User not found");
+      throw new NotFoundException(error.message || "We couldn't find that person.");
     }
   }
 
@@ -247,9 +247,9 @@ export class UsersController {
     }
     try {
       await this.usersService.changePassword(id, current_password, new_password);
-      return { status: "success", message: "Password updated successfully" };
+      return { status: "success", message: "Password changed" };
     } catch (error: any) {
-      throw new BadRequestException(error.message || "Failed to change password");
+      throw new BadRequestException(error.message || "Couldn't change the password. Please try again.");
     }
   }
 
@@ -267,9 +267,9 @@ export class UsersController {
     }
     try {
       await this.usersService.resetCredentials(id, { password, pin });
-      return { status: "success", message: "Login reset successfully" };
+      return { status: "success", message: "Sign-in details changed" };
     } catch (error: any) {
-      throw new BadRequestException(error.message || "Failed to reset login");
+      throw new BadRequestException(error.message || "Couldn't change the sign-in details. Please try again.");
     }
   }
 
@@ -285,11 +285,11 @@ export class UsersController {
       const updated = await this.usersService.changeRole(id, role);
       return {
         status: "success",
-        message: "Role updated successfully",
+        message: "Role changed",
         data: { user: { id: updated.id, role: updated.role } },
       };
     } catch (error: any) {
-      throw new BadRequestException(error.message || "Failed to change role");
+      throw new BadRequestException(error.message || "Couldn't change the role. Please try again.");
     }
   }
 
@@ -308,9 +308,9 @@ export class UsersController {
     }
     try {
       await this.usersService.changePin(id, current_pin, new_pin);
-      return { status: "success", message: "PIN updated successfully" };
+      return { status: "success", message: "PIN changed" };
     } catch (error: any) {
-      throw new BadRequestException(error.message || "Failed to change PIN");
+      throw new BadRequestException(error.message || "Couldn't change the PIN. Please try again.");
     }
   }
 
@@ -324,10 +324,10 @@ export class UsersController {
   async setCashierDepartments(@Param("id") id: string, @Body() body: any) {
     const departments = Array.isArray(body?.departments) ? body.departments : [];
     const result = await this.usersService.setCashierDepartments(id, departments);
-    if (!result) throw new NotFoundException("User not found");
+    if (!result) throw new NotFoundException("We couldn't find that person.");
     return {
       status: "success",
-      message: "Cashier departments updated successfully",
+      message: "Sections saved",
       data: result,
     };
   }

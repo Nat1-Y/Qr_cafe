@@ -140,7 +140,7 @@ export default function StaffPage() {
         <TabsList>
           <TabsTrigger value="accounts">Accounts</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
-          <TabsTrigger value="penalties">Penalties</TabsTrigger>
+          <TabsTrigger value="penalties">Warnings & fines</TabsTrigger>
         </TabsList>
         <TabsContent value="accounts">
           <StaffAccounts />

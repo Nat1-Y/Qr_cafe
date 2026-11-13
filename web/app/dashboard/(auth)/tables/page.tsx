@@ -88,7 +88,7 @@ function FloorTiles({ rows, loading }: { rows: T[]; loading: boolean }) {
               </span>
               <span className="min-w-0">
                 <span className={cn("block text-sm font-semibold", occupied ? "text-highlight-foreground" : "text-accent")}>
-                  {occupied ? "Occupied" : "Free"}
+                  {occupied ? "In use" : "Free"}
                 </span>
                 <span className="block truncate text-meta text-muted-foreground">{t.assigned_waiter_name ?? "No waiter"}</span>
               </span>

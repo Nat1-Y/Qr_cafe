@@ -33,7 +33,7 @@ export function QrStaffAlerts({
       if (!isMine(order.waiter_id)) return;
       playChime();
       const where = order.table_number != null ? `Table ${order.table_number}` : "a table";
-      const who = order.employee_name ? ` · ${order.employee_name}` : " · no waiter assigned";
+      const who = order.employee_name ? ` · ${order.employee_name}` : "· no waiter";
       toast.info(`New QR order #${order.order_number ?? ""} from ${where}${who}`, { duration: 6000 });
       onNewQrOrder?.();
     },
@@ -92,7 +92,7 @@ export function QrOrderBadges({
         QR{order.table_number != null ? ` · Table ${order.table_number}` : ""}
       </Badge>
       {/* The waiter's name is on the line below; only flag tables nobody is assigned to. */}
-      {info.waiterName ? null : <Badge variant="warning">No waiter assigned</Badge>}
+      {info.waiterName ? null : <Badge variant="warning">No waiter</Badge>}
       {info.awaitingAccept ? (
         <>
           <Badge variant="warning">Waiting for you to accept</Badge>

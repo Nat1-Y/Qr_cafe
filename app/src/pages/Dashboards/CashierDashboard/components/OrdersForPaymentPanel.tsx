@@ -199,7 +199,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
           <div>
             <p className="font-semibold text-foreground">Table {tableNumberFilter}</p>
             <p className="text-meta text-muted-foreground">
-              {orders.length} {orders.length === 1 ? 'order' : 'orders'} · {formatCurrency(visibleOrdersTotal)} due
+              {orders.length} {orders.length === 1 ? 'order' : 'orders'} · {formatCurrency(visibleOrdersTotal)} to pay
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -207,7 +207,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
               variant="ghost"
               size="icon-sm"
               onClick={() => setTableNumberFilter('')}
-              aria-label="Clear table filter"
+              aria-label="Show all tables"
             >
               <X />
             </Button>

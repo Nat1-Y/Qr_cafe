@@ -72,7 +72,7 @@ const DataManagement = () => {
             toast.success(
                 enabled
                     ? 'Orders can now be taken even when stock is low.'
-                    : 'Orders will be blocked when ingredients are low in stock.',
+                    : 'Orders will be stopped when there is not enough stock.',
             );
         } catch (error: any) {
             toast.error("Couldn't save the stock setting. Please try again.");
@@ -106,7 +106,7 @@ const DataManagement = () => {
             toast.success(
                 enabled
                     ? 'Cashiers can now print receipts.'
-                    : 'Cashier receipt page is now hidden from cashiers.',
+                    : 'Cashiers can no longer print receipts.',
             );
         } catch (error: any) {
             toast.error("Couldn't save the receipt setting. Please try again.");

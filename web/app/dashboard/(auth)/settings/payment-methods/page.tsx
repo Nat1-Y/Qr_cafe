@@ -37,9 +37,9 @@ export default function PaymentMethodsPage() {
       createLabel="Add payment type"
       columns={columns}
       fields={[
-        { key: "name", label: "Code name (e.g. cash)", required: true },
-        { key: "display_name", label: "Display name", required: true },
-        { key: "icon", label: "Icon (optional)" },
+        { key: "name", label: "Code name (for example cash)", required: true },
+        { key: "display_name", label: "Name people see", required: true },
+        { key: "icon", label: "Picture (optional)" },
       ]}
       load={Settings.paymentMethods}
       create={Settings.createPaymentMethod}

@@ -73,7 +73,7 @@ export const RESOURCES: { id: ResourceId; label: string; routes: string[] }[] = 
   // Capability-only permission (no page of its own): controls who may log
   // disciplinary penalties from the Staff → Penalties tab. Empty routes so it
   // renders as a toggle row in the roles editor without its own nav entry.
-  { id: "staff_penalty", label: "Staff penalties", routes: [] },
+  { id: "staff_penalty", label: "Staff warnings & fines", routes: [] },
   { id: "customers", label: "Company accounts", routes: ["/dashboard/customers"] },
   { id: "reports", label: "Reports", routes: ["/dashboard/reports"] },
   { id: "expenses", label: "Expenses", routes: ["/dashboard/expenses"] },
@@ -81,7 +81,7 @@ export const RESOURCES: { id: ResourceId; label: string; routes: string[] }[] = 
   { id: "delivery_methods", label: "Delivery services", routes: ["/dashboard/settings/delivery-methods"] },
   { id: "couriers", label: "Drivers", routes: ["/dashboard/settings/couriers"] },
   { id: "deliveries", label: "Deliveries", routes: ["/dashboard/deliveries"] },
-  { id: "roles", label: "Roles and access", routes: ["/dashboard/settings/roles"] },
+  { id: "roles", label: "Roles", routes: ["/dashboard/settings/roles"] },
   { id: "devices", label: "Devices", routes: ["/dashboard/settings/devices"] },
   { id: "settings", label: "Settings", routes: ["/dashboard/settings"] },
 ];

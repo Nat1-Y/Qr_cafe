@@ -283,7 +283,7 @@ export default function MenuPage() {
               },
               {
                 key: "is_available",
-                label: "Availability",
+                label: "Can order",
                 options: [
                   { value: "available", label: "Available" },
                   { value: "unavailable", label: "Not available" },
@@ -323,8 +323,7 @@ export default function MenuPage() {
           <Card>
             <CardContent className="pt-6 space-y-2">
               <p className="text-sm text-muted-foreground">
-                Categories group items on the menu (e.g. Hot drinks, Pastries).
-                Waiters and cashiers use them to find items fast.
+                Categories group items on the menu (for example Hot drinks, Pastries). Waiters and cashiers use them to find items fast.
               </p>
               <div className="flex gap-2">
                 <Input
@@ -358,8 +357,7 @@ export default function MenuPage() {
           <Card>
             <CardContent className="pt-6 space-y-2">
               <p className="text-sm text-muted-foreground">
-                Sections decide which printer an order prints on (e.g. Barista,
-                Kitchen). You pick a section for each item.
+                Sections decide which printer an order prints on (for example Barista, Kitchen). You pick a section for each item.
               </p>
               <div className="flex gap-2">
                 <Input
@@ -462,7 +460,7 @@ export default function MenuPage() {
                       }
                     }}
                     maxLength={100}
-                    placeholder="e.g. No sugar, extra hot"
+                    placeholder="Example: No sugar, extra hot"
                   />
                   <Button type="button" variant="outline" onClick={addPredefinedNote}>
                     Add

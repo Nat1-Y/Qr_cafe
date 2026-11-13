@@ -82,11 +82,11 @@ export function ManageAccessAction({
           authMode === "password" ? { password } : { pin },
         );
       }
-      toast.success("Access saved");
+      toast.success("Saved");
       setOpen(false);
       await onSaved();
     } catch (e: any) {
-      toast.error(friendlyError(e, "Couldn't save access. Please try again."));
+      toast.error(friendlyError(e, "Couldn't save. Please try again."));
     } finally {
       setSaving(false);
     }
@@ -96,13 +96,13 @@ export function ManageAccessAction({
     <>
       <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
         <KeyRound />
-        Manage access
+        Role and sign-in
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Manage access — {userName}</DialogTitle>
+            <DialogTitle>Role and sign-in — {userName}</DialogTitle>
             <DialogDescription>
               Change this person&apos;s role or give them a new password or PIN. Leave the
               password and PIN empty to keep their sign-in as it is.

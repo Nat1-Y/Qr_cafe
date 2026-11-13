@@ -53,7 +53,7 @@ export class SettingsController {
   @Get("payment-methods")
   async getPaymentMethods(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const methods = await this.settingsService.getAllPaymentMethods();
     return {
@@ -72,7 +72,7 @@ export class SettingsController {
     @Body() body: PaymentMethodRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const method = await this.settingsService.createPaymentMethod(body);
     return { status: "success", data: { payment_method: method } };
@@ -90,7 +90,7 @@ export class SettingsController {
     @Body() body: PaymentMethodRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const method = await this.settingsService.updatePaymentMethod(id, body);
     return { status: "success", data: { payment_method: method } };
@@ -106,7 +106,7 @@ export class SettingsController {
     @Param("id") id: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const method = await this.settingsService.deletePaymentMethod(id);
     return { status: "success", data: { payment_method: method } };
@@ -126,7 +126,7 @@ export class SettingsController {
   @Get("delivery-methods")
   async getDeliveryMethods(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const methods = await this.settingsService.getAllDeliveryMethods();
     return {
@@ -143,7 +143,7 @@ export class SettingsController {
     @Body() body: PaymentMethodRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const method = await this.settingsService.createDeliveryMethod(body);
     return { status: "success", data: { delivery_method: method } };
@@ -159,7 +159,7 @@ export class SettingsController {
     @Body() body: PaymentMethodRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const method = await this.settingsService.updateDeliveryMethod(id, body);
     return { status: "success", data: { delivery_method: method } };
@@ -174,7 +174,7 @@ export class SettingsController {
     @Param("id") id: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const method = await this.settingsService.deleteDeliveryMethod(id);
     return { status: "success", data: { delivery_method: method } };
@@ -192,7 +192,7 @@ export class SettingsController {
   @Get("couriers")
   async getCouriers(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const list = await this.settingsService.getAllCouriers();
     return { status: "success", data: { couriers: list, count: list.length } };
@@ -206,7 +206,7 @@ export class SettingsController {
     @Body() body: CourierRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const courier = await this.settingsService.createCourier(body);
     return { status: "success", data: { courier } };
@@ -222,7 +222,7 @@ export class SettingsController {
     @Body() body: CourierRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const courier = await this.settingsService.updateCourier(id, body);
     return { status: "success", data: { courier } };
@@ -237,7 +237,7 @@ export class SettingsController {
     @Param("id") id: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const courier = await this.settingsService.deleteCourier(id);
     return { status: "success", data: { courier } };
@@ -250,7 +250,7 @@ export class SettingsController {
   @Get("system/delivery-allowed-waiters")
   async getDeliveryAllowedWaiters(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getDeliveryAllowedWaiterIds();
     return { status: "success", data };
@@ -266,7 +266,7 @@ export class SettingsController {
     @Body() body: { waiter_ids?: string[] },
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.updateDeliveryAllowedWaiterIds(
       body?.waiter_ids ?? [],
@@ -290,7 +290,7 @@ export class SettingsController {
     @Headers("x-app-client") appClient: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getOrganizationOrderAllowedUserIds();
     return { status: "success", data };
@@ -307,7 +307,7 @@ export class SettingsController {
     @Body() body: { user_ids?: string[] },
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.updateOrganizationOrderAllowedUserIds(
       body?.user_ids ?? [],
@@ -321,12 +321,12 @@ export class SettingsController {
   @Post("cleanup-data")
   async cleanupData(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     await this.settingsService.cleanupData();
     return {
       status: "success",
-      message: "Data cleanup completed successfully.",
+      message: "All data deleted.",
     };
   }
 
@@ -337,7 +337,7 @@ export class SettingsController {
   @Get("roles")
   async getRoles(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const rolesList = await this.settingsService.getAllRoles();
     return {
@@ -355,7 +355,7 @@ export class SettingsController {
     @Body() body: RoleRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const role = await this.settingsService.createRole(body);
     return { status: "success", data: { role } };
@@ -372,7 +372,7 @@ export class SettingsController {
     @Body() body: RoleRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const role = await this.settingsService.updateRole(id, body);
     return { status: "success", data: { role } };
@@ -387,7 +387,7 @@ export class SettingsController {
     @Param("id") id: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const role = await this.settingsService.deleteRole(id);
     return { status: "success", data: { role } };
@@ -405,7 +405,7 @@ export class SettingsController {
     @Headers("x-user-id") userIdHeader: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     if (!userIdHeader) throw new UnauthorizedException("Please sign in again.");
     const settings =
@@ -425,7 +425,7 @@ export class SettingsController {
     @Body() body: CancelPasswordRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     if (!userIdHeader) throw new UnauthorizedException("Please sign in again.");
     try {
@@ -452,7 +452,7 @@ export class SettingsController {
     @Body() body: PrintCopiesRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     if (!userIdHeader) throw new UnauthorizedException("Please sign in again.");
     const result = await this.settingsService.updatePrintCopies(
@@ -468,7 +468,7 @@ export class SettingsController {
   @Get("system/all")
   async getAllSystemSettings(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const settings = await this.settingsService.getAllSystemSettings();
     return { status: "success", data: { settings, count: settings.length } };
@@ -478,7 +478,7 @@ export class SettingsController {
   @Get("system/inventory")
   async getInventorySettings(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getInventorySettings();
     return { status: "success", data };
@@ -491,7 +491,7 @@ export class SettingsController {
     @Body() body: { allow_low_stock_orders: boolean },
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.updateInventorySettings({
       allow_low_stock_orders: Boolean(body.allow_low_stock_orders),
@@ -505,7 +505,7 @@ export class SettingsController {
     @Headers("x-app-client") appClient: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getMenuAvailabilitySettings();
     return { status: "success", data };
@@ -518,7 +518,7 @@ export class SettingsController {
     @Body() body: { show_menu_inventory_availability: boolean },
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.updateMenuAvailabilitySettings({
       show_menu_inventory_availability: Boolean(
@@ -534,7 +534,7 @@ export class SettingsController {
     @Headers("x-app-client") appClient: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getWaiterVisibleInventoryItemIds();
     return { status: "success", data };
@@ -547,7 +547,7 @@ export class SettingsController {
     @Body() body: { item_ids?: string[] },
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.updateWaiterVisibleInventoryItemIds(
       body?.item_ids ?? [],
@@ -559,7 +559,7 @@ export class SettingsController {
   @Get("system/organizations")
   async getOrganizationSettings(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getOrganizationSettings();
     return { status: "success", data };
@@ -574,7 +574,7 @@ export class SettingsController {
     @Body() body: { allow_cashier_manage_org_orders: boolean },
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.updateOrganizationSettings({
       allow_cashier_manage_org_orders: Boolean(
@@ -588,7 +588,7 @@ export class SettingsController {
   @Get("system/table-selection")
   async getTableSelectionSettings(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getTableSelectionSettings();
     return { status: "success", data };
@@ -601,7 +601,7 @@ export class SettingsController {
     @Body() body: { force_table_selection: boolean },
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.updateTableSelectionSettings({
       force_table_selection: Boolean(body.force_table_selection),
@@ -615,7 +615,7 @@ export class SettingsController {
   @Get("system/role-history-lookback")
   async getRoleHistoryLookback(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getRoleHistoryLookback();
     return { status: "success", data };
@@ -628,7 +628,7 @@ export class SettingsController {
     @Body() body: { role_history_lookback?: Record<string, number> },
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.updateRoleHistoryLookback(
       body?.role_history_lookback ?? {},
@@ -640,7 +640,7 @@ export class SettingsController {
   @Get("system/printer-routing")
   async getPrinterRoutingSettings(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getPrinterRoutingSettings();
     return { status: "success", data };
@@ -655,7 +655,7 @@ export class SettingsController {
     @Body() body: { printer_department_routing: Record<string, unknown> },
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.updatePrinterRoutingSettings({
       printer_department_routing: body?.printer_department_routing ?? {},
@@ -667,7 +667,7 @@ export class SettingsController {
   @Get("system/receipt")
   async getReceiptSettings(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getReceiptSettings();
     return { status: "success", data };
@@ -680,7 +680,7 @@ export class SettingsController {
     @Body() body: { enable_cashier_receipt: boolean },
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.updateReceiptSettings({
       enable_cashier_receipt: Boolean(body.enable_cashier_receipt),
@@ -694,7 +694,7 @@ export class SettingsController {
     @Headers("x-app-client") appClient: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getCancellationPrintSettings();
     return { status: "success", data };
@@ -709,7 +709,7 @@ export class SettingsController {
     @Body() body: { print_cancelled_order_tickets: boolean },
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.updateCancellationPrintSettings({
       print_cancelled_order_tickets: Boolean(
@@ -725,7 +725,7 @@ export class SettingsController {
   @Get("system/cancel-password")
   async getCancelPasswordStatus(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getCancelPasswordStatus();
     return { status: "success", data };
@@ -739,7 +739,7 @@ export class SettingsController {
     @Body() body: CancelPasswordRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const valid = await this.settingsService.verifySystemCancelPassword(
       body.cancel_password,
@@ -755,7 +755,7 @@ export class SettingsController {
     @Body() body: CancelPasswordRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     try {
       const data = await this.settingsService.updateSystemCancelPassword(
@@ -773,7 +773,7 @@ export class SettingsController {
   @Get("system/printer-password")
   async getPrinterPasswordStatus(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getPrinterPasswordStatus();
     return { status: "success", data };
@@ -787,7 +787,7 @@ export class SettingsController {
     @Body() body: PrinterPasswordRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const valid = await this.settingsService.verifyPrinterPassword(
       body.printer_password,
@@ -803,7 +803,7 @@ export class SettingsController {
     @Body() body: PrinterPasswordRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     try {
       const data = await this.settingsService.updatePrinterPassword(

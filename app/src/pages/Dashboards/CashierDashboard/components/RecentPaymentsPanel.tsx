@@ -83,7 +83,7 @@ export const RecentPaymentsPanel: React.FC<RecentPaymentsPanelProps> = ({
     <Card className="overflow-hidden">
       <CardHeader className="border-b border-border pb-4">
         <CardTitle>Recent payments</CardTitle>
-        <CardDescription>What this till has charged so far.</CardDescription>
+        <CardDescription>Money this till has taken so far.</CardDescription>
       </CardHeader>
       {payments.length === 0 ? (
         <p className="px-6 py-10 text-center text-sm text-muted-foreground">No payments yet today.</p>
@@ -140,7 +140,7 @@ export const RecentPaymentsPanel: React.FC<RecentPaymentsPanelProps> = ({
                       if (loadingOrderIds.has(String(orderId))) return <Skeleton className="h-8 w-full" />;
 
                       const order = linkedOrder;
-                      if (!order) return <p className="text-meta text-muted-foreground">Details unavailable</p>;
+                      if (!order) return <p className="text-meta text-muted-foreground">No details</p>;
 
                       const unit = businessUnit === 'all' ? null : businessUnit;
                       const breakdown = getOrderUnitBreakdown(order, unit);

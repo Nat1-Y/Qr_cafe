@@ -49,7 +49,7 @@ const SECTIONS: SettingLink[] = [
     icon: WalletCardsIcon,
   },
   {
-    title: "Roles and access",
+    title: "Roles",
     description: "What each staff role can do.",
     href: "/dashboard/settings/roles",
     icon: ShieldIcon,

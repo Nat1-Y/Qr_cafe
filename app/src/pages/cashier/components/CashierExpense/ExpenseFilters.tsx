@@ -57,7 +57,7 @@ export const ExpenseFilters: React.FC<ExpenseFiltersProps> = ({
             <SelectItem value="today">Today</SelectItem>
             <SelectItem value="yesterday">Yesterday</SelectItem>
             <SelectItem value="all">All time</SelectItem>
-            <SelectItem value="custom">Custom</SelectItem>
+            <SelectItem value="custom">Pick dates</SelectItem>
           </SelectContent>
         </Select>
 

@@ -47,7 +47,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({ items, compact =
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">{item.name}</p>
                   <p className="text-meta text-muted-foreground">
-                    {totalQty} {item.unit} left · min {totalMinQty}
+                    {totalQty} {item.unit} left · warn at {totalMinQty}
                   </p>
                 </div>
                 <StatusBadge kind="stock" status={totalQty <= 0 ? 'out' : 'low'} />
@@ -74,7 +74,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({ items, compact =
           <CardDescription>How much you have, and the warning level for each item.</CardDescription>
         </div>
         <Button size="sm" variant="outline" onClick={() => navigate('/dashboard/inventory')}>
-          Manage stock
+          Change stock
         </Button>
       </CardHeader>
       {rows.length > 0 ? (
@@ -82,7 +82,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({ items, compact =
           <TableHeader>
             <TableRow>
               <TableHead>Item</TableHead>
-              <TableHead className="text-right">On hand</TableHead>
+              <TableHead className="text-right">You have</TableHead>
               <TableHead>Unit</TableHead>
               <TableHead className="text-right">Warning level</TableHead>
               <TableHead className="text-right">Status</TableHead>

@@ -184,7 +184,7 @@ export default function TransferDetailPage({
                   label="Items"
                   value={`${transfer.item_count} item${transfer.item_count === 1 ? "" : "s"}`}
                 />
-                <Row label="Total quantity" value={transfer.total_quantity.toLocaleString()} />
+                <Row label="Total amount" value={transfer.total_quantity.toLocaleString()} />
               </dl>
 
               <Separator />
@@ -246,7 +246,7 @@ export default function TransferDetailPage({
                 <TableHeader>
                   <TableRow>
                     <TableHead>Item</TableHead>
-                    <TableHead className="text-right">Qty moved</TableHead>
+                    <TableHead className="text-right">Amount moved</TableHead>
                     <TableHead>{transfer.from_location_name ?? "From"}</TableHead>
                     <TableHead>{transfer.to_location_name ?? "To"}</TableHead>
                   </TableRow>

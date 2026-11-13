@@ -42,12 +42,12 @@ export const PaymentMethodFormDialog: React.FC<PaymentMethodFormDialogProps> = (
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="display_name">Display name</Label>
+            <Label htmlFor="display_name">Name people see</Label>
             <Input
               id="display_name"
               value={formData.display_name}
               onChange={e => setFormData(p => ({ ...p, display_name: e.target.value }))}
-              placeholder="e.g. Cash"
+              placeholder="Example: Cash"
               required
             />
           </div>
@@ -63,7 +63,7 @@ export const PaymentMethodFormDialog: React.FC<PaymentMethodFormDialogProps> = (
           </div>
 
           <div className="space-y-2">
-            <Label>Icon</Label>
+            <Label>Picture</Label>
             <div className="grid grid-cols-4 gap-2">
               {AVAILABLE_ICONS.map(item => (
                 <Button

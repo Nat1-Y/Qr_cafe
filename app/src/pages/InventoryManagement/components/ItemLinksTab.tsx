@@ -107,7 +107,7 @@ export const ItemLinksTab: React.FC<ItemLinksTabProps> = ({ items, online, onCha
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Link2 className="h-4 w-4 text-primary" />
-            Pack contents (e.g. 1 crate = 24 bottles)
+            Pack contents (for example 1 crate = 24 bottles)
           </CardTitle>
           <p className="text-sm text-muted-foreground">
             When you move a pack, the place it goes to gets the items inside it instead.

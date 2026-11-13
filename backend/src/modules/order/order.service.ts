@@ -309,7 +309,7 @@ export class OrderService {
       .limit(1);
     if (!method) {
       throw new BadRequestException(
-        "Selected delivery method is not available for this branch.",
+        "This delivery service is not used at this branch.",
       );
     }
     return method;
@@ -328,7 +328,7 @@ export class OrderService {
     const allowed = parseWaiterIdList(raw);
     if (!tenant.userId || !allowed.includes(tenant.userId)) {
       throw new ForbiddenException(
-        "You are not allowed to place delivery orders.",
+        "You can't take delivery orders.",
       );
     }
   }
@@ -350,7 +350,7 @@ export class OrderService {
   ): Promise<void> {
     if (!actingUserId) {
       throw new ForbiddenException(
-        "An order can only be attached to an organization by a known employee.",
+        "Only staff can put an order on a company account.",
       );
     }
     const [actor] = await db
@@ -366,7 +366,7 @@ export class OrderService {
     const allowed = parseOrgOrderUserIdList(raw);
     if (!allowed.includes(actingUserId)) {
       throw new ForbiddenException(
-        "You are not allowed to attach orders to an organization.",
+        "You can't put orders on a company account.",
       );
     }
   }
@@ -446,7 +446,7 @@ export class OrderService {
           isNaN(parseInt(String(safeTableNumber), 10)))
       ) {
         throw new BadRequestException(
-          "Table selection is required for cafe orders.",
+          "Pick a table for this order.",
         );
       }
     }
@@ -1059,7 +1059,7 @@ export class OrderService {
             paid_at: paidAt,
             created_at: paidAt,
             description:
-              "Auto-reconciled: order was marked paid during sync but no payment record ever arrived. Method could not be recovered — verify with staff and correct if known.",
+              "Added by the app: this order was paid, but no payment arrived. We don't know how it was paid. Please check with staff and fix it.",
             meta: {
               auto_reconciled: true,
               reconciliation_reason: "missing_payment_row_after_sync",
@@ -1498,7 +1498,7 @@ export class OrderService {
         .from(orders)
         .where(and(eq(orders.id, id), eq(orders.branch_id, branchId)))
         .for("update");
-      if (!row) throw new NotFoundException("Order not found");
+      if (!row) throw new NotFoundException("We couldn't find that order.");
       const meta = (row.meta ?? {}) as Record<string, unknown>;
       if (meta.printed_at) return false;
       await tx
@@ -1524,7 +1524,7 @@ export class OrderService {
       .from(orders)
       .where(and(eq(orders.id, id), eq(orders.branch_id, branchId)))
       .limit(1);
-    if (!row) throw new NotFoundException("Order not found");
+    if (!row) throw new NotFoundException("We couldn't find that order.");
     const meta = (row.meta ?? {}) as Record<string, unknown>;
     if (meta.awaiting_accept === true) {
       const { awaiting_accept: _waiting, ...rest } = meta;
@@ -1901,7 +1901,7 @@ export class OrderService {
     confirmedByUserId: string | null | undefined,
   ) {
     if (!confirmedByUserId) {
-      throw new ForbiddenException("A confirming user is required.");
+      throw new ForbiddenException("Sign in to do this.");
     }
     const [actor] = await db
       .select({ role: users.role })
@@ -1910,7 +1910,7 @@ export class OrderService {
       .limit(1);
     if (!isAllAccessRole(actor?.role)) {
       throw new ForbiddenException(
-        "Only the owner can confirm an organization order.",
+        "Only the owner can mark a company order as paid.",
       );
     }
 
@@ -1920,14 +1920,14 @@ export class OrderService {
       .from(orders)
       .where(and(eq(orders.id, orderId), eq(orders.branch_id, branchId)))
       .limit(1);
-    if (!order) throw new NotFoundException("Order not found");
+    if (!order) throw new NotFoundException("We couldn't find that order.");
     if (!order.organization_id) {
       throw new BadRequestException(
-        "This order isn't attributed to an organization.",
+        "This order is not on a company account.",
       );
     }
     if (order.payment_status === "paid") {
-      throw new BadRequestException("This order is already confirmed.");
+      throw new BadRequestException("This order is already marked as paid.");
     }
 
     const items = await this.loadOrderItems(orderId);
@@ -1957,7 +1957,7 @@ export class OrderService {
           // Unique order_id violation: a concurrent/retried confirm already
           // posted this order's charge. Treat as already confirmed instead
           // of double-charging the organization.
-          throw new BadRequestException("This order is already confirmed.");
+          throw new BadRequestException("This order is already marked as paid.");
         }
         throw error;
       }
@@ -2108,9 +2108,9 @@ export class OrderService {
         .from(orders)
         .where(and(eq(orders.id, orderId), eq(orders.branch_id, branchId)))
         .for("update");
-      if (!order) throw new NotFoundException("Order not found.");
+      if (!order) throw new NotFoundException("We couldn't find that order.");
       if (!order.delivery_method_id) {
-        throw new BadRequestException("This order has no delivery method attached.");
+        throw new BadRequestException("This order has no delivery service.");
       }
 
       if (status === "paid") {
@@ -2181,7 +2181,7 @@ export class OrderService {
         ),
       )
       .returning();
-    if (!updated) throw new NotFoundException("Delivery payment not found.");
+    if (!updated) throw new NotFoundException("We couldn't find that delivery payment.");
     await emitUpdated(db, "delivery_payment", "DELIVERY_PAYMENT_UPDATED", updated as any);
     return updated;
   }
@@ -2205,7 +2205,7 @@ export class OrderService {
       )
       .limit(1);
     if (!existing) {
-      throw new NotFoundException("This order has no delivery attached.");
+      throw new NotFoundException("This order is not a delivery.");
     }
 
     const setFields: any = { updated_at: new Date() };
@@ -2248,11 +2248,11 @@ export class OrderService {
       .limit(1);
 
     if (!existing) {
-      throw new NotFoundException("Order not found.");
+      throw new NotFoundException("We couldn't find that order.");
     }
     if (normalizeOrderStatus(existing.status) !== "pending") {
       throw new BadRequestException(
-        "Only a pending order can be cancelled.",
+        "Only an order that is still waiting can be cancelled.",
       );
     }
 
@@ -2637,7 +2637,7 @@ export class OrderService {
   private assertOrderNotPaid(order: any) {
     if (normalizePaymentStatus(order?.payment_status) === "paid") {
       throw new BadRequestException(
-        "This order has already been paid and can no longer be modified. Start a new order for additional items.",
+        "This order is already paid, so you can't change it. Start a new order to add more items.",
       );
     }
   }

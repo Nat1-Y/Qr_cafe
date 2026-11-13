@@ -2323,7 +2323,7 @@ const ordersAdapterImpl = {
         { kind: "title", text: "Fikre Kunspagna" },
         {
           kind: "text",
-          text: "⚠ UPDATED — ITEMS ADDED",
+          text: "⚠ ITEMS ADDED",
           align: "center",
           bold: true,
           large: true,
@@ -2647,7 +2647,7 @@ const ordersAdapterImpl = {
         { kind: "divider" },
         {
           kind: "text",
-          text: "DO NOT PREPARE",
+          text: "DO NOT MAKE",
           align: "center",
           bold: true,
           large: true,
@@ -2729,16 +2729,16 @@ const ordersAdapterImpl = {
 
     // Rendered as an image so the test confirms Amharic / Ge'ez prints correctly.
     const blocks: ReceiptBlock[] = [
-      { kind: "title", text: "DIAGNOSTIC TEST" },
+      { kind: "title", text: "PRINTER TEST" },
       {
         kind: "text",
-        text: "RECEIPT PRINTER TEST PAGE",
+        text: "TEST PAGE",
         align: "center",
       },
       { kind: "text", text: "የአማርኛ ህትመት ሙከራ", align: "center", bold: true },
       { kind: "divider" },
       { kind: "text", text: "Table: #5 (MOCK)" },
-      { kind: "text", text: "Waiter: Diagnostics Bot" },
+      { kind: "text", text: "Waiter: Test" },
       { kind: "text", text: `Date: ${getApproximateServerDate()}` },
       { kind: "divider" },
       {

@@ -524,7 +524,7 @@ export default function OrdersPage() {
               <div className="rounded-md border">
                 <div className="bg-muted/50 text-muted-foreground grid grid-cols-[1fr_auto_auto] gap-3 px-3 py-2 text-xs font-medium">
                   <span>Item</span>
-                  <span className="text-right">Qty</span>
+                  <span className="text-right">How many</span>
                   <span className="text-right">Subtotal</span>
                 </div>
                 {(viewing.items ?? []).length === 0 ? (

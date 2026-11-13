@@ -114,7 +114,7 @@ export class SettingsService {
       })
       .where(and(eq(paymentMethods.id, id), eq(paymentMethods.branch_id, requireBranchId())))
       .returning();
-    if (!updated) throw new Error("Payment method not found");
+    if (!updated) throw new Error("We couldn't find that payment type.");
     await emitUpdated(db, "payment_method", "PAYMENT_METHOD_UPDATED", updated as any);
     return updated;
   }
@@ -125,7 +125,7 @@ export class SettingsService {
       .set({ is_active: false, updated_at: new Date() })
       .where(and(eq(paymentMethods.id, id), eq(paymentMethods.branch_id, requireBranchId())))
       .returning();
-    if (!deleted) throw new Error("Payment method not found");
+    if (!deleted) throw new Error("We couldn't find that payment type.");
     await emitUpdated(db, "payment_method", "PAYMENT_METHOD_DEACTIVATED", deleted as any);
     return deleted;
   }
@@ -177,7 +177,7 @@ export class SettingsService {
       })
       .where(and(eq(deliveryMethods.id, id), eq(deliveryMethods.branch_id, requireBranchId())))
       .returning();
-    if (!updated) throw new Error("Delivery method not found");
+    if (!updated) throw new Error("We couldn't find that delivery service.");
     await emitUpdated(db, "delivery_method", "DELIVERY_METHOD_UPDATED", updated as any);
     return updated;
   }
@@ -188,7 +188,7 @@ export class SettingsService {
       .set({ is_active: false, updated_at: new Date() })
       .where(and(eq(deliveryMethods.id, id), eq(deliveryMethods.branch_id, requireBranchId())))
       .returning();
-    if (!deleted) throw new Error("Delivery method not found");
+    if (!deleted) throw new Error("We couldn't find that delivery service.");
     await emitUpdated(db, "delivery_method", "DELIVERY_METHOD_DEACTIVATED", deleted as any);
     return deleted;
   }
@@ -243,7 +243,7 @@ export class SettingsService {
       .set(setFields)
       .where(and(eq(couriers.id, id), eq(couriers.branch_id, requireBranchId())))
       .returning();
-    if (!updated) throw new Error("Courier not found");
+    if (!updated) throw new Error("We couldn't find that driver.");
     await emitUpdated(db, "courier", "COURIER_UPDATED", updated as any);
     return updated;
   }
@@ -254,7 +254,7 @@ export class SettingsService {
       .set({ is_active: false, updated_at: new Date() })
       .where(and(eq(couriers.id, id), eq(couriers.branch_id, requireBranchId())))
       .returning();
-    if (!deleted) throw new Error("Courier not found");
+    if (!deleted) throw new Error("We couldn't find that driver.");
     await emitUpdated(db, "courier", "COURIER_DEACTIVATED", deleted as any);
     return deleted;
   }
@@ -326,7 +326,7 @@ export class SettingsService {
       })
       .where(eq(roles.id, id))
       .returning();
-    if (!updated) throw new Error("Role not found");
+    if (!updated) throw new Error("We couldn't find that role.");
     await emitUpdated(db, "role", "ROLE_UPDATED", updated as any);
     return updated;
   }
@@ -337,7 +337,7 @@ export class SettingsService {
       .set({ is_active: false, updated_at: new Date() })
       .where(eq(roles.id, id))
       .returning();
-    if (!deleted) throw new Error("Role not found");
+    if (!deleted) throw new Error("We couldn't find that role.");
     await emitUpdated(db, "role", "ROLE_DEACTIVATED", deleted as any);
     return deleted;
   }
@@ -352,19 +352,19 @@ export class SettingsService {
         {
           name: "admin",
           display_name: "Administrator",
-          description: "Full system access",
+          description: "Can do everything",
           is_active: true,
         },
         {
           name: "cashier",
           display_name: "Cashier",
-          description: "Handles payments and checkout",
+          description: "Takes payments",
           is_active: true,
         },
         {
           name: "kitchen_staff",
           display_name: "Kitchen Staff",
-          description: "Receives and fulfils kitchen orders",
+          description: "Makes the kitchen orders",
           is_active: true,
         },
         {
@@ -445,14 +445,14 @@ export class SettingsService {
 
   async updateCancelPassword(userId: string, password: string): Promise<any> {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
-      throw new Error("Invalid User ID");
+      throw new Error("We couldn't find that person.");
     }
     const [user] = await db
       .select({ role: users.role })
       .from(users)
       .where(and(eq(users.id, userId), eq(users.business_id, requireBusinessId())));
     if (!user || user.role !== "admin") {
-      throw new Error("Only admins can change the cancellation password.");
+      throw new Error("Only a manager can change the PIN for cancelling.");
     }
 
     const hashed = await hash(password, 10);
@@ -709,7 +709,7 @@ export class SettingsService {
 
   async updateSystemCancelPassword(password: string): Promise<{ is_set: boolean }> {
     if (!password || password.length < 6) {
-      throw new Error("Cancel password must be at least 6 characters.");
+      throw new Error("The PIN for cancelling needs at least 6 characters.");
     }
     const hashed = await hash(password, 10);
     await this.setSystemSetting("cancel_password", hashed);
@@ -738,7 +738,7 @@ export class SettingsService {
 
   async updatePrinterPassword(password: string): Promise<{ is_set: boolean }> {
     if (!password || password.length < 4) {
-      throw new Error("Printer settings password must be at least 4 characters.");
+      throw new Error("The printer settings password needs at least 4 characters.");
     }
     const hashed = await hash(password, 10);
     await this.setSystemSetting("printer_settings_password", hashed);

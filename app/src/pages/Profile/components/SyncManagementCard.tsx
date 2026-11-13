@@ -24,7 +24,7 @@ const ErrorWithDetails: React.FC<{ raw: string }> = ({ raw }) => (
   <div className="space-y-1">
     <div>{friendlyError(raw)}</div>
     <details className="text-[11px] font-normal">
-      <summary className="cursor-pointer">Details for support</summary>
+      <summary className="cursor-pointer">Details for the help team</summary>
       <code className="block break-all pt-1">{raw}</code>
     </details>
   </div>
@@ -203,7 +203,7 @@ export const SyncManagementCard: React.FC<SyncManagementCardProps> = ({
                 size="sm"
               >
                 <DownloadCloud />
-                {syncBusy === 'pull' ? 'Getting…' : 'Get latest from online'}
+                {syncBusy === 'pull' ? 'Downloading…' : 'Get latest from online'}
               </Button>
             </div>
           </div>

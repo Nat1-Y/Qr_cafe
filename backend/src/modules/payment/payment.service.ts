@@ -434,7 +434,7 @@ export class PaymentService {
         .where(eq(order_items.order_id, orderId));
 
       if (!lines.length) {
-        throw new BadRequestException("Order has no items");
+        throw new BadRequestException("This order has no items.");
       }
 
       const deptOf = (line: any) =>
@@ -449,7 +449,7 @@ export class PaymentService {
       );
       if (deptSubtotal <= 0) {
         throw new BadRequestException(
-          `No payable items for department "${department}"`,
+          `Nothing to pay for section "${department}"`,
         );
       }
 
@@ -481,7 +481,7 @@ export class PaymentService {
       }
       if (hasFullPayment || settled.has(department)) {
         throw new BadRequestException(
-          `Department "${department}" is already settled`,
+          `Section "${department}" is already paid`,
         );
       }
 

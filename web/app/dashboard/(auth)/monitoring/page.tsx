@@ -473,7 +473,7 @@ export default function MonitoringPage() {
       {/* Per-branch table */}
       <Card>
         <CardHeader className="border-b pb-3">
-          <CardTitle>Branch breakdown</CardTitle>
+          <CardTitle>Each branch</CardTitle>
           <CardDescription>
             Money in and orders for each branch in these dates
           </CardDescription>

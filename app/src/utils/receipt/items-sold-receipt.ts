@@ -115,7 +115,7 @@ export async function printItemsSoldReport(
         });
         blocks.push({ kind: "divider" });
         blocks.push({ kind: "gap", height: 12 });
-        blocks.push({ kind: "text", text: "End of Report", align: "center" });
+        blocks.push({ kind: "text", text: "End", align: "center" });
 
         await printReceiptImage(printerName, blocks);
         return; // Success

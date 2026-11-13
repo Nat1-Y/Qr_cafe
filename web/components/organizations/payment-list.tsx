@@ -82,7 +82,7 @@ export function PaymentList({
                   <div className="flex items-center gap-2">
                     {linked.length > 0 && (
                       <Badge variant="outline">
-                        {linked.length} txn{linked.length > 1 ? "s" : ""}
+                        {linked.length} uses{linked.length > 1 ? "s" : ""}
                       </Badge>
                     )}
                     {isOpen ? (

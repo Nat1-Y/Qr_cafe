@@ -37,7 +37,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
               <TableRow>
                 <TableHead>Item</TableHead>
                 <TableHead>Stock in each place</TableHead>
-                <TableHead className="hidden sm:table-cell">Min</TableHead>
+                <TableHead className="hidden sm:table-cell">Warn at</TableHead>
                 <TableHead className="hidden sm:table-cell">Unit</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -95,7 +95,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
                                 </span>
                                 {minMode === 'per_location' && locMin > 0 && (
                                   <span className="text-xs text-muted-foreground ml-1">
-                                    (min: {locMin})
+                                    (warn at: {locMin})
                                   </span>
                                 )}
                               </div>

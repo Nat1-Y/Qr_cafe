@@ -195,7 +195,7 @@ const BulkMenuImport = () => {
       <div className="p-6">
         <PageHeader
           title="Add many menu items"
-          description="You don't have permission to do this. Ask your manager."
+          description="You can't do this. Ask your manager."
         />
       </div>
     );
@@ -378,7 +378,7 @@ const BulkMenuImport = () => {
                         <TableHead>Category</TableHead>
                         <TableHead>Section</TableHead>
                         <TableHead>Tags</TableHead>
-                        <TableHead>Avail.</TableHead>
+                        <TableHead>Can order</TableHead>
                         <TableHead>Status</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -410,7 +410,7 @@ const BulkMenuImport = () => {
             ) : (
               <Upload />
             )}
-            Import {validRows.length} item{validRows.length === 1 ? "" : "s"}
+            Add all {validRows.length} item{validRows.length === 1 ? "" : "s"}
           </Button>
         </div>
       )}

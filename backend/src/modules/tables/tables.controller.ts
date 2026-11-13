@@ -32,13 +32,13 @@ export class TablesController {
   @Post()
   async create(@Body() body: any) {
     const table = await this.tablesService.create(body);
-    return { status: "success", message: "Table created", data: { table } };
+    return { status: "success", message: "Table added", data: { table } };
   }
 
   @Put(":id")
   async update(@Param("id") id: string, @Body() body: any) {
     const table = await this.tablesService.update(id, body);
-    return { status: "success", message: "Table updated", data: { table } };
+    return { status: "success", message: "Table saved", data: { table } };
   }
 
   @Delete(":id")
@@ -53,7 +53,7 @@ export class TablesController {
     const idMapping = await this.tablesService.syncBulk(tables);
     return {
       status: "success",
-      message: "Tables synced",
+      message: "Tables saved",
       data: { idMapping, count: Object.keys(idMapping).length },
     };
   }

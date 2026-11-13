@@ -244,7 +244,7 @@ export function ResourceManager<T extends { id: string }>({
                       {authMode === "password" ? (
                         <Input
                           type="password"
-                          placeholder="Min 6 characters"
+                          placeholder="At least 6 characters"
                           value={form.password ?? ""}
                           onChange={(e) => setForm({ ...form, password: e.target.value })}
                         />

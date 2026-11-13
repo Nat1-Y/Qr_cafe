@@ -405,7 +405,7 @@ export const CreateOrgOrder: React.FC = () => {
 
             <div className="border-t pt-3 space-y-3">
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Items subtotal</span>
+                <span className="text-muted-foreground">Items total</span>
                 <span>{formatETB(computedTotal)}</span>
               </div>
 
@@ -434,7 +434,7 @@ export const CreateOrgOrder: React.FC = () => {
                   {formatETB(effectiveTotal)}
                   {hasOverride && (
                     <span className="ml-1 text-xs font-normal text-primary">
-                      (custom)
+                      (changed)
                     </span>
                   )}
                 </span>

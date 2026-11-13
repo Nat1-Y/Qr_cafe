@@ -26,14 +26,14 @@ export const ReportsStats: React.FC<ReportsStatsProps> = ({ reportData }) => {
         variant="success"
       />
       <StatsCard
-        title="Weekly orders"
+        title="Orders this week"
         value={reportData.weeklyStats.totalOrders}
         subtitle={`Average order: ${formatETB((reportData.weeklyStats.avgPaidOrderValue || 0))}`}
         icon={<TrendingUp className="w-5 h-5" />}
         variant="default"
       />
       <StatsCard
-        title="Monthly growth"
+        title="Growth this month"
         value={`${(reportData.monthlyStats.growth || 0) >= 0 ? '+' : ''}${(reportData.monthlyStats.growth || 0).toFixed(1)}%`}
         subtitle={`${formatETB((reportData.monthlyStats.paidRevenue || 0))} this month`}
         icon={<Calendar className="w-5 h-5" />}

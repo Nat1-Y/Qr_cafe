@@ -417,7 +417,7 @@ export const useMenuData = () => {
   const toggleAvailability = async (id: string) => {
     try {
       await api.menu.toggleAvailability(id);
-      toast.success("Availability updated");
+      toast.success("Saved");
       setCurrentPage(1);
       fetchMenu();
     } catch {

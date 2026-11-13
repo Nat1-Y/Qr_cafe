@@ -60,7 +60,7 @@ export function TableQrCodes() {
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           {!loaded && !error ? <Skeleton className="mx-auto size-60 rounded-card" /> : null}
           {loaded && !url ? (
-            <p className="text-sm text-warning">The server doesn&apos;t know the guest web address yet (GUEST_BASE_URL).</p>
+            <p className="text-sm text-warning">The guest web address is not set yet (GUEST_BASE_URL). Ask your tech person.</p>
           ) : null}
           {url ? (
             <div className="flex flex-col items-center gap-3">

@@ -275,7 +275,7 @@ export default function ProfilePage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirm_password">Confirm new password</Label>
+              <Label htmlFor="confirm_password">Type the new password again</Label>
               <Input
                 id="confirm_password"
                 type="password"

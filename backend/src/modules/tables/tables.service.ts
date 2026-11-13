@@ -58,7 +58,7 @@ export class TablesService {
       .from(diningTables)
       .where(and(eq(diningTables.id, id), eq(diningTables.branch_id, requireBranchId())))
       .limit(1);
-    if (!row) throw new NotFoundException("Table not found");
+    if (!row) throw new NotFoundException("We couldn't find that table.");
     return row;
   }
 
@@ -115,7 +115,7 @@ export class TablesService {
       .where(and(eq(diningTables.id, id), eq(diningTables.branch_id, requireBranchId())))
       .returning();
 
-    if (!updated) throw new NotFoundException("Table not found");
+    if (!updated) throw new NotFoundException("We couldn't find that table.");
     return updated;
   }
 
@@ -124,7 +124,7 @@ export class TablesService {
       .delete(diningTables)
       .where(and(eq(diningTables.id, id), eq(diningTables.branch_id, requireBranchId())))
       .returning();
-    if (!deleted) throw new NotFoundException("Table not found");
+    if (!deleted) throw new NotFoundException("We couldn't find that table.");
     return deleted;
   }
 

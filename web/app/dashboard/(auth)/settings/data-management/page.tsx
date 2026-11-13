@@ -67,7 +67,7 @@ export default function DataManagementPage() {
           <CardHeader>
             <CardTitle className="text-destructive flex items-center gap-2">
               <AlertTriangleIcon className="size-5" />
-              Danger zone
+              Be careful
             </CardTitle>
             <CardDescription>
               You can&apos;t undo these. Be very careful.
@@ -115,7 +115,7 @@ export default function DataManagementPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="confirmDelete">Confirmation</Label>
+            <Label htmlFor="confirmDelete">Type here</Label>
             <Input
               id="confirmDelete"
               value={confirmText}

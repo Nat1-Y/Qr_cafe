@@ -188,7 +188,7 @@ export const MenuFormDialog: React.FC<MenuFormDialogProps> = ({
                 : 'text-muted-foreground hover:text-foreground'
               }`}
           >
-            Existing
+            Already on the menu
           </button>
           <button
             type="button"
@@ -238,7 +238,7 @@ export const MenuFormDialog: React.FC<MenuFormDialogProps> = ({
         <Input
           value={formData.tags}
           onChange={(e) => setFormData((p) => ({ ...p, tags: e.target.value }))}
-          placeholder="Cold drinks, popular, seasonal"
+          placeholder="Cold drinks, popular, new"
         />
         <p className="text-xs text-muted-foreground">
           Put a comma between tags.
@@ -258,7 +258,7 @@ export const MenuFormDialog: React.FC<MenuFormDialogProps> = ({
               }
             }}
             maxLength={100}
-            placeholder="e.g. No sugar, extra hot"
+            placeholder="Example: No sugar, extra hot"
           />
           <Button type="button" variant="outline" onClick={addPredefinedNote}>
             Add

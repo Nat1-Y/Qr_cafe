@@ -25,7 +25,7 @@ export default function ThemeSwitch() {
       className="relative"
       onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
       {theme === "light" ? <SunIcon /> : <MoonIcon />}
-      <span className="sr-only">Toggle theme</span>
+      <span className="sr-only">Change light or dark look</span>
     </Button>
   );
 }

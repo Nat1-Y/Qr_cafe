@@ -85,11 +85,11 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
           <div>
             <p className="font-semibold text-foreground">Table {selectedTable}</p>
             <p className="text-meta text-muted-foreground">
-              {ordersForPaymentSorted.length} {ordersForPaymentSorted.length === 1 ? 'order' : 'orders'} · {formatCurrency(pendingSettleTotal)} due
+              {ordersForPaymentSorted.length} {ordersForPaymentSorted.length === 1 ? 'order' : 'orders'} · {formatCurrency(pendingSettleTotal)} to pay
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon-sm" onClick={() => setSelectedTable('')} aria-label="Clear table filter">
+            <Button variant="ghost" size="icon-sm" onClick={() => setSelectedTable('')} aria-label="Show all tables">
               <X />
             </Button>
             <Button

@@ -8,7 +8,7 @@ export class PlatformGuard implements CanActivate {
   canActivate(): boolean {
     const tenant = getTenant();
     if (tenant?.scope !== "platform") {
-      throw new ForbiddenException("Platform administrator access required");
+      throw new ForbiddenException("Only the platform admin can do this.");
     }
     return true;
   }

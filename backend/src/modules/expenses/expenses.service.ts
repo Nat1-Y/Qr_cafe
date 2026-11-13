@@ -31,7 +31,7 @@ export class ExpensesService {
     const c = String(value || "").trim().toLowerCase();
     if (!EXPENSE_CATEGORIES.includes(c as any)) {
       throw new BadRequestException(
-        `Invalid category. Expected one of: ${EXPENSE_CATEGORIES.join(", ")}`,
+        `Pick one of these groups: ${EXPENSE_CATEGORIES.join(", ")}`,
       );
     }
     return c;
@@ -76,7 +76,7 @@ export class ExpensesService {
   }
 
   async findById(id: string) {
-    if (!UUID_RE.test(id)) throw new NotFoundException("Expense not found");
+    if (!UUID_RE.test(id)) throw new NotFoundException("We couldn't find that expense.");
     const [row] = await db
       .select()
       .from(expenses)
@@ -88,7 +88,7 @@ export class ExpensesService {
         ),
       )
       .limit(1);
-    if (!row) throw new NotFoundException("Expense not found");
+    if (!row) throw new NotFoundException("We couldn't find that expense.");
     return row;
   }
 
@@ -187,7 +187,7 @@ export class ExpensesService {
       )
       .returning();
 
-    if (!updated) throw new NotFoundException("Expense not found");
+    if (!updated) throw new NotFoundException("We couldn't find that expense.");
     return updated;
   }
 

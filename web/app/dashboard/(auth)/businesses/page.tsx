@@ -100,7 +100,7 @@ export default function BusinessesPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Businesses</h1>
           <p className="text-muted-foreground text-sm">
-            Owners and their cafes across the platform.
+            All owners and their cafes.
           </p>
         </div>
         <Button asChild>

@@ -135,7 +135,7 @@ const StockByLocationGrid: React.FC<{
                       </div>
                       {globalMin > 0 && (
                         <div className="text-xs text-muted-foreground mt-0.5">
-                          Min: {globalMin} {item.base_unit || 'pcs'}
+                          Warn at: {globalMin} {item.base_unit || 'pcs'}
                         </div>
                       )}
                     </TableCell>
@@ -156,7 +156,7 @@ const StockByLocationGrid: React.FC<{
                             {qty}
                           </span>
                           {locMin != null && locMin > 0 && (
-                            <div className="text-xs text-muted-foreground mt-0.5">min {locMin}</div>
+                            <div className="text-xs text-muted-foreground mt-0.5">warn at {locMin}</div>
                           )}
                         </TableCell>
                       );
@@ -365,7 +365,7 @@ const TransferHistoryPanel: React.FC<{
       {totalPages > 1 && (
         <div className="flex items-center justify-between gap-4">
           <div className="text-sm text-muted-foreground">
-            Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, totalCount)} of {totalCount} transfers
+            Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, totalCount)} of {totalCount} moves
           </div>
           <div className="flex items-center gap-2">
             <Button

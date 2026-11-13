@@ -34,7 +34,7 @@ export const RoleFormDialog: React.FC<RoleFormDialogProps> = ({
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="display_name">Display name</Label>
+            <Label htmlFor="display_name">Name people see</Label>
             <Input
               id="display_name"
               value={formData.display_name}
@@ -46,7 +46,7 @@ export const RoleFormDialog: React.FC<RoleFormDialogProps> = ({
                   name: p.name || val.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
                 }));
               }}
-              placeholder="e.g. Restaurant manager"
+              placeholder="Example: Restaurant manager"
               required
             />
           </div>

@@ -54,7 +54,7 @@ export async function printInventoryLocationReceipt(
           { kind: "title", text: "Fikre Kunspagna" },
           {
             kind: "text",
-            text: "INVENTORY REPORT",
+            text: "STOCK LIST",
             align: "center",
             bold: true,
           },
@@ -98,7 +98,7 @@ export async function printInventoryLocationReceipt(
 
         blocks.push({ kind: "divider" });
         blocks.push({ kind: "gap", height: 12 });
-        blocks.push({ kind: "text", text: "End of Report" });
+        blocks.push({ kind: "text", text: "End" });
 
         await printReceiptImage(printerName, blocks);
 

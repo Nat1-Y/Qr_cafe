@@ -32,7 +32,7 @@ export function QrOrderBadges({ order }: { order: QrOrderLike }) {
         QR{order.table_number != null ? ` · Table ${String(order.table_number)}` : ''}
       </Badge>
       {/* The queue line already shows the waiter; flag only tables with none. */}
-      {waiter ? null : <Badge variant="warning">No waiter assigned</Badge>}
+      {waiter ? null : <Badge variant="warning">No waiter</Badge>}
       {meta.awaiting_accept === true ? (
         <Badge variant="warning">Waiting for a cashier to accept</Badge>
       ) : !printedHere ? (
@@ -123,7 +123,7 @@ export function QrAssistAlerts() {
               </span>{' '}
               {bill ? 'is asking for the bill' : 'is calling a waiter'}
               {r.order_numbers.length ? ` · order ${r.order_numbers.map((n) => `#${n}`).join(', ')}` : ''}
-              {` · ${r.waiter_name ? `${r.waiter_name}'s table` : 'no waiter assigned'}`}
+              {` · ${r.waiter_name ? `${r.waiter_name}'s table` : 'no waiter'}`}
             </p>
             <Button size="sm" variant="outline" onClick={() => void dismiss(r.id)}>
               <Check /> On it

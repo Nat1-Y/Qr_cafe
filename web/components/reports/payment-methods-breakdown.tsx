@@ -83,7 +83,7 @@ export function PaymentMethodsBreakdown({
                             {total.toLocaleString()}
                           </tspan>
                           <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) + 20} className="fill-muted-foreground text-xs">
-                            transactions
+                            payments
                           </tspan>
                         </text>
                       );

@@ -89,7 +89,7 @@ export function qrTicketHeader(
     (waiterName && waiterName !== "Unknown" ? waiterName : "");
   blocks.push({
     kind: "text",
-    text: waiter ? `Waiter: ${waiter}` : "Waiter: not assigned",
+    text: waiter ? `Waiter: ${waiter}` : "Waiter: none",
     align: "center",
     bold: true,
   });

@@ -83,7 +83,7 @@ export class RolePermissionsService {
     const canEdit =
       t?.scope === "platform" || t?.scope === "owner" || isAllAccessRole(t?.role);
     if (!canEdit) {
-      throw new ForbiddenException("Only the owner can configure role permissions.");
+      throw new ForbiddenException("Only the owner can change what roles can do.");
     }
     if (!CONFIGURABLE_ROLES.includes(role as (typeof CONFIGURABLE_ROLES)[number])) {
       throw new ForbiddenException("This role can't be changed.");

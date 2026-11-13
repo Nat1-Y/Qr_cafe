@@ -48,7 +48,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { name: 'Staff accounts', href: '/dashboard/users', icon: UserCog, roles: ['admin'], group: 'Staff' },
   { name: 'Reports', href: '/dashboard/reports', icon: BarChart3, roles: ['admin'], group: 'Reports' },
   { name: 'Payment types', href: '/dashboard/settings/payment-methods', icon: CreditCard, roles: ['admin'], group: 'Settings' },
-  { name: 'Roles and access', href: '/dashboard/settings/roles', icon: UserCog, roles: ['admin'], group: 'Settings' },
+  { name: 'Roles', href: '/dashboard/settings/roles', icon: UserCog, roles: ['admin'], group: 'Settings' },
   { name: 'Waiters', href: '/dashboard/cashier/employees', icon: Users, roles: ['cashier'], group: 'Daily work' },
   { name: 'New order', href: '/dashboard/cashier/select-waiter', icon: ShoppingBag, roles: ['cashier'], group: 'Daily work' },
   { name: 'Items sold today', href: '/dashboard/cashier/items-sold', icon: Receipt, roles: ['cashier'], group: 'Daily work' },
@@ -142,7 +142,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   // page itself is what's gated by the owner's per-employee allow-list.
   if (user?.role === 'cashier' || user?.role === 'cafe_waiter') {
     filteredItems.push({
-      name: 'Organization orders',
+      name: 'Company orders',
       href: '/dashboard/organizations/orders',
       icon: ClipboardList,
       roles: [user.role],
@@ -152,7 +152,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
 
   if (enableCashierReceipt && user?.role === 'cashier') {
     filteredItems.push({
-      name: 'Preview receipt',
+      name: 'See receipt',
       href: '/dashboard/cashier/receipt',
       icon: Receipt,
       roles: ['cashier'],
@@ -286,10 +286,10 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                 'mt-1 hidden h-8 w-full items-center gap-2 rounded-full px-3 text-meta text-sidebar-muted transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground lg:flex',
                 collapsed && 'justify-center px-0'
               )}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapsed ? 'Open side menu' : 'Close side menu'}
             >
               {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-              {!collapsed && <span>Collapse</span>}
+              {!collapsed && <span>Close</span>}
             </button>
           )}
         </div>

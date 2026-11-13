@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: BRAND_NAME.full,
     short_name: BRAND_NAME.am,
-    description: `${BRAND_NAME.en} — café management and point of sale.`,
+    description: `${BRAND_NAME.en} — run your café and take payments.`,
     lang: "am",
     start_url: "/",
     scope: "/",

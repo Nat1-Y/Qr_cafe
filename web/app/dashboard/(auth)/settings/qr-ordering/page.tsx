@@ -117,7 +117,7 @@ export default function QrOrderingSettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Guest ordering</CardTitle>
-              <CardDescription>QR orders go to the same queue as waiter orders and print the same way.</CardDescription>
+              <CardDescription>QR orders go to the same list as waiter orders and print the same way.</CardDescription>
             </CardHeader>
             <CardContent className="divide-y divide-border">
               <Row title="Let guests order from their phone" hint="Off: the QR code only shows the menu.">
@@ -139,7 +139,7 @@ export default function QrOrderingSettingsPage() {
               <Row title="Let guests add notes" hint="For example “No sugar” or “Extra hot”.">
                 <Switch checked={draft.allowNotes} disabled={saving} onCheckedChange={(v) => void save({ allowNotes: v })} />
               </Row>
-              <Row title="Most items in one order" hint="Stops accidental huge orders.">
+              <Row title="Most items in one order" hint="Stops very big orders made by mistake.">
                 <Input
                   type="number"
                   min={1}
@@ -227,7 +227,7 @@ export default function QrOrderingSettingsPage() {
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-2 font-medium text-foreground">
                           {o.title}
-                          {o.payFirst ? <Badge variant="warning">Mock payments</Badge> : null}
+                          {o.payFirst ? <Badge variant="warning">Test payments</Badge> : null}
                         </span>
                         <span className="mt-0.5 block text-sm text-muted-foreground">{o.hint}</span>
                       </span>
@@ -237,8 +237,7 @@ export default function QrOrderingSettingsPage() {
                 {draft.payFirst ? (
                   <p className="flex gap-2 rounded-xl bg-warning-soft px-3.5 py-3 text-sm text-warning">
                     <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
-                    Payments are mocked for now: guests see a test payment page and no real money is taken. Connect a
-                    real payment gateway before taking real orders.
+                    Payments are only a test for now: guests see a test payment page and no real money is taken. Connect a real payment service before taking real orders.
                   </p>
                 ) : null}
               </CardContent>

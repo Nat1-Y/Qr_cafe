@@ -245,9 +245,9 @@ export const waiterServices = {
     getCurrentStatus: async (_userId?: string | number) =>
       ({ data: { data: { currentStatus: null } } }) as ApiResult,
     clockIn: async (_data?: any) =>
-      Promise.reject(new Error("Attendance is not available in the web portal")),
+      Promise.reject(new Error("You can't start or end work on this page.")),
     clockOut: async (_data?: any) =>
-      Promise.reject(new Error("Attendance is not available in the web portal")),
+      Promise.reject(new Error("You can't start or end work on this page.")),
   },
 };
 

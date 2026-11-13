@@ -11,7 +11,7 @@ export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({ isOnline, se
   return (
     <Card className="transition-shadow">
       <CardHeader className="pb-3 border-b">
-        <CardTitle>Quick actions</CardTitle>
+        <CardTitle>Shortcuts</CardTitle>
       </CardHeader>
       <CardContent className="pt-4 space-y-2">
         <Button

@@ -13,7 +13,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-30 flex h-(--header-height) shrink-0 items-center gap-2 bg-background/85 px-4 backdrop-blur-sm md:px-10">
-      <Button onClick={toggleSidebar} size="icon" variant="ghost" className="-ml-2" aria-label="Toggle sidebar">
+      <Button onClick={toggleSidebar} size="icon" variant="ghost" className="-ml-2" aria-label="Open or close the side menu">
         <PanelLeftIcon />
       </Button>
       <BranchSwitcher />

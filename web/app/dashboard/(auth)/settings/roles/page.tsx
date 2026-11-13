@@ -79,7 +79,7 @@ export default function RolesPermissionsPage() {
         setByRole(map);
         setLocations(locs);
       } catch (e) {
-        toast.error(friendlyError(e, "Couldn't load permissions. Please try again."));
+        toast.error(friendlyError(e, "Couldn't load what roles can do. Please try again."));
       } finally {
         setLoading(false);
       }
@@ -170,7 +170,7 @@ export default function RolesPermissionsPage() {
     setSaving(true);
     try {
       await Permissions.save(role, matrix);
-      toast.success(`Saved permissions for ${roleLabel}`);
+      toast.success(`Saved what ${roleLabel} can do`);
     } catch (e) {
       toast.error(friendlyError(e, "Couldn't save. Please try again."));
     } finally {
@@ -181,7 +181,7 @@ export default function RolesPermissionsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Roles and access"
+        title="Roles"
         description="Choose what each role can see and do. Owners can always do everything."
         action={
           <Button onClick={save} disabled={saving || loading} size="sm">

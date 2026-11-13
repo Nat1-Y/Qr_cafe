@@ -48,7 +48,7 @@ const CleanupApprovalWatcher = () => {
         // Backend drops this branch's orders/payments and marks it completed.
         await completeCleanupRequest(id);
         await wipeAllLocalDataKeepEnrollment();
-        toast.success("Data on this device cleared. Restarting…");
+        toast.success("Data on this device is cleared. Starting again…");
         setTimeout(() => window.location.reload(), 800);
       } catch (error) {
         console.error("[CleanupApprovalWatcher] Wipe failed:", error);

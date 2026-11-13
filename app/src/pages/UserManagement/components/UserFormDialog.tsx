@@ -85,19 +85,19 @@ export const UserFormDialog: React.FC<UserFormDialogProps> = ({
 
           {authMode === 'password' ? (
             <div className="space-y-2">
-              <Label htmlFor="password">Password {selectedUser && '(leave blank to keep)'}</Label>
+              <Label htmlFor="password">Password {selectedUser && '(leave empty to keep)'}</Label>
               <Input id="password" type="password" value={formData.password || ''} onChange={e => setFormData(p => ({ ...p, password: e.target.value }))} required={!selectedUser} placeholder="At least 6 characters" />
             </div>
           ) : (
             <div className="space-y-2">
-              <Label htmlFor="pin">4-number PIN {selectedUser && '(leave blank to keep)'}</Label>
+              <Label htmlFor="pin">4-number PIN {selectedUser && '(leave empty to keep)'}</Label>
               <Input id="pin" type="tel" value={formData.pin || ''} onChange={e => setFormData(p => ({ ...p, pin: e.target.value.replace(/\D/g, '').slice(0, 4) }))} required={!selectedUser} placeholder="4-number PIN" maxLength={4} inputMode="numeric" />
             </div>
           )}
 
           {formData.role === 'admin' && authMode === 'password' && (
             <div className="space-y-2">
-              <Label htmlFor="cancel_password">Manager PIN for cancelling {selectedUser && '(leave blank to keep)'}</Label>
+              <Label htmlFor="cancel_password">Manager PIN for cancelling {selectedUser && '(leave empty to keep)'}</Label>
               <Input
                 id="cancel_password"
                 type="password"
@@ -139,7 +139,7 @@ export const UserFormDialog: React.FC<UserFormDialogProps> = ({
 
           <div className="flex items-center gap-2">
             <input type="checkbox" id="is_active" checked={formData.is_active} onChange={e => setFormData(p => ({ ...p, is_active: e.target.checked }))} className="rounded border-input" />
-            <Label htmlFor="is_active" className="cursor-pointer">Account is active</Label>
+            <Label htmlFor="is_active" className="cursor-pointer">Account is on</Label>
           </div>
 
           <DialogFooter>

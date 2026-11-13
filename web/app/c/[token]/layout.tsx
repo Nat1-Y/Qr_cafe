@@ -5,7 +5,7 @@ import { BRAND } from "@/lib/brand";
 // Guest QR ordering. Private to whoever scanned the café's code — never indexed.
 export const metadata: Metadata = {
   title: "Order from your table",
-  description: "Browse the menu and order from your table.",
+  description: "Look at the menu and order from your table.",
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Order" },
 };

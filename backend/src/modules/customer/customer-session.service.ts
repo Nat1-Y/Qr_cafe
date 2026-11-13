@@ -15,7 +15,7 @@ export const SESSION_TTL_MS = 12 * 60 * 60_000;
 const TOUCH_EVERY_MS = 60_000;
 
 export const SESSION_ENDED_MESSAGE =
-  "Your visit timed out. Scan the café's QR code again.";
+  "You waited too long. Scan the café's QR code again.";
 
 export interface CustomerSession {
   id: string;

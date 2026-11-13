@@ -91,7 +91,7 @@ export class OrderController {
     const order = await this.orderService.create(body);
     return {
       status: "success",
-      message: "Order created successfully",
+      message: "Order sent",
     };
   }
 
@@ -103,7 +103,7 @@ export class OrderController {
     const data = await this.orderService.bulkSync(body);
     return {
       status: "success",
-      message: "Bulk sync processed successfully",
+      message: "Saved",
       data,
     };
   }
@@ -180,7 +180,7 @@ export class OrderController {
     const updated = await this.orderService.updateDeliveryDetails(id, body);
     return {
       status: "success",
-      message: "Delivery updated successfully",
+      message: "Delivery saved",
       data: { delivery: updated },
     };
   }
@@ -196,7 +196,7 @@ export class OrderController {
     const payment = await this.orderService.addDeliveryPayment(id, body);
     return {
       status: "success",
-      message: "Delivery payment recorded",
+      message: "Delivery payment saved",
       data: { delivery_payment: payment },
     };
   }
@@ -218,7 +218,7 @@ export class OrderController {
     );
     return {
       status: "success",
-      message: "Delivery payment updated",
+      message: "Delivery payment saved",
       data: { delivery_payment: payment },
     };
   }
@@ -329,7 +329,7 @@ export class OrderController {
     );
     return {
       status: "success",
-      message: "Order status updated successfully",
+      message: "Order saved",
       data: { order: updated },
     };
   }
@@ -355,7 +355,7 @@ export class OrderController {
     const updated = await this.orderService.cancelOrder(id, body?.updated_by);
     return {
       status: "success",
-      message: "Order cancelled successfully",
+      message: "Order cancelled",
       data: { order: updated },
     };
   }
@@ -383,7 +383,7 @@ export class OrderController {
     );
     return {
       status: "success",
-      message: "Organization order payment confirmed",
+      message: "Company order marked as paid",
       data: result,
     };
   }
@@ -432,7 +432,7 @@ export class OrderController {
     const order = await this.orderService.createCafeOrder(body);
     return {
       status: "success",
-      message: "Cafe order created successfully",
+      message: "Order sent",
       data: { order },
     };
   }
@@ -535,7 +535,7 @@ export class OrderController {
     );
     return {
       status: "success",
-      message: "Order items updated successfully",
+      message: "Order items saved",
       data: { order: updated },
     };
   }
@@ -557,7 +557,7 @@ export class OrderController {
     );
     return {
       status: "success",
-      message: "Items added to order successfully",
+      message: "Items added to the order",
       data: { order: updated },
     };
   }
@@ -584,7 +584,7 @@ export class OrderController {
     );
     return {
       status: "success",
-      message: "Items reconciled onto order successfully",
+      message: "Items added to the order",
       data: { order: updated },
     };
   }
@@ -655,8 +655,8 @@ export class OrderController {
       status: "success",
       message:
         result.reconciled.length > 0
-          ? `Backfilled ${result.reconciled.length} missing payment(s)`
-          : "No orphaned paid orders found",
+          ? `Added ${result.reconciled.length} missing payment(s)`
+          : "No missing payments found",
       data: result,
     };
   }
@@ -708,7 +708,7 @@ export class OrderController {
   @Get(":id")
   async getOrder(@Param("id") id: string) {
     const order = await this.orderService.findById(id);
-    if (!order) return { status: "error", message: "Order not found" };
+    if (!order) return { status: "error", message: "We couldn't find that order." };
     return { status: "success", data: { order } };
   }
 }

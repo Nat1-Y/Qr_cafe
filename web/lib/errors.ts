@@ -4,7 +4,7 @@
 
 export const ERROR_TEXT = {
   network: "No internet. Check the connection and try again.",
-  permission: "You don't have permission to do this. Ask your manager.",
+  permission: "You can't do this. Ask your manager.",
   notFound: "We couldn't find that. It may have been deleted.",
   server: "Something went wrong on our side. Please try again.",
   noStock: "Not enough stock for this item.",

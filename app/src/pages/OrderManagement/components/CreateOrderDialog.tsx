@@ -155,7 +155,7 @@ export const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
       }
 
       await api.orders.createCafe(orderData);
-      toast.success('Order created');
+      toast.success('Order saved');
       onSuccess();
       setSelectedItems([]);
       setTableNumber('');

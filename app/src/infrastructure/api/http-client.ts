@@ -202,7 +202,7 @@ api.interceptors.response.use(
       if (!isAuthEndpoint) {
         switch (status) {
           case 401:
-            console.error("Unauthorized access. Please login again.");
+            console.error("Please sign in again.");
             break;
           case 403:
             console.warn("Access forbidden. Insufficient permissions.");
@@ -211,7 +211,7 @@ api.interceptors.response.use(
             console.warn("Resource not found:", config?.url);
             break;
           case 409:
-            console.error(data?.message || "Conflict error occurred.");
+            console.error(data?.message || "Something did not match. Please try again.");
             break;
           case 500:
             console.warn("Server error. Please try again later.");

@@ -168,7 +168,7 @@ const AdminDashboard = () => {
       <Tabs defaultValue="overview" className="space-y-5">
         <div className="max-w-full overflow-x-auto">
           <TabsList>
-            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="overview">Summary</TabsTrigger>
             <TabsTrigger value="inventory">Stock</TabsTrigger>
             <TabsTrigger value="reports">End of day report</TabsTrigger>
             <TabsTrigger value="management">Shortcuts</TabsTrigger>

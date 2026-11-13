@@ -418,7 +418,7 @@ export class PlatformService {
       .from(businesses)
       .where(eq(businesses.id, id))
       .limit(1);
-    if (!business) throw new NotFoundException("Business not found");
+    if (!business) throw new NotFoundException("We couldn't find that business.");
 
     const businessBranches = await db
       .select()
@@ -505,9 +505,9 @@ export class PlatformService {
     };
   }) {
     const name = String(input?.name || "").trim();
-    if (!name) throw new BadRequestException("Business name is required");
+    if (!name) throw new BadRequestException("Enter a business name.");
     if (!input?.owner?.username || !input?.owner?.password) {
-      throw new BadRequestException("Owner username and password are required");
+      throw new BadRequestException("Enter the owner's username and password.");
     }
 
     const slug = slugify(input.slug || name) || `business-${Date.now()}`;
@@ -596,7 +596,7 @@ export class PlatformService {
       .set(updates)
       .where(eq(businesses.id, id))
       .returning();
-    if (!updated) throw new NotFoundException("Business not found");
+    if (!updated) throw new NotFoundException("We couldn't find that business.");
 
     const action =
       patch.is_active === true
@@ -625,10 +625,10 @@ export class PlatformService {
       .from(businesses)
       .where(eq(businesses.id, businessId))
       .limit(1);
-    if (!business) throw new NotFoundException("Business not found");
+    if (!business) throw new NotFoundException("We couldn't find that business.");
 
     const name = String(input?.name || "").trim();
-    if (!name) throw new BadRequestException("Branch name is required");
+    if (!name) throw new BadRequestException("Enter a branch name.");
 
     if (business.max_branches != null) {
       const [{ c }] = await db
@@ -637,7 +637,7 @@ export class PlatformService {
         .where(eq(branches.business_id, businessId));
       if (Number(c) >= business.max_branches) {
         throw new BadRequestException(
-          `Branch limit reached for this plan (max ${business.max_branches})`,
+          `This package can't have more branches (most is ${business.max_branches})`,
         );
       }
     }
@@ -671,7 +671,7 @@ export class PlatformService {
   async deleteBusiness(id: string) {
     if (id === DEFAULT_BUSINESS_ID) {
       throw new BadRequestException(
-        "The default business cannot be deleted; it is the offline app's fallback tenant.",
+        "You can't delete the main business. The till app needs it.",
       );
     }
 
@@ -680,7 +680,7 @@ export class PlatformService {
       .from(businesses)
       .where(eq(businesses.id, id))
       .limit(1);
-    if (!business) throw new NotFoundException("Business not found");
+    if (!business) throw new NotFoundException("We couldn't find that business.");
 
     await db.transaction(async (tx) => {
       await tx.delete(users).where(eq(users.business_id, id));
@@ -702,7 +702,7 @@ export class PlatformService {
   async deleteBranch(businessId: string, branchId: string) {
     if (branchId === DEFAULT_BRANCH_ID) {
       throw new BadRequestException(
-        "The default branch cannot be deleted; it is the offline app's fallback tenant.",
+        "You can't delete the main branch. The till app needs it.",
       );
     }
 
@@ -716,7 +716,7 @@ export class PlatformService {
       .where(eq(branches.id, branchId))
       .limit(1);
     if (!branch || branch.business_id !== businessId) {
-      throw new NotFoundException("Branch not found for this business");
+      throw new NotFoundException("We couldn't find that branch in this business.");
     }
 
     await db.delete(branches).where(eq(branches.id, branchId));
@@ -810,7 +810,7 @@ export class PlatformService {
     const password = String(newPassword || "");
     if (password.length < 4) {
       throw new BadRequestException(
-        "Password must be at least 4 characters long",
+        "Password needs at least 4 characters.",
       );
     }
 
@@ -824,7 +824,7 @@ export class PlatformService {
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
-    if (!user) throw new NotFoundException("User not found");
+    if (!user) throw new NotFoundException("We couldn't find that person.");
 
     const passwordHash = await hash(password, BCRYPT_ROUNDS);
     await db
@@ -856,7 +856,7 @@ export class PlatformService {
       .from(businesses)
       .where(eq(businesses.id, businessId))
       .limit(1);
-    if (!business) throw new NotFoundException("Business not found");
+    if (!business) throw new NotFoundException("We couldn't find that business.");
     if (!business.owner_user_id) {
       throw new BadRequestException("This business has no owner account yet");
     }
@@ -866,9 +866,9 @@ export class PlatformService {
       .from(users)
       .where(eq(users.id, business.owner_user_id))
       .limit(1);
-    if (!owner) throw new NotFoundException("Owner account not found");
+    if (!owner) throw new NotFoundException("We couldn't find the owner account.");
     if (!owner.is_active) {
-      throw new BadRequestException("The owner account is disabled");
+      throw new BadRequestException("The owner account is turned off.");
     }
 
     const actor = getTenant();
@@ -920,15 +920,15 @@ export class PlatformService {
     const password = String(input?.password || "");
     const role = String(input?.role || "").trim() as AssignableRole;
 
-    if (!username) throw new BadRequestException("Username is required");
+    if (!username) throw new BadRequestException("Enter a username.");
     if (password.length < 4) {
       throw new BadRequestException(
-        "Password must be at least 4 characters long",
+        "Password needs at least 4 characters.",
       );
     }
     if (!ASSIGNABLE_ROLES.includes(role)) {
       throw new BadRequestException(
-        `Role must be one of: ${ASSIGNABLE_ROLES.join(", ")}`,
+        `Pick one of these roles: ${ASSIGNABLE_ROLES.join(", ")}`,
       );
     }
 
@@ -937,7 +937,7 @@ export class PlatformService {
       .from(businesses)
       .where(eq(businesses.id, input.business_id))
       .limit(1);
-    if (!business) throw new NotFoundException("Business not found");
+    if (!business) throw new NotFoundException("We couldn't find that business.");
 
     const branchScoped = (BRANCH_SCOPED_ROLES as readonly string[]).includes(
       role,
@@ -948,7 +948,7 @@ export class PlatformService {
     if (branchScoped) {
       if (!input.branch_id) {
         throw new BadRequestException(
-          `A branch is required for the "${role}" role`,
+          `Pick a branch for the "${role}" role`,
         );
       }
       const [branch] = await db
@@ -957,7 +957,7 @@ export class PlatformService {
         .where(eq(branches.id, input.branch_id))
         .limit(1);
       if (!branch || branch.business_id !== business.id) {
-        throw new NotFoundException("Branch not found for this business");
+        throw new NotFoundException("We couldn't find that branch in this business.");
       }
       branchId = branch.id;
       branchName = branch.name;
@@ -1029,7 +1029,7 @@ export class PlatformService {
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
-    if (!user) throw new NotFoundException("User not found");
+    if (!user) throw new NotFoundException("We couldn't find that person.");
 
     await db
       .update(users)
@@ -1059,9 +1059,9 @@ export class PlatformService {
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
-    if (!user) throw new NotFoundException("User not found");
+    if (!user) throw new NotFoundException("We couldn't find that person.");
     if (user.role === "super_admin") {
-      throw new BadRequestException("Platform super admins cannot be deleted here");
+      throw new BadRequestException("You can't delete the platform admin here.");
     }
 
     await db.delete(users).where(eq(users.id, userId));

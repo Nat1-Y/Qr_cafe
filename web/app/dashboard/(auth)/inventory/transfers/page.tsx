@@ -356,7 +356,7 @@ export default function TransfersPage() {
                       <Input
                         type="number"
                         className="w-24"
-                        placeholder="Qty"
+                        placeholder="How many"
                         value={line.quantity}
                         onChange={(e) => {
                           const next = [...lines];
@@ -374,7 +374,7 @@ export default function TransfersPage() {
                     {link && (
                       <p className="text-xs text-primary">
                         Pack — the other place gets{" "}
-                        <strong>{link.target_item_name ?? "linked item"}</strong>
+                        <strong>{link.target_item_name ?? "item inside"}</strong>
                         {received > 0 ? <> (+{received})</> : <> (×{linkFactor})</>}
                       </p>
                     )}

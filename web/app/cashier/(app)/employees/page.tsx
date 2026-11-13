@@ -813,7 +813,7 @@ export default function CashierEmployeesPage() {
           </CardHeader>
           <CardContent className="pt-4 space-y-3">
             <SearchInput
-                placeholder="Filter by table"
+                placeholder="Show one table"
                 value={tableFilter}
                 onChange={(e) => setTableFilter(e.target.value)} wrapperClassName="w-full sm:max-w-[12rem]" />
 
@@ -967,7 +967,7 @@ export default function CashierEmployeesPage() {
         {/* Timeline */}
         <Card className="flex flex-col overflow-hidden">
           <CardHeader className="pb-3 border-b">
-            <CardTitle>Order timeline</CardTitle>
+            <CardTitle>Order list</CardTitle>
             <CardDescription>
               {isAttached ? "Your section's orders in this time" : "Orders in this time"}
             </CardDescription>
@@ -1211,7 +1211,7 @@ export default function CashierEmployeesPage() {
             </Button>
             <Button variant="destructive" onClick={doCancel} disabled={verifyingCancel}>
               <XCircle />
-              {verifyingCancel ? "Verifying…" : "Cancel order"}
+              {verifyingCancel ? "Checking…" : "Cancel order"}
             </Button>
           </DialogFooter>
         </DialogContent>

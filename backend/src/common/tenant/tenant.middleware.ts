@@ -132,7 +132,7 @@ export class TenantMiddleware implements NestMiddleware {
         // the web client can clear the stale cookie and redirect to login. (The
         // desktop POS never sends a Bearer — it uses x-device-token — so this
         // can't affect it.)
-        throw new UnauthorizedException("Session expired. Please sign in again.");
+        throw new UnauthorizedException("You were signed out. Please sign in again.");
       }
     }
 

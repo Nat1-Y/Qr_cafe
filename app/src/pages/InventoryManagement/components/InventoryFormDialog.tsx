@@ -94,7 +94,7 @@ export const InventoryFormDialog: React.FC<InventoryFormDialogProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label>Buying unit (e.g. kg bag)</Label>
+              <Label>Buying unit (for example kg bag)</Label>
               <Input
                 value={formData.unit}
                 onChange={e => setFormData(p => ({ ...p, unit: e.target.value }))}
@@ -103,7 +103,7 @@ export const InventoryFormDialog: React.FC<InventoryFormDialogProps> = ({
             </div>
 
             <div className="space-y-2">
-              <Label>Small unit (e.g. gram)</Label>
+              <Label>Small unit (for example gram)</Label>
               <Input
                 value={formData.base_unit}
                 onChange={e => setFormData(p => ({ ...p, base_unit: e.target.value }))}

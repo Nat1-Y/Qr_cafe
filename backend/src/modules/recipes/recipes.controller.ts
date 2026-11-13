@@ -42,7 +42,7 @@ export class RecipesController {
     const recipe = await this.recipesService.create(body);
     return {
       status: "success",
-      message: "Recipe created successfully",
+      message: "Recipe added",
       data: { recipe },
     };
   }
@@ -52,7 +52,7 @@ export class RecipesController {
     const recipe = await this.recipesService.update(id, body);
     return {
       status: "success",
-      message: "Recipe updated successfully",
+      message: "Recipe saved",
       data: { recipe },
     };
   }
@@ -62,7 +62,7 @@ export class RecipesController {
     await this.recipesService.delete(id);
     return {
       status: "success",
-      message: "Recipe deleted successfully",
+      message: "Recipe deleted",
     };
   }
 }

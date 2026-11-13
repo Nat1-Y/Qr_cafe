@@ -45,7 +45,7 @@ export class ExpensesController {
     const expense = await this.expensesService.create(body);
     return {
       status: "success",
-      message: "Expense recorded",
+      message: "Expense saved",
       data: { expense },
     };
   }
@@ -53,7 +53,7 @@ export class ExpensesController {
   @Put(":id")
   async update(@Param("id") id: string, @Body() body: any) {
     const expense = await this.expensesService.update(id, body);
-    return { status: "success", message: "Expense updated", data: { expense } };
+    return { status: "success", message: "Expense saved", data: { expense } };
   }
 
   @Delete(":id")

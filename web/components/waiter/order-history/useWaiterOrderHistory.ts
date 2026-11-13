@@ -146,7 +146,7 @@ export const useWaiterOrderHistory = () => {
   const getStatusDisplay = useCallback((status: string) => {
     const statusConfig: { [key: string]: any } = {
       pending: { icon: Clock, variant: "warning" as const, label: "Waiting" },
-      preparing: { icon: Clock, variant: "info" as const, label: "Preparing" },
+      preparing: { icon: Clock, variant: "info" as const, label: "Being made" },
       ready: { icon: CheckCircle, variant: "success" as const, label: "Ready" },
       paid: { icon: DollarSign, variant: "success" as const, label: "Paid" },
       completed: {

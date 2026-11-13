@@ -115,7 +115,7 @@ export default function InventoryLedgerPage() {
   }, [reload]);
 
   const cards: StatCard[] = [
-    { label: "Total entries", value: stats.total_movements ?? 0, icon: ScrollTextIcon },
+    { label: "Total changes", value: stats.total_movements ?? 0, icon: ScrollTextIcon },
     {
       label: "Added",
       value: (stats.total_in ?? 0).toLocaleString(),
@@ -131,7 +131,7 @@ export default function InventoryLedgerPage() {
       valueClass: "text-destructive",
     },
     {
-      label: "Net change",
+      label: "Total change",
       value: (stats.net_change ?? 0).toLocaleString(),
       icon: ScaleIcon,
       valueClass:

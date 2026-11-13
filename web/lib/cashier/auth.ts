@@ -57,7 +57,7 @@ export async function cashierLogin(
 
   const data = await res.json();
   if (!ALLOWED_ROLES.includes(data.user?.role)) {
-    throw new Error("This portal is for cashiers only.");
+    throw new Error("This page is for cashiers only.");
   }
 
   const user: CashierUser = {

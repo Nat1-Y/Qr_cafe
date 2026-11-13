@@ -53,7 +53,7 @@ export async function prepareImage(file: File, shape: ImageShape): Promise<Blob>
     if (!img.width || !img.height) throw new ImagePrepError("That picture couldn't be opened. Try a JPG or PNG.");
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new ImagePrepError("This browser can't prepare pictures. Try another browser.");
+    if (!ctx) throw new ImagePrepError("This browser can't use pictures. Try another browser.");
     ctx.imageSmoothingQuality = "high";
 
     if (shape.kind === "photo") {
@@ -85,7 +85,7 @@ export async function prepareImage(file: File, shape: ImageShape): Promise<Blob>
     const webp = await toBlob(canvas, "image/webp", 0.82);
     if (webp && webp.type === "image/webp") return webp;
     const fallback = await toBlob(canvas, shape.kind === "photo" ? "image/jpeg" : "image/png", 0.85);
-    if (!fallback) throw new ImagePrepError("That picture couldn't be prepared. Try another one.");
+    if (!fallback) throw new ImagePrepError("We couldn't use that picture. Try another one.");
     return fallback;
   } finally {
     img.close();

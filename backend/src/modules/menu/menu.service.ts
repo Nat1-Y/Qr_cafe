@@ -296,7 +296,7 @@ export class MenuService {
     }
 
     if (Object.keys(updates).length === 0 && categoryInputs.length === 0) {
-      throw new Error("No fields to update");
+      throw new Error("Nothing to change.");
     }
 
     await db.transaction(async (tx) => {
@@ -384,7 +384,7 @@ export class MenuService {
   async createCategory(payload: any) {
     const name = String(payload?.name || "").trim();
     if (!name) {
-      throw new Error("Category name is required");
+      throw new Error("Enter a category name.");
     }
 
     const slug = slugify(payload?.slug || name) || `category-${Date.now()}`;
@@ -477,7 +477,7 @@ export class MenuService {
   async createMainCategory(payload: any) {
     const name = String(payload?.name || "").trim();
     if (!name) {
-      throw new Error("Main category name is required");
+      throw new Error("Enter a section name.");
     }
 
     const slug = slugify(payload?.slug || name) || `category-${Date.now()}`;

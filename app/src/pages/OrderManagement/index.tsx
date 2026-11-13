@@ -111,7 +111,7 @@ const OrderManagement: React.FC<OrderManagementProps> = ({ initialFilterStatus =
             </div>
             <Button variant="ghost" size="sm" onClick={() => setInventoryShortage(null)} className="text-destructive hover:bg-destructive-soft hover:text-destructive">
               <X />
-              Dismiss
+              Close
             </Button>
           </div>
         </div>

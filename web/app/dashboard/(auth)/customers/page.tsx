@@ -171,7 +171,7 @@ function OrgOrderAccessCard() {
         <div className="flex justify-end">
           <Button onClick={save} disabled={saving || loading}>
             {saving ? <Loader2 className="animate-spin" /> : null}
-            Save access
+            Save
           </Button>
         </div>
       </CardContent>
@@ -213,7 +213,7 @@ function OrganizationsTab() {
         update={Organizations.update}
         remove={Organizations.remove}
         rowActions={(r) => (
-          <Button variant="ghost" size="icon" asChild title="Open account">
+          <Button variant="ghost" size="icon" asChild title="Open">
             <Link href={`/dashboard/customers/${r.id}`}>
               <ArrowUpRightIcon />
             </Link>

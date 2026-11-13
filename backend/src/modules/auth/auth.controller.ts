@@ -72,7 +72,7 @@ export class AuthController {
     const token = await this.authService.login(user);
     return {
       status: "success",
-      message: "Login successful",
+      message: "Signed in",
       user: {
         id: user.id,
         username: user.username,
@@ -100,7 +100,7 @@ export class AuthController {
     const token = await this.authService.login(user);
     return {
       status: "success",
-      message: "Login successful",
+      message: "Signed in",
       user: {
         id: user.id,
         username: user.username,
@@ -132,7 +132,7 @@ export class AuthController {
     if (!ok) throw new UnauthorizedException("Wrong username, password or PIN.");
     return {
       status: "success",
-      message: "Staff login successful",
+      message: "Signed in",
       user: {
         id: user.id,
         username: user.username,
@@ -157,7 +157,7 @@ export class AuthController {
     const user = await this.usersService.register(body);
     return {
       status: "success",
-      message: "User created successfully",
+      message: "Account added",
       user: {
         id: user.id,
         username: user.username,
@@ -190,7 +190,7 @@ export class AuthController {
   @ApiOkResponse({ type: LogoutResponseDto })
   @Post("logout")
   async logout() {
-    return { status: "success", message: "Logout successful" };
+    return { status: "success", message: "Signed out" };
   }
 
   @ApiOperation({ summary: "Get a user profile by ID" })
@@ -200,7 +200,7 @@ export class AuthController {
   async getProfile(@Param("userId") userId: string) {
     if (!userId) throw new UnauthorizedException("Please sign in again.");
     const user = await this.usersService.findById(userId);
-    if (!user) throw new UnauthorizedException("User not found");
+    if (!user) throw new UnauthorizedException("We couldn't find that person.");
     return {
       status: "success",
       user: {
@@ -230,7 +230,7 @@ export class AuthController {
     const updated = await this.usersService.updateProfile(userId, body);
     return {
       status: "success",
-      message: "Profile updated successfully",
+      message: "Profile saved",
       user: {
         id: updated.id,
         username: updated.username,

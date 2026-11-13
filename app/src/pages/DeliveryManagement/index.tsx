@@ -236,7 +236,7 @@ function ManageDeliveryDialog({
               </div>
             </div>
             <div className="px-2 py-2.5">
-              <div className="text-xs font-semibold text-muted-foreground">Due</div>
+              <div className="text-xs font-semibold text-muted-foreground">To pay</div>
               <div
                 className={`text-sm font-semibold ${remainingDueCents > 0 ? 'text-warning' : 'text-success'}`}
               >
@@ -250,7 +250,7 @@ function ManageDeliveryDialog({
             <div className="overflow-hidden rounded-lg border">
               <div className="grid grid-cols-[1fr_auto_auto] gap-3 bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground">
                 <span>Item</span>
-                <span className="text-right">Qty</span>
+                <span className="text-right">How many</span>
                 <span className="text-right">Subtotal</span>
               </div>
               {(order.items ?? []).length === 0 ? (
@@ -294,7 +294,7 @@ function ManageDeliveryDialog({
                     className="gap-1.5"
                   >
                     <StatusIcon className="h-3.5 w-3.5" />
-                    {s === 'pending' ? 'Pending' : s === 'delivered' ? 'Mark delivered' : 'Cancel delivery'}
+                    {s === 'pending' ? 'Waiting' : s === 'delivered' ? 'Mark delivered' : 'Cancel delivery'}
                   </Button>
                 );
               })}
@@ -400,7 +400,7 @@ function ManageDeliveryDialog({
                   <span className="text-sm font-semibold text-warning">{birr(remainingDueCents / 100)}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <Input placeholder="Paid with (e.g. driver cash)" value={payMethod} onChange={(e) => setPayMethod(e.target.value)} />
+                  <Input placeholder="Paid with (for example driver cash)" value={payMethod} onChange={(e) => setPayMethod(e.target.value)} />
                   <Button size="sm" onClick={recordPayment} disabled={payBusy}>
                     {payBusy ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
                     Confirm payment
@@ -776,7 +776,7 @@ const DeliveryManagement: React.FC = () => {
                       <div className="flex justify-end gap-1">
                         <DeliveryPaymentsPopover order={o} onChanged={load} />
                         <Button variant="ghost" size="sm" onClick={() => setManaging(o)}>
-                          Manage
+                          Open
                         </Button>
                       </div>
                     </TableCell>
@@ -799,7 +799,7 @@ const DeliveryManagement: React.FC = () => {
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
                   <ChevronLeft />
-                  Prev
+                  Previous
                 </Button>
                 <span className="text-sm text-muted-foreground">
                   Page {page} of {totalPages}

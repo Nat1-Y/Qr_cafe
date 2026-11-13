@@ -69,7 +69,7 @@ export function BranchSwitcher() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-52">
-        <DropdownMenuLabel>Switch branch</DropdownMenuLabel>
+        <DropdownMenuLabel>Change branch</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {branches.map((b) => (
           <DropdownMenuItem key={b.id} onClick={() => pick(b.id)}>

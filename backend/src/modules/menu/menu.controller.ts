@@ -41,7 +41,7 @@ export class MenuController {
     const menuItem = await this.menuService.create(body);
     return {
       status: "success",
-      message: "Menu item created successfully",
+      message: "Menu item added",
       data: { menuItem },
     };
   }
@@ -52,7 +52,7 @@ export class MenuController {
     const data = await this.menuService.syncBulk(body.menuItems || []);
     return {
       status: "success",
-      message: "Menu items bulk sync successful",
+      message: "Menu items saved",
       data,
     };
   }
@@ -108,7 +108,7 @@ export class MenuController {
     const category = await this.menuService.createCategory(body);
     return {
       status: "success",
-      message: "Category created successfully",
+      message: "Category added",
       data: { categories: [category], count: 1 },
     };
   }
@@ -118,7 +118,7 @@ export class MenuController {
   @Delete("categories/:id")
   async deleteCategory(@Param("id") id: string) {
     await this.menuService.deleteCategory(id);
-    return { status: "success", message: "Category deleted successfully" };
+    return { status: "success", message: "Category deleted" };
   }
 
   @ApiOperation({ summary: "List main categories" })
@@ -148,7 +148,7 @@ export class MenuController {
 
     return {
       status: "success",
-      message: "Main category created successfully",
+      message: "Section added",
       data: { mainCategories: [mainCategory], count: 1 },
     };
   }
@@ -167,7 +167,7 @@ export class MenuController {
   @Get(":id")
   async getMenuItem(@Param("id") id: string) {
     const menuItem = await this.menuService.findById(id);
-    if (!menuItem) return { status: "error", message: "Menu item not found" };
+    if (!menuItem) return { status: "error", message: "We couldn't find that menu item." };
     return { status: "success", data: { menuItem } };
   }
 
@@ -183,7 +183,7 @@ export class MenuController {
     const updated = await this.menuService.update(id, body);
     return {
       status: "success",
-      message: "Menu item updated successfully",
+      message: "Menu item saved",
       data: { menuItem: updated },
     };
   }
@@ -194,7 +194,7 @@ export class MenuController {
   @Delete(":id")
   async deleteMenuItem(@Param("id") id: string) {
     await this.menuService.delete(id);
-    return { status: "success", message: "Menu item deleted successfully" };
+    return { status: "success", message: "Menu item deleted" };
   }
 
   @ApiOperation({ summary: "Toggle a menu item availability" })
@@ -203,13 +203,13 @@ export class MenuController {
   @Post(":id/toggle-availability")
   async toggleAvailability(@Param("id") id: string) {
     const menuItem = await this.menuService.findById(id);
-    if (!menuItem) return { status: "error", message: "Menu item not found" };
+    if (!menuItem) return { status: "error", message: "We couldn't find that menu item." };
     const updated = await this.menuService.update(id, {
       is_available: !menuItem.is_available,
     });
     return {
       status: "success",
-      message: `Menu item ${updated.is_available ? "enabled" : "disabled"} successfully`,
+      message: `Menu item turned ${updated.is_available ? "on" : "off"}`,
       data: { menuItem: updated },
     };
   }

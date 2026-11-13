@@ -55,7 +55,7 @@ export class PermissionsGuard implements CanActivate {
     const allowed = matrix[resource]?.[action] ?? true;
     if (!allowed) {
       throw new ForbiddenException(
-        `Your role does not have ${action} access to ${resource}.`,
+        `Your role can't do this (${action} ${resource}). Ask your manager.`,
       );
     }
     return true;

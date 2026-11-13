@@ -60,7 +60,7 @@ export default function AppUpdateSettings() {
           {(status === 'available' || busy) && update && (
             <div className="space-y-3 rounded-md border border-border bg-muted/30 p-4">
               <p className="text-sm font-medium text-foreground">
-                Version {update.version} is available
+                Version {update.version} is ready
               </p>
               {update.notes && (
                 <div className="max-h-40 overflow-y-auto whitespace-pre-wrap text-xs text-muted-foreground">
@@ -78,7 +78,7 @@ export default function AppUpdateSettings() {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {status === 'ready'
-                      ? 'Installed — restarting…'
+                      ? 'Done. Starting again…'
                       : percent !== null
                         ? `Downloading… ${percent}%`
                         : 'Downloading…'}
@@ -86,7 +86,7 @@ export default function AppUpdateSettings() {
                 </div>
               ) : (
                 <Button onClick={() => void install()}>
-                  <Download /> Install &amp; restart
+                  <Download /> Install and start again
                 </Button>
               )}
             </div>

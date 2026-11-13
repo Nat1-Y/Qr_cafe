@@ -91,7 +91,7 @@ export const DashboardFilters: React.FC<DashboardFiltersProps> = ({
         {timeRange === 'custom' && (
           <div className="space-y-3 rounded-card border border-border bg-card p-4">
             <Segmented
-              aria-label="Custom range"
+              aria-label="Pick dates"
               value={customMode}
               onChange={(v) => setCustomMode(v)}
               options={[

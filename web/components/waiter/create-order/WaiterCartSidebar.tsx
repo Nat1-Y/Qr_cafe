@@ -181,7 +181,7 @@ export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
                       value={item.note || ""}
                       onChange={(e) => onUpdateItemNote(item.menu_item_id, e.target.value)}
                       maxLength={200}
-                      placeholder="Note for the kitchen, e.g. no sugar"
+                      placeholder="Note for the kitchen, for example no sugar"
                       className="h-11"
                     />
                   </div>

@@ -30,7 +30,7 @@ type IngredientRow = {
 };
 
 const STRATEGIES = [
-  { value: "by_menu_category", label: "From the section that makes it (auto)" },
+  { value: "by_menu_category", label: "From the section that makes it" },
   { value: "fixed_location", label: "Always from one stock place" },
   { value: "default_location", label: "From the main stock place" },
 ];
@@ -223,7 +223,7 @@ export function RecipeDialog({
                 />
               </div>
               <div className="space-y-2">
-                <Label>Yield (servings)</Label>
+                <Label>How many servings</Label>
                 <Input
                   type="number"
                   min="1"

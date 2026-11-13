@@ -192,7 +192,7 @@ export const attendanceAdapter = {
     );
 
     if (!active || !active.id) {
-      throw new Error("You're not clocked in.");
+      throw new Error("You have not started work.");
     }
 
     const clockInTime = new Date(active.clock_in_time!);

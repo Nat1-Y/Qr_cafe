@@ -94,7 +94,7 @@ export default function NewBusinessPage() {
                 label="Business name"
                 value={form.name}
                 onChange={set("name")}
-                placeholder="e.g. Tomoca Bole"
+                placeholder="Example: Tomoca Bole"
                 required
               />
             </div>
@@ -128,7 +128,7 @@ export default function NewBusinessPage() {
                 label="Full name"
                 value={form.owner_name}
                 onChange={set("owner_name")}
-                placeholder="e.g. Abel Tesfaye"
+                placeholder="Example: Abel Tesfaye"
               />
             </div>
             <Field

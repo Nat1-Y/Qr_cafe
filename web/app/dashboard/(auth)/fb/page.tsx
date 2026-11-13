@@ -247,7 +247,7 @@ export default function FbOverviewPage() {
       />
 
       <Segmented
-        aria-label="Period"
+        aria-label="Dates"
         value={period}
         onChange={(v) => setPeriod(v)}
         options={PERIODS.map((p) => ({ value: p.value, label: p.label }))}
@@ -275,7 +275,7 @@ export default function FbOverviewPage() {
                 <TableRow>
                   <TableHead>Item</TableHead>
                   <TableHead>Unit</TableHead>
-                  <TableHead className="text-right">Qty</TableHead>
+                  <TableHead className="text-right">How many</TableHead>
                   <TableHead className="text-right">Money in</TableHead>
                 </TableRow>
               </TableHeader>

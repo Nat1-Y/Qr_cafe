@@ -135,7 +135,7 @@ export const PaymentsTable: React.FC<PaymentsTableProps> = ({
                 onClick={() => setPage(Math.max(1, page - 1))}
               >
                 <ChevronLeft />
-                Prev
+                Previous
               </Button>
               <span className="text-sm text-muted-foreground">
                 Page {page} of {totalPages}

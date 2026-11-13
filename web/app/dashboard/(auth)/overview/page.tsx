@@ -75,7 +75,7 @@ export default function OverviewPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Platform" description="Every business on Fikre Kunspagna, at a glance." />
+      <PageHeader title="Platform" description="Every business on Fikre Kunspagna in one place." />
 
       <StatCards
         loading={loading || !data}

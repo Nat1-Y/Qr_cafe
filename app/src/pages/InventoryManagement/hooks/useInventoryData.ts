@@ -587,7 +587,7 @@ export const useInventoryData = () => {
       await printStockTransferReceipts(transfer, normalizedItems, stockLocations);
     } catch (err) {
       console.error("Failed to print stock transfer receipts:", err);
-      toast.error("The slips didn't print. Check the printer is on and has paper.");
+      toast.error("The papers didn't print. Check the printer is on and has paper.");
     }
   };
 

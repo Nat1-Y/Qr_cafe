@@ -208,7 +208,7 @@ export default function ReportsPage() {
               </TabsTrigger>
               <TabsTrigger value="overview" className="gap-2">
                 <TrendingUp className="size-4" />
-                <span className="hidden sm:inline">Overview</span>
+                <span className="hidden sm:inline">Summary</span>
               </TabsTrigger>
               <TabsTrigger value="product-mix" className="gap-2">
                 <PackageSearch className="size-4" />
@@ -216,7 +216,7 @@ export default function ReportsPage() {
               </TabsTrigger>
               <TabsTrigger value="sales-breakdown" className="gap-2">
                 <PieChart className="size-4" />
-                <span className="hidden sm:inline">Sales split</span>
+                <span className="hidden sm:inline">Sales by type</span>
               </TabsTrigger>
               <TabsTrigger value="operations" className="gap-2">
                 <BarChart2 className="size-4" />
@@ -259,10 +259,9 @@ export default function ReportsPage() {
                 <HourlyPerformance items={reportData.hourlyPerformance} />
                 <Card>
                   <CardContent className="space-y-4 pt-6">
-                    <h3 className="text-sm font-semibold">Plan your shifts</h3>
+                    <h3 className="text-sm font-semibold">Plan your work times</h3>
                     <p className="text-muted-foreground text-sm leading-relaxed">
-                      See your busiest hours and how customers pay before you change shifts or
-              how much you prepare.
+                      See your busiest hours and how customers pay. Use this to plan staff times and how much food to make.
                     </p>
                   </CardContent>
                 </Card>

@@ -130,7 +130,7 @@ const Reports: React.FC = () => {
         <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="overview" className="gap-2">
             <TrendingUp className="h-4 w-4" />
-            Overview
+            Summary
           </TabsTrigger>
           <TabsTrigger value="product-mix" className="gap-2">
             <PackageSearch className="h-4 w-4" />
@@ -138,7 +138,7 @@ const Reports: React.FC = () => {
           </TabsTrigger>
           <TabsTrigger value="sales-breakdown" className="gap-2">
             <PieChart className="h-4 w-4" />
-            Sales split
+            Sales by type
           </TabsTrigger>
           <TabsTrigger value="operations" className="gap-2">
             <BarChart2 className="h-4 w-4" />
@@ -188,9 +188,9 @@ const Reports: React.FC = () => {
           <div className="grid grid-cols-1 xl:grid-cols-[1.1fr_1fr] gap-6">
             <HourlyPerformance items={reportData.hourlyPerformance} />
             <div className="rounded-md border bg-card p-5">
-              <h3 className="text-sm font-semibold mb-2">Plan your shifts</h3>
+              <h3 className="text-sm font-semibold mb-2">Plan your work times</h3>
               <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-                See your busiest hours and how customers pay before you change shifts or how much you prepare.
+                See your busiest hours and how customers pay. Use this to plan staff times and how much food to make.
               </p>
               <div className="grid grid-cols-1 gap-3">
                 <Button variant="outline" onClick={handlePerformanceMetrics}>Open staff speed report</Button>

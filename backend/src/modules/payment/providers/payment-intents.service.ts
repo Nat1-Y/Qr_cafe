@@ -194,7 +194,7 @@ export class PaymentIntentsService {
     req: RawRequest,
   ): Promise<{ accepted: boolean; changed: boolean; intentId?: string }> {
     const provider = this.registry.get(providerId);
-    if (!provider || !provider.implemented) throw new NotFoundException("Unknown payment provider.");
+    if (!provider || !provider.implemented) throw new NotFoundException("We don't know this way of paying.");
     const result = await provider.handleWebhook(req);
     if (!result) return { accepted: false, changed: false };
 

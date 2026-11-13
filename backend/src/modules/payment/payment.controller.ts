@@ -33,7 +33,7 @@ export class PaymentController {
     const payment = await this.paymentService.create(body);
     return {
       status: "success",
-      message: "Payment created successfully",
+      message: "Payment saved",
       data: { payment },
     };
   }
@@ -107,7 +107,7 @@ export class PaymentController {
   @Get(":id")
   async getPayment(@Param("id") id: string) {
     const payment = await this.paymentService.findById(id);
-    if (!payment) return { status: "error", message: "Payment not found" };
+    if (!payment) return { status: "error", message: "We couldn't find that payment." };
     return { status: "success", data: { payment } };
   }
 
@@ -127,7 +127,7 @@ export class PaymentController {
     );
     return {
       status: "success",
-      message: "Payment status updated successfully",
+      message: "Payment saved",
       data: { payment: updated },
     };
   }
@@ -148,7 +148,7 @@ export class PaymentController {
     // Try to build receipt elsewhere; return payment for now
     return {
       status: "success",
-      message: "Payment confirmed successfully",
+      message: "Payment confirmed",
       data: { payment: confirmed },
     };
   }
@@ -164,8 +164,8 @@ export class PaymentController {
     return {
       status: "success",
       message: result.fully_paid
-        ? "Order fully settled"
-        : "Department share settled",
+        ? "Order fully paid"
+        : "Section paid",
       data: result,
     };
   }

@@ -91,9 +91,9 @@ export const HeaderBanner: React.FC<HeaderBannerProps> = ({
       />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <Signal tone="ok">Auto-print on</Signal>
+        <Signal tone="ok">Prints by itself</Signal>
         <Signal tone={qzStatus.connected ? 'ok' : 'warn'}>
-          {qzStatus.connected ? 'Printer ready' : 'Printer offline'}
+          {qzStatus.connected ? 'Printer ready' : 'Printer not connected'}
         </Signal>
         <Signal tone={syncStatus.online ? 'ok' : 'bad'}>{syncStatus.online ? 'Online' : 'Offline'}</Signal>
         {syncStatus.unsyncedCount > 0 && (

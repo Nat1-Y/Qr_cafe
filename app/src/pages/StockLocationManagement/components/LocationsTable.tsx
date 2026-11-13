@@ -57,7 +57,7 @@ export const LocationsTable: React.FC<LocationsTableProps> = ({
                 {location.name}
                 {location.is_default && (
                   <Badge variant="outline">
-                    default
+                    built-in
                   </Badge>
                 )}
               </div>

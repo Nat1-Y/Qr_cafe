@@ -477,7 +477,7 @@ export default function BusinessDetailPage() {
               <Input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="e.g. Abel Tesfaye"
+                placeholder="Example: Abel Tesfaye"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">

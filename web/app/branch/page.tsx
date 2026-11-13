@@ -256,7 +256,7 @@ export default function BranchLoginPage() {
                 id="enroll-name"
                 value={deviceName}
                 onChange={(e) => setDeviceName(e.target.value)}
-                placeholder="e.g. Manager laptop"
+                placeholder="Example: Manager laptop"
                 autoComplete="off"
                 className="h-11"
               />

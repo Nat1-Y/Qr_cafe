@@ -781,7 +781,7 @@ export default function CashierQueuePage() {
               <select
                 value={selectedTable == null ? "" : String(selectedTable)}
                 onChange={(e) => setSelectedTable(e.target.value ? Number(e.target.value) : null)}
-                aria-label="Filter by table"
+                aria-label="Show one table"
                 className="h-10 rounded-full border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full sm:w-56">
                 <option value="">All tables</option>
                 {tableSummaries.map((t) => (
@@ -803,7 +803,7 @@ export default function CashierQueuePage() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="ghost" size="icon-sm" onClick={() => setSelectedTable(null)} aria-label="Clear table filter">
+                <Button variant="ghost" size="icon-sm" onClick={() => setSelectedTable(null)} aria-label="Show all tables">
                   <X />
                 </Button>
                 <Button
@@ -1103,7 +1103,7 @@ export default function CashierQueuePage() {
                   </Button>
                 ))}
               </div>
-              <p className="mt-2 text-meta text-muted-foreground">Used for every payment in this batch.</p>
+              <p className="mt-2 text-meta text-muted-foreground">Used for all of these payments.</p>
             </div>
             {settleProgress ? (
               <p className="flex items-center gap-1.5 text-sm text-muted-foreground">

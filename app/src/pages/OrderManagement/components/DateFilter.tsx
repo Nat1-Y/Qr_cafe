@@ -24,7 +24,7 @@ export const DateFilter: React.FC<DateFilterProps> = ({ selectedDate, onDateChan
     const options = [];
     const today = getApproximateServerDate();
 
-    options.push({ key: 'all', label: restricted ? 'All Visible' : 'All', date: null });
+    options.push({ key: 'all', label: restricted ? 'All shown' : 'All', date: null });
     const todayIso = getApproximateServerDateString();
     options.push({ key: 'today', label: 'Today', date: todayIso });
 

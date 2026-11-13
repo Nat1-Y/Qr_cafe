@@ -23,7 +23,7 @@ export const ReceiptFormatSettings: React.FC<ReceiptFormatSettingsProps> = ({
 
       {/* Business Information */}
       <div className="space-y-3">
-        <h4 className="text-sm font-medium text-muted-foreground">Business information</h4>
+        <h4 className="text-sm font-medium text-muted-foreground">Business details</h4>
         <div>
           <label className="block text-sm font-medium text-foreground mb-1">
             Business name
@@ -73,7 +73,7 @@ export const ReceiptFormatSettings: React.FC<ReceiptFormatSettingsProps> = ({
 
       {/* Receipt Information */}
       <div className="space-y-3">
-        <h4 className="text-sm font-medium text-muted-foreground">Receipt information</h4>
+        <h4 className="text-sm font-medium text-muted-foreground">Receipt details</h4>
         <div className="space-y-2">
           <label className="flex items-center space-x-2">
             <input
@@ -143,14 +143,14 @@ export const ReceiptFormatSettings: React.FC<ReceiptFormatSettingsProps> = ({
               onChange={(e) => handleChange('showCustomerInfo', e.target.checked)}
               className="rounded"
             />
-            <span className="text-sm">Show customer info</span>
+            <span className="text-sm">Show customer details</span>
           </label>
         </div>
       </div>
 
       {/* Financial Details */}
       <div className="space-y-3">
-        <h4 className="text-sm font-medium text-muted-foreground">Financial details</h4>
+        <h4 className="text-sm font-medium text-muted-foreground">Money details</h4>
         <div className="space-y-2">
           <label className="flex items-center space-x-2">
             <input
@@ -252,17 +252,17 @@ export const ReceiptFormatSettings: React.FC<ReceiptFormatSettingsProps> = ({
               onChange={(e) => handleChange('showTransactionRef', e.target.checked)}
               className="rounded"
             />
-            <span className="text-sm">Show payment reference</span>
+            <span className="text-sm">Show payment number</span>
           </label>
         </div>
       </div>
 
       {/* Footer */}
       <div className="space-y-3">
-        <h4 className="text-sm font-medium text-muted-foreground">Footer</h4>
+        <h4 className="text-sm font-medium text-muted-foreground">Bottom of the receipt</h4>
         <div>
           <label className="block text-sm font-medium text-foreground mb-1">
-            Receipt footer message
+            Message at the bottom
           </label>
           <input
             type="text"
@@ -273,7 +273,7 @@ export const ReceiptFormatSettings: React.FC<ReceiptFormatSettingsProps> = ({
         </div>
         <div>
           <label className="block text-sm font-medium text-foreground mb-1">
-            Refund policy
+            Money-back rules
           </label>
           <input
             type="text"
@@ -290,7 +290,7 @@ export const ReceiptFormatSettings: React.FC<ReceiptFormatSettingsProps> = ({
               onChange={(e) => handleChange('showSignature', e.target.checked)}
               className="rounded"
             />
-            <span className="text-sm">Show signature lines</span>
+            <span className="text-sm">Show lines to sign</span>
           </label>
         </div>
       </div>

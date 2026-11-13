@@ -110,7 +110,7 @@ const ZReport = () => {
           <h2 className="text-section text-foreground">End of day report</h2>
           {zReport && (
             <p className="mt-1 text-sm text-muted-foreground">
-              {formatDate(zReport.period_start)} – {formatDate(zReport.period_end)} · generated {formatDate(zReport.report_date)}
+              {formatDate(zReport.period_start)} – {formatDate(zReport.period_end)} · made {formatDate(zReport.report_date)}
             </p>
           )}
         </div>
@@ -124,7 +124,7 @@ const ZReport = () => {
             <DatePicker date={endDate} onSelect={setEndDate} placeholder="End date" />
           </div>
           <Button onClick={fetchZReport} disabled={loading}>
-            {loading ? 'Building…' : 'Build report'}
+            {loading ? 'Making…' : 'Make report'}
           </Button>
           {zReport && (
             <Button onClick={handlePrint} variant="outline">
@@ -142,7 +142,7 @@ const ZReport = () => {
       {!zReport && !error && (
         <EmptyState
           className="rounded-card border border-dashed border-border"
-          title="Pick the dates, then build the report"
+          title="Pick the dates, then make the report"
           description="It adds up orders, payments and staff sales for those dates."
         />
       )}

@@ -157,7 +157,7 @@ export const RecordTransactionTab = ({
                       <p className="text-xs text-muted-foreground">{new Date(payment.payment_date).toLocaleDateString()}{payment.notes ? ` · ${payment.notes}` : ''}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      {linkedTxns.length > 0 && <Badge variant="secondary">{linkedTxns.length} txn{linkedTxns.length > 1 ? 's' : ''}</Badge>}
+                      {linkedTxns.length > 0 && <Badge variant="secondary">{linkedTxns.length} uses{linkedTxns.length > 1 ? 's' : ''}</Badge>}
                       <span className="text-muted-foreground text-xs">{isOpen ? '▲' : '▼'}</span>
                     </div>
                   </div>

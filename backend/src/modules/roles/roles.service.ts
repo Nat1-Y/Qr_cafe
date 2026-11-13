@@ -45,7 +45,7 @@ export class RolesService {
       })
       .where(eq(rolesTable.id, id))
       .returning();
-    if (!updated) throw new Error("Role not found");
+    if (!updated) throw new Error("We couldn't find that role.");
     return updated;
   }
 
@@ -55,13 +55,13 @@ export class RolesService {
       .set({ is_active: false, updated_at: new Date() })
       .where(eq(rolesTable.id, id))
       .returning();
-    if (!deleted) throw new Error("Role not found");
+    if (!deleted) throw new Error("We couldn't find that role.");
     return deleted;
   }
 
   async hardDelete(id: string): Promise<void> {
     const result = await db.delete(rolesTable).where(eq(rolesTable.id, id));
     // Check affected rows
-    if (result.rowCount === 0) throw new Error("Role not found");
+    if (result.rowCount === 0) throw new Error("We couldn't find that role.");
   }
 }

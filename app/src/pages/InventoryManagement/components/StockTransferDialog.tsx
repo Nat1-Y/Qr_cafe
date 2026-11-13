@@ -202,7 +202,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
 
               {/* Quantity */}
               <div className="space-y-1 w-24">
-                <Label>Qty</Label>
+                <Label>How many</Label>
                 <Input
                   type="number"
                   step="any"
@@ -237,14 +237,13 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
             {/* Inline preview for draft item */}
             {draftItem && draftLine.quantity && (
               <p className="text-xs text-muted-foreground">
-                Will move <strong>{Number.isFinite(draftBaseQty) ? draftBaseQty : 0} {draftItem.base_unit || 'pieces'}</strong>.
-                Available: <strong>{draftAvailable}</strong> {draftItem.base_unit || 'pieces'}.
+                Will move <strong>{Number.isFinite(draftBaseQty) ? draftBaseQty : 0} {draftItem.base_unit || 'pieces'}</strong>. You have: <strong>{draftAvailable}</strong> {draftItem.base_unit || 'pieces'}.
               </p>
             )}
             {draftItem?.transfer_link && (
               <p className="text-xs text-primary">
                 Pack: the other place gets{' '}
-                <strong>{draftItem.transfer_link.target_item_name ?? 'linked item'}</strong>
+                <strong>{draftItem.transfer_link.target_item_name ?? 'item inside'}</strong>
                 {draftLine.quantity && Number.isFinite(draftBaseQty) ? (
                   <> — it gets <strong>
                     {draftBaseQty * Math.max(1, Number(draftItem.transfer_link.conversion_factor) || 1)}
@@ -298,11 +297,11 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
                         <div className="text-xs text-muted-foreground mt-0.5">
                           {lineBaseQty} {lineItem?.base_unit || 'pieces'} base
                           {line.quantity_unit === 'purchase' ? ` (${line.quantity} ${lineItem?.unit || 'box'})` : ''}
-                          {' · '}Available: {lineAvail} {lineItem?.base_unit || 'pieces'}
+                          {' · '}You have: {lineAvail} {lineItem?.base_unit || 'pieces'}
                         </div>
                         {lineItem?.transfer_link && (
                           <div className="text-xs text-primary mt-0.5">
-                            Received as {lineItem.transfer_link.target_item_name ?? 'linked item'}{' '}
+                            Received as {lineItem.transfer_link.target_item_name ?? 'item inside'}{' '}
                             (+{lineBaseQty * Math.max(1, Number(lineItem.transfer_link.conversion_factor) || 1)})
                           </div>
                         )}

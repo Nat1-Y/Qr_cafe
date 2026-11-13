@@ -44,7 +44,7 @@ export class InventoryService {
   ) {
     if (allowed !== null && (!locationId || !allowed.includes(locationId))) {
       throw new ForbiddenException(
-        "Your role does not have access to this stock location.",
+        "Your role can't use this stock place.",
       );
     }
   }
@@ -152,7 +152,7 @@ export class InventoryService {
       .where(and(eq(inventoryItems.id, id), eq(inventoryItems.branch_id, branchId)))
       .limit(1);
 
-    if (!item) throw new NotFoundException("Inventory item not found");
+    if (!item) throw new NotFoundException("We couldn't find that stock item.");
 
     const stockRows =
       allowedLocations !== null && allowedLocations.length === 0
@@ -245,9 +245,9 @@ export class InventoryService {
         ),
       );
     if (!pair.some((i) => i.id === sourceId))
-      throw new NotFoundException("Source item not found");
+      throw new NotFoundException("We couldn't find the pack.");
     if (!pair.some((i) => i.id === targetId))
-      throw new NotFoundException("Target item not found");
+      throw new NotFoundException("We couldn't find the item inside.");
 
     // Keep the topology a one-level star: a target may not itself convert into
     // something else and a source may not also receive links — otherwise a
@@ -258,12 +258,12 @@ export class InventoryService {
       .where(eq(inventoryItemLinks.branch_id, branchId));
     if (existing.some((l) => l.source_item_id === targetId)) {
       throw new BadRequestException(
-        "Target item is itself linked to another item — chained links are not allowed",
+        "The item inside is already a pack. Pick a different item.",
       );
     }
     if (existing.some((l) => l.target_item_id === sourceId)) {
       throw new BadRequestException(
-        "Source item already receives other linked items — chained links are not allowed",
+        "This item is already inside another pack. Pick a different pack.",
       );
     }
 
@@ -303,7 +303,7 @@ export class InventoryService {
         ),
       )
       .returning();
-    if (!deleted) throw new NotFoundException("Item link not found");
+    if (!deleted) throw new NotFoundException("We couldn't find those pack contents.");
     return deleted;
   }
 
@@ -567,14 +567,14 @@ export class InventoryService {
       .where(and(eq(stockTransfers.id, id), eq(stockTransfers.branch_id, branchId)))
       .limit(1);
 
-    if (!transfer) throw new NotFoundException("Transfer not found");
+    if (!transfer) throw new NotFoundException("We couldn't find that stock move.");
     if (
       allowedLocations !== null &&
       !allowedLocations.includes((transfer as any).from_location_id) &&
       !allowedLocations.includes((transfer as any).to_location_id)
     ) {
       throw new ForbiddenException(
-        "Your role does not have access to either location on this transfer.",
+        "Your role can't use the stock places in this move.",
       );
     }
 
@@ -695,7 +695,7 @@ export class InventoryService {
           if (defaultLoc) {
             if (allowedLocations !== null && !allowedLocations.includes(defaultLoc.id)) {
               throw new ForbiddenException(
-                "Your role does not have access to the branch's default stock location. Specify a location you're allowed to stock.",
+                "Your role can't use the main stock place. Pick a stock place you can use.",
               );
             }
             await tx.insert(inventoryStock).values({
@@ -1027,7 +1027,7 @@ export class InventoryService {
         .where(and(eq(inventoryItems.id, id), eq(inventoryItems.branch_id, requireBranchId())))
         .returning();
 
-      if (!updated) throw new NotFoundException("Inventory item not found");
+      if (!updated) throw new NotFoundException("We couldn't find that stock item.");
 
       if (Array.isArray(payload.stock_by_location)) {
         for (const stock of payload.stock_by_location) {
@@ -1153,7 +1153,7 @@ export class InventoryService {
         new Set(usedIn.map((r) => r.menuName || r.recipeName).filter(Boolean)),
       );
       throw new BadRequestException(
-        `Cannot delete this inventory item because it is used in ${usedIn.length} recipe(s)` +
+        `You can't delete this stock item. It is used in ${usedIn.length} recipe(s)` +
           (names.length ? `: ${names.join(", ")}` : "") +
           ". Remove it from those recipes first.",
       );
@@ -1164,7 +1164,7 @@ export class InventoryService {
       .delete(inventoryItems)
       .where(and(eq(inventoryItems.id, id), eq(inventoryItems.branch_id, requireBranchId())))
       .returning({ id: inventoryItems.id });
-    if (!deleted) throw new NotFoundException("Inventory item not found");
+    if (!deleted) throw new NotFoundException("We couldn't find that stock item.");
     return deleted;
   }
 
@@ -1427,7 +1427,7 @@ export class InventoryService {
 
       if (quantityAfter < 0) {
         throw new BadRequestException(
-          `Insufficient stock at location (available: ${quantityBefore}, requested: ${Math.abs(delta)})`,
+          `Not enough stock in this place (you have ${quantityBefore}, you asked for ${Math.abs(delta)})`,
         );
       }
 
@@ -1488,7 +1488,7 @@ export class InventoryService {
 
     if (delta === null && quantity === null) {
       throw new BadRequestException(
-        "Either delta or quantity must be provided",
+        "Enter an amount.",
       );
     }
 
@@ -1582,16 +1582,16 @@ export class InventoryService {
 
     if (!fromLocationId || !toLocationId) {
       throw new BadRequestException(
-        "Source and destination locations are required",
+        "Pick where the stock comes from and where it goes.",
       );
     }
     if (fromLocationId === toLocationId) {
       throw new BadRequestException(
-        "Source and destination locations must be different",
+        "Pick two different places.",
       );
     }
     if (lines.length === 0) {
-      throw new BadRequestException("Transfer requires at least one item");
+      throw new BadRequestException("Add at least one item to move.");
     }
 
     const allowedLocations = await this.rolePermissions.getAllowedLocations("transfers");
@@ -1660,7 +1660,7 @@ export class InventoryService {
             .limit(1);
           if (!target)
             throw new NotFoundException(
-              `Linked target item for "${item.name}" not found`,
+              `We couldn't find the item inside "${item.name}"`,
             );
           receivedItemId = target.id;
           receivedItemName = target.name;
@@ -1681,7 +1681,7 @@ export class InventoryService {
         const fromQty = fromStock ? fromStock.quantity : 0;
         if (fromQty < quantity) {
           throw new BadRequestException(
-            `Insufficient stock for "${item.name}" at source location`,
+            `Not enough "${item.name}" in the place it comes from`,
           );
         }
 
@@ -1786,7 +1786,7 @@ export class InventoryService {
         .from(stockTransfers)
         .where(and(eq(stockTransfers.id, id), eq(stockTransfers.branch_id, branchId)))
         .limit(1);
-      if (!transfer) throw new NotFoundException("Transfer not found");
+      if (!transfer) throw new NotFoundException("We couldn't find that stock move.");
       this.assertLocationAllowed(allowedLocations, transfer.to_location_id);
     }
 
@@ -1800,7 +1800,7 @@ export class InventoryService {
       })
       .where(and(eq(stockTransfers.id, id), eq(stockTransfers.branch_id, branchId)))
       .returning();
-    if (!updated) throw new NotFoundException("Transfer not found");
+    if (!updated) throw new NotFoundException("We couldn't find that stock move.");
     return updated;
   }
 

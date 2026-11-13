@@ -310,7 +310,7 @@ export class UsersService {
       .from(users)
       .where(and(eq(users.id, id), eq(users.branch_id, requireBranchId())))
       .limit(1);
-    if (!existing) throw new Error("User not found");
+    if (!existing) throw new Error("We couldn't find that person.");
 
     const [updated] = await db
       .update(users)
@@ -330,7 +330,7 @@ export class UsersService {
       .from(users)
       .where(and(eq(users.id, id), eq(users.branch_id, requireBranchId())))
       .limit(1);
-    if (!existing) throw new Error("User not found");
+    if (!existing) throw new Error("We couldn't find that person.");
 
     await emitDeleted(db, "user", "USER_DELETED", id);
     await db.delete(users).where(eq(users.id, id));
@@ -351,10 +351,10 @@ export class UsersService {
       .where(and(eq(users.id, id), eq(users.business_id, requireBusinessId())))
       .limit(1);
 
-    if (!user) throw new Error("User not found");
+    if (!user) throw new Error("We couldn't find that person.");
 
     const valid = await compare(currentPassword, user.password_hash!);
-    if (!valid) throw new Error("Current password is incorrect");
+    if (!valid) throw new Error("Your current password is wrong.");
 
     const newHash = await hash(
       newPassword,
@@ -380,13 +380,13 @@ export class UsersService {
       .where(and(eq(users.id, id), eq(users.branch_id, requireBranchId())))
       .limit(1);
 
-    if (!user) throw new Error("User not found");
+    if (!user) throw new Error("We couldn't find that person.");
 
     const existingHash = user.pin_hash || user.password_hash;
     if (!existingHash) throw new Error("No PIN is set for this account");
 
     const valid = await compare(currentPin, existingHash);
-    if (!valid) throw new Error("Current PIN is incorrect");
+    if (!valid) throw new Error("Your current PIN is wrong.");
 
     const newHash = await hash(
       newPin,
@@ -418,7 +418,7 @@ export class UsersService {
       .from(users)
       .where(and(eq(users.id, id), eq(users.branch_id, branchId)))
       .limit(1);
-    if (!user) throw new Error("User not found");
+    if (!user) throw new Error("We couldn't find that person.");
 
     const saltRounds = parseInt(process.env.BCRYPT_SALT_ROUNDS || "10", 10);
     const updates: Record<string, any> = { updated_at: new Date() };
@@ -427,12 +427,12 @@ export class UsersService {
     }
     if (opts.pin) {
       if (!/^\d{4}$/.test(opts.pin)) {
-        throw new Error("PIN must be exactly 4 digits");
+        throw new Error("PIN must be 4 numbers.");
       }
       updates.pin_hash = await hash(opts.pin, saltRounds);
     }
     if (!updates.password_hash && !updates.pin_hash) {
-      throw new Error("Either a password or a 4-digit PIN is required");
+      throw new Error("Enter a password or a 4-number PIN.");
     }
 
     const [updated] = await db
@@ -452,14 +452,14 @@ export class UsersService {
   async changeRole(id: string, role: string) {
     const branchId = requireBranchId();
     const cleanRole = String(role || "").trim();
-    if (!cleanRole) throw new Error("Role is required");
+    if (!cleanRole) throw new Error("Pick a role.");
 
     const [existing] = await db
       .select({ id: users.id, username: users.username })
       .from(users)
       .where(and(eq(users.id, id), eq(users.branch_id, branchId)))
       .limit(1);
-    if (!existing) throw new Error("User not found");
+    if (!existing) throw new Error("We couldn't find that person.");
 
     if (cleanRole === "fb_manager" && existing.username) {
       const [clash] = await db
@@ -471,7 +471,7 @@ export class UsersService {
         .limit(1);
       if (clash && clash.id !== id) {
         throw new Error(
-          "An F&B manager's username must be unique across the platform — that username is already taken.",
+          "This username is already taken. Pick another one.",
         );
       }
     }
@@ -521,7 +521,7 @@ export class UsersService {
       )
       .limit(1);
     if (existingUser.length > 0) {
-      throw new Error("Username already exists in this business");
+      throw new Error("This username is already taken in this business.");
     }
 
     // F&B managers log in from the platform portal with no branch context, so
@@ -535,7 +535,7 @@ export class UsersService {
         .limit(1);
       if (clash) {
         throw new Error(
-          "An F&B manager's username must be unique across the platform — that username is already taken.",
+          "This username is already taken. Pick another one.",
         );
       }
     }
@@ -611,7 +611,7 @@ export class UsersService {
       .where(and(eq(users.id, userId), eq(users.branch_id, requireBranchId())))
       .limit(1);
     if (!existing) {
-      throw new Error("User not found");
+      throw new Error("We couldn't find that person.");
     }
 
     const updates: Record<string, any> = {};
@@ -622,7 +622,7 @@ export class UsersService {
     if (role_id !== undefined) updates.role_id = role_id;
 
     if (Object.keys(updates).length === 0) {
-      throw new Error("No fields to update");
+      throw new Error("Nothing to change.");
     }
 
     const [updated] = await db

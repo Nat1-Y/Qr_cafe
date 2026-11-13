@@ -32,7 +32,7 @@ const statusOptions = [
   { id: 'pending', label: 'Not paid yet' },
   { id: 'paid', label: 'Paid' },
   { id: 'failed', label: "Didn't go through" },
-  { id: 'refunded', label: 'Refunded' },
+  { id: 'refunded', label: 'Money given back' },
   { id: 'deleted', label: 'Cancelled' }
 ];
 
@@ -67,7 +67,7 @@ export const PaymentFilters: React.FC<PaymentFiltersProps> = ({
           { id: 'yesterday', label: 'Yesterday' },
           { id: 'week', label: 'This week' },
           { id: 'month', label: 'This month' },
-          { id: 'custom', label: 'Custom range' }
+          { id: 'custom', label: 'Pick dates' }
         ]
       : [])
   ];
@@ -91,7 +91,7 @@ export const PaymentFilters: React.FC<PaymentFiltersProps> = ({
   };
 
   const paymentMethodOptions = [
-    { id: 'all', label: 'All methods' },
+    { id: 'all', label: 'All payment types' },
     ...paymentMethods.map((pm) => ({
       id: pm.name,
       label: pm.display_name || pm.name
@@ -161,7 +161,7 @@ export const PaymentFilters: React.FC<PaymentFiltersProps> = ({
             onClick={resetFilters}
             className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
           >
-            Reset
+            Clear
           </button>
         </div>
 

@@ -34,7 +34,7 @@ export class StaffPenaltiesService {
     const s = String(value || "").trim().toLowerCase();
     if (!SEVERITY_LEVELS.includes(s as any)) {
       throw new BadRequestException(
-        `Invalid severity. Expected one of: ${SEVERITY_LEVELS.join(", ")}`,
+        `Pick how serious it is: ${SEVERITY_LEVELS.join(", ")}`,
       );
     }
     return s;
@@ -69,7 +69,7 @@ export class StaffPenaltiesService {
         and(eq(users.id, employeeId), eq(users.branch_id, requireBranchId())),
       )
       .limit(1);
-    if (!employee) throw new BadRequestException("Employee not found");
+    if (!employee) throw new BadRequestException("We couldn't find that staff member.");
     return employee;
   }
 
@@ -100,7 +100,7 @@ export class StaffPenaltiesService {
   }
 
   async findById(id: string) {
-    if (!UUID_RE.test(id)) throw new NotFoundException("Penalty not found");
+    if (!UUID_RE.test(id)) throw new NotFoundException("We couldn't find that warning or fine.");
     const [row] = await db
       .select()
       .from(staff_penalties)
@@ -112,7 +112,7 @@ export class StaffPenaltiesService {
         ),
       )
       .limit(1);
-    if (!row) throw new NotFoundException("Penalty not found");
+    if (!row) throw new NotFoundException("We couldn't find that warning or fine.");
     return row;
   }
 
@@ -120,7 +120,7 @@ export class StaffPenaltiesService {
     const employee = await this.resolveEmployee(payload?.employee_id);
     const severity = this.normalizeSeverity(payload?.severity);
     const reason = String(payload?.reason || "").trim();
-    if (!reason) throw new BadRequestException("A reason is required");
+    if (!reason) throw new BadRequestException("Enter a reason.");
     const amount = this.normalizeAmount(payload?.amount);
     const tenant = getTenant();
 
@@ -159,7 +159,7 @@ export class StaffPenaltiesService {
     }
     if (payload?.reason !== undefined) {
       const reason = String(payload.reason || "").trim();
-      if (!reason) throw new BadRequestException("A reason is required");
+      if (!reason) throw new BadRequestException("Enter a reason.");
       updates.reason = reason;
     }
     if (payload?.amount !== undefined) {
@@ -181,7 +181,7 @@ export class StaffPenaltiesService {
       )
       .returning();
 
-    if (!updated) throw new NotFoundException("Penalty not found");
+    if (!updated) throw new NotFoundException("We couldn't find that warning or fine.");
     return updated;
   }
 

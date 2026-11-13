@@ -70,7 +70,7 @@ export default function UpdateManager() {
             </div>
             <p className="text-xs text-muted-foreground">
               {status === 'ready'
-                ? 'Installed — restarting…'
+                ? 'Done. Starting again…'
                 : percent !== null
                   ? `Downloading… ${percent}%`
                   : 'Downloading…'}
@@ -99,7 +99,7 @@ export default function UpdateManager() {
               </>
             ) : (
               <>
-                <Download /> Install &amp; restart
+                <Download /> Install and start again
               </>
             )}
           </Button>

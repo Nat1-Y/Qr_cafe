@@ -334,7 +334,7 @@ export const CashierItemsSoldToday: React.FC = () => {
           variant="success"
         />
         <StatsCard
-          title="Total beverages sold"
+          title="Total drinks sold"
           value={counts.softQty}
           icon={<TrendingUp className="w-5 h-5" />}
           variant="info"

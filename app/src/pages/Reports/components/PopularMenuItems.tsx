@@ -25,10 +25,10 @@ export const PopularMenuItems: React.FC<PopularMenuItemsProps> = ({
         </div>
         <Select value={topItemsPeriod} onValueChange={setTopItemsPeriod}>
           <SelectTrigger className="h-8 w-[130px]">
-            <SelectValue placeholder="Period" />
+            <SelectValue placeholder="Dates" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="selected_range">Selected range</SelectItem>
+            <SelectItem value="selected_range">These dates</SelectItem>
             <SelectItem value="this_week">This week</SelectItem>
             <SelectItem value="this_month">This month</SelectItem>
             <SelectItem value="all_time">All time</SelectItem>

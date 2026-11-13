@@ -17,7 +17,7 @@ export const LocationStats: React.FC<LocationStatsProps> = ({ locations }) => {
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <StatsCard title="Places in use" value={activeCount} />
       <StatsCard title="Main stock place" value={defaultLocation?.name || 'Not set'} />
-      <StatsCard title="Prep areas" value={prepStations} />
+      <StatsCard title="Work areas" value={prepStations} />
     </div>
   );
 };

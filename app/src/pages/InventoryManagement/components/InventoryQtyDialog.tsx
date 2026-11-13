@@ -85,7 +85,7 @@ export const InventoryQtyDialog: React.FC<InventoryQtyDialogProps> = ({
     {
       value: 'set',
       icon: RefreshCw,
-      title: 'Set exact quantity',
+      title: 'Set the exact amount',
       description: 'Type how much you have now',
       color: 'bg-info/10 border-info/30 hover:bg-info/15'
     },

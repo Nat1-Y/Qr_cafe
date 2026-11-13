@@ -54,7 +54,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
               name="title"
               value={formData.title}
               onChange={onFormChange}
-              placeholder="e.g. Monthly electricity bill"
+              placeholder="Example: Monthly electricity bill"
               required
             />
           </div>
@@ -89,7 +89,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                 name="paid_to"
                 value={formData.paid_to}
                 onChange={onFormChange}
-                placeholder="e.g. Supplier, EEU"
+                placeholder="Example: Supplier, EEU"
                 required
               />
             </div>

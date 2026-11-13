@@ -81,7 +81,7 @@ const platformNav: NavGroup[] = [
   {
     title: "Platform",
     items: [
-      { title: "Overview", href: "/dashboard/overview", icon: GaugeIcon },
+      { title: "Summary", href: "/dashboard/overview", icon: GaugeIcon },
       { title: "Sales & reports", href: "/dashboard/monitoring", icon: BarChart3Icon },
       { title: "Businesses", href: "/dashboard/businesses", icon: ShoppingBagIcon },
       { title: "Users", href: "/dashboard/users", icon: UsersIcon },
@@ -93,7 +93,7 @@ const platformNav: NavGroup[] = [
 
 const ownerNav: NavGroup[] = [
   {
-    title: "Overview",
+    title: "Summary",
     items: [
       { title: "Dashboard", href: "/dashboard/home", icon: LayoutDashboardIcon, ownerOnly: true }
     ]
@@ -142,7 +142,7 @@ const ownerNav: NavGroup[] = [
       { title: "Payment types", href: "/dashboard/settings/payment-methods", icon: WalletCardsIcon, resource: "payment_methods" },
       { title: "Delivery services", href: "/dashboard/settings/delivery-methods", icon: BikeIcon, resource: "delivery_methods" },
       { title: "Drivers", href: "/dashboard/settings/couriers", icon: ContactIcon, resource: "couriers" },
-      { title: "Roles and access", href: "/dashboard/settings/roles", icon: ShieldIcon, resource: "roles" },
+      { title: "Roles", href: "/dashboard/settings/roles", icon: ShieldIcon, resource: "roles" },
       { title: "Devices", href: "/dashboard/settings/devices", icon: MonitorSmartphoneIcon, resource: "devices" }
     ]
   }
@@ -260,7 +260,7 @@ export function NavMain() {
                   )}
                   {!!item.isComing && (
                     <SidebarMenuBadge className="text-sidebar-muted">
-                      Coming
+                      Coming soon
                     </SidebarMenuBadge>
                   )}
                   {!!item.isNew && (

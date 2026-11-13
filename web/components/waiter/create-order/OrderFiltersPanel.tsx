@@ -206,7 +206,7 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
           <select
             value={selectedDeliveryMethodId}
             onChange={(e) => onSelectDeliveryMethod?.(e.target.value)}
-            aria-label="Delivery method"
+            aria-label="Delivery service"
             className={cn(pill, "appearance-none", selectedDeliveryMethodId && pillOn)}>
             <option value="">Delivery</option>
             {deliveryMethods.map((m) => (
@@ -312,7 +312,7 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
             if (stockFilterActive) onToggleStockFilter?.();
           }}
           className="inline-flex h-12 shrink-0 items-center rounded-full px-4 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
-          Reset
+          Clear
         </button>
       </div>
     </div>

@@ -234,7 +234,7 @@ export const recoverOrphanedLocalPayments = async (): Promise<{
         payment_method: "unreconciled",
         status: "paid",
         description:
-          "Auto-recovered: order was marked paid locally with no local payment row found at startup. Verify with staff.",
+          "Added by the app: this order was paid, but no payment was saved. Please check with staff.",
         paid_at: displayTime,
         created_at: displayTime,
         actual_paid_at: now,

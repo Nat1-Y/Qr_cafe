@@ -35,10 +35,10 @@ import { can } from "@/lib/permissions";
 import { friendlyError } from "@/lib/errors";
 
 const SEVERITY_OPTIONS = [
-  { value: "verbal_warning", label: "Verbal warning" },
+  { value: "verbal_warning", label: "Spoken warning" },
   { value: "written_warning", label: "Written warning" },
   { value: "fine", label: "Fine" },
-  { value: "suspension", label: "Suspension" },
+  { value: "suspension", label: "Stopped from work" },
   { value: "other", label: "Other" },
 ];
 
@@ -128,7 +128,7 @@ export function StaffPenalties() {
       setPenalties(Array.isArray(rows) ? rows : []);
       setSummary(summaryData ?? null);
     } catch (e: any) {
-      toast.error(friendlyError(e, "Couldn't load penalties. Please try again."));
+      toast.error(friendlyError(e, "Couldn't load warnings and fines. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -192,15 +192,15 @@ export function StaffPenalties() {
     try {
       if (editingId) {
         await StaffPenaltiesApi.update(editingId, payload);
-        toast.success("Penalty saved");
+        toast.success("Saved");
       } else {
         await StaffPenaltiesApi.create(payload);
-        toast.success("Penalty added");
+        toast.success("Added");
       }
       setOpen(false);
       await reload();
     } catch (e: any) {
-      toast.error(friendlyError(e, "Couldn't save the penalty. Please try again."));
+      toast.error(friendlyError(e, "Couldn't save it. Please try again."));
     } finally {
       setSaving(false);
     }
@@ -213,7 +213,7 @@ export function StaffPenalties() {
       toast.success("Deleted");
       await reload();
     } catch (e: any) {
-      toast.error(friendlyError(e, "Couldn't delete the penalty. Please try again."));
+      toast.error(friendlyError(e, "Couldn't delete it. Please try again."));
     }
   }
 
@@ -259,7 +259,7 @@ export function StaffPenalties() {
           {canWrite && (
             <Button onClick={openCreate}>
               <PlusIcon />
-              Add penalty
+              Add warning or fine
             </Button>
           )}
         </CardHeader>
@@ -278,7 +278,7 @@ export function StaffPenalties() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
-          title="Total penalties"
+          title="Total warnings & fines"
           value={summary?.count ?? 0}
           subtitle={dateFrom || dateTo ? "In these dates" : "All time"}
           icon={<AlertTriangle className="size-5" />}
@@ -287,14 +287,14 @@ export function StaffPenalties() {
         <StatCard
           title="Total fines"
           value={formatETB(summary?.total ?? 0)}
-          subtitle="All money penalties added up"
+          subtitle="All fines added up"
           icon={<DollarSign className="size-5" />}
           variant="destructive"
         />
         <StatCard
-          title="Most penalties"
+          title="Most warnings & fines"
           value={topEmployee?.employee_name || "—"}
-          subtitle={topEmployee ? `${topEmployee.count} penalt${topEmployee.count === 1 ? "y" : "ies"}` : "No penalties yet"}
+          subtitle={topEmployee ? `${topEmployee.count} penalt${topEmployee.count === 1 ? "y" : "ies"}` : "No warnings or fines yet"}
         />
       </div>
 
@@ -325,7 +325,7 @@ export function StaffPenalties() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={3} className="text-muted-foreground py-10 text-center text-sm">
-                    No penalties in these dates.
+                    No warnings or fines in these dates.
                   </TableCell>
                 </TableRow>
               )}
@@ -339,12 +339,12 @@ export function StaffPenalties() {
         rows={penalties}
         loading={loading}
         searchKeys={["employee_name", "reason", "recorded_by_name"]}
-        searchPlaceholder="Search penalties"
+        searchPlaceholder="Search"
         filters={[
           { key: "severity", label: "How serious", options: SEVERITY_OPTIONS },
           { key: "employee_id", label: "Staff", options: employeeOptions },
         ]}
-        emptyMessage="No penalties yet."
+        emptyMessage="No warnings or fines yet."
         rowActions={
           canWrite || canDelete
             ? (row) => (
@@ -368,10 +368,9 @@ export function StaffPenalties() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingId ? "Edit penalty" : "Add penalty"}</DialogTitle>
+            <DialogTitle>{editingId ? "Edit warning or fine" : "Add warning or fine"}</DialogTitle>
             <DialogDescription>
-              Write down a warning or fine for a staff member. Only fill in the amount for
-              money taken (e.g. missing cash, broken items).
+              Write down a warning or fine for a staff member. Only fill in the amount for money taken (for example missing cash, broken items).
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">

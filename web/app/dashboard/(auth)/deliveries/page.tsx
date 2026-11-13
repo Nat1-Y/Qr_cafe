@@ -263,7 +263,7 @@ function ManageDeliveryDialog({
             </div>
             <div className="px-2 py-2.5">
               <div className="text-xs font-semibold text-muted-foreground">
-                Due
+                To pay
               </div>
               <div
                 className={`text-sm font-semibold ${remainingDueCents > 0 ? "text-warning" : "text-success"}`}
@@ -278,7 +278,7 @@ function ManageDeliveryDialog({
             <div className="overflow-hidden rounded-lg border">
               <div className="bg-muted/50 text-muted-foreground grid grid-cols-[1fr_auto_auto] gap-3 px-3 py-2 text-xs font-medium">
                 <span>Item</span>
-                <span className="text-right">Qty</span>
+                <span className="text-right">How many</span>
                 <span className="text-right">Subtotal</span>
               </div>
               {(order.items ?? []).length === 0 ? (
@@ -446,7 +446,7 @@ function ManageDeliveryDialog({
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <Input
-                    placeholder="Paid with (e.g. driver cash)"
+                    placeholder="Paid with (for example driver cash)"
                     value={payMethod}
                     onChange={(e) => setPayMethod(e.target.value)}
                   />
@@ -1031,7 +1031,7 @@ export default function DeliveriesPage() {
           <div className="flex justify-end gap-1">
             <DeliveryPaymentsPopover order={row} onChanged={load} />
             <Button variant="ghost" size="sm" onClick={() => setManaging(row)}>
-              Manage
+              Open
             </Button>
           </div>
         )}

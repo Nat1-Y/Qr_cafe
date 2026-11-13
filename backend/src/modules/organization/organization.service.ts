@@ -269,7 +269,7 @@ export class OrganizationService {
       Array.isArray(input?.services) ? input.services : [];
 
     if (services.length === 0) {
-      throw new BadRequestException("At least one service is required");
+      throw new BadRequestException("Add at least one thing they used.");
     }
 
     const total = services.reduce((sum, s) => sum + Number(s.cost || 0), 0);

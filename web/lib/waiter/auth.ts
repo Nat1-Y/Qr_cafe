@@ -58,7 +58,7 @@ export async function waiterLogin(
   if (!token) throw new Error("Couldn't sign in. Please try again.");
 
   if (!ALLOWED_ROLES.includes(data.user?.role)) {
-    throw new Error("This portal is for café waiters only.");
+    throw new Error("This page is for waiters only.");
   }
 
   // Mobile Safari/Chrome drop SameSite=Lax cookies set from JS over HTTPS unless

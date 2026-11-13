@@ -344,7 +344,7 @@ export default function BulkStaffImportPage() {
             ) : (
               <UploadIcon />
             )}
-            Import {validRows.length} staff
+            Add all {validRows.length} staff
           </Button>
         </div>
       )}

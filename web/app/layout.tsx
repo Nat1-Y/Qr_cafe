@@ -27,7 +27,7 @@ const ethiopic = Noto_Sans_Ethiopic({
 
 export const metadata: Metadata = {
   title: { default: BRAND_NAME.full, template: `%s · ${BRAND_NAME.am}` },
-  description: `${BRAND_NAME.en} — café management and point of sale.`,
+  description: `${BRAND_NAME.en} — run your café and take payments.`,
   applicationName: BRAND_NAME.en,
   appleWebApp: {
     capable: true,

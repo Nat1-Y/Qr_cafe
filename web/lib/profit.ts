@@ -16,10 +16,10 @@ export interface ProfitResult {
 // Fixed category set — keep in sync with the backend ExpensesService.
 export const EXPENSE_CATEGORIES: { value: string; label: string }[] = [
   { value: "rent", label: "Rent" },
-  { value: "utilities", label: "Utilities" },
+  { value: "utilities", label: "Water and power" },
   { value: "salaries", label: "Salaries" },
-  { value: "supplies", label: "Supplies / Purchases" },
-  { value: "maintenance", label: "Maintenance" },
+  { value: "supplies", label: "Things we buy" },
+  { value: "maintenance", label: "Repairs" },
   { value: "other", label: "Other" },
 ];
 

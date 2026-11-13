@@ -25,7 +25,7 @@ export const UserSelectionScreen: React.FC<UserSelectionScreenProps> = ({
   return (
     <div className="space-y-6 animate-fade-in">
       <LoginHeader
-        title="Who's on shift?"
+        title="Who is working?"
         subtitle="Tap your name to sign in."
       />
 

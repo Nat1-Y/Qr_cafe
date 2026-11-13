@@ -57,7 +57,7 @@ function resolve(kind: StatusKind, raw: string): Resolved {
       return { tone: "success", label: "In stock", icon: CheckIcon };
     case "table":
       if (s === "available" || s === "free") return { tone: "success", label: "Free", icon: CheckIcon };
-      if (s === "occupied") return { tone: "brand", label: "Occupied", icon: ClockIcon };
+      if (s === "occupied") return { tone: "brand", label: "In use", icon: ClockIcon };
       return { tone: "neutral", label: humanize(s) };
     case "device":
       if (["approved", "active", "enrolled"].includes(s)) return { tone: "success", label: humanize(s), icon: CheckIcon };

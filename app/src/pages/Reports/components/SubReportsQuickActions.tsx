@@ -16,7 +16,7 @@ export const SubReportsQuickActions: React.FC<SubReportsQuickActionsProps> = ({
 }) => {
   const rows = [
     { title: 'Customers', text: 'Who comes back and their average bill.', onClick: handleCustomerAnalytics },
-    { title: 'Stock usage', text: 'Stock levels and how fast ingredients go.', onClick: handleInventoryReports },
+    { title: 'Stock used', text: 'How much stock you have, and how fast it is used.', onClick: handleInventoryReports },
     { title: 'Service speed', text: 'Wait times, waiter speed and orders per hour.', onClick: handlePerformanceMetrics },
   ];
 
@@ -24,7 +24,7 @@ export const SubReportsQuickActions: React.FC<SubReportsQuickActionsProps> = ({
     <Card className="overflow-hidden">
       <CardHeader className="border-b border-border">
         <CardTitle>More reports</CardTitle>
-        <CardDescription>Deeper looks at the business.</CardDescription>
+        <CardDescription>More details about the business.</CardDescription>
       </CardHeader>
       <ul className="divide-y divide-border">
         {rows.map((r) => (

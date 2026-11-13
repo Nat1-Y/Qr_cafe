@@ -211,7 +211,7 @@ function UnitSelect({
       <div className="flex gap-2">
         <Input
           value={value}
-          placeholder="Custom unit"
+          placeholder="Other unit"
           onChange={(e) => onChange(e.target.value)}
         />
         <Button
@@ -249,7 +249,7 @@ function UnitSelect({
           ))}
         </optgroup>
       ))}
-      <option value="__custom__">Custom…</option>
+      <option value="__custom__">Other…</option>
     </select>
   );
 }
@@ -740,7 +740,7 @@ export default function InventoryPage() {
                       unit: "base",
                     })
                   }>
-                  Adjust
+                  Change
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => openEdit(row)}>
                   <PencilIcon className="size-3.5" />
@@ -788,7 +788,7 @@ export default function InventoryPage() {
                   {
                     value: "set" as const,
                     icon: RefreshCwIcon,
-                    title: "Set exact quantity",
+                    title: "Set the exact amount",
                     description: "Type how much you have now",
                   },
                   {
@@ -924,7 +924,7 @@ export default function InventoryPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Small unit (e.g. gram)</Label>
+                <Label>Small unit (for example gram)</Label>
                 <UnitSelect
                   value={form.base_unit}
                   onChange={(v) => setUnits({ base_unit: v })}
@@ -934,7 +934,7 @@ export default function InventoryPage() {
                 </p>
               </div>
               <div className="space-y-2">
-                <Label>Buying unit (e.g. kg bag)</Label>
+                <Label>Buying unit (for example kg bag)</Label>
                 <UnitSelect
                   value={form.unit}
                   onChange={(v) => setUnits({ unit: v })}
@@ -1019,7 +1019,7 @@ export default function InventoryPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Small unit (e.g. gram)</Label>
+                  <Label>Small unit (for example gram)</Label>
                   <UnitSelect
                     value={edit.base_unit}
                     onChange={(v) => setEditUnits({ base_unit: v })}
@@ -1029,7 +1029,7 @@ export default function InventoryPage() {
                   </p>
                 </div>
                 <div className="space-y-2">
-                  <Label>Buying unit (e.g. kg bag)</Label>
+                  <Label>Buying unit (for example kg bag)</Label>
                   <UnitSelect
                     value={edit.unit}
                     onChange={(v) => setEditUnits({ unit: v })}

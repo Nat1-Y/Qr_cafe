@@ -236,7 +236,7 @@ export default function WaiterLoginPage() {
         <>
           <div className="mb-6">
             {deviceLabel ? <p className="eyebrow mb-1">{deviceLabel}</p> : null}
-            <h1 className="text-title text-foreground">Who&apos;s on the floor?</h1>
+            <h1 className="text-title text-foreground">Who is working?</h1>
             <p className="mt-1 text-sm text-muted-foreground">Tap your name, then enter your PIN.</p>
           </div>
 
@@ -294,7 +294,7 @@ export default function WaiterLoginPage() {
           </div>
 
           <div className={shake ? "wp-shake" : ""}>
-            <p className="mb-3 text-sm font-medium text-foreground">Enter your 4-digit PIN</p>
+            <p className="mb-3 text-sm font-medium text-foreground">Enter your 4-number PIN</p>
             <PinDots length={PIN_LENGTH} filled={pin.length} />
           </div>
 

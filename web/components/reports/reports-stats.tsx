@@ -86,7 +86,7 @@ export function ReportsStats({
             </div>
           ) : (
             <Segmented
-              aria-label="Period"
+              aria-label="Dates"
               value={period}
               onChange={setPeriod}
               options={PERIODS.map((p) => ({ value: p, label: PERIOD_LABELS[p] }))}

@@ -351,8 +351,8 @@ const CashierDashboard = () => {
             type="button"
             onClick={toggleStatsVisibility}
             className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            aria-label={showStatsValues ? 'Hide stat values' : 'Show stat values'}
-            title={showStatsValues ? 'Hide stat values' : 'Show stat values'}
+            aria-label={showStatsValues ? 'Hide numbers' : 'Show numbers'}
+            title={showStatsValues ? 'Hide numbers' : 'Show numbers'}
           >
             {showStatsValues ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             <span>{showStatsValues ? 'Hide numbers' : 'Show numbers'}</span>

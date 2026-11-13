@@ -97,7 +97,7 @@ export async function printStockTransferReceipts(
               bold: true,
             },
             { kind: "divider" },
-            { kind: "text", text: `Transfer #: ${transferId}` },
+            { kind: "text", text: `Move #: ${transferId}` },
             { kind: "text", text: `Date: ${timestamp}` },
             {
               kind: "text",

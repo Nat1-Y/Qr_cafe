@@ -47,7 +47,7 @@ export class DataCleanupService {
     const tenant = getTenant();
     if (!tenant || (tenant.scope !== "owner" && tenant.scope !== "platform")) {
       throw new ForbiddenException(
-        "Only an owner or platform admin can review cleanup requests.",
+        "Only the owner can say yes or no to requests to clear data.",
       );
     }
     if (!branchId) throw new BadRequestException("Choose a branch.");
@@ -57,9 +57,9 @@ export class DataCleanupService {
       .from(branches)
       .where(eq(branches.id, branchId))
       .limit(1);
-    if (!branch) throw new NotFoundException("Branch not found");
+    if (!branch) throw new NotFoundException("We couldn't find that branch.");
     if (tenant.scope === "owner" && branch.business_id !== tenant.businessId) {
-      throw new ForbiddenException("Branch does not belong to your business.");
+      throw new ForbiddenException("This branch is not in your business.");
     }
     return branch;
   }
@@ -139,13 +139,13 @@ export class DataCleanupService {
         ),
       )
       .limit(1);
-    if (!request) throw new NotFoundException("Cleanup request not found");
+    if (!request) throw new NotFoundException("We couldn't find that request.");
     if (device && request.device_id && request.device_id !== device.id) {
       throw new ForbiddenException("This request came from another device.");
     }
     if (request.status !== "approved") {
       throw new BadRequestException(
-        "Cleanup request is not approved (or already completed).",
+        "This request is not approved yet, or it is already done.",
       );
     }
 
@@ -186,7 +186,7 @@ export class DataCleanupService {
         ),
       )
       .limit(1);
-    if (!device) throw new NotFoundException("Device not found");
+    if (!device) throw new NotFoundException("We couldn't find that device.");
 
     const existing = await db
       .select()
@@ -271,7 +271,7 @@ export class DataCleanupService {
       .from(dataCleanupRequests)
       .where(eq(dataCleanupRequests.id, id))
       .limit(1);
-    if (!request) throw new NotFoundException("Cleanup request not found");
+    if (!request) throw new NotFoundException("We couldn't find that request.");
     await this.getManageableBranch(request.branch_id);
     if (request.status !== "pending") {
       throw new BadRequestException(

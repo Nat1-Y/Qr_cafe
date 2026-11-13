@@ -103,8 +103,8 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       if (format.showRefundPolicy) {
         sections.push({ Text: { text: format.showRefundPolicy, align: 'Center' } });
       }
-      sections.push({ Text: { text: 'This is only for internal managment purposes.', align: 'Center', style: 'bold' } });
-      sections.push({ Text: { text: 'Don\'t use this for commercial purposes.', align: 'Center', style: 'bold' } });
+      sections.push({ Text: { text: 'This is only for use inside the business.', align: 'Center', style: 'bold' } });
+      sections.push({ Text: { text: 'Do not use this as a sales receipt.', align: 'Center', style: 'bold' } });
       sections.push({ Feed: { feed_type: 'lines', value: 3 } });
       sections.push({ Cut: { mode: 'partial', feed: 0 } });
 
@@ -195,7 +195,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   return (
     <div className="space-y-4 rounded-card border border-border bg-card p-6">
       <div className="flex justify-between items-center gap-2">
-        <h3 className="text-section">Receipt preview</h3>
+        <h3 className="text-section">How the receipt looks</h3>
         <div className="flex gap-2">
           {availablePrinters.length > 0 && (
             <div className="relative">
@@ -235,7 +235,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             onClick={handleBrowserPrint}
             variant="outline"
           >
-            Browser print
+            Print from browser
           </Button>
         </div>
       </div>
@@ -278,7 +278,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
                 <thead>
                   <tr className="border-b border-paper-foreground">
                     <th className="text-left py-1">Item</th>
-                    <th className="text-right py-1">Qty</th>
+                    <th className="text-right py-1">How many</th>
                     <th className="text-right py-1">Price</th>
                     <th className="text-right py-1">Total</th>
                   </tr>
@@ -318,7 +318,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             )}
             {format.showServiceCharge && serviceCharge > 0 && (
               <div className="flex justify-between">
-                <span>Service Charge ({format.serviceChargeRate}%):</span>
+                <span>Service charge ({format.serviceChargeRate}%):</span>
                 <span>{serviceCharge.toFixed(2)} {format.currency}</span>
               </div>
             )}
@@ -348,7 +348,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             {/* Demo Disclaimer */}
             <div className="text-center border-b border-dashed border-paper-foreground pb-2 mb-4">
               <p className="font-semibold text-xs text-destructive">
-                This is only used for demo purposes. Don't use this for commercial purposes.
+                This is only a test. Do not use this as a sales receipt.
               </p>
             </div>
 
@@ -361,7 +361,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
                 <div className="flex justify-center mt-6">
                   <div className="text-center">
                     <div className="border-b border-paper-foreground w-32 mb-1"></div>
-                    <span>Cashier Signature</span>
+                    <span>Cashier signature</span>
                   </div>
 
                 </div>

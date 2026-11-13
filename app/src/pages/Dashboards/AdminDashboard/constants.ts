@@ -13,7 +13,7 @@ export const TIME_RANGE_OPTIONS = [
   { key: "today", label: "Today" },
   { key: "week", label: "Week" },
   { key: "month", label: "Month" },
-  { key: "custom", label: "Custom" },
+  { key: "custom", label: "Pick dates" },
 ];
 
 export const MANAGEMENT_CENTER_ITEMS = [

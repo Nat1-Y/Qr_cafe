@@ -47,7 +47,7 @@ export class DevicesService {
     const tenant = getTenant();
     if (!tenant || (tenant.scope !== "owner" && tenant.scope !== "platform")) {
       throw new ForbiddenException(
-        "Only an owner or platform admin can manage device enrollment.",
+        "Only the owner can set up devices.",
       );
     }
 
@@ -56,9 +56,9 @@ export class DevicesService {
       .from(branches)
       .where(eq(branches.id, branchId))
       .limit(1);
-    if (!branch) throw new NotFoundException("Branch not found");
+    if (!branch) throw new NotFoundException("We couldn't find that branch.");
     if (tenant.scope === "owner" && branch.business_id !== tenant.businessId) {
-      throw new ForbiddenException("Branch does not belong to your business.");
+      throw new ForbiddenException("This branch is not in your business.");
     }
     return branch;
   }
@@ -179,7 +179,7 @@ export class DevicesService {
         ),
       )
       .limit(1);
-    if (!device) throw new NotFoundException("Device not found");
+    if (!device) throw new NotFoundException("We couldn't find that device.");
 
     await db.delete(branchDevices).where(eq(branchDevices.id, device.id));
 

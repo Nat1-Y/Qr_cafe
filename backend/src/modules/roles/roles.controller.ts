@@ -35,7 +35,7 @@ export class RolesController {
   @Get()
   async getAll(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const rolesList = await this.rolesService.findAll();
     return { status: "success", data: { roles: rolesList, count: rolesList.length } };
@@ -50,10 +50,10 @@ export class RolesController {
     @Param("id") id: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const role = await this.rolesService.findById(id);
-    if (!role) throw new Error("Role not found");
+    if (!role) throw new Error("We couldn't find that role.");
     return { status: "success", data: { role } };
   }
 
@@ -66,7 +66,7 @@ export class RolesController {
     @Body() body: RoleRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const role = await this.rolesService.create(body);
     return { status: "success", data: { role } };
@@ -83,7 +83,7 @@ export class RolesController {
     @Body() body: RoleRequestDto,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const role = await this.rolesService.update(id, body);
     return { status: "success", data: { role } };
@@ -98,7 +98,7 @@ export class RolesController {
     @Param("id") id: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("Access denied.");
+      throw new ForbiddenException("You can't do this.");
     }
     const role = await this.rolesService.delete(id);
     return { status: "success", data: { role } };

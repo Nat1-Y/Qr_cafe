@@ -103,7 +103,7 @@ export default function HomePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Overview"
+        title="Summary"
         description={
           loading
             ? today

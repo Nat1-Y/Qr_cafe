@@ -149,7 +149,7 @@ export default function ItemLinksPage() {
     <div className="space-y-6">
       <PageHeader
         title="Pack contents"
-        description="Pack contents (e.g. 1 crate = 24 bottles). When you move a pack, the place it goes to gets the items inside it. Items with no pack contents move as they are."
+        description="Pack contents (for example 1 crate = 24 bottles). When you move a pack, the place it goes to gets the items inside it. Items with no pack contents move as they are."
         action={
           <Button onClick={() => setOpen(true)}>
             <PlusIcon />
@@ -226,7 +226,7 @@ export default function ItemLinksPage() {
             </div>
             {sourceItem && targetItem && (
               <div className="rounded bg-muted/50 p-2 text-xs text-muted-foreground">
-                Transferring 1 {sourceItem.base_unit ?? "unit"} of{" "}
+                Moving 1 {sourceItem.base_unit ?? "unit"} of{" "}
                 <strong>{sourceItem.name}</strong> adds{" "}
                 <strong>
                   {factorNum} {targetItem.base_unit ?? "unit"}

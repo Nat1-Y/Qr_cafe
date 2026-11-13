@@ -321,7 +321,7 @@ export default function WaiterProfilePage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirm_pin">Confirm new PIN</Label>
+              <Label htmlFor="confirm_pin">Type the new PIN again</Label>
               <Input
                 id="confirm_pin"
                 {...pinInputProps}

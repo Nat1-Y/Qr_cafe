@@ -55,7 +55,7 @@ export const RolesTable: React.FC<RolesTableProps> = ({
                 <div className="font-semibold text-sm flex items-center gap-2">
                   {role.display_name}
                   {isDefault && (
-                    <Badge variant="outline" className="border-none text-muted-foreground">default</Badge>
+                    <Badge variant="outline" className="border-none text-muted-foreground">built-in</Badge>
                   )}
                 </div>
                 <div className="text-xs text-muted-foreground font-medium">Code name: {role.name}</div>

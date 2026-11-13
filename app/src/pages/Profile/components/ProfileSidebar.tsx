@@ -45,7 +45,7 @@ export const ProfileSidebar: React.FC<ProfileSidebarProps> = ({ user, getRoleDis
             </span>
           </div>
           <div className="flex justify-between">
-            <span>Member since</span>
+            <span>Joined</span>
             <span className="font-mono">{new Date(user?.created_at || '').toLocaleDateString()}</span>
           </div>
         </div>

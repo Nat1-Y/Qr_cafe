@@ -351,7 +351,7 @@ export default function BulkMenuImportPage() {
             ) : (
               <UploadIcon />
             )}
-            Import {validRows.length} item{validRows.length === 1 ? "" : "s"}
+            Add all {validRows.length} item{validRows.length === 1 ? "" : "s"}
           </Button>
         </div>
       )}

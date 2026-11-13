@@ -42,7 +42,7 @@ export const AddTableDialog: React.FC<AddTableDialogProps> = ({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="capacity">Capacity (people)</Label>
+            <Label htmlFor="capacity">How many people</Label>
             <Input
               id="capacity"
               type="number"
