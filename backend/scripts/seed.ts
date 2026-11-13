@@ -2,6 +2,8 @@ import { db, pool } from "../src/db/drizzle";
 import { categories, users } from "../src/db/tables";
 import * as bcrypt from "bcryptjs";
 import { DEFAULT_BUSINESS_ID, ensureDefaultTenant, tcols } from "./seedTenant";
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { generatePassword } = require("./password-gen");
 
 const BCRYPT_SALT_ROUNDS = parseInt(process.env.BCRYPT_SALT_ROUNDS || "10", 10);
 
@@ -11,20 +13,26 @@ async function seed() {
   await ensureDefaultTenant();
 
   // Seed platform super admin (no business; manages the whole platform)
-  const superPassword = await bcrypt.hash("super8609", BCRYPT_SALT_ROUNDS);
+  // Login comes from SUPERADMIN_USERNAME / SUPERADMIN_PASSWORD; with no
+  // password set, a strong one is generated and printed once.
+  const superUsername = process.env.SUPERADMIN_USERNAME || "platformadmin";
+  const superPlain: string = process.env.SUPERADMIN_PASSWORD || generatePassword();
+  const superPassword = await bcrypt.hash(superPlain, BCRYPT_SALT_ROUNDS);
   try {
     await db
       .insert(users)
       .values({
         id: "00000000-0000-0000-0000-0000000000a1",
-        username: "superadmin",
+        username: superUsername,
         name: "Platform Super Admin",
         password_hash: superPassword,
         role: "super_admin",
         is_active: true,
       })
       .onConflictDoNothing();
-    console.log("✅ Super admin seeded (superadmin / super8609).");
+    console.log(
+      `✅ Super admin seeded (${superUsername} / ${process.env.SUPERADMIN_PASSWORD ? "SUPERADMIN_PASSWORD" : superPlain + "  <- save this now"}).`,
+    );
   } catch (err) {
     console.error("❌ Failed to seed super admin:", err);
   }

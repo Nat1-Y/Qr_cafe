@@ -15,6 +15,7 @@
     "db:map-kabun-recipes": "ts-node-dev --transpile-only scripts/mapKabunRecipes.ts",
     "db:populate-menu": "ts-node-dev --transpile-only scripts/seedCafeMenu.ts",
     "init-db": "ts-node-dev --transpile-only scripts/seed.ts",
+    "superadmin:set": "node scripts/set-superadmin.js",
     "db:backfill-slugs": "ts-node-dev --transpile-only scripts/backfillSlugs.ts",
     "db:backfill-user-branch": "ts-node-dev --transpile-only scripts/backfillUserBranch.ts",
     "db:backfill-inventory-location-permissions": "ts-node-dev --transpile-only scripts/backfillInventoryLocationPermissions.ts",

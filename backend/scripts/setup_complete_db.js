@@ -2,6 +2,7 @@ const { Client } = require('pg');
 const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
+const { generatePassword } = require('./password-gen');
 
 async function init() {
   const client = new Client({ connectionString: process.env.DATABASE_URL });
@@ -45,7 +46,11 @@ async function seedDefaults(client) {
   `);
 
   console.log('5. Seeding users...');
-  const superHash = await bcrypt.hash('super8609', 10);
+  // Super admin login comes from SUPERADMIN_USERNAME / SUPERADMIN_PASSWORD; with
+  // no password set, a strong one is generated and printed once below.
+  const superUsername = process.env.SUPERADMIN_USERNAME || 'platformadmin';
+  const superPassword = process.env.SUPERADMIN_PASSWORD || generatePassword();
+  const superHash = await bcrypt.hash(superPassword, 10);
   const ownerHash = await bcrypt.hash('owner123', 10);
   const adminHash = await bcrypt.hash('admin123', 10);
   const staffHash = await bcrypt.hash('password123', 10);
@@ -54,9 +59,9 @@ async function seedDefaults(client) {
   // Platform Super Admin
   await client.query(`
     INSERT INTO users (id, username, name, password_hash, role, is_active)
-    VALUES ('00000000-0000-0000-0000-0000000000a1', 'superadmin', 'Platform Super Admin', $1, 'super_admin', true)
+    VALUES ('00000000-0000-0000-0000-0000000000a1', $2, 'Platform Super Admin', $1, 'super_admin', true)
     ON CONFLICT DO NOTHING;
-  `, [superHash]);
+  `, [superHash, superUsername]);
 
   // Business Owner
   await client.query(`
@@ -90,7 +95,7 @@ async function seedDefaults(client) {
   console.log('  DATABASE INITIALIZED SUCCESSFULLY!');
   console.log('=========================================');
   console.log('Credentials:');
-  console.log('  Super Admin: superadmin / super8609');
+  console.log(`  Super Admin: ${superUsername} / ${process.env.SUPERADMIN_PASSWORD ? '(SUPERADMIN_PASSWORD)' : superPassword + '  <- save this now'}`);
   console.log('  Owner:       owner      / owner123');
   console.log('  Admin:       admin      / admin123    (PIN: 1234)');
   console.log('  Cashier:     cashier1   / password123 (PIN: 1234)');
