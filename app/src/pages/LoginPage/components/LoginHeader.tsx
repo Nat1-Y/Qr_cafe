@@ -37,7 +37,7 @@ export const LoginHeader: React.FC<LoginHeaderProps> = ({
       )}
 
       {showLogo && (
-        <img src="/assets/logo.png?v=8" alt="Logo" className="h-14 w-14 object-contain" />
+        <img src="/assets/logo.png?v=9" alt="Logo" className="h-14 w-14 object-contain" />
       )}
 
       {userInitials && userRole && (

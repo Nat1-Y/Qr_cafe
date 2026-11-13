@@ -51,7 +51,7 @@ export async function printInventoryLocationReceipt(
         // Render receipt as an image so Amharic / Ge'ez inventory item names
         // and notes print correctly (ESC/POS text cannot encode Ethiopic).
         const blocks: ReceiptBlock[] = [
-          { kind: "title", text: "Syntax services" },
+          { kind: "title", text: "Fikre Kunspagna" },
           {
             kind: "text",
             text: "INVENTORY REPORT",
@@ -186,7 +186,7 @@ export async function printInventoryLocationReceipt(
 <body>
   <div class="ticket">
     <div style="text-align:center;">
-      <h1 style="font-size: 18px; margin: 0; text-transform: uppercase;">Syntax Services</h1>
+      <h1 style="font-size: 18px; margin: 0; text-transform: uppercase;">Fikre Kunspagna</h1>
       <h2 style="font-size: 14px; margin: 4px 0; font-weight: bold;">INVENTORY REPORT</h2>
     </div>
 

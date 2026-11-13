@@ -42,7 +42,7 @@ export class UsersController {
     @Query("is_active") isActive?: string,
   ) {
     if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("This only works in the Buna till app.");
+      throw new ForbiddenException("This only works in the Fikre Kunspagna till app.");
     }
 
     const params: { role?: string; is_active?: boolean } = {};

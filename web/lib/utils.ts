@@ -54,7 +54,7 @@ export function generateMeta({
   canonical: string;
 }): Metadata {
   return {
-    title: `${title} - Syntax Cafe system`,
+    title: `${title} · ፍቅሬ ኩንስፓኛ`,
     description: description,
     metadataBase: new URL(`https://syntaxcafe.com`),
     alternates: {

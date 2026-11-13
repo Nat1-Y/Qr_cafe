@@ -1,10 +1,17 @@
-import { CoffeeIcon } from "lucide-react";
+import Image from "next/image";
 
-// Cup in a peach circle — the Buna mark.
-export default function Logo() {
+import { cn } from "@/lib/utils";
+
+// The café's round badge (public/brand/). Source art: public/brand/logo-original.jpg.
+export default function Logo({ className }: { className?: string }) {
   return (
-    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground">
-      <CoffeeIcon className="size-[18px]" />
-    </div>
+    <Image
+      src="/brand/logo-256.png"
+      alt="Logo"
+      width={256}
+      height={256}
+      priority
+      className={cn("size-9 shrink-0 rounded-full object-contain ring-1 ring-black/10", className)}
+    />
   );
 }

@@ -8,41 +8,56 @@ import { useI18n } from "@/lib/customer/i18n";
 import type { GuestTable, Landing } from "@/lib/customer/types";
 import { BigButton, LanguageToggle, StepDots } from "./bits";
 
-export function CafeMark({ landing, size = "lg" }: { landing: Pick<Landing, "cafe">; size?: "lg" | "sm" }) {
+export function CafeMark({ landing, size = "lg" }: { landing: Pick<Landing, "cafe">; size?: "xl" | "lg" | "sm" }) {
   const [failed, setFailed] = useState(false);
-  const initial = landing.cafe.name.trim().charAt(0).toUpperCase() || "☕";
-  const box = size === "lg" ? "size-16 text-2xl" : "size-9 text-base";
-  if (landing.cafe.logo_url && !failed) {
-    return (
-      <span className={cn("relative block shrink-0 overflow-hidden rounded-full bg-card shadow-sm ring-1 ring-border", box)}>
-        <Image src={landing.cafe.logo_url} alt="" fill sizes={size === "lg" ? "64px" : "36px"} unoptimized priority onError={() => setFailed(true)} className="object-cover" />
-      </span>
-    );
-  }
+  const box = size === "xl" ? "size-[6.5rem]" : size === "lg" ? "size-16" : "size-9";
+  // An uploaded café logo wins; otherwise the house badge (public/brand).
+  const uploaded = landing.cafe.logo_url && !failed ? landing.cafe.logo_url : null;
   return (
-    <span aria-hidden className={cn("flex shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground shadow-sm", box)}>
-      {initial}
+    <span className={cn("relative block shrink-0 overflow-hidden rounded-full bg-card shadow-md ring-2 ring-gold/60", box)}>
+      <Image
+        src={uploaded ?? "/brand/logo-256.png"}
+        alt=""
+        fill
+        sizes={size === "xl" ? "104px" : size === "lg" ? "64px" : "36px"}
+        unoptimized={!!uploaded}
+        priority
+        onError={() => setFailed(true)}
+        className="object-cover"
+      />
     </span>
   );
 }
 
-/** Warm band at the top of the first screen: who you're ordering from. */
+/**
+ * Maroon brand band at the top of the first screen — the same look as the
+ * printed QR card. The café's name stands alone (no "Welcome to …" wrapper).
+ */
 function Hero({ landing }: { landing: Landing }) {
   const { t } = useI18n();
   return (
-    <header className="relative overflow-hidden bg-[linear-gradient(180deg,var(--highlight)_0%,var(--background)_100%)] px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-6">
-      {/* Soft coffee-cup rings in the background: decoration only. */}
-      <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full border-[14px] border-primary/[0.05]" />
-      <div aria-hidden className="pointer-events-none absolute top-20 -left-24 size-44 rounded-full border-[10px] border-accent/[0.06]" />
+    <header className="relative overflow-hidden rounded-b-[2.25rem] bg-maroon px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-10 text-white shadow-[0_18px_40px_-22px_rgb(99_12_13/0.75)]">
+      {/* Wine glow: depth without noise. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_70%_at_0%_0%,rgb(156_52_68/0.6),transparent_60%),radial-gradient(90%_70%_at_100%_100%,rgb(0_0_0/0.3),transparent_60%)]"
+      />
+
       <div className="relative flex justify-end">
-        <LanguageToggle />
+        <LanguageToggle className="border-white/20 bg-white/10 text-white shadow-none hover:bg-white/20" />
       </div>
-      <div className="relative mx-auto flex max-w-md flex-col items-center gap-3 text-center">
-        <CafeMark landing={landing} />
-        <h1 className="text-[1.625rem] leading-tight font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">
-          {t("welcomeTitle", { cafe: landing.cafe.name })}
+
+      <div className="relative mx-auto mt-1 flex max-w-md flex-col items-center text-center motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
+        <span className="rounded-full p-1 shadow-[0_0_0_2px_rgb(252_236_4/0.55),0_14px_30px_-10px_rgb(0_0_0/0.55)]">
+          <CafeMark landing={landing} size="xl" />
+        </span>
+        <h1
+          lang="am"
+          className="mt-5 font-[family-name:var(--font-ethiopic)] text-[2.25rem] leading-[1.15] font-bold tracking-tight text-gold drop-shadow-[0_2px_0_rgb(0_0_0/0.25)] [overflow-wrap:anywhere]">
+          {landing.cafe.name}
         </h1>
-        <p className="max-w-xs text-[0.9375rem] leading-relaxed text-muted-foreground">{landing.cafe.welcome_message || t("welcomeSub")}</p>
+        <span aria-hidden className="mt-4 block h-1 w-10 rounded-full bg-gold/90" />
+        <p className="mt-4 max-w-xs text-[0.9375rem] leading-relaxed text-white/80">{landing.cafe.welcome_message || t("welcomeSub")}</p>
       </div>
     </header>
   );
@@ -101,7 +116,7 @@ export function Welcome({
     <main className="min-h-dvh pb-[max(2rem,env(safe-area-inset-bottom))]">
       <Hero landing={landing} />
 
-      <div className="mx-auto max-w-md px-5">
+      <div className="mx-auto mt-7 max-w-md px-5">
         {closed ? (
           <section role="status" className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="flex items-center gap-2 text-base font-semibold text-foreground">

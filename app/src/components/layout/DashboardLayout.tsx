@@ -3,6 +3,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '@/application';
 import { Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Package, Receipt, UserCog, Utensils, Wrench, ArrowLeftRight, MapPin, Printer, RefreshCw, Bike } from 'lucide-react';
+import { Wordmark } from '@/components/brand/Wordmark';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -186,10 +187,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
         {/* Wordmark */}
         <div className={cn('flex h-16 shrink-0 items-center gap-2.5 px-4', rowAlign)}>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground">
-            <Coffee className="h-[18px] w-[18px]" strokeWidth={2} />
-          </span>
-          <p className={cn('min-w-0 truncate text-base font-semibold', labelBlock)}>Buna POS</p>
+          <Wordmark textClassName={labelBlock} />
           {mobile && (
             <button
               onClick={() => setSidebarOpen(false)}
@@ -226,7 +224,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                               'flex h-10 w-full items-center gap-3 rounded-full px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                               rowAlign,
                               active
-                                ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                                ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-[inset_0_0_0_1px_hsl(var(--gold)/0.35)] [&>svg]:text-gold'
                                 : 'text-sidebar-foreground/85 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
                             )}
                           >
@@ -334,10 +332,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-highlight text-highlight-foreground">
-            <Coffee className="h-4 w-4" />
-          </span>
-          <span className="text-base font-semibold text-foreground">Buna POS</span>
+          <Wordmark tone="onLight" />
         </header>
 
         <main className="flex-1 overflow-y-auto">

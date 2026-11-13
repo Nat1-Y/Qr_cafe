@@ -2027,7 +2027,7 @@ const ordersAdapterImpl = {
         : ORDER_TICKET_COLUMN_ALIGNS;
 
       const blocks: ReceiptBlock[] = [
-        { kind: "title", text: "Syntax services" },
+        { kind: "title", text: "Fikre Kunspagna" },
         {
           kind: "text",
           text: headerLabel,
@@ -2320,7 +2320,7 @@ const ordersAdapterImpl = {
         : ORDER_TICKET_COLUMN_ALIGNS;
 
       const blocks: ReceiptBlock[] = [
-        { kind: "title", text: "Syntax services" },
+        { kind: "title", text: "Fikre Kunspagna" },
         {
           kind: "text",
           text: "⚠ UPDATED — ITEMS ADDED",
@@ -2567,7 +2567,7 @@ const ordersAdapterImpl = {
       const colAligns = ORDER_TICKET_COLUMN_ALIGNS;
 
       return [
-        { kind: "title", text: "Syntax services" },
+        { kind: "title", text: "Fikre Kunspagna" },
         {
           kind: "text",
           text: "*** ORDER CANCELLED ***",

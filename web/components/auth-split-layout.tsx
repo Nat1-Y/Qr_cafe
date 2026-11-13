@@ -1,17 +1,6 @@
-import { CoffeeIcon } from "lucide-react";
+import Image from "next/image";
 
-import { cn } from "@/lib/utils";
-
-function Wordmark({ className }: { className?: string }) {
-  return (
-    <div className={cn("flex items-center gap-2.5", className)}>
-      <span className="flex size-10 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground">
-        <CoffeeIcon className="size-5" />
-      </span>
-      <span className="text-lg font-semibold">Buna POS</span>
-    </div>
-  );
-}
+import { Wordmark } from "@/components/brand/wordmark";
 
 /** Login / PIN / enrollment frame: terracotta brand panel left, cream form right. */
 export function AuthSplitLayout({
@@ -28,20 +17,42 @@ export function AuthSplitLayout({
 }) {
   return (
     <div className="grid min-h-screen bg-background md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <aside className="hidden flex-col justify-between gap-8 bg-sidebar p-10 text-sidebar-foreground md:flex">
-        <Wordmark />
-        {panel ?? (
-          <div className="max-w-sm">
+      <aside className="relative hidden flex-col justify-between gap-8 overflow-hidden bg-sidebar p-10 text-sidebar-foreground md:flex">
+        {/* Soft gold glow + oversized faded logo give the panel depth without competing with the copy. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(110%_75%_at_0%_0%,rgb(156_52_68/0.55),transparent_60%),radial-gradient(90%_70%_at_100%_100%,rgb(0_0_0/0.32),transparent_60%)]"
+        />
+        <Image
+          src="/brand/logo.png"
+          alt=""
+          aria-hidden="true"
+          width={1024}
+          height={1024}
+          className="pointer-events-none absolute -right-28 -bottom-28 size-[26rem] max-w-none opacity-[0.07] select-none"
+        />
+
+        <Wordmark size="lg" className="relative" />
+        {panel ? (
+          <div className="relative">{panel}</div>
+        ) : (
+          <div className="relative max-w-sm">
+            <span aria-hidden="true" className="mb-6 block h-1 w-12 rounded-full bg-gold" />
             <p className="text-[34px] leading-[1.15] font-semibold tracking-[-0.02em]">{headline}</p>
             <p className="mt-4 text-base text-sidebar-muted">{subline}</p>
           </div>
         )}
-        {/* Keeps the headline centred between the logo and the bottom edge. */}
-        <span aria-hidden="true" />
+        <p className="relative text-sm text-sidebar-muted">
+          <span lang="am" className="font-[family-name:var(--font-ethiopic)] font-semibold text-gold">
+            እንኳን ደህና መጡ
+          </span>
+          <span className="mx-2 opacity-50">·</span>
+          Welcome
+        </p>
       </aside>
 
       <main className="flex min-h-screen flex-col px-4 py-8 md:px-12">
-        <Wordmark className="text-foreground md:hidden" />
+        <Wordmark tone="onLight" className="md:hidden" />
         <div className="flex flex-1 items-center justify-center py-8">
           <div className="w-full max-w-sm">{children}</div>
         </div>

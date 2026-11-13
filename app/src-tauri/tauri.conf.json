@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Syntax Services",
+  "productName": "Fikre Kunspagna",
   "version": "0.4.3",
   "identifier": "com.syntax.services.offline",
   "build": {
@@ -12,14 +12,13 @@
   "app": {
     "windows": [
       {
-        "title": "Syntax Services",
+        "title": "ፍቅሬ ኩንስፓኛ · Fikre Kunspagna",
         "width": 1280,
         "height": 800,
         "minWidth": 1024,
         "minHeight": 600,
         "resizable": true,
         "fullscreen": false
-
       }
     ],
     "security": {

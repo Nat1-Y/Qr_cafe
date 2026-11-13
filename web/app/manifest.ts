@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
-import { BRAND } from "@/lib/brand";
+import { BRAND, BRAND_NAME } from "@/lib/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Syntax Cafe System",
-    short_name: "Syntax Cafe",
-    description: "Cafe management and point-of-sale system.",
+    name: BRAND_NAME.full,
+    short_name: BRAND_NAME.am,
+    description: `${BRAND_NAME.en} — café management and point of sale.`,
+    lang: "am",
     start_url: "/",
     scope: "/",
     display: "standalone",
@@ -26,7 +27,7 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: "/icons/icon-512.png",
+        src: "/icons/icon-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

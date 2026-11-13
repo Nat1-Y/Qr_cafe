@@ -6,7 +6,7 @@ import { ThemeProvider } from "next-themes";
 
 import "./globals.css";
 
-import { BRAND } from "@/lib/brand";
+import { BRAND, BRAND_NAME } from "@/lib/brand";
 import { Toaster } from "@/components/ui/sonner";
 import { TopLoader } from "@/components/top-loader";
 import { PWARegister } from "@/components/pwa-register";
@@ -26,15 +26,17 @@ const ethiopic = Noto_Sans_Ethiopic({
 });
 
 export const metadata: Metadata = {
-  title: "Syntax Cafe System",
-  description: "Cafe management and point-of-sale system.",
+  title: { default: BRAND_NAME.full, template: `%s · ${BRAND_NAME.am}` },
+  description: `${BRAND_NAME.en} — café management and point of sale.`,
+  applicationName: BRAND_NAME.en,
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Syntax Cafe",
+    title: BRAND_NAME.am,
   },
   icons: {
     apple: "/icons/apple-touch-icon.png",
+    icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" }],
   },
 };
 

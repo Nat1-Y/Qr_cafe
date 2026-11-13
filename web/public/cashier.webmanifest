@@ -1,14 +1,14 @@
 {
   "id": "/cashier",
-  "name": "Syntax Cafe — Cashier",
-  "short_name": "Cafe Cashier",
-  "description": "Cashier portal for settling payments and managing the cafe queue.",
+  "name": "ፍቅሬ ኩንስፓኛ — Cashier",
+  "short_name": "ፍቅሬ · ገንዘብ ተቀባይ",
+  "description": "Cashier portal for settling payments and managing the Fikre Kunspagna queue.",
   "start_url": "/cashier",
   "scope": "/cashier",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#F5ECE3",
-  "theme_color": "#7E2E1C",
+  "background_color": "#F7F2EF",
+  "theme_color": "#630C0D",
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -23,7 +23,7 @@
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "/icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

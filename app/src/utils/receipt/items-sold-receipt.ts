@@ -67,7 +67,7 @@ export async function printItemsSoldReport(
 
       if (printerName) {
         const blocks: ReceiptBlock[] = [
-          { kind: "title", text: "Syntax Services" },
+          { kind: "title", text: "Fikre Kunspagna" },
           { kind: "text", text: "ITEMS SOLD", align: "center", bold: true },
           { kind: "divider" },
           { kind: "text", text: `Period: ${meta.periodLabel}` },
@@ -177,7 +177,7 @@ export async function printItemsSoldReport(
 </head>
 <body>
   <div class="ticket">
-    <div class="header">Syntax Services</div>
+    <div class="header">Fikre Kunspagna</div>
     <div class="section-title">ITEMS SOLD</div>
     <div class="rule"></div>
     <div class="row"><span>Period:</span><span>${escapeHtml(meta.periodLabel)}</span></div>

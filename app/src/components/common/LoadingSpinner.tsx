@@ -75,7 +75,7 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
     <div className="flex flex-col items-center gap-5">
       {showLogo && (
         <img
-          src="/assets/logo.png?v=8"
+          src="/assets/logo.png?v=9"
           alt="Logo"
           className="h-14 w-14 object-contain"
         />

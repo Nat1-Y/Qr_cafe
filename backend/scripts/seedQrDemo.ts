@@ -136,7 +136,7 @@ async function main() {
   await ensureDefaultTenant();
   await db
     .update(branches)
-    .set({ name: "Buna House", phone: "+251 911 234 567", enrollment_code: ENROLLMENT_CODE })
+    .set({ name: "ፍቅሬ ኩንስፓኛ · Fikre Kunspagna", phone: "+251 911 234 567", enrollment_code: ENROLLMENT_CODE })
     .where(eq(branches.id, DEFAULT_BRANCH_ID));
 
   await ensureUser({ username: "owner", name: "Owner", role: "owner", password: "owner123", branchScoped: false });
@@ -161,7 +161,8 @@ async function main() {
   }
 
   await upsertSetting(QR_SETTING_KEYS.enabled, "true");
-  await upsertSetting(QR_SETTING_KEYS.welcomeMessage, "Selam! Order from your table — we'll bring it right over.");
+  // Guests see the Amharic name only; the built-in welcome line follows the guest's language.
+  await upsertSetting(QR_SETTING_KEYS.displayName, "ፍቅሬ ኩንስፓኛ");
   await upsertSetting(
     "printer_department_routing",
     JSON.stringify({ barista: { printer: "Barista printer", stations: [] }, kitchen: { printer: "Kitchen printer", stations: [] } }),
@@ -173,7 +174,7 @@ async function main() {
     .where(eq(branches.id, DEFAULT_BRANCH_ID))
     .limit(1);
 
-  console.log("\nQR demo ready — branch \"Buna House\"\n");
+  console.log("\nQR demo ready — branch \"Fikre Kunspagna\"\n");
   console.log("  Owner dashboard  :", `${WEB}/login`, " (owner / owner123)");
   console.log("  Web cashier      :", `${WEB}/cashier`, ` (setup code ${ENROLLMENT_CODE}, then Selam / cashier123)`);
   console.log("  Waiter app       :", `${WEB}/waiter`, ` (setup code ${ENROLLMENT_CODE}, then Dawit / PIN 1234)`);

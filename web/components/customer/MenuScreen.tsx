@@ -203,7 +203,7 @@ export function MenuScreen({
                           onClick={() => jumpTo(g.key)}
                           className={cn(
                             chip,
-                            on ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground shadow-sm hover:bg-row-hover",
+                            on ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-foreground shadow-sm hover:bg-row-hover",
                           )}>
                           <g.Icon aria-hidden />
                           {g.name}

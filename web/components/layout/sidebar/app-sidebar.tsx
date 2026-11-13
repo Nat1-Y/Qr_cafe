@@ -15,7 +15,7 @@ import {
 import { NavMain } from "@/components/layout/sidebar/nav-main";
 import { NavUser } from "@/components/layout/sidebar/nav-user";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import Logo from "@/components/layout/logo";
+import { Wordmark } from "@/components/brand/wordmark";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
@@ -33,12 +33,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="h-16 justify-center px-3.5 group-data-[collapsible=icon]:px-3">
-        <div className="flex items-center gap-2.5">
-          <Logo />
-          <span className="truncate text-base font-semibold group-data-[collapsible=icon]:hidden">
-            Buna POS
-          </span>
-        </div>
+        <Wordmark textClassName="group-data-[collapsible=icon]:hidden" />
       </SidebarHeader>
       <SidebarContent>
         <ScrollArea className="h-full">

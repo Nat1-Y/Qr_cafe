@@ -45,7 +45,7 @@ export async function printZReport(zReport: any) {
       if (printerName) {
         // Render Z-report as an image so Amharic / Ge'ez text prints correctly
         const blocks: ReceiptBlock[] = [
-          { kind: "title", text: "Syntax services" },
+          { kind: "title", text: "Fikre Kunspagna" },
           {
             kind: "text",
             text: "END OF DAY REPORT",
@@ -247,7 +247,7 @@ export async function printZReport(zReport: any) {
 </head>
 <body>
   <div class="ticket">
-    <div class="header">Syntax Services</div>
+    <div class="header">Fikre Kunspagna</div>
     <div class="section-title">END OF DAY REPORT</div>
     <div class="rule"></div>
 

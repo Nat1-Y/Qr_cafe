@@ -89,7 +89,7 @@ export async function printStockTransferReceipts(
           role: "store" | "bar",
         ): ReceiptBlock[] => {
           const blocks: ReceiptBlock[] = [
-            { kind: "title", text: "Syntax services" },
+            { kind: "title", text: "Fikre Kunspagna" },
             {
               kind: "text",
               text: title.toUpperCase(),

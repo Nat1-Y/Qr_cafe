@@ -43,6 +43,13 @@ export default {
           DEFAULT: token("accent"),
           foreground: token("accent-foreground"),
         },
+        maroon: token("maroon"),
+        gold: {
+          DEFAULT: token("gold"),
+          foreground: token("gold-foreground"),
+        },
+        wine: token("wine"),
+        ink: token("ink"),
         highlight: {
           DEFAULT: token("highlight"),
           foreground: token("highlight-foreground"),
