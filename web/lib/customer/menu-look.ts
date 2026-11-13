@@ -4,6 +4,7 @@
 // picture menu instead of a wall of grey boxes. Pure: no React.
 import {
   BeefIcon,
+  BeerIcon,
   CakeSliceIcon,
   CitrusIcon,
   CoffeeIcon,
@@ -11,7 +12,9 @@ import {
   CupSodaIcon,
   EggFriedIcon,
   FishIcon,
+  GlassWaterIcon,
   IceCreamConeIcon,
+  MartiniIcon,
   PizzaIcon,
   SaladIcon,
   SandwichIcon,
@@ -26,7 +29,10 @@ const RULES: Array<[RegExp, LucideIcon]> = [
   [/juice|smoothie|ጭማቂ/i, CitrusIcon],
   [/ice ?cream|gelato|አይስክሬም/i, IceCreamConeIcon],
   [/\bcold\b|\biced\b|\bsoda\b|soft drink|ቀዝቃዛ|ለስላሳ/i, CupSodaIcon],
-  [/wine|beer|cocktail|\bbar\b|ወይን|ቢራ/i, WineIcon],
+  [/whisk(e)?y|vodka|\bgin\b|\brum\b|cognac|tequila|liqueur|\bshots?\b|label|chivas|glenfiddich|araqe|katikala|ውስኪ|አረቄ/i, MartiniIcon],
+  [/\bwater\b|ውሃ/i, GlassWaterIcon],
+  [/beer|draft|ቢራ/i, BeerIcon],
+  [/wine|champagne|cocktail|\bbar\b|ወይን/i, WineIcon],
   [/coffee|\btea\b|hot drink|barista|\bbuna\b|\bshai\b|\bspris\b|macchiato|latte|espresso|ቡና|ሻይ|ማኪያቶ/i, CoffeeIcon],
   [/breakfast|\beggs?\b|\bful\b|ቁርስ|እንቁላል|ፉል/i, EggFriedIcon],
   [/pastr|bakery|bread|croissant|ዳቦ/i, CroissantIcon],
@@ -36,7 +42,7 @@ const RULES: Array<[RegExp, LucideIcon]> = [
   [/burger|sandwich|ሳንድዊች|በርገር/i, SandwichIcon],
   [/pizza|ፒዛ/i, PizzaIcon],
   [/fish|ዓሣ|አሳ/i, FishIcon],
-  [/meat|beef|steak|tibs|grill|kitfo|ጥብስ|ስጋ|ክትፎ/i, BeefIcon],
+  [/meat|beef|steak|tibs|grill|kitfo|\bsega\b|goden|senber|dulet|ጥብስ|ስጋ|ክትፎ/i, BeefIcon],
 ];
 
 function iconFor(text: string): LucideIcon | null {
