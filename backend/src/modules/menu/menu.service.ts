@@ -59,7 +59,7 @@ const asCategoryInputs = (menuData: any) => {
 @Injectable()
 export class MenuService {
   async create(menuData: any) {
-    return db.transaction(async (tx) => {
+    const createdId = await db.transaction(async (tx) => {
       const categoryInputs = asCategoryInputs(menuData);
       const legacyCategory =
         menuData.category ??
@@ -92,12 +92,17 @@ export class MenuService {
         .returning();
 
       await this.replaceMenuItemCategories(tx, created.id, categoryInputs);
-      const full = await this.findById(created.id);
-      if (full) {
-        await emitCreated(tx, "menu_item", "MENU_ITEM_CREATED", full as any);
-      }
-      return full;
+      return created.id;
     });
+
+    // Read back after commit: findById uses the pool, which can't see the
+    // transaction's uncommitted row (it used to return undefined here, so the
+    // item was never synced to the POS). Same order as update().
+    const full = await this.findById(createdId);
+    if (full) {
+      await emitCreated(db, "menu_item", "MENU_ITEM_CREATED", full as any);
+    }
+    return full;
   }
 
   async syncBulk(items: any[]) {

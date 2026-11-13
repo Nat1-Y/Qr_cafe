@@ -21,7 +21,8 @@
     "legacy:dev": "nodemon --watch server.js --watch routes --watch controllers --watch models --watch middleware --watch config --ignore data/** --ignore web/** server.js",
     "test": "jest",
     "test:watch": "jest --watch",
-    "db:seed-qr-demo": "ts-node-dev --transpile-only scripts/seedQrDemo.ts"
+    "db:seed-qr-demo": "ts-node-dev --transpile-only scripts/seedQrDemo.ts",
+    "db:import-fikre": "ts-node-dev --transpile-only scripts/importFikreMenu.ts"
   },
   "keywords": [
     "cafe",
