@@ -6,6 +6,7 @@ import { syncEngine } from "@/infrastructure/sync/sync-engine";
 import { useSyncRefetch } from "@/hooks/useSyncRefetch";
 import toast from "react-hot-toast";
 import { friendlyError } from '@/lib/errors';
+import { isGuestOnlinePayment } from '@/lib/payments';
 
 interface DataProps {
   user: any;
@@ -118,8 +119,10 @@ export const useCashierData = ({ user }: DataProps) => {
                 [])
               : prev.ordersForPayment;
 
+          // Guests who paid by phone are not cashier money: keep them out of
+          // "Money in", recent payments and the payment report.
           const paymentsAll = Array.isArray(paymentsAllRaw)
-            ? paymentsAllRaw
+            ? paymentsAllRaw.filter((p: any) => !isGuestOnlinePayment(p))
             : [];
 
           return {
