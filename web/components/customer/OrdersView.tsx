@@ -32,7 +32,7 @@ function Progress({ order }: { order: GuestOrder }) {
                   "relative flex size-9 shrink-0 items-center justify-center rounded-full transition-colors duration-300 motion-reduce:transition-none",
                   done && "bg-success text-success-foreground",
                   current && "bg-primary text-primary-foreground",
-                  !done && !current && "border border-border bg-card text-muted-foreground",
+                  !done && !current && "bg-secondary text-muted-foreground",
                 )}>
                 {done ? <CheckIcon className="size-4" strokeWidth={3} aria-hidden /> : <step.Icon className="size-4" aria-hidden />}
                 {current ? (
@@ -119,10 +119,8 @@ function MainOrder({
     <article className="space-y-5" aria-labelledby={`order-${order.id}`}>
       {celebrate ? (
         <div className="flex flex-col items-center gap-2 pt-1 text-center">
-          <span className="mb-1 flex size-16 items-center justify-center rounded-full bg-success-soft text-success motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-500">
-            <span className="flex size-11 items-center justify-center rounded-full bg-success text-success-foreground">
-              <CheckIcon className="size-6" strokeWidth={3} aria-hidden />
-            </span>
+          <span className="mb-1 flex size-14 items-center justify-center rounded-full bg-success-soft text-success motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-500">
+            <CheckIcon className="size-7" strokeWidth={2.5} aria-hidden />
           </span>
           <h1 className="text-[1.375rem] leading-tight font-semibold tracking-tight text-foreground motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:delay-200 motion-safe:duration-500 motion-safe:fill-mode-backwards">
             {celebrate === "added" ? t("addedTitle") : t("thanksTitle")}
@@ -137,7 +135,7 @@ function MainOrder({
 
       <div className="overflow-hidden rounded-2xl bg-card shadow-soft">
         {/* Ticket stub: the number to show at the counter. */}
-        <div className="flex items-center justify-between gap-4 border-b border-dashed border-border bg-[linear-gradient(135deg,color-mix(in_oklab,var(--highlight)_70%,transparent),transparent)] px-4 py-4">
+        <div className="flex items-end justify-between gap-4 border-b border-dashed border-border px-4 py-4">
           <div>
             <p className="text-[0.8125rem] text-muted-foreground">{t("yourNumber")}</p>
             <p id={`order-${order.id}`} className="text-[2.5rem] leading-none font-semibold tracking-tight text-foreground tabular-nums">
@@ -145,9 +143,8 @@ function MainOrder({
             </p>
           </div>
           {order.table_number != null ? (
-            <span className="rounded-xl bg-card px-3 py-1.5 text-center shadow-soft">
-              <span className="block text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">{t("tableWord")}</span>
-              <span className="block text-xl leading-tight font-semibold text-foreground tabular-nums">{order.table_number}</span>
+            <span className="rounded-full bg-secondary px-3 py-1 text-sm font-medium text-foreground tabular-nums">
+              {t("table", { n: order.table_number })}
             </span>
           ) : null}
         </div>
@@ -229,7 +226,7 @@ export function OrdersView({
   const tableName = table ? t("table", { n: table.number }) : "";
 
   return (
-    <div className="min-h-dvh pb-[calc(13rem+env(safe-area-inset-bottom))]">
+    <div className="min-h-dvh pb-[calc(10rem+env(safe-area-inset-bottom))]">
       <GuestHeader landing={landing} table={table} />
       <main className="mx-auto max-w-lg space-y-5 px-4 pt-5">
         {main ? (
@@ -275,17 +272,17 @@ export function OrdersView({
             </p>
           ) : null}
           {table ? (
-            <div className={cn("grid gap-2.5", unpaid.length > 0 ? "grid-cols-2" : "grid-cols-1")}>
-              <BigButton variant="secondary" size="lg" disabled={assistBusy} onClick={() => onAssist("call_waiter")} className="px-3 leading-tight">
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" disabled={assistBusy} onClick={() => onAssist("call_waiter")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-secondary px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0">
                 <BellRingIcon aria-hidden />
                 {t("callWaiter")}
-              </BigButton>
+              </button>
               {/* Nothing left to pay (e.g. paid online first): no bill to ask for. */}
               {unpaid.length > 0 ? (
-                <BigButton variant="secondary" size="lg" disabled={assistBusy} onClick={() => onAssist("request_bill")} className="px-3 leading-tight">
+                <button type="button" disabled={assistBusy} onClick={() => onAssist("request_bill")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-secondary px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0">
                   <ReceiptTextIcon aria-hidden />
                   {t("askBill")}
-                </BigButton>
+                </button>
               ) : null}
             </div>
           ) : null}

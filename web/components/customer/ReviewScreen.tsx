@@ -7,7 +7,7 @@ import { formatETB } from "@/lib/format";
 import { useI18n } from "@/lib/customer/i18n";
 import type { CartLine } from "@/lib/ordering/cart";
 import type { GuestTable, Landing } from "@/lib/customer/types";
-import { BigButton, QuantityControl, StepDots } from "./bits";
+import { BigButton, QuantityControl } from "./bits";
 import { GuestHeader } from "./GuestHeader";
 
 /**
@@ -58,10 +58,7 @@ export function ReviewScreen({
       <GuestHeader landing={landing} table={null} onBack={onBack} />
 
       <main className="mx-auto max-w-lg space-y-5 px-4 pt-5">
-        <div className="space-y-2.5">
-          <StepDots step={3} />
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">{t("reviewTitle")}</h1>
-        </div>
+        <h1 className="pt-1 text-xl font-semibold tracking-tight text-foreground">{t("reviewTitle")}</h1>
 
         {notice ? (
           <p role="alert" className="flex items-start gap-2.5 rounded-xl bg-warning-soft px-4 py-3 text-sm font-medium text-warning">

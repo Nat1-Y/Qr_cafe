@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { AlertCircleIcon, BookOpenIcon, CheckIcon, ClockIcon, PhoneIcon, QrCodeIcon } from "lucide-react";
+import { AlertCircleIcon, BookOpenIcon, ClockIcon, PhoneIcon, QrCodeIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/customer/i18n";
 import type { GuestTable, Landing } from "@/lib/customer/types";
-import { BigButton, LanguageToggle, StepDots } from "./bits";
+import { BigButton, LanguageToggle } from "./bits";
 
 export function CafeMark({ landing, size = "lg" }: { landing: Pick<Landing, "cafe">; size?: "xl" | "lg" | "sm" }) {
   const [failed, setFailed] = useState(false);
@@ -30,31 +30,31 @@ export function CafeMark({ landing, size = "lg" }: { landing: Pick<Landing, "caf
 }
 
 /**
- * Maroon brand band at the top of the first screen — the same look as the
- * printed QR card. The café's name stands alone (no "Welcome to …" wrapper).
+ * Quiet top of the first screen: the café's badge and name on the cream page,
+ * one short line under it. The name stands alone (no "Welcome to …" wrapper).
  */
 function Hero({ landing }: { landing: Landing }) {
   const { t } = useI18n();
   return (
-    <header className="relative px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+    <header className="relative px-5 pt-[max(0.75rem,env(safe-area-inset-top))]">
       <div className="relative flex justify-end">
         <LanguageToggle />
       </div>
 
-      <div className="relative mx-auto mt-1 flex max-w-md flex-col items-center text-center motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
-        <CafeMark landing={landing} size="xl" />
+      <div className="relative mx-auto flex max-w-md flex-col items-center text-center motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
+        <CafeMark landing={landing} size="lg" />
         <h1
           lang="am"
-          className="mt-5 font-[family-name:var(--font-ethiopic)] text-[2rem] leading-[1.15] font-bold tracking-tight text-maroon [overflow-wrap:anywhere]">
+          className="mt-4 font-[family-name:var(--font-ethiopic)] text-[1.625rem] leading-[1.2] font-bold tracking-tight text-maroon [overflow-wrap:anywhere]">
           {landing.cafe.name}
         </h1>
-        <span aria-hidden className="mt-3.5 block h-1 w-10 rounded-full bg-gold" />
-        <p className="mt-3.5 max-w-xs text-[0.9375rem] leading-relaxed text-muted-foreground">{landing.cafe.welcome_message || t("welcomeSub")}</p>
+        <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">{landing.cafe.welcome_message || t("welcomeSub")}</p>
       </div>
     </header>
   );
 }
 
+/** Just the number (and the table's own label, if it has one): calm and quick to tap. */
 function TableTile({ table, picked, onPick }: { table: GuestTable; picked: boolean; onPick: () => void }) {
   const { t } = useI18n();
   return (
@@ -64,19 +64,15 @@ function TableTile({ table, picked, onPick }: { table: GuestTable; picked: boole
       aria-pressed={picked}
       aria-label={table.label ? `${t("table", { n: table.number })} · ${table.label}` : t("table", { n: table.number })}
       className={cn(
-        "relative flex min-h-[5.25rem] flex-col items-center justify-start rounded-2xl px-2 pt-3.5 pb-3 text-center transition-[border-color,background-color,box-shadow,transform] outline-none focus-visible:ring-4 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
-        picked
-          ? "bg-card text-foreground shadow-soft ring-2 ring-primary"
-          : "bg-card text-foreground shadow-soft hover:ring-1 hover:ring-primary/30",
+        "flex min-h-[4.25rem] flex-col items-center justify-center rounded-2xl px-1.5 py-2 text-center transition-[background-color,color,transform] outline-none focus-visible:ring-4 focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100",
+        picked ? "bg-primary text-primary-foreground" : "bg-card/80 text-foreground hover:bg-card",
       )}>
-      {picked ? (
-        <span aria-hidden className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <CheckIcon className="size-3" strokeWidth={3.5} />
+      <span className="text-2xl leading-none font-semibold tracking-tight tabular-nums">{table.number}</span>
+      {table.label ? (
+        <span className={cn("mt-1.5 line-clamp-1 max-w-full text-[0.6875rem] leading-tight", picked ? "text-primary-foreground/80" : "text-muted-foreground")}>
+          {table.label}
         </span>
       ) : null}
-      <span className="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">{t("tableWord")}</span>
-      <span className="mt-0.5 text-[1.75rem] leading-none font-semibold tracking-tight tabular-nums">{table.number}</span>
-      {table.label ? <span className="mt-1.5 line-clamp-1 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">{table.label}</span> : null}
     </button>
   );
 }
@@ -108,7 +104,7 @@ export function Welcome({
     <main className="min-h-dvh pb-[max(2rem,env(safe-area-inset-bottom))]">
       <Hero landing={landing} />
 
-      <div className="mx-auto mt-9 max-w-md px-5">
+      <div className="mx-auto mt-10 max-w-md px-5">
         {closed ? (
           <section role="status" className="space-y-3 rounded-2xl bg-card p-5 shadow-soft">
             <p className="flex items-center gap-2 text-base font-semibold text-foreground">
@@ -138,10 +134,7 @@ export function Welcome({
           </section>
         ) : (
           <section aria-labelledby="pick-table">
-            <div className="flex justify-center">
-              <StepDots step={1} />
-            </div>
-            <h2 id="pick-table" className="mt-5 text-center text-xl font-semibold tracking-tight text-foreground">
+            <h2 id="pick-table" className="text-center text-lg font-semibold tracking-tight text-foreground">
               {t("pickTableTitle")}
             </h2>
             <p className="mt-1 text-center text-sm text-muted-foreground">{t("pickTableHint")}</p>
@@ -153,7 +146,7 @@ export function Welcome({
               </p>
             ) : null}
 
-            <div className={cn("mt-6 grid gap-3", few ? "grid-cols-2" : "grid-cols-3")}>
+            <div className={cn("mt-6 grid gap-2.5", few ? "grid-cols-2" : "grid-cols-4")}>
               {landing.tables.map((table) => (
                 <TableTile key={table.id} table={table} picked={table.id === pickedTableId} onPick={() => onPick(table)} />
               ))}
