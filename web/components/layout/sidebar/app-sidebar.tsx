@@ -33,7 +33,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border" {...props}>
       <SidebarHeader className="h-16 justify-center px-3.5 group-data-[collapsible=icon]:px-3">
-        <Wordmark tone="onLight" textClassName="group-data-[collapsible=icon]:hidden" />
+        <Wordmark textClassName="group-data-[collapsible=icon]:hidden" />
       </SidebarHeader>
       <SidebarContent>
         <ScrollArea className="h-full">

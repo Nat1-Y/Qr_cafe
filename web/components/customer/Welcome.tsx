@@ -7,23 +7,37 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/customer/i18n";
 import type { GuestTable, Landing } from "@/lib/customer/types";
 import { BigButton, LanguageToggle } from "./bits";
+import { initialsOf } from "@/components/brand/brand-badge";
 
 export function CafeMark({ landing, size = "lg" }: { landing: Pick<Landing, "cafe">; size?: "xl" | "lg" | "sm" }) {
   const [failed, setFailed] = useState(false);
   const box = size === "xl" ? "size-[6.5rem]" : size === "lg" ? "size-16" : "size-9";
-  // An uploaded café logo wins; otherwise the house badge (public/brand).
+  // The café's (or its business's) logo; with none, its initials in its colour.
   const uploaded = landing.cafe.logo_url && !failed ? landing.cafe.logo_url : null;
+  if (!uploaded) {
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-full bg-brand-soft font-semibold tracking-tight text-primary shadow-soft",
+          size === "xl" ? "text-3xl" : size === "lg" ? "text-xl" : "text-xs",
+          box,
+        )}>
+        {initialsOf(landing.cafe.name)}
+      </span>
+    );
+  }
   return (
-    <span className={cn("relative block shrink-0 overflow-hidden rounded-full bg-card shadow-md ring-2 ring-gold/60", box)}>
+    <span className={cn("relative block shrink-0 overflow-hidden rounded-full bg-white shadow-soft ring-1 ring-black/5", box)}>
       <Image
-        src={uploaded ?? "/brand/logo-256.png"}
+        src={uploaded}
         alt=""
         fill
         sizes={size === "xl" ? "104px" : size === "lg" ? "64px" : "36px"}
-        unoptimized={!!uploaded}
+        unoptimized
         priority
         onError={() => setFailed(true)}
-        className="object-cover"
+        className="object-contain p-[8%]"
       />
     </span>
   );
@@ -45,7 +59,7 @@ function Hero({ landing }: { landing: Landing }) {
         <CafeMark landing={landing} size="lg" />
         <h1
           lang="am"
-          className="mt-4 font-[family-name:var(--font-ethiopic)] text-[1.625rem] leading-[1.2] font-bold tracking-tight text-maroon [overflow-wrap:anywhere]">
+          className="mt-4 font-[family-name:var(--font-ethiopic)] text-[1.625rem] leading-[1.2] font-bold tracking-tight text-primary [overflow-wrap:anywhere]">
           {landing.cafe.name}
         </h1>
         <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">{landing.cafe.welcome_message || t("welcomeSub")}</p>

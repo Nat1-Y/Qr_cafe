@@ -33,6 +33,7 @@ import { PaymentProviderRegistry } from "../payment/providers/payment-provider.r
 import { PaymentIntentsService } from "../payment/providers/payment-intents.service";
 import type { QrSettings } from "../../common/qr/qr-settings";
 import { BranchImagesService } from "./branch-images.service";
+import { BrandingService } from "../branding/branding.service";
 import { GuestCheckoutService } from "./guest-checkout.service";
 import { ONLINE_GATEWAY_ID } from "../payment/providers/mock.provider";
 
@@ -72,6 +73,7 @@ export class CustomerController {
     private readonly intents: PaymentIntentsService,
     private readonly images: BranchImagesService,
     private readonly checkout: GuestCheckoutService,
+    private readonly branding: BrandingService,
   ) {}
 
   @Get("c/:cafeToken")
@@ -157,12 +159,13 @@ export class CustomerController {
     sendImage(req, res, img);
   }
 
-  /** The café's logo (uploaded by the owner on the dashboard). */
+  /** The café's logo (uploaded by the owner on the dashboard), else its business's logo. */
   @Get("c/:cafeToken/logo")
   async logo(@Param("cafeToken") token: string, @Req() req: Request, @Res() res: Response) {
     this.limiter.consume(`image:ip:${req.ip}`, RATE_RULES.imagePerIp, SLOW_DOWN);
     const cafe = await this.access.resolve(token);
-    const img = await this.images.get(cafe.branchId, "logo", cafe.branchId);
+    const img =
+      (await this.images.get(cafe.branchId, "logo", cafe.branchId)) ?? (await this.branding.logo(cafe.businessId));
     if (!img) throw new NotFoundException("This café has no logo.");
     sendImage(req, res, img);
   }
@@ -352,10 +355,11 @@ export class CustomerController {
 
   /** Who/where for the guest app: the café, its tables, open or closed, and options. */
   private async describe(cafe: CafeAccess) {
-    const [settings, tables, logoVersion] = await Promise.all([
+    const [settings, tables, logoVersion, brand] = await Promise.all([
       this.access.settings(cafe.branchId),
       this.access.tables(cafe),
       this.images.logoVersion(cafe.branchId),
+      this.branding.info(cafe.businessId),
     ]);
     const ordering = this.access.orderingState(cafe, settings, tables.length);
     return {
@@ -364,8 +368,12 @@ export class CustomerController {
         name: settings.displayName || cafe.branchName,
         // An uploaded logo is served at /public/c/:token/logo?v=<version>;
         // logo_url is an older externally hosted one, if set.
-        logo_version: logoVersion,
+        // The café's own logo wins; else the business's brand logo ("b…" so
+        // the two never share a cached address).
+        logo_version: logoVersion ?? (brand.logo_version ? `b${brand.logo_version}` : null),
         logo_url: cafe.logoUrl,
+        // The business's brand colour; the guest page themes itself with it.
+        brand_color: brand.color,
         phone: cafe.phone,
         currency: cafe.currency,
         welcome_message: settings.welcomeMessage || null,

@@ -23,6 +23,7 @@ import {
   zonedDayBoundaryToUtc,
 } from "../../common/time/branch-timezone";
 import { AuthService } from "../auth/auth.service";
+import { BrandingService, parseBrandColor } from "../branding/branding.service";
 
 // How long without a heartbeat before a device counts as offline.
 const DEVICE_ONLINE_WINDOW_MS = 5 * 60 * 1000;
@@ -70,7 +71,10 @@ const slugify = (value: string) =>
 // PlatformGuard restricts these routes to scope === "platform".
 @Injectable()
 export class PlatformService {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly branding: BrandingService,
+  ) {}
 
   /**
    * Owners, business admins and super admins sign in with just a username (no
@@ -95,6 +99,23 @@ export class PlatformService {
         `Username "${username}" is already used by another account. Pick a different one.`,
       );
     }
+  }
+
+  /** Audit a logo / brand colour change made from the business page. */
+  async recordBrandChange(businessId: string, metadata: Record<string, unknown>) {
+    const [b] = await db
+      .select({ name: businesses.name })
+      .from(businesses)
+      .where(eq(businesses.id, businessId))
+      .limit(1);
+    await this.recordAudit({
+      action: "business.brand",
+      target_type: "business",
+      target_id: businessId,
+      target_label: b?.name ?? null,
+      business_id: businessId,
+      metadata,
+    });
   }
 
   /** Append an entry to the super-admin audit trail. Never throws into the caller. */
@@ -402,6 +423,7 @@ export class PlatformService {
         { orders: Number(r.c), revenue: Number(r.revenue ?? 0) },
       ]),
     );
+    const brandMap = await this.branding.infoMany(rows.map((b) => b.id));
 
     return rows.map((b) => ({
       ...b,
@@ -409,6 +431,7 @@ export class PlatformService {
       user_count: userMap.get(b.id) ?? 0,
       order_count: orderMap.get(b.id)?.orders ?? 0,
       revenue: orderMap.get(b.id)?.revenue ?? 0,
+      brand: brandMap.get(b.id) ?? { color: null, logo_version: null },
     }));
   }
 
@@ -472,6 +495,7 @@ export class PlatformService {
 
     return {
       ...business,
+      brand: await this.branding.info(id),
       branches: businessBranches,
       owner,
       users: staff.map((u) => ({
@@ -495,6 +519,8 @@ export class PlatformService {
     slug?: string;
     plan?: string;
     max_branches?: number | null;
+    /** "#rrggbb"; the logo is uploaded separately once the business exists. */
+    brand_color?: string | null;
     owner: {
       name: string;
       username: string;
@@ -511,6 +537,8 @@ export class PlatformService {
     }
 
     const slug = slugify(input.slug || name) || `business-${Date.now()}`;
+    // Check the colour before creating anything, so a typo can't leave a half-made business.
+    const brandColor = parseBrandColor(input.brand_color);
 
     const [existing] = await db
       .select({ id: businesses.id })
@@ -564,15 +592,19 @@ export class PlatformService {
       };
     });
 
+    const brand = brandColor
+      ? await this.branding.setColor(result.id, brandColor)
+      : { color: null, logo_version: null };
+
     await this.recordAudit({
       action: "business.create",
       target_type: "business",
       target_id: result.id,
       target_label: result.name,
       business_id: result.id,
-      metadata: { plan: result.plan, owner_username: result.owner.username },
+      metadata: { plan: result.plan, owner_username: result.owner.username, brand_color: brandColor },
     });
-    return result;
+    return { ...result, brand };
   }
 
   async updateBusiness(

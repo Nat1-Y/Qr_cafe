@@ -14,6 +14,7 @@ import { LiveRegion, MenuSkeleton, OfflineBanner, WelcomeSkeleton } from "./bits
 import { CartBar } from "./CartBar";
 import { PaymentScreen } from "./PaymentScreen";
 import { BrokenQr, LoadError, Welcome } from "./Welcome";
+import { useGuestBrand } from "./GuestBrand";
 
 // Sheets and dialogs load on first use, keeping the first paint small.
 const ItemSheet = dynamic(() => import("./ItemSheet"), { ssr: false });
@@ -96,6 +97,9 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
   const [landing, setLanding] = useState<Landing | null>(
     initialInfo ? { ...initialInfo, session: { token: "", expires_at: "" } } : null,
   );
+  // The business's colour (the server already put it in the first HTML; this
+  // covers a page that had to fetch its info itself).
+  useGuestBrand(landing?.cafe.brand_color ?? null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [menuFailed, setMenuFailed] = useState(false);
   const [viewChoice, setViewChoice] = useState<View | null>(null);

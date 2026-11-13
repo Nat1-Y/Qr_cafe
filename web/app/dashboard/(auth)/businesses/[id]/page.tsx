@@ -38,6 +38,9 @@ import { apiFetch } from "@/lib/api";
 import { impersonateOwner, roleLabel } from "@/lib/auth";
 import { formatETB, humanize } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
+import { BrandBadge } from "@/components/brand/brand-badge";
+import { BusinessBrandCard } from "@/components/brand/business-brand-card";
+import { NO_BRAND, businessLogoSrc, type BrandInfo } from "@/lib/branding";
 
 type Branch = { id: string; name: string; slug: string; is_active: boolean };
 type User = {
@@ -65,6 +68,7 @@ type Business = {
   plan: string;
   max_branches: number | null;
   is_active: boolean;
+  brand?: BrandInfo;
   owner: { id: string; username: string | null; name: string } | null;
   branches: Branch[];
   users: User[];
@@ -274,6 +278,7 @@ export default function BusinessDetailPage() {
               <ArrowLeftIcon />
             </Link>
           </Button>
+          <BrandBadge src={businessLogoSrc(biz.id, biz.brand)} name={biz.name} className="size-11 text-base" />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{biz.name}</h1>
           </div>
@@ -349,6 +354,13 @@ export default function BusinessDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      <BusinessBrandCard
+        businessId={biz.id}
+        name={biz.name}
+        brand={biz.brand ?? NO_BRAND}
+        onChange={(brand) => setBiz((b) => (b ? { ...b, brand } : b))}
+      />
 
       <Card>
         <CardHeader>

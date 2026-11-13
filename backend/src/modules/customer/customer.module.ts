@@ -3,6 +3,7 @@ import { OrderModule } from "../order/order.module";
 import { InventoryModule } from "../inventory/inventory.module";
 import { PaymentModule } from "../payment/payment.module";
 import { MenuModule } from "../menu/menu.module";
+import { BrandingModule } from "../branding/branding.module";
 import { CustomerController } from "./customer.controller";
 import { QrSettingsController } from "./qr-settings.controller";
 import { GuestMenuController } from "./guest-menu.controller";
@@ -19,7 +20,7 @@ import { RateLimiter } from "./rate-limiter";
 // Guest QR self-ordering: the public /api/public/* API and the /customer socket,
 // plus the owner's controls for the guest page (settings, logo, guest menu).
 @Module({
-  imports: [OrderModule, InventoryModule, PaymentModule, MenuModule],
+  imports: [OrderModule, InventoryModule, PaymentModule, MenuModule, BrandingModule],
   controllers: [CustomerController, QrSettingsController, GuestMenuController, MockGatewayController],
   providers: [
     CustomerAccessService,

@@ -1,49 +1,60 @@
-import Logo from "@/components/layout/logo";
-import { BRAND_NAME } from "@/lib/brand";
+"use client";
+
+import { BrandBadge } from "@/components/brand/brand-badge";
+import { useTenantBrand } from "@/components/brand/tenant-brand";
+import { PLATFORM } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
+/** The NYT letters on their own: the platform's compact sign. */
+export function PlatformMark({ className }: { className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- tiny static transparent PNG
+    <img src={PLATFORM.mark} alt="NYT" width={396} height={166} className={cn("h-6 w-auto shrink-0 select-none", className)} />
+  );
+}
+
 /**
- * Logo + two-line name: Amharic in the logo's gold, Latin in small caps below.
- * `onDark` for the terracotta sidebar / brand panel, `onLight` for cream pages.
+ * Logo + name at the top of the sidebar and sign-in pages. Shows the signed-in
+ * business (its logo or initials, its name); otherwise the platform: the NYT
+ * mark with "QR Café" and the company name.
  */
 export function Wordmark({
-  tone = "onDark",
   size = "md",
   className,
   textClassName,
+  forcePlatform = false,
 }: {
-  tone?: "onDark" | "onLight";
   size?: "md" | "lg";
   className?: string;
   /** Extra classes for the name block, e.g. hiding it in a collapsed sidebar. */
   textClassName?: string;
+  /** Always the platform's look (e.g. the main sign-in page). */
+  forcePlatform?: boolean;
 }) {
+  const tenant = useTenantBrand();
   const lg = size === "lg";
+
+  if (tenant && !forcePlatform) {
+    return (
+      <div className={cn("flex min-w-0 items-center", lg ? "gap-3.5" : "gap-2.5", className)}>
+        <BrandBadge src={tenant.logoSrc} name={tenant.name} className={lg ? "size-12 text-lg" : "size-9 text-sm"} />
+        <div className={cn("min-w-0 leading-none", textClassName)}>
+          <p className={cn("truncate font-semibold tracking-tight text-foreground", lg ? "text-xl" : "text-[15px]")}>{tenant.name}</p>
+          <p className={cn("mt-1 truncate text-muted-foreground", lg ? "text-xs" : "text-[11px]")}>{PLATFORM.product}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={cn("flex min-w-0 items-center", lg ? "gap-3.5" : "gap-2.5", className)}>
-      <Logo
-        className={cn(
-          lg ? "size-12" : "size-9",
-          tone === "onDark" ? "shadow-[0_0_0_2px_rgb(252_236_4/0.45),0_4px_14px_rgb(0_0_0/0.25)]" : "shadow-soft",
-        )}
-      />
+      <span className={cn("inline-flex shrink-0 items-center justify-center", lg ? "w-14" : "w-9")}>
+        <PlatformMark className={lg ? "h-6" : "h-[15px]"} />
+      </span>
       <div className={cn("min-w-0 leading-none", textClassName)}>
-        <p
-          lang="am"
-          className={cn(
-            "truncate font-[family-name:var(--font-ethiopic)] font-bold tracking-tight",
-            lg ? "text-[22px]" : "text-[17px]",
-            tone === "onDark" ? "text-gold drop-shadow-[0_1px_0_rgb(0_0_0/0.25)]" : "text-primary",
-          )}>
-          {BRAND_NAME.am}
-        </p>
-        <p
-          className={cn(
-            "mt-1 truncate font-semibold uppercase",
-            lg ? "text-[11px] tracking-[0.26em]" : "text-[9.5px] tracking-[0.22em]",
-            tone === "onDark" ? "text-sidebar-muted" : "text-muted-foreground",
-          )}>
-          {BRAND_NAME.en}
+        <p className={cn("truncate font-semibold tracking-tight text-foreground", lg ? "text-xl" : "text-[15px]")}>{PLATFORM.product}</p>
+        <p className={cn("mt-1 truncate font-medium text-muted-foreground", lg ? "text-xs tracking-[0.02em]" : "text-[10.5px]")}>
+          {PLATFORM.company}
         </p>
       </div>
     </div>

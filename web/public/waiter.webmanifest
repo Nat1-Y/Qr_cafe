@@ -1,14 +1,14 @@
 {
   "id": "/waiter",
-  "name": "ፍቅሬ ኩንስፓኛ — Waiter",
-  "short_name": "ፍቅሬ · አስተናጋጅ",
-  "description": "Waiter portal for taking and managing cafe orders.",
+  "name": "QR Café — Waiter",
+  "short_name": "Waiter",
+  "description": "Waiter portal for taking and managing café orders.",
   "start_url": "/waiter",
   "scope": "/waiter",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#F7F2EF",
-  "theme_color": "#630C0D",
+  "background_color": "#f8fafd",
+  "theme_color": "#f8fafd",
   "icons": [
     {
       "src": "/icons/icon-192.png",

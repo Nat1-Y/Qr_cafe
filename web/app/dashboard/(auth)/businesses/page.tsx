@@ -10,6 +10,8 @@ import { DataTable, type Column } from "@/components/data-table";
 import { apiFetch } from "@/lib/api";
 import { formatETB, humanize } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
+import { BrandBadge } from "@/components/brand/brand-badge";
+import { businessLogoSrc, type BrandInfo } from "@/lib/branding";
 
 type Business = {
   id: string;
@@ -22,6 +24,7 @@ type Business = {
   user_count: number;
   order_count: number;
   revenue: number;
+  brand?: BrandInfo;
 };
 
 const columns: Column<Business>[] = [
@@ -30,13 +33,13 @@ const columns: Column<Business>[] = [
     label: "Name",
     searchValue: (b) => `${b.name} ${b.slug}`,
     render: (b) => (
-      <>
-        <Link
-          href={`/dashboard/businesses/${b.id}`}
-          className="font-medium hover:underline">
-          {b.name}
-        </Link>
-      </>
+      <Link href={`/dashboard/businesses/${b.id}`} className="group inline-flex items-center gap-3 font-medium">
+        <BrandBadge src={businessLogoSrc(b.id, b.brand)} name={b.name} className="size-8 text-xs" />
+        <span className="group-hover:underline">{b.name}</span>
+        {b.brand?.color ? (
+          <span aria-hidden title={b.brand.color.toUpperCase()} className="size-2.5 rounded-full" style={{ background: b.brand.color }} />
+        ) : null}
+      </Link>
     ),
   },
   { key: "plan", label: "Package", render: (b) => humanize(b.plan) },

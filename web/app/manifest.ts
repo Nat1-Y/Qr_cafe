@@ -1,18 +1,18 @@
 import type { MetadataRoute } from "next";
-import { BRAND, BRAND_NAME } from "@/lib/brand";
+import { BRAND, PLATFORM } from "@/lib/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: BRAND_NAME.full,
-    short_name: BRAND_NAME.am,
-    description: `${BRAND_NAME.en} — run your café and take payments.`,
-    lang: "am",
+    name: PLATFORM.full,
+    short_name: PLATFORM.product,
+    description: PLATFORM.description,
+    lang: "en",
     start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "any",
     background_color: BRAND.canvas,
-    theme_color: BRAND.sidebar,
+    theme_color: BRAND.canvas,
     icons: [
       {
         src: "/icons/icon-192.png",

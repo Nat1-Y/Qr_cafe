@@ -6,19 +6,24 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { PlatformService } from "./platform.service";
 import { PlatformGuard } from "./platform.guard";
+import { BrandingService } from "../branding/branding.service";
 
 @ApiTags("platform")
 @ApiBearerAuth()
 @UseGuards(PlatformGuard)
 @Controller("platform")
 export class PlatformController {
-  constructor(private readonly platform: PlatformService) {}
+  constructor(
+    private readonly platform: PlatformService,
+    private readonly branding: BrandingService,
+  ) {}
 
   @ApiOperation({ summary: "Platform-wide counts" })
   @Get("overview")
@@ -114,6 +119,30 @@ export class PlatformController {
   @Patch("businesses/:id")
   updateBusiness(@Param("id") id: string, @Body() body: any) {
     return this.platform.updateBusiness(id, body);
+  }
+
+  @ApiOperation({ summary: "Set a business's brand colour (null = platform colour)" })
+  @Put("businesses/:id/brand")
+  async setBrand(@Param("id") id: string, @Body() body: any) {
+    const brand = await this.branding.setColor(id, body?.color);
+    await this.platform.recordBrandChange(id, { color: brand.color });
+    return { status: "success", data: { brand } };
+  }
+
+  @ApiOperation({ summary: "Upload a business's logo (the picture bytes, already resized)" })
+  @Put("businesses/:id/brand/logo")
+  async putBrandLogo(@Param("id") id: string, @Body() body: unknown) {
+    const brand = await this.branding.putLogo(id, body);
+    await this.platform.recordBrandChange(id, { logo: "uploaded" });
+    return { status: "success", data: { brand } };
+  }
+
+  @ApiOperation({ summary: "Remove a business's logo" })
+  @Delete("businesses/:id/brand/logo")
+  async deleteBrandLogo(@Param("id") id: string) {
+    const brand = await this.branding.removeLogo(id);
+    await this.platform.recordBrandChange(id, { logo: "removed" });
+    return { status: "success", data: { brand } };
   }
 
   @ApiOperation({ summary: "Create a branch under a business" })

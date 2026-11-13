@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { QrOrdering, Tables } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import { cafeGuestUrl, guestLogoUrl, pointsAtLocalhost, type QrSettingsResponse, type QrTable } from "@/lib/qr";
+import { useTenantBrand } from "@/components/brand/tenant-brand";
 
 const MAX_COPIES = 100;
 
@@ -20,7 +21,10 @@ const MAX_COPIES = 100;
 export function PrintCards() {
   const [url, setUrl] = useState<string | null>(null);
   const [cafe, setCafe] = useState("");
-  const [logo, setLogo] = useState<string | null>(null);
+  const [cafeLogo, setLogo] = useState<string | null>(null);
+  // The café's own logo, else its business's brand logo.
+  const tenant = useTenantBrand();
+  const logo = cafeLogo ?? tenant?.logoSrc ?? null;
   const [copies, setCopies] = useState(1);
   const [error, setError] = useState<string | null>(null);
   // Only the browser knows its own address, so this is decided after load
@@ -95,7 +99,7 @@ export function PrintCards() {
                 <header className="w-full text-center">
                   {logo ? (
                     // eslint-disable-next-line @next/next/no-img-element -- printed as-is
-                    <img src={logo} alt="" className="mx-auto mb-[2mm] size-[14mm] rounded-full object-cover" />
+                    <img src={logo} alt="" className="mx-auto mb-[2mm] size-[14mm] rounded-full object-contain" />
                   ) : null}
                   <p className="truncate text-[16pt] font-semibold">{cafe}</p>
                   <div aria-hidden className="mx-auto mt-[2mm] h-[1.2mm] w-[18mm] rounded-full bg-primary" />

@@ -5,9 +5,13 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Fikre Kunspagna design tokens, taken from the logo. Kept in sync with app/src/index.css — same palette,
- * written here as hex. --font-outfit / --font-ethiopic come from next/font in
- * app/layout.tsx.
+ * Design tokens. The defaults below are the platform's own look (NYT Software
+ * Solutions navy, from public/brand/nyt-logo.png). A signed-in business gets
+ * its own colour on top: lib/brand-theme.ts works out every brand-related
+ * token from that one colour and components/brand/tenant-brand.tsx applies
+ * it. The values here are that same function's output for #032551, so a
+ * business that picks navy looks exactly like the platform.
+ * --font-outfit / --font-ethiopic come from next/font in app/layout.tsx.
  */
 @theme inline {
   --font-sans: var(--font-outfit), var(--font-ethiopic), ui-sans-serif, system-ui, sans-serif;
@@ -66,11 +70,9 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --color-maroon: var(--maroon);
-  --color-gold: var(--gold);
-  --color-gold-foreground: var(--gold-foreground);
-  --color-wine: var(--wine);
-  --color-ink: var(--ink);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-ink: var(--foreground);
 
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -106,35 +108,31 @@
 }
 
 :root {
-  /* Logo palette: maroon #630C0D · gold #FCEC04 · wine #9C3444 · ink #241C1C · white. */
-  --maroon: #630C0D;
-  --gold: #FCEC04;
-  --gold-foreground: #3D0708;
-  --wine: #9C3444;
-  --ink: #241C1C;
-
-  --background: #FAF7F5;
-  --foreground: #241C1C;
-  --body: #3F3332;
-  --card: #FFFFFF;
-  --card-foreground: #241C1C;
-  --popover: #FFFFFF;
-  --popover-foreground: #241C1C;
-  --primary: #630C0D;
-  --primary-foreground: #FFFFFF;
-  --primary-hover: #4C0809;
-  --secondary: #F5EEEC;
-  --secondary-foreground: #241C1C;
-  --muted: #F5EEEC;
-  --muted-foreground: #74605E;
-  --accent: #9C3444;
-  --accent-foreground: #FFFFFF;
-  --highlight: #FFF3A3;
-  --highlight-foreground: #630C0D;
-  --border: #F0E7E4;
-  --input: #E7DCD8;
-  --ring: rgb(99 12 13 / 35%);
-  --row-hover: #FCF9F8;
+  /* NYT Software Solutions: navy #032551 · blue #107CE2 · white. */
+  --brand: #032551;
+  --brand-soft: #e7f1ff;
+  --background: #f8fafd;
+  --foreground: #141b25;
+  --body: #363e49;
+  --card: #ffffff;
+  --card-foreground: #141b25;
+  --popover: #ffffff;
+  --popover-foreground: #141b25;
+  --primary: #032551;
+  --primary-foreground: #ffffff;
+  --primary-hover: #00163c;
+  --secondary: #f1f4f9;
+  --secondary-foreground: #141b25;
+  --muted: #f1f4f9;
+  --muted-foreground: #5d6775;
+  --accent: #1d4a86;
+  --accent-foreground: #ffffff;
+  --highlight: #e7f1ff;
+  --highlight-foreground: #032551;
+  --border: #e6eaf0;
+  --input: #d9dee6;
+  --ring: rgb(3 37 81 / 32%);
+  --row-hover: #fafcfe;
   --paper: #FFFFFF;
   --paper-foreground: #000000;
   --success: #24683F;
@@ -149,60 +147,56 @@
   --destructive: #C42B2B;
   --destructive-foreground: #FFFFFF;
   --destructive-soft: #FBE1E0;
-  --chart-1: #630C0D;
+  --chart-1: #032551;
   --chart-2: #D9B800;
-  --chart-3: #9C3444;
-  --chart-4: #2B5788;
-  --chart-5: #D88A94;
-  /* Light sidebar: white, dark text, the current page in a soft maroon tint. */
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #3F3332;
-  --sidebar-muted: #9A8885;
-  --sidebar-primary: #630C0D;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: rgb(99 12 13 / 7%);
-  --sidebar-accent-foreground: #630C0D;
-  --sidebar-border: #F2EAE7;
-  --sidebar-ring: rgb(99 12 13 / 30%);
+  --chart-3: #1d4a86;
+  --chart-4: #0F8C7E;
+  --chart-5: #93baf1;
+  /* Light sidebar: white, dark text, the current page in a soft brand tint. */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #363e49;
+  --sidebar-muted: #818a97;
+  --sidebar-primary: #032551;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(3 37 81 / 7%);
+  --sidebar-accent-foreground: #032551;
+  --sidebar-border: #eaedf2;
+  --sidebar-ring: rgb(3 37 81 / 30%);
 
-  --overlay: rgb(36 12 12 / 50%);
+  --overlay: rgb(11 18 27 / 45%);
 
   --radius: 1rem;
-  --pop-shadow: 0 12px 32px -12px rgb(99 12 13 / 22%);
+  --pop-shadow: 0 12px 32px -12px rgb(3 37 81 / 20%);
   /* Feather-light lift for borderless cards (guest menu). */
-  --soft-shadow: 0 1px 2px rgb(36 28 28 / 4%), 0 6px 20px -10px rgb(36 28 28 / 14%);
+  --soft-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 6px 20px -10px rgb(15 23 42 / 14%);
   color-scheme: light;
 }
 
 .dark {
-  --maroon: #630C0D;
-  --gold: #FCEC04;
-  --gold-foreground: #3D0708;
-  --wine: #D2687A;
-  --ink: #241C1C;
-
-  --background: #140C0C;
-  --foreground: #F8EFED;
-  --body: #DDCBC8;
-  --card: #1E1314;
-  --card-foreground: #F8EFED;
-  --popover: #1E1314;
-  --popover-foreground: #F8EFED;
-  --primary: #EC6B76;
-  --primary-foreground: #1A0A0B;
-  --primary-hover: #F28890;
-  --secondary: #2A1A1B;
-  --secondary-foreground: #F8EFED;
-  --muted: #2A1A1B;
-  --muted-foreground: #B39E9B;
-  --accent: #F3DE3A;
-  --accent-foreground: #1A0A0B;
-  --highlight: #3E1A1C;
-  --highlight-foreground: #F9E65C;
-  --border: #362324;
-  --input: #47302F;
-  --ring: rgb(236 107 118 / 45%);
-  --row-hover: #251718;
+  --brand: #032551;
+  --brand-soft: #192e4b;
+  --background: #0d1014;
+  --foreground: #eff2f6;
+  --body: #ccd1d9;
+  --card: #14171d;
+  --card-foreground: #eff2f6;
+  --popover: #14171d;
+  --popover-foreground: #eff2f6;
+  --primary: #80a7dc;
+  --primary-foreground: #0b1016;
+  --primary-hover: #90b7ed;
+  --secondary: #1c2127;
+  --secondary-foreground: #eff2f6;
+  --muted: #1c2127;
+  --muted-foreground: #9da5b0;
+  --accent: #99c0f7;
+  --accent-foreground: #0b1016;
+  --highlight: #152e50;
+  --highlight-foreground: #bfdaff;
+  --border: #272c33;
+  --input: #30363e;
+  --ring: rgb(128 167 220 / 45%);
+  --row-hover: #171b20;
   --paper: #FFFFFF;
   --paper-foreground: #000000;
   --success: #7DC197;
@@ -217,22 +211,22 @@
   --destructive: #FF8A80;
   --destructive-foreground: #140C0C;
   --destructive-soft: rgb(255 138 128 / 18%);
-  --chart-1: #EC6B76;
+  --chart-1: #80a7dc;
   --chart-2: #F2DA3A;
-  --chart-3: #C9677A;
-  --chart-4: #8DB4E2;
-  --chart-5: #F2A7AF;
-  --sidebar: #0F0808;
-  --sidebar-foreground: #F8EFED;
-  --sidebar-muted: #B39E9B;
-  --sidebar-primary: #EC6B76;
-  --sidebar-primary-foreground: #1A0A0B;
-  --sidebar-accent: rgb(236 107 118 / 12%);
-  --sidebar-accent-foreground: #F8EFED;
+  --chart-3: #99c0f7;
+  --chart-4: #5FC4B4;
+  --chart-5: #b4d3ff;
+  --sidebar: #080b10;
+  --sidebar-foreground: #eff2f6;
+  --sidebar-muted: #9da5b0;
+  --sidebar-primary: #80a7dc;
+  --sidebar-primary-foreground: #0b1016;
+  --sidebar-accent: rgb(128 167 220 / 12%);
+  --sidebar-accent-foreground: #eff2f6;
   --sidebar-border: rgb(255 255 255 / 7%);
-  --sidebar-ring: rgb(252 236 4 / 50%);
+  --sidebar-ring: rgb(128 167 220 / 50%);
 
-  --overlay: rgb(8 4 4 / 72%);
+  --overlay: rgb(0 0 0 / 70%);
 
   --pop-shadow: 0 12px 32px -12px rgb(0 0 0 / 65%);
   --soft-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 6px 20px -10px rgb(0 0 0 / 50%);
@@ -249,7 +243,7 @@
   color: var(--sidebar-primary);
 }
 
-/* Small wine label above a title, e.g. "Current order". Sentence case. */
+/* Small accent-coloured label above a title, e.g. "Current order". Sentence case. */
 @utility eyebrow {
   font-size: var(--text-eyebrow);
   line-height: var(--text-eyebrow--line-height);

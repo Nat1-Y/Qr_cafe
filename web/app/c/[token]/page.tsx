@@ -2,6 +2,7 @@ import { CustomerApp } from "@/components/customer/CustomerApp";
 import type { PublicInfo } from "@/lib/customer/types";
 import { withLogoSrc } from "@/lib/customer/api";
 import { SERVER_API, isWellFormedToken } from "@/lib/customer/server";
+import { GuestBrandStyle } from "@/components/customer/GuestBrand";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -37,5 +38,10 @@ export default async function GuestOrderPage({
   const [{ token }, { table }] = await Promise.all([params, searchParams]);
   const { info, broken } = await loadInfo(token);
   const tableId = typeof table === "string" && UUID.test(table) ? table : null;
-  return <CustomerApp token={token} initialInfo={info} initialBroken={broken} initialTableId={tableId} />;
+  return (
+    <>
+      <GuestBrandStyle color={info?.cafe.brand_color ?? null} />
+      <CustomerApp token={token} initialInfo={info} initialBroken={broken} initialTableId={tableId} />
+    </>
+  );
 }

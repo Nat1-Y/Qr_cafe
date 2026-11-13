@@ -1,14 +1,14 @@
 {
   "id": "/cashier",
-  "name": "ፍቅሬ ኩንስፓኛ — Cashier",
-  "short_name": "ፍቅሬ · ገንዘብ ተቀባይ",
-  "description": "Cashier portal for settling payments and managing the Fikre Kunspagna queue.",
+  "name": "QR Café — Cashier",
+  "short_name": "Cashier",
+  "description": "Cashier portal for settling payments and managing the queue.",
   "start_url": "/cashier",
   "scope": "/cashier",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#F7F2EF",
-  "theme_color": "#630C0D",
+  "background_color": "#f8fafd",
+  "theme_color": "#f8fafd",
   "icons": [
     {
       "src": "/icons/icon-192.png",

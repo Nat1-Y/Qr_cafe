@@ -46,6 +46,16 @@ CREATE TABLE "branch_images" (
 	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 
+CREATE TABLE "business_branding" (
+	"business_id" uuid PRIMARY KEY NOT NULL,
+	"brand_color" varchar(7),
+	"logo_mime" varchar(40),
+	"logo_data" text,
+	"logo_bytes" integer,
+	"logo_updated_at" timestamp,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+
 CREATE TABLE "branch_devices" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"business_id" uuid NOT NULL,
@@ -642,6 +652,7 @@ ALTER TABLE "branch_devices" ADD CONSTRAINT "branch_devices_business_id_business
 ALTER TABLE "branch_devices" ADD CONSTRAINT "branch_devices_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "branch_images" ADD CONSTRAINT "branch_images_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "branch_images" ADD CONSTRAINT "branch_images_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "business_branding" ADD CONSTRAINT "business_branding_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "data_cleanup_requests" ADD CONSTRAINT "data_cleanup_requests_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "data_cleanup_requests" ADD CONSTRAINT "data_cleanup_requests_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "data_cleanup_requests" ADD CONSTRAINT "data_cleanup_requests_device_id_branch_devices_id_fk" FOREIGN KEY ("device_id") REFERENCES "public"."branch_devices"("id") ON DELETE set null ON UPDATE no action;

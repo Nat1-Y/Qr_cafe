@@ -1,38 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BrandPicker } from "@/components/brand/brand-picker";
 import { apiFetch } from "@/lib/api";
+import { BusinessBrand } from "@/lib/branding";
 import { friendlyError } from "@/lib/errors";
+import { ImagePrepError, LOGO_SHAPE, prepareImage } from "@/lib/image-prep";
 
-function Field({
-  label,
-  ...props
-}: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+function Field({ label, hint, ...props }: { label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <div className="space-y-2">
-      <label className="text-sm font-medium">{label}</label>
+    <label className="block space-y-2">
+      <span className="text-sm font-medium text-foreground">{label}</span>
       <Input {...props} />
-    </div>
+      {hint ? <span className="block text-xs text-muted-foreground">{hint}</span> : null}
+    </label>
   );
 }
 
 export default function NewBusinessPage() {
   const router = useRouter();
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<null | "business" | "logo">(null);
   const [form, setForm] = useState({
     name: "",
     plan: "standard",
@@ -41,13 +36,31 @@ export default function NewBusinessPage() {
     username: "",
     password: "",
   });
+  // Brand: chosen now, saved right after the business is created.
+  const [color, setColor] = useState<string | null>(null);
+  const [logo, setLogo] = useState<{ blob: Blob; url: string } | null>(null);
+  const [preparing, setPreparing] = useState(false);
 
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.value }));
+  useEffect(() => () => (logo ? URL.revokeObjectURL(logo.url) : undefined), [logo]);
+
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  async function pickLogo(file: File) {
+    setPreparing(true);
+    try {
+      const blob = await prepareImage(file, LOGO_SHAPE);
+      setLogo({ blob, url: URL.createObjectURL(blob) });
+    } catch (e) {
+      toast.error(e instanceof ImagePrepError ? e.message : "That picture couldn't be used. Try another one.");
+    } finally {
+      setPreparing(false);
+    }
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
+    setSaving("business");
+    let createdId: string | null = null;
     try {
       const created = await apiFetch<{ id: string }>("/platform/businesses", {
         method: "POST",
@@ -55,6 +68,7 @@ export default function NewBusinessPage() {
           name: form.name,
           plan: form.plan,
           max_branches: form.max_branches ? Number(form.max_branches) : null,
+          brand_color: color,
           owner: {
             name: form.owner_name || form.username,
             username: form.username,
@@ -62,99 +76,105 @@ export default function NewBusinessPage() {
           },
         }),
       });
+      createdId = created.id;
+      if (logo) {
+        setSaving("logo");
+        try {
+          await BusinessBrand.putLogo(created.id, logo.blob);
+        } catch (err) {
+          toast.warning(friendlyError(err, "The business was added, but the logo didn't upload. Add it again on the next page."));
+        }
+      }
       toast.success("Business added");
       router.push(`/dashboard/businesses/${created.id}`);
-    } catch (err: any) {
-      toast.error(friendlyError(err, "Couldn't add the business. Please try again."));
+    } catch (err) {
+      if (!createdId) toast.error(friendlyError(err, "Couldn't add the business. Please try again."));
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-8 pb-6">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" asChild>
-          <Link href="/dashboard/businesses">
+          <Link href="/dashboard/businesses" aria-label="Back to businesses">
             <ArrowLeftIcon />
           </Link>
         </Button>
-        <h1 className="text-2xl font-semibold tracking-tight">New business</h1>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">New business</h1>
+          <p className="text-sm text-muted-foreground">Three short parts: the business, who runs it, and how it looks.</p>
+        </div>
       </div>
 
       <form onSubmit={onSubmit} className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Business</CardTitle>
-            <CardDescription>The owner&apos;s company and its package.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Business</CardTitle>
+              <CardDescription>The owner&apos;s company and its package.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <Field label="Business name" value={form.name} onChange={set("name")} placeholder="Example: Tomoca Bole" required />
+              </div>
+              <Field label="Package" value={form.plan} onChange={set("plan")} placeholder="standard" />
               <Field
-                label="Business name"
-                value={form.name}
-                onChange={set("name")}
-                placeholder="Example: Tomoca Bole"
-                required
+                label="Branch limit"
+                hint="Leave empty for no limit."
+                type="number"
+                min={1}
+                value={form.max_branches}
+                onChange={set("max_branches")}
+                placeholder="3"
               />
-            </div>
-            <Field
-              label="Package"
-              value={form.plan}
-              onChange={set("plan")}
-              placeholder="standard"
-            />
-            <Field
-              label="Branch limit (leave empty for no limit)"
-              type="number"
-              min={1}
-              value={form.max_branches}
-              onChange={set("max_branches")}
-              placeholder="3"
-            />
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Owner account</CardTitle>
+              <CardDescription>The first person who can sign in and run this business.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <Field label="Full name" value={form.owner_name} onChange={set("owner_name")} placeholder="Example: Abel Tesfaye" />
+              </div>
+              <Field label="Username" value={form.username} onChange={set("username")} placeholder="sara" autoComplete="off" required />
+              <Field label="Password" type="password" value={form.password} onChange={set("password")} placeholder="••••••••" autoComplete="new-password" required />
+            </CardContent>
+          </Card>
+        </div>
 
         <Card>
           <CardHeader>
-            <CardTitle>Owner account</CardTitle>
+            <CardTitle>Brand</CardTitle>
             <CardDescription>
-              The first person who can sign in and run this business.
+              Once this business signs in, every screen wears its logo and colour: staff screens, the guest menu and table cards. You can skip this and add it later.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <Field
-                label="Full name"
-                value={form.owner_name}
-                onChange={set("owner_name")}
-                placeholder="Example: Abel Tesfaye"
-              />
-            </div>
-            <Field
-              label="Username"
-              value={form.username}
-              onChange={set("username")}
-              placeholder="sara"
-              required
-            />
-            <Field
-              label="Password"
-              type="password"
-              value={form.password}
-              onChange={set("password")}
-              placeholder="••••••••"
-              required
+          <CardContent>
+            <BrandPicker
+              name={form.name}
+              color={color}
+              onColorChange={setColor}
+              logoSrc={logo?.url ?? null}
+              onLogoFile={(f) => void pickLogo(f)}
+              onLogoRemove={() => setLogo(null)}
+              logoBusy={preparing}
             />
           </CardContent>
         </Card>
 
-        <div className="flex justify-end gap-3">
-          <Button type="button" variant="outline" asChild>
+        {/* Stays in reach while scrolling; the fade itself lets clicks through. */}
+        <div className="pointer-events-none sticky bottom-0 z-10 -mx-4 flex justify-end gap-3 bg-gradient-to-t from-background from-40% to-transparent px-4 pt-8 pb-4 md:-mx-10 md:px-10 [&>*]:pointer-events-auto">
+          <Button type="button" variant="ghost" asChild>
             <Link href="/dashboard/businesses">Cancel</Link>
           </Button>
-          <Button type="submit" disabled={saving}>
-            {saving ? "Adding…" : "Add business"}
+          <Button type="submit" size="lg" disabled={!!saving || preparing}>
+            {saving ? <Loader2Icon className="animate-spin" /> : null}
+            {saving === "business" ? "Adding…" : saving === "logo" ? "Saving the logo…" : "Add business"}
           </Button>
         </div>
       </form>

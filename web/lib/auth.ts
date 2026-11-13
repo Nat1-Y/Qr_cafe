@@ -4,6 +4,7 @@ import {
   clearPermissions,
   fetchMyPermissions,
 } from "./permissions";
+import { announceBrandChange, clearCachedBrand } from "./tenant-brand";
 
 export type SessionUser = {
   id: string;
@@ -62,6 +63,8 @@ async function authenticate(
   // Load this user's effective permissions so the nav and route guard are ready
   // before the dashboard renders. Best-effort: failures fall back to all-allowed.
   await fetchMyPermissions();
+  // The business's logo and colour (or the platform look) for what comes next.
+  announceBrandChange();
   return data.user;
 }
 
@@ -93,6 +96,7 @@ export function logout() {
   document.cookie = "pa_token=; path=/; max-age=0";
   localStorage.removeItem("pa_user");
   clearPermissions();
+  clearCachedBrand("dashboard");
 }
 
 // Super-admin only: sign in as the given business's owner without their
@@ -117,6 +121,7 @@ export async function impersonateOwner(businessId: string): Promise<SessionUser>
   localStorage.setItem("pa_user", JSON.stringify(data.user));
   document.cookie = "pa_branch=; path=/; max-age=0";
   await fetchMyPermissions();
+  announceBrandChange();
   return data.user;
 }
 
@@ -139,6 +144,7 @@ export async function returnToAdmin(): Promise<void> {
   localStorage.removeItem("pa_admin_user");
   document.cookie = "pa_branch=; path=/; max-age=0";
   await fetchMyPermissions();
+  announceBrandChange();
 }
 
 export function getUser(): SessionUser | null {

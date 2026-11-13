@@ -48,6 +48,7 @@ const MIGRATION_MARKERS = {
   '0019_cafe_qr_code': { table: 'branches', column: 'qr_token' },
   '0020_branch_images': { table: 'branch_images' },
   '0021_pay_first_checkout': { table: 'payment_intents', column: 'checkout' },
+  '0022_business_branding': { table: 'business_branding' },
 };
 
 async function markerPresent(client, { table, column }) {
