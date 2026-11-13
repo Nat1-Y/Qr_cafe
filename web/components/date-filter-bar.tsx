@@ -110,7 +110,7 @@ export function DateFilterBar({
       </div>
 
       {preset === "custom" && (
-        <div className="mt-3 space-y-4 rounded-card border border-border bg-card p-4">
+        <div className="mt-3 space-y-4 rounded-card bg-card shadow-soft p-4">
           <div className="grid max-w-xs grid-cols-2 gap-2">
             <Button
               type="button"

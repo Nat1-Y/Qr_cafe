@@ -148,7 +148,7 @@ export default function EnrollPage() {
 
       {scanning ? (
         <div className="mb-5 space-y-3">
-          <div className="overflow-hidden rounded-card border border-border bg-sidebar">
+          <div className="overflow-hidden rounded-card bg-ink">
             <Scanner
               onScan={handleScan}
               onError={() =>

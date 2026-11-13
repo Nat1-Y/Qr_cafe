@@ -188,7 +188,7 @@ export default function ItemLinksPage() {
             <div className="space-y-2">
               <Label>When you move this pack…</Label>
               <select
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                 value={sourceId}
                 onChange={(e) => setSourceId(e.target.value)}>
                 <option value="">Pick the pack</option>
@@ -200,7 +200,7 @@ export default function ItemLinksPage() {
             <div className="space-y-2">
               <Label>…the other place gets</Label>
               <select
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                 value={targetId}
                 onChange={(e) => setTargetId(e.target.value)}>
                 <option value="">Pick the item inside</option>

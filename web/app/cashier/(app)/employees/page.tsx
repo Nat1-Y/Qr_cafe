@@ -737,7 +737,7 @@ export default function CashierEmployeesPage() {
                       setSelectedId(e.id);
                       setTableFilter("");
                     }}
-                    className="group flex min-h-14 items-center gap-3 rounded-card border border-border bg-card p-3 text-left transition-colors outline-none hover:border-primary/40 hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring"
+                    className="group flex min-h-14 items-center gap-3 rounded-card bg-card shadow-soft p-3 text-left transition-colors outline-none hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring"
                   >
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-highlight text-sm font-semibold text-highlight-foreground">
                       {initials(e.full_name)}

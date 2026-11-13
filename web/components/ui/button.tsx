@@ -18,7 +18,7 @@ const buttonVariants = cva(
         destructive: "bg-destructive-soft text-destructive hover:bg-destructive/20",
         link: "rounded-none text-primary underline-offset-4 hover:underline",
         // A chosen option in a group, e.g. Cash / Card / telebirr.
-        selected: "border-[1.5px] border-primary bg-card text-primary",
+        selected: "border-primary/20 bg-primary/[0.07] text-primary",
       },
       size: {
         default: "h-10 px-5",

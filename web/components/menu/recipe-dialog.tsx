@@ -236,7 +236,7 @@ export function RecipeDialog({
             <div className="space-y-2">
               <Label>Use stock from</Label>
               <select
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                 value={strategy}
                 onChange={(e) => setStrategy(e.target.value)}>
                 {STRATEGIES.map((s) => (
@@ -251,7 +251,7 @@ export function RecipeDialog({
               <div className="space-y-2">
                 <Label>Stock place</Label>
                 <select
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                   value={fixedLocationId}
                   onChange={(e) => setFixedLocationId(e.target.value)}>
                   <option value="">Pick a stock place</option>
@@ -303,7 +303,7 @@ export function RecipeDialog({
                     <div className="space-y-1">
                       <Label>Stock item</Label>
                       <select
-                        className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                        className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                         value={ing.inventory_item_id}
                         onChange={(e) =>
                           updateIngredient(ing.key, "inventory_item_id", e.target.value)

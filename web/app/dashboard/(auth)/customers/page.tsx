@@ -337,7 +337,7 @@ function OrganizationOrdersTab() {
           <div className="space-y-1">
             <label className="text-muted-foreground text-xs">Company</label>
             <select
-              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-48"
+              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-48"
               value={orgFilter}
               onChange={(e) => setOrgFilter(e.target.value)}
             >
@@ -353,7 +353,7 @@ function OrganizationOrdersTab() {
           <div className="space-y-1">
             <label className="text-muted-foreground text-xs">Payment</label>
             <select
-              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-36"
+              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-36"
               value={paymentFilter}
               onChange={(e) => setPaymentFilter(e.target.value as PaymentFilter)}
             >
@@ -366,7 +366,7 @@ function OrganizationOrdersTab() {
           <div className="space-y-1">
             <label className="text-muted-foreground text-xs">Status</label>
             <select
-              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-36"
+              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-36"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >

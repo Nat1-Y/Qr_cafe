@@ -22,7 +22,7 @@ export function PopularMenuItems({
         <select
           value={topItemsPeriod}
           onChange={(e) => setTopItemsPeriod(e.target.value)}
-          className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50">
+          className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50">
           <option value="selected_range">Selected range</option>
           <option value="this_week">This week</option>
           <option value="this_month">This month</option>

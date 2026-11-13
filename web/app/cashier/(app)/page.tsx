@@ -782,7 +782,7 @@ export default function CashierQueuePage() {
                 value={selectedTable == null ? "" : String(selectedTable)}
                 onChange={(e) => setSelectedTable(e.target.value ? Number(e.target.value) : null)}
                 aria-label="Filter by table"
-                className="h-10 rounded-full border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full sm:w-56">
+                className="h-10 rounded-full border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full sm:w-56">
                 <option value="">All tables</option>
                 {tableSummaries.map((t) => (
                   <option key={t.table_number} value={t.table_number}>

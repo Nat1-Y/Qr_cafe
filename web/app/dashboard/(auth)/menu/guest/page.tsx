@@ -117,7 +117,7 @@ export default function GuestMenuPage() {
 
       {!data ? (
         failed ? (
-          <div className="rounded-card border border-border bg-card p-10 text-center">
+          <div className="rounded-card bg-card shadow-soft p-10 text-center">
             <p className="text-muted-foreground">The guest menu didn&apos;t load.</p>
             <Button
               className="mt-4"

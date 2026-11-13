@@ -26,7 +26,7 @@ export function StatCards({
   return (
     <div className={className}>
       {cards.map((c) => (
-        <div key={c.label} className="min-w-0 rounded-card border border-border bg-card px-5 py-4">
+        <div key={c.label} className="min-w-0 rounded-card bg-card px-5 py-4 shadow-soft">
           <p className="truncate text-meta text-muted-foreground">{c.label}</p>
           {loading ? (
             <Skeleton className="mt-2 h-8 w-24" />

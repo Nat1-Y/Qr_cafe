@@ -28,7 +28,7 @@ export function StatCard({
   className?: string;
 }) {
   return (
-    <div className={cn("min-w-0 rounded-card border border-border bg-card px-5 py-4", className)}>
+    <div className={cn("min-w-0 rounded-card bg-card px-5 py-4 shadow-soft", className)}>
       <p className="truncate text-meta text-muted-foreground">{title}</p>
       <p className={cn("mt-1 text-kpi leading-tight break-words", valueTone[variant])}>{value}</p>
       {subtitle && <p className="mt-0.5 truncate text-meta text-muted-foreground">{subtitle}</p>}

@@ -282,7 +282,7 @@ export default function NewOrderPage() {
             <div className="space-y-2">
               <Label>Waiter</Label>
               <select
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                 value={waiterId}
                 onChange={(e) => setWaiterId(e.target.value)}>
                 <option value="">Pick a waiter</option>
@@ -301,7 +301,7 @@ export default function NewOrderPage() {
             <div className="space-y-2">
               <Label>Table (optional)</Label>
               <select
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                 value={tableNumber}
                 disabled={!!deliveryMethodId}
                 onChange={(e) => setTableNumber(e.target.value)}>
@@ -315,7 +315,7 @@ export default function NewOrderPage() {
               <div className="space-y-2">
                 <Label>Delivery (optional)</Label>
                 <select
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                   value={deliveryMethodId}
                   onChange={(e) => {
                     setDeliveryMethodId(e.target.value);

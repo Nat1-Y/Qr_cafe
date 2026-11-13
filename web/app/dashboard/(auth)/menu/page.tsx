@@ -411,7 +411,7 @@ export default function MenuPage() {
                 <div className="space-y-2">
                   <Label>Section (where it prints)</Label>
                   <select
-                    className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                    className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                     value={editing.main_category ?? ""}
                     onChange={(e) =>
                       setEditing({ ...editing, main_category: e.target.value })
@@ -428,7 +428,7 @@ export default function MenuPage() {
               <div className="space-y-2">
                 <Label>Category</Label>
                 <select
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                   value={editing.category ?? ""}
                   onChange={(e) =>
                     setEditing({ ...editing, category: e.target.value })

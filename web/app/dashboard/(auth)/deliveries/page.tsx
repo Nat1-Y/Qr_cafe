@@ -341,7 +341,7 @@ function ManageDeliveryDialog({
               <select
                 value={matchedCourierId}
                 onChange={(e) => selectCourier(e.target.value)}
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
               >
                 <option value="">
                   {couriers.length ? "Pick a saved driver" : "No saved drivers yet. Type the details below."}

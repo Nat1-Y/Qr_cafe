@@ -71,14 +71,10 @@ function InventoryList({
   onBrand?: boolean;
 }) {
   return (
-    <div className={onBrand ? "text-sidebar-foreground" : "text-foreground"}>
-      <p className={cn("text-eyebrow", onBrand ? "text-sidebar-muted" : "text-accent")}>Stock right now</p>
+    <div className="text-foreground">
+      <p className={cn("text-eyebrow", onBrand ? "text-muted-foreground" : "text-accent")}>Stock right now</p>
       <p className="mt-1 text-section">What&apos;s left to sell</p>
-      <ul
-        className={cn(
-          "mt-3 max-h-[26rem] divide-y overflow-y-auto pr-1",
-          onBrand ? "divide-sidebar-border" : "divide-border",
-        )}>
+      <ul className="mt-3 max-h-[26rem] divide-y divide-border overflow-y-auto pr-1">
         {items.map((item) => (
           <InventoryRow key={item.id} item={item} />
         ))}
@@ -265,7 +261,7 @@ export default function WaiterLoginPage() {
                       setSelected(w);
                       setPin("");
                     }}
-                    className="flex min-h-14 items-center gap-3 rounded-card border border-border bg-card px-3 py-2.5 text-left transition-colors outline-none hover:border-primary/40 hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring">
+                    className="flex min-h-14 items-center gap-3 rounded-card bg-card shadow-soft px-3 py-2.5 text-left transition-colors outline-none hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-highlight text-sm font-semibold text-highlight-foreground">
                       {getInitials(label)}
                     </span>
@@ -319,7 +315,7 @@ export default function WaiterLoginPage() {
       )}
 
       {visibleItems.length > 0 ? (
-        <div className="mt-10 rounded-card border border-border bg-card p-5 md:hidden">
+        <div className="mt-10 rounded-card bg-card shadow-soft p-5 md:hidden">
           <InventoryList items={visibleItems} />
         </div>
       ) : null}

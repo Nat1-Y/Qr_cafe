@@ -35,7 +35,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({
 
   return (
     <article
-      className={`rounded-card border border-border bg-card p-5 ${effectiveStatus === "cancelled" ? "opacity-70" : ""}`}>
+      className={`rounded-card bg-card shadow-soft p-5 ${effectiveStatus === "cancelled" ? "opacity-70" : ""}`}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="font-semibold text-foreground">

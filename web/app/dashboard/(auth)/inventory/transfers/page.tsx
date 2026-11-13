@@ -307,7 +307,7 @@ export default function TransfersPage() {
               <div className="space-y-2">
                 <Label>From</Label>
                 <select
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                   value={from}
                   onChange={(e) => setFrom(e.target.value)}>
                   <option value="">—</option>
@@ -319,7 +319,7 @@ export default function TransfersPage() {
               <div className="space-y-2">
                 <Label>To</Label>
                 <select
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                   value={to}
                   onChange={(e) => setTo(e.target.value)}>
                   <option value="">—</option>
@@ -341,7 +341,7 @@ export default function TransfersPage() {
                   <div key={idx} className="space-y-1">
                     <div className="flex gap-2">
                       <select
-                        className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 flex-1"
+                        className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 flex-1"
                         value={line.inventory_item_id}
                         onChange={(e) => {
                           const next = [...lines];

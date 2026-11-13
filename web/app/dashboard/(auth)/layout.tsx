@@ -31,7 +31,7 @@ export default async function AuthLayout({
         <ImpersonationBanner />
         <SiteHeader />
         <div className="flex flex-1 flex-col">
-          <div className="@container/main px-4 pt-2 pb-8 md:px-8">
+          <div className="@container/main px-4 pt-3 pb-14 md:px-10">
             <PermissionGate>{children}</PermissionGate>
           </div>
         </div>

@@ -127,10 +127,10 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
   // Touch-first: every control is at least 48px tall.
   const pill =
     "inline-flex h-12 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors outline-none hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring";
-  const pillOn = "border-[1.5px] border-primary text-primary";
+  const pillOn = "border-primary/20 bg-primary/[0.07] text-primary";
   const tile =
     "flex items-center justify-center rounded-xl border border-border bg-card text-sm font-medium text-foreground transition-colors hover:bg-row-hover";
-  const tileOn = "border-[1.5px] border-primary text-primary";
+  const tileOn = "border-primary/20 bg-primary/[0.07] text-primary";
 
   return (
     <div className="shrink-0 space-y-2">

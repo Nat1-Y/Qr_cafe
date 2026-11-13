@@ -313,7 +313,7 @@ export function DataTable<T>({
           {filters?.map((f) => (
             <select
               key={f.key}
-              className="h-10 rounded-full border border-input bg-card px-4 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring"
+              className="h-10 rounded-full border border-input bg-card px-4 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring"
               value={active[f.key] ?? ""}
               onChange={(e) => onFilter(f.key, e.target.value)}>
               <option value="">{f.label}: All</option>

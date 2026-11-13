@@ -264,7 +264,7 @@ export function NavMain() {
                     </SidebarMenuBadge>
                   )}
                   {!!item.isNew && (
-                    <SidebarMenuBadge className="rounded-full bg-sidebar-primary px-2 text-sidebar-primary-foreground">
+                    <SidebarMenuBadge className="rounded-full bg-sidebar-accent px-2 text-sidebar-accent-foreground">
                       New
                     </SidebarMenuBadge>
                   )}

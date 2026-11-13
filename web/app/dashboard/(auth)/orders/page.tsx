@@ -424,7 +424,7 @@ export default function OrdersPage() {
             <div className="space-y-2">
               <Label>Paid with</Label>
               <select
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                 value={method}
                 onChange={(e) => setMethod(e.target.value)}>
                 {methods.length === 0 && <option value="cash">Cash</option>}

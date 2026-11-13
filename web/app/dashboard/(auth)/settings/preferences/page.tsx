@@ -100,7 +100,7 @@ function HistoryLookbackCard() {
                 }`}>
                 <div className="text-sm font-medium">{roleLabel(role)}</div>
                 <select
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50"
+                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50"
                   value={value}
                   disabled={saving === role}
                   onChange={(e) => change(role, Number(e.target.value))}>

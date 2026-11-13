@@ -23,7 +23,7 @@ const MenuItemCard: React.FC<MenuItemCardProps> = ({ item, onAddToCart, availabi
     <button
       type="button"
       onClick={() => onAddToCart(item)}
-      className="group flex min-h-[120px] flex-col justify-between gap-3 rounded-card border border-border bg-card p-4 text-left transition-colors outline-none hover:border-primary/40 hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring active:bg-highlight/40">
+      className="group flex min-h-[120px] flex-col justify-between gap-3 rounded-card bg-card shadow-soft p-4 text-left transition-colors outline-none hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring active:bg-highlight/40">
       <span className="flex items-start justify-between gap-2">
         <span
           className={cn(

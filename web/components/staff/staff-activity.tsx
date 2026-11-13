@@ -208,7 +208,7 @@ export function StaffActivity() {
             <select
               value={selectedId}
               onChange={(e) => setSelectedId(e.target.value)}
-              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full sm:w-72">
+              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full sm:w-72">
               <option value="all">All staff</option>
               {employees.map((e) => (
                 <option key={e.employee_id} value={e.employee_id}>

@@ -24,7 +24,7 @@ export function Wordmark({
       <Logo
         className={cn(
           lg ? "size-12" : "size-9",
-          tone === "onDark" ? "shadow-[0_0_0_2px_rgb(252_236_4/0.45),0_4px_14px_rgb(0_0_0/0.25)]" : "shadow-md",
+          tone === "onDark" ? "shadow-[0_0_0_2px_rgb(252_236_4/0.45),0_4px_14px_rgb(0_0_0/0.25)]" : "shadow-soft",
         )}
       />
       <div className={cn("min-w-0 leading-none", textClassName)}>

@@ -505,7 +505,7 @@ export default function BusinessDetailPage() {
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">Role</label>
                 <select
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                   value={form.role}
                   onChange={(e) => setForm({ ...form, role: e.target.value })}>
                   {ROLE_OPTIONS.map((r) => (
@@ -520,7 +520,7 @@ export default function BusinessDetailPage() {
                   Branch{roleNeedsBranch ? "" : " (n/a)"}
                 </label>
                 <select
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                   disabled={!roleNeedsBranch}
                   value={form.branch_id}
                   onChange={(e) => setForm({ ...form, branch_id: e.target.value })}>
@@ -563,7 +563,7 @@ function StatCard({
   icon?: typeof StoreIcon;
 }) {
   return (
-    <div className="min-w-0 rounded-card border border-border bg-card px-5 py-4">
+    <div className="min-w-0 rounded-card bg-card shadow-soft px-5 py-4">
       <p className="truncate text-meta text-muted-foreground">{label}</p>
       <p className="mt-1 text-kpi leading-tight break-words text-foreground">{value}</p>
       {sub && <p className="mt-0.5 truncate text-meta text-muted-foreground">{sub}</p>}

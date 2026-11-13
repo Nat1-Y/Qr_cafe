@@ -162,7 +162,7 @@ export default function CashierLoginPage() {
                       setSelected(c);
                       setPassword("");
                     }}
-                    className="flex min-h-14 items-center gap-3 rounded-card border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
+                    className="flex min-h-14 items-center gap-3 rounded-card bg-card shadow-soft px-3 py-2.5 text-left transition-colors hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-highlight text-sm font-semibold text-highlight-foreground">
                       {getInitials(label)}
                     </span>

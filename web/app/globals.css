@@ -113,7 +113,7 @@
   --wine: #9C3444;
   --ink: #241C1C;
 
-  --background: #F7F2EF;
+  --background: #FAF7F5;
   --foreground: #241C1C;
   --body: #3F3332;
   --card: #FFFFFF;
@@ -123,18 +123,18 @@
   --primary: #630C0D;
   --primary-foreground: #FFFFFF;
   --primary-hover: #4C0809;
-  --secondary: #F1E8E6;
+  --secondary: #F5EEEC;
   --secondary-foreground: #241C1C;
-  --muted: #F1E8E6;
+  --muted: #F5EEEC;
   --muted-foreground: #74605E;
   --accent: #9C3444;
   --accent-foreground: #FFFFFF;
   --highlight: #FFF3A3;
   --highlight-foreground: #630C0D;
-  --border: #EADFDC;
-  --input: #DFD0CC;
+  --border: #F0E7E4;
+  --input: #E7DCD8;
   --ring: rgb(99 12 13 / 35%);
-  --row-hover: #FBF7F5;
+  --row-hover: #FCF9F8;
   --paper: #FFFFFF;
   --paper-foreground: #000000;
   --success: #24683F;
@@ -154,15 +154,16 @@
   --chart-3: #9C3444;
   --chart-4: #2B5788;
   --chart-5: #D88A94;
-  --sidebar: #630C0D;
-  --sidebar-foreground: #FFF8F5;
-  --sidebar-muted: #E8BDBC;
-  --sidebar-primary: #FCEC04;
-  --sidebar-primary-foreground: #3D0708;
-  --sidebar-accent: #7A1819;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: rgb(255 255 255 / 11%);
-  --sidebar-ring: rgb(252 236 4 / 60%);
+  /* Light sidebar: white, dark text, the current page in a soft maroon tint. */
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #3F3332;
+  --sidebar-muted: #9A8885;
+  --sidebar-primary: #630C0D;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: rgb(99 12 13 / 7%);
+  --sidebar-accent-foreground: #630C0D;
+  --sidebar-border: #F2EAE7;
+  --sidebar-ring: rgb(99 12 13 / 30%);
 
   --overlay: rgb(36 12 12 / 50%);
 
@@ -224,10 +225,10 @@
   --sidebar: #0F0808;
   --sidebar-foreground: #F8EFED;
   --sidebar-muted: #B39E9B;
-  --sidebar-primary: #FCEC04;
-  --sidebar-primary-foreground: #3D0708;
-  --sidebar-accent: #2B1517;
-  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-primary: #EC6B76;
+  --sidebar-primary-foreground: #1A0A0B;
+  --sidebar-accent: rgb(236 107 118 / 12%);
+  --sidebar-accent-foreground: #F8EFED;
   --sidebar-border: rgb(255 255 255 / 7%);
   --sidebar-ring: rgb(252 236 4 / 50%);
 
@@ -238,15 +239,14 @@
   color-scheme: dark;
 }
 
-/* Active sidebar item: thin gold outline + gold icon, the logo's yellow on its maroon. */
+/* Active sidebar item: a soft tint with the icon in the brand colour, no outline. */
 [data-sidebar="menu-button"][data-active="true"],
 [data-sidebar="menu-sub-button"][data-active="true"] {
-  box-shadow: inset 0 0 0 1px rgb(252 236 4 / 35%);
   font-weight: 600;
 }
 [data-sidebar="menu-button"][data-active="true"] > svg,
 [data-sidebar="menu-sub-button"][data-active="true"] > svg {
-  color: var(--gold);
+  color: var(--sidebar-primary);
 }
 
 /* Small wine label above a title, e.g. "Current order". Sentence case. */

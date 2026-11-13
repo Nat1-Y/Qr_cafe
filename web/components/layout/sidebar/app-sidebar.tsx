@@ -31,16 +31,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   }, [isTablet]);
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar collapsible="icon" className="border-r border-sidebar-border" {...props}>
       <SidebarHeader className="h-16 justify-center px-3.5 group-data-[collapsible=icon]:px-3">
-        <Wordmark textClassName="group-data-[collapsible=icon]:hidden" />
+        <Wordmark tone="onLight" textClassName="group-data-[collapsible=icon]:hidden" />
       </SidebarHeader>
       <SidebarContent>
         <ScrollArea className="h-full">
           <NavMain />
         </ScrollArea>
       </SidebarContent>
-      <SidebarFooter className="border-t border-sidebar-border">
+      <SidebarFooter>
         <NavUser />
       </SidebarFooter>
     </Sidebar>

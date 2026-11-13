@@ -537,7 +537,7 @@ function StatCard({
   loading?: boolean;
 }) {
   return (
-    <div className="min-w-0 rounded-card border border-border bg-card px-5 py-4">
+    <div className="min-w-0 rounded-card bg-card shadow-soft px-5 py-4">
       <p className="truncate text-meta text-muted-foreground">{label}</p>
       {loading ? (
         <Skeleton className="mt-2 h-8 w-24" />

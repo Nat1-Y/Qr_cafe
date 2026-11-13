@@ -42,7 +42,7 @@ export function QrTableOrders({ auth, waiterId }: { auth: StaffAuth; waiterId: s
   return (
     <section className="space-y-3">
       <QrStaffAlerts auth={auth} forWaiterId={waiterId} onNewQrOrder={() => void load()} />
-      <div className="rounded-card border border-border bg-card">
+      <div className="rounded-card bg-card shadow-soft">
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h2 className="flex items-center gap-2 text-section text-foreground">
             <QrCodeIcon className="size-5 text-muted-foreground" aria-hidden /> My tables · QR orders

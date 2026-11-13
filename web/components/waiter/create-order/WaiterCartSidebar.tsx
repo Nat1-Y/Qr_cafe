@@ -166,7 +166,7 @@ export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
                               className={cn(
                                 "h-10 rounded-full border px-3.5 text-meta transition-colors",
                                 active
-                                  ? "border-[1.5px] border-primary bg-card font-medium text-primary"
+                                  ? "border-primary/20 bg-primary/[0.07] font-medium text-primary"
                                   : "border-border bg-card text-muted-foreground hover:text-foreground"
                               )}
                             >

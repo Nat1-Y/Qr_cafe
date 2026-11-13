@@ -80,7 +80,7 @@ function FloorTiles({ rows, loading }: { rows: T[]; loading: boolean }) {
               key={t.id}
               className={cn(
                 "flex min-h-24 flex-col justify-between rounded-card p-3",
-                occupied ? "border border-transparent bg-highlight/60" : "border-[1.5px] border-accent bg-card",
+                occupied ? "bg-highlight/60" : "bg-card shadow-soft",
               )}>
               <span className="flex items-start justify-between gap-1">
                 <span className="text-kpi leading-none text-foreground">{t.table_number}</span>

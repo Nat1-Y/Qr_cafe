@@ -378,7 +378,7 @@ export function StaffPenalties() {
             <div className="space-y-2">
               <Label>Staff</Label>
               <select
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                 value={form.employee_id}
                 onChange={(e) => setForm({ ...form, employee_id: e.target.value })}>
                 <option value="">Pick a staff member</option>
@@ -392,7 +392,7 @@ export function StaffPenalties() {
             <div className="space-y-2">
               <Label>How serious</Label>
               <select
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                 value={form.severity}
                 onChange={(e) => setForm({ ...form, severity: e.target.value })}>
                 {SEVERITY_OPTIONS.map((o) => (

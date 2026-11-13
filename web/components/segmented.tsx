@@ -19,7 +19,7 @@ export function Segmented<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex h-10 max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-1",
+        "inline-flex h-10 max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-muted/70 p-1",
         className,
       )}>
       {options.map((o) => (
@@ -31,7 +31,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             "h-8 shrink-0 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-4 focus-visible:ring-ring",
-            value === o.value ? "bg-highlight text-highlight-foreground" : "text-muted-foreground hover:text-foreground",
+            value === o.value ? "bg-card text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground",
           )}>
           {o.label}
         </button>
