@@ -31,6 +31,93 @@ async function waitForDb(url) {
   }
 }
 
+// A database built outside this script (schema.sql run by hand, drizzle-kit
+// push, an older image that never migrated) has tables but no rows in
+// drizzle.__drizzle_migrations. The migrator would then replay 0000 and die
+// on "relation already exists". For such a database, work out which
+// migrations are already in place from objects each one creates, record
+// those as applied, and let the migrator run only the rest.
+//
+// Each marker is an object created by that migration. Everything up to 0015
+// is implied by the `businesses` table (checked before we get here).
+const MIGRATION_MARKERS = {
+  '0015_multi_tenant_phase1': { table: 'businesses' },
+  '0016_conscious_ogun': { table: 'branch_devices' },
+  '0017_qr_self_ordering': { table: 'customer_sessions' },
+  '0018_table_waiter': { table: 'dining_tables', column: 'assigned_waiter_id' },
+  '0019_cafe_qr_code': { table: 'branches', column: 'qr_token' },
+  '0020_branch_images': { table: 'branch_images' },
+  '0021_pay_first_checkout': { table: 'payment_intents', column: 'checkout' },
+};
+
+async function markerPresent(client, { table, column }) {
+  const { rows } = column
+    ? await client.query(
+        `SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2`,
+        [table, column],
+      )
+    : await client.query(
+        `SELECT 1 FROM information_schema.tables
+          WHERE table_schema = 'public' AND table_name = $1`,
+        [table],
+      );
+  return rows.length > 0;
+}
+
+async function baselineUnmanagedDb(client) {
+  const { rows: tbl } = await client.query(
+    "SELECT to_regclass('drizzle.__drizzle_migrations') IS NOT NULL AS present",
+  );
+  if (tbl[0].present) {
+    const { rows } = await client.query(
+      'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations',
+    );
+    if (rows[0].n > 0) return; // already managed by drizzle
+  }
+
+  const journal = JSON.parse(
+    fs.readFileSync(path.join(MIGRATIONS_FOLDER, 'meta', '_journal.json'), 'utf8'),
+  );
+  const tags = journal.entries.map((e) => e.tag);
+  const migrations = readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER });
+
+  // Highest migration whose marker is present; all before 0015 count as done.
+  let appliedThrough = tags.indexOf('0015_multi_tenant_phase1');
+  const missing = [];
+  for (let i = 0; i < tags.length; i++) {
+    const marker = MIGRATION_MARKERS[tags[i]];
+    if (!marker) continue;
+    if (await markerPresent(client, marker)) {
+      if (missing.length) {
+        throw new Error(
+          `database has ${tags[i]} but not ${missing.join(', ')}; ` +
+            'fix the schema by hand before starting',
+        );
+      }
+      appliedThrough = i;
+    } else {
+      missing.push(tags[i]);
+    }
+  }
+
+  console.log(
+    `[db] existing database without migration history: recording ` +
+      `${tags[0]} .. ${tags[appliedThrough]} as already applied`,
+  );
+  await client.query('BEGIN');
+  await client.query('CREATE SCHEMA IF NOT EXISTS drizzle');
+  await client.query(`CREATE TABLE IF NOT EXISTS drizzle.__drizzle_migrations (
+    id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)`);
+  for (let i = 0; i <= appliedThrough; i++) {
+    await client.query(
+      'INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ($1, $2)',
+      [migrations[i].hash, migrations[i].folderMillis],
+    );
+  }
+  await client.query('COMMIT');
+}
+
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set');
@@ -65,6 +152,8 @@ async function main() {
         await seedDefaults(client);
       }
     }
+
+    await baselineUnmanagedDb(client);
 
     console.log('[db] applying pending migrations');
     await migrate(drizzle(client), { migrationsFolder: MIGRATIONS_FOLDER });
