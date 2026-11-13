@@ -63,12 +63,12 @@ export class AuthController {
   @Post("login")
   async login(@Body() body: LoginRequestDto) {
     const { username, password } = body;
-    const user = await this.usersService.findForLogin(username);
+    // The password picks the account: one username can belong to several
+    // cross-branch accounts (e.g. the super admin and a business's owner).
+    const user = await this.usersService.authenticate(username, password);
     if (!user) throw new UnauthorizedException("Wrong username, password or PIN.");
     if (!user.is_active)
       throw new UnauthorizedException("This account is turned off. Ask your manager.");
-    const valid = await this.usersService.verifyPassword(user, password);
-    if (!valid) throw new UnauthorizedException("Wrong username, password or PIN.");
     const token = await this.authService.login(user);
     return {
       status: "success",

@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, asc, count, desc, eq, sql, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, or, sql, sum } from "drizzle-orm";
 import { hash } from "bcryptjs";
 import db from "../../db/drizzle";
 import { businesses } from "../../db/tables/businesses.table";
@@ -71,6 +71,31 @@ const slugify = (value: string) =>
 @Injectable()
 export class PlatformService {
   constructor(private readonly authService: AuthService) {}
+
+  /**
+   * Owners, business admins and super admins sign in with just a username (no
+   * branch or business picked first), as do F&B managers. The users table only
+   * keeps these unique within one business, so refuse a new business-wide
+   * account whose username another such account already uses anywhere on the
+   * platform — otherwise sign-in can't tell the two apart.
+   */
+  private async assertSignInUsernameFree(username: string) {
+    const [clash] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        and(
+          eq(users.username, username),
+          or(isNull(users.branch_id), eq(users.role, "fb_manager")),
+        ),
+      )
+      .limit(1);
+    if (clash) {
+      throw new BadRequestException(
+        `Username "${username}" is already used by another account. Pick a different one.`,
+      );
+    }
+  }
 
   /** Append an entry to the super-admin audit trail. Never throws into the caller. */
   private async recordAudit(entry: AuditInput) {
@@ -496,6 +521,9 @@ export class PlatformService {
       throw new BadRequestException(`A business with the short name "${slug}" already exists.`);
     }
 
+    const ownerUsername = String(input.owner.username).trim();
+    await this.assertSignInUsernameFree(ownerUsername);
+
     const passwordHash = await hash(input.owner.password, BCRYPT_ROUNDS);
 
     const result = await db.transaction(async (tx) => {
@@ -513,8 +541,8 @@ export class PlatformService {
         .insert(users)
         .values({
           business_id: business.id,
-          name: input.owner.name || input.owner.username,
-          username: input.owner.username,
+          name: input.owner.name || ownerUsername,
+          username: ownerUsername,
           password_hash: passwordHash,
           role: "owner",
           first_name: input.owner.first_name ?? null,
@@ -950,6 +978,9 @@ export class PlatformService {
         `Username "${username}" is already taken in this ${branchId ? "branch" : "business"}`,
       );
     }
+    // Business-wide accounts sign in with no branch or business context, so
+    // their username must not clash with one in any other business either.
+    if (!branchId) await this.assertSignInUsernameFree(username);
 
     const passwordHash = await hash(password, BCRYPT_ROUNDS);
     const [created] = await db

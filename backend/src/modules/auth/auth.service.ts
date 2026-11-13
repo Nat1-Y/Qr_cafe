@@ -10,8 +10,8 @@ export class AuthService {
   ) {}
 
   async validateUser(username: string, pass: string) {
-    const user = await this.usersService.findForLogin(username);
-    if (user && (await this.usersService.verifyPassword(user, pass))) {
+    const user = await this.usersService.authenticate(username, pass);
+    if (user && user.is_active) {
       // strip sensitive fields
       const { password_hash, ...safe } = user;
       return safe;

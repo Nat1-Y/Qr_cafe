@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { and, eq, ilike, isNull, or } from "drizzle-orm";
+import { and, asc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import db from "../../db/drizzle";
 import { users } from "../../db/tables/users.table";
 import { hash, compare } from "bcryptjs";
@@ -156,41 +156,70 @@ export class UsersService {
   }
 
   /**
-   * Resolves a login by username. Staff/branch-admin accounts are unique per
-   * branch, so we first look within the caller's branch (set by the device token
-   * on desktop). Cross-branch accounts — business owners and platform super
-   * admins — have a NULL branch and are matched by the fallback, which also
-   * covers web logins where no real branch context exists.
+   * Every account a username could mean at sign-in, most specific first.
+   *
+   * Staff/branch-admin accounts are unique per branch, so the caller's branch
+   * (set by the device token on desktop) comes first. Cross-branch accounts —
+   * business owners and platform super admins — have a NULL branch and are only
+   * unique within their business, so one username can belong to several of them
+   * (e.g. a super admin "superadmin" and an owner also called "superadmin").
+   * All of them are returned, in a fixed order, so sign-in never depends on
+   * which row Postgres happens to return first.
+   *
+   * F&B managers are pinned to a branch (branch_id IS NOT NULL) but sign in
+   * from the platform portal with no branch context; their username is unique
+   * platform-wide (users_fb_manager_username_idx), so they are matched by
+   * username alone. (Branch admins are branch-pinned too, but they enroll a
+   * device first — the x-device-token sets the branch for the scoped lookup.)
    */
-  async findForLogin(username: string) {
-    const [scoped] = await db
+  async findLoginCandidates(username: string) {
+    const scoped = await db
       .select()
       .from(users)
       .where(
         and(eq(users.username, username), eq(users.branch_id, requireBranchId())),
       )
       .limit(1);
-    if (scoped) return scoped;
 
-    const [crossBranch] = await db
+    const crossBranch = await db
       .select()
       .from(users)
       .where(and(eq(users.username, username), isNull(users.branch_id)))
-      .limit(1);
-    if (crossBranch) return crossBranch;
+      .orderBy(
+        sql`CASE WHEN ${users.role} = 'super_admin' THEN 0 ELSE 1 END`,
+        asc(users.created_at),
+        asc(users.id),
+      );
 
-    // F&B managers are pinned to a branch (branch_id IS NOT NULL) but sign in
-    // from the platform portal with no branch context, so neither lookup above
-    // finds them. Their username is unique platform-wide (enforced on create and
-    // by users_fb_manager_username_idx), so resolve them by username alone.
-    // (Branch admins also branch-pinned, but they enroll a device first — the
-    // x-device-token sets the branch so the scoped lookup above finds them.)
-    const [fbManager] = await db
+    const fbManager = await db
       .select()
       .from(users)
       .where(and(eq(users.username, username), eq(users.role, "fb_manager")))
       .limit(1);
-    return fbManager || null;
+
+    const seen = new Set<string>();
+    return [...scoped, ...crossBranch, ...fbManager].filter((u) => {
+      if (seen.has(u.id)) return false;
+      seen.add(u.id);
+      return true;
+    });
+  }
+
+  /**
+   * Resolves a username + password sign-in to the account whose password
+   * matches. When several accounts share the username, the password decides
+   * which one is meant. An active match wins over a turned-off one; a turned-off
+   * match is still returned (is_active = false) so the caller can say the
+   * account is turned off instead of "wrong password". null = no match.
+   */
+  async authenticate(username: string, password: string) {
+    let inactiveMatch: (typeof users.$inferSelect) | null = null;
+    for (const candidate of await this.findLoginCandidates(username)) {
+      if (!(await this.verifyPassword(candidate, password))) continue;
+      if (candidate.is_active) return candidate;
+      inactiveMatch ??= candidate;
+    }
+    return inactiveMatch;
   }
 
   async findByName(name: string) {
