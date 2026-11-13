@@ -46,7 +46,7 @@ export const MobileCartDialog: React.FC<MobileCartDialogProps> = ({
     <>
       {/* Cart bar, stuck to the bottom on smaller screens */}
       <div
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-4 pt-3 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 bg-card px-4 pt-3 shadow-[0_-8px_24px_-12px_rgba(40,20,20,0.18)] lg:hidden"
         style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
       >
         <button

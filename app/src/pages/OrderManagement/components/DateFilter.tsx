@@ -52,7 +52,7 @@ export const DateFilter: React.FC<DateFilterProps> = ({ selectedDate, onDateChan
     : 'All dates';
 
   return (
-    <div className="rounded-card border border-border bg-card p-4">
+    <div className="rounded-card bg-card shadow-soft p-4">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <div className="rounded-lg bg-primary/10 p-1.5 text-primary">

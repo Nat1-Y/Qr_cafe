@@ -51,7 +51,7 @@ export const OrdersList: React.FC<OrdersListProps> = ({
   if (!orders.length) return null;
 
   return (
-    <div className="rounded-xl border border-border bg-card">
+    <div className="rounded-xl bg-card shadow-soft">
       <Table>
         <TableHeader>
           <TableRow>

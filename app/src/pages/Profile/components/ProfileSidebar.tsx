@@ -15,7 +15,7 @@ export const ProfileSidebar: React.FC<ProfileSidebarProps> = ({ user, getRoleDis
     <Card className="text-center transition-shadow">
       <CardContent className="pt-6 space-y-4">
         <div className="flex justify-center">
-          <Avatar className="w-24 h-24 text-3xl font-semibold bg-primary/10 border-2 border-primary/20">
+          <Avatar className="w-24 h-24 text-3xl font-semibold bg-primary/10">
             <AvatarFallback className="text-primary bg-primary/10">
               {user?.full_name?.charAt(0)?.toUpperCase()}
             </AvatarFallback>

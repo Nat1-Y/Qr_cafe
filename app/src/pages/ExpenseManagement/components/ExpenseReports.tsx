@@ -84,21 +84,21 @@ export const ExpenseReports: React.FC<ExpenseReportsProps> = ({ reports }) => {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-            <div className="rounded-card border border-border bg-card px-4 py-3">
+            <div className="rounded-card bg-card shadow-soft px-4 py-3">
               <p className="text-xs font-semibold text-muted-foreground">Expenses</p>
               <p className="mt-1 font-semibold text-base text-destructive">{formatETB(expenseVsSales?.total_expenses)}</p>
             </div>
-            <div className="rounded-card border border-border bg-card px-4 py-3">
+            <div className="rounded-card bg-card shadow-soft px-4 py-3">
               <p className="text-xs font-semibold text-muted-foreground">Sales</p>
               <p className="mt-1 font-semibold text-base text-success">{formatETB(expenseVsSales?.total_sales)}</p>
             </div>
-            <div className="rounded-card border border-border bg-card px-4 py-3">
+            <div className="rounded-card bg-card shadow-soft px-4 py-3">
               <p className="text-xs font-semibold text-muted-foreground">Difference</p>
               <p className={`mt-1 font-semibold text-base ${(expenseVsSales?.difference || 0) < 0 ? 'text-destructive' : 'text-success'}`}>
                 {formatETB(expenseVsSales?.difference)}
               </p>
             </div>
-            <div className="rounded-card border border-border bg-card px-4 py-3">
+            <div className="rounded-card bg-card shadow-soft px-4 py-3">
               <p className="text-xs font-semibold text-muted-foreground">Expenses as part of sales</p>
               <p className="mt-1 font-semibold text-base text-foreground">{Number.parseFloat(String(expenseVsSales?.expense_ratio || 0)).toFixed(1)}%</p>
             </div>

@@ -174,7 +174,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
 
   if (loading) {
     return (
-      <div className="rounded-card border border-border bg-card p-6">
+      <div className="rounded-card bg-card shadow-soft p-6">
         <div className="text-center text-muted-foreground py-12">
           <p className="text-lg">Loading the order…</p>
         </div>
@@ -184,7 +184,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
 
   if (!transaction) {
     return (
-      <div className="rounded-card border border-border bg-card p-6">
+      <div className="rounded-card bg-card shadow-soft p-6">
         <div className="text-center text-muted-foreground py-12">
           <p className="text-lg">Pick an order to see its receipt</p>
         </div>
@@ -193,7 +193,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   }
 
   return (
-    <div className="space-y-4 rounded-card border border-border bg-card p-6">
+    <div className="space-y-4 rounded-card bg-card shadow-soft p-6">
       <div className="flex justify-between items-center gap-2">
         <h3 className="text-section">How the receipt looks</h3>
         <div className="flex gap-2">

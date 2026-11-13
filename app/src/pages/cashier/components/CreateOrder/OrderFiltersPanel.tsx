@@ -119,11 +119,11 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
   };
 
   const pill =
-    'inline-flex h-12 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring';
-  const pillOn = 'border-[1.5px] border-primary text-primary';
+    'inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-card px-4 text-sm font-medium shadow-soft text-foreground transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring';
+  const pillOn = 'bg-primary/[0.07] text-primary shadow-none';
   const tile =
-    'flex items-center justify-center rounded-xl border border-border bg-card text-sm font-medium text-foreground transition-colors hover:bg-row-hover';
-  const tileOn = 'border-[1.5px] border-primary text-primary';
+    'flex items-center justify-center rounded-xl bg-card shadow-soft text-sm font-medium text-foreground transition-colors hover:bg-row-hover';
+  const tileOn = 'bg-primary/[0.07] text-primary shadow-none';
 
   return (
     <div className="shrink-0 space-y-2">

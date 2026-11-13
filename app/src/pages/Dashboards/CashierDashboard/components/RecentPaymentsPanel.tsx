@@ -81,14 +81,14 @@ export const RecentPaymentsPanel: React.FC<RecentPaymentsPanelProps> = ({
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="border-b border-border pb-4">
+      <CardHeader className="pb-4">
         <CardTitle>Recent payments</CardTitle>
         <CardDescription>Money this till has taken so far.</CardDescription>
       </CardHeader>
       {payments.length === 0 ? (
         <p className="px-6 py-10 text-center text-sm text-muted-foreground">No payments yet today.</p>
       ) : (
-        <ul className="max-h-[32rem] divide-y divide-border overflow-y-auto">
+        <ul className="max-h-[32rem] divide-y divide-border/60 overflow-y-auto">
           {payments.map((payment: any) => {
             // Local payments don't carry order_number (offline-first), so
             // resolve it from the linked order; fall back to a short id.

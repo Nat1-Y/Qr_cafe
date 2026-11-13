@@ -153,7 +153,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="space-y-3 border-b border-border pb-4">
+      <CardHeader className="space-y-3 pb-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <CardTitle>Waiting for payment</CardTitle>
@@ -195,7 +195,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
 
       {/* Totals for the selected table */}
       {tableNumberFilter && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-highlight/30 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-highlight/50 px-6 py-4">
           <div>
             <p className="font-semibold text-foreground">Table {tableNumberFilter}</p>
             <p className="text-meta text-muted-foreground">
@@ -222,7 +222,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
       {orders.length === 0 ? (
         <p className="px-6 py-12 text-center text-sm text-muted-foreground">Nothing waiting. New orders show up here.</p>
       ) : (
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border/60">
           {orders.map((order: any) => {
             const unitSubtotal = getOrderSubtotalForUnitAndMenuItem(order, businessUnit, selectedMenuItemId);
             const full = parseFloat(order.total_amount) || 0;
@@ -285,7 +285,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
                     )}
                     <Button
                       size="sm"
-                      variant={isSelected ? 'selected' : 'default'}
+                      variant={isSelected ? 'default' : 'soft'}
                       disabled={isBlockingPaymentUi || isProcessingThis}
                       onClick={() => onConfirmPayment(order)}
                     >

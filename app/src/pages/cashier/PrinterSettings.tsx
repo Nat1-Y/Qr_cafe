@@ -432,7 +432,7 @@ const PrinterSettingsContent: React.FC = () => {
               <div
                 key={printer.name}
                 className={`
-                  relative rounded-xl border-2 p-4 transition-all duration-200 cursor-pointer group
+                  relative rounded-xl border p-4 transition-all duration-200 cursor-pointer group
                   border-primary bg-primary/5 shadow-sm shadow-primary/10'
                   }
                 `}
@@ -532,7 +532,7 @@ const PrinterSettingsContent: React.FC = () => {
             const expanded = expandedDept === dept.slug;
 
             return (
-              <div key={dept.slug} className="rounded-xl border-2 border-border/50 overflow-hidden">
+              <div key={dept.slug} className="rounded-xl bg-card shadow-soft overflow-hidden">
                 <button
                   type="button"
                   className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-row-hover transition-colors"

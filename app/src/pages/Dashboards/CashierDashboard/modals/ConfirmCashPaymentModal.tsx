@@ -188,7 +188,7 @@ export const ChargeOrderPanel: React.FC<ChargeOrderProps & { onCancel: () => voi
   const busy = isBlockingPaymentUi || isProcessing;
 
   return (
-    <div className="rounded-card border border-border bg-card p-6">
+    <div className="rounded-card bg-card shadow-soft p-6">
       <p className="eyebrow">Current order</p>
       <h2 className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-foreground">
         {orderTitle(order)}

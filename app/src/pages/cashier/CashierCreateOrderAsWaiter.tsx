@@ -124,7 +124,7 @@ const CashierCreateOrderAsWaiter = () => {
 
             {filteredItems.length === 0 ? (
               <EmptyState
-                className="rounded-card border border-dashed border-border"
+                className="rounded-card bg-muted/50"
                 title={trimmedSearchQuery ? 'Nothing on the menu matches that' : 'No items in this category'}
                 description={trimmedSearchQuery ? 'Try another word, or clear the search.' : 'Pick another category above.'}
               />

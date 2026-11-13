@@ -49,7 +49,7 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
 }) => {
   return (
     <Card className="flex flex-col overflow-hidden">
-      <CardHeader className="flex flex-row items-start justify-between gap-4 border-b border-border">
+      <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div>
           <CardTitle>Waiting for payment</CardTitle>
           <CardDescription>This waiter's served orders.</CardDescription>
@@ -81,7 +81,7 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
       )}
 
       {selectedTable && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-y border-border bg-highlight/30 px-6 py-4">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 bg-highlight/50 px-6 py-4">
           <div>
             <p className="font-semibold text-foreground">Table {selectedTable}</p>
             <p className="text-meta text-muted-foreground">
@@ -104,7 +104,7 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
       )}
 
       {!selectedTable && ordersForPaymentSorted.length > 1 && (
-        <div className="flex justify-end border-b border-border px-6 py-3">
+        <div className="flex justify-end px-6 py-3">
           <Button onClick={openSettleAllConfirm} disabled={settlingAll}>
             {settlingAll ? <RefreshCw className="animate-spin" /> : null}
             Charge all {ordersForPaymentSorted.length} · {formatCurrency(pendingSettleTotal)}

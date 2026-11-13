@@ -42,7 +42,7 @@ const PaymentReportsModal: React.FC<PaymentReportsModalProps> = ({
             <StatsCard title="Money in" value={formatCurrency(todayStats.totalRevenue)} variant="success" />
           </div>
 
-          <div className="divide-y divide-border text-sm">
+          <div className="divide-y divide-border/60 text-sm">
             <div className="flex justify-between py-2">
               <span className="text-muted-foreground">Cash</span>
               <span className="text-foreground">{todayStats.cashPayments}</span>

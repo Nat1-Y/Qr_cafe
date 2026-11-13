@@ -28,7 +28,7 @@ const getLocationIcon = (name: string, slug: string) => {
 export const LocationCard: React.FC<LocationCardProps> = ({ location, stats, onClick }) => {
   return (
     <Card 
-      className={`cursor-pointer hover:shadow-md hover:border-primary/40 transition-all duration-200 overflow-hidden group border ${
+      className={`cursor-pointer hover:shadow-md transition-all duration-200 overflow-hidden group border ${
         location.is_default ? 'border-primary/25 bg-primary/[0.02]' : ''
       }`}
       onClick={onClick}

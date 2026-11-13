@@ -33,7 +33,7 @@ TableFooter.displayName = "TableFooter"
 
 const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
   ({ className, ...props }, ref) => (
-    <tr ref={ref} className={cn("border-b border-border transition-colors hover:bg-row-hover data-[state=selected]:bg-highlight/40", className)} {...props} />
+    <tr ref={ref} className={cn("border-b border-border/60 transition-colors hover:bg-row-hover data-[state=selected]:bg-highlight/40", className)} {...props} />
   )
 )
 TableRow.displayName = "TableRow"

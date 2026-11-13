@@ -35,7 +35,7 @@ export const EmployeeSelectView: React.FC<EmployeeSelectViewProps> = ({
 
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-4 border-b border-border sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle>All waiters</CardTitle>
         <SearchInput
           placeholder="Find by name"
@@ -62,7 +62,7 @@ export const EmployeeSelectView: React.FC<EmployeeSelectViewProps> = ({
                   key={e.id}
                   type="button"
                   onClick={() => onSelectEmployee(String(e.id))}
-                  className="group flex min-h-14 items-center gap-3 rounded-card border border-border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-row-hover focus:outline-none focus-visible:ring-4 focus-visible:ring-ring"
+                  className="group flex min-h-14 items-center gap-3 rounded-card bg-card shadow-soft p-3 text-left transition-colors hover:bg-row-hover focus:outline-none focus-visible:ring-4 focus-visible:ring-ring"
                 >
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-highlight text-sm font-semibold text-highlight-foreground">
                     {initials || '?'}

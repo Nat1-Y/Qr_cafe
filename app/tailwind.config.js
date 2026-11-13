@@ -109,6 +109,7 @@ export default {
       },
       boxShadow: {
         pop: "var(--shadow-pop)",
+        soft: "var(--shadow-soft)",
       },
       fontFamily: {
         sans: ['"Outfit Variable"', '"Noto Sans Ethiopic Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],

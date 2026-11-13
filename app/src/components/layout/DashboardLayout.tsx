@@ -186,7 +186,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
         {/* Wordmark */}
         <div className={cn('flex h-16 shrink-0 items-center gap-2.5 px-4', rowAlign)}>
-          <Wordmark textClassName={labelBlock} />
+          <Wordmark tone="onLight" textClassName={labelBlock} />
           {mobile && (
             <button
               onClick={() => setSidebarOpen(false)}
@@ -223,8 +223,8 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                               'flex h-10 w-full items-center gap-3 rounded-full px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                               rowAlign,
                               active
-                                ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-[inset_0_0_0_1px_hsl(var(--gold)/0.35)] [&>svg]:text-gold'
-                                : 'text-sidebar-foreground/85 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
+                                ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground [&>svg]:text-sidebar-primary'
+                                : 'text-sidebar-foreground/80 hover:bg-muted/70 hover:text-sidebar-foreground'
                             )}
                           >
                             <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -241,7 +241,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
         </ScrollArea>
 
         {/* User */}
-        <div className="shrink-0 border-t border-sidebar-border p-3">
+        <div className="shrink-0 p-3">
           <div className={cn('flex items-center gap-1', !mobile && (collapsed ? 'flex-col' : 'flex-col lg:flex-row'))}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -300,7 +300,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
     <div className="flex h-screen overflow-hidden bg-background">
       {/* Desktop / tablet sidebar */}
       <aside className={cn(
-        'hidden h-full shrink-0 transition-[width] duration-200 ease-out md:flex md:w-16 md:flex-col',
+        'hidden h-full shrink-0 border-r border-sidebar-border transition-[width] duration-200 ease-out md:flex md:w-16 md:flex-col',
         collapsed ? 'lg:w-16' : 'lg:w-52'
       )}>
         <NavContent />
@@ -322,7 +322,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Slim mobile bar — on larger screens the sidebar carries everything */}
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-4 md:hidden">
+        <header className="flex h-14 shrink-0 items-center gap-3 bg-background px-4 md:hidden">
           <button
             onClick={() => setSidebarOpen(true)}
             className="-ml-1.5 flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-muted"

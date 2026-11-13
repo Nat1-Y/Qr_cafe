@@ -287,9 +287,9 @@ const CashierDashboard = () => {
 
   if (loading) {
     return (
-      <div className="p-4 md:p-8 space-y-6">
+      <div className="mx-auto max-w-[1400px] space-y-8 p-4 md:p-8 lg:p-10">
         <Skeleton className="h-16 w-72" />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {[1, 2, 3].map(i => (
             <Skeleton key={i} className="h-24 w-full rounded-card" />
           ))}
@@ -303,11 +303,11 @@ const CashierDashboard = () => {
   }
 
   return (
-    <div className="p-4 md:p-8 space-y-6">
+    <div className="mx-auto max-w-[1400px] space-y-8 p-4 md:p-8 lg:p-10">
       {/* Blocks the till while a payment is being recorded */}
       {isBlockingPaymentUi && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 flex items-center justify-center bg-overlay" style={{ zIndex: 2147483647 }}>
-          <div className="mx-4 flex w-full max-w-xs flex-col items-center gap-4 rounded-card border border-border bg-card p-6 shadow-pop">
+          <div className="mx-4 flex w-full max-w-xs flex-col items-center gap-4 rounded-card bg-card p-6 shadow-pop">
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-muted border-t-primary" />
             <p className="text-sm font-medium text-foreground">Saving payment…</p>
           </div>
@@ -358,7 +358,7 @@ const CashierDashboard = () => {
             <span>{showStatsValues ? 'Hide numbers' : 'Show numbers'}</span>
           </button>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {statsCards.map((card, index) => (
             <StatsCard key={index} title={card.title} subtitle={card.subtitle} value={card.value} variant={card.variant} />
           ))}
@@ -366,7 +366,7 @@ const CashierDashboard = () => {
       </section>
 
       {/* Live orders (60%) and the current order / payment (40%) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
         <OrdersForPaymentPanel
           orders={visibleOrders}
           loading={loading}
@@ -409,7 +409,7 @@ const CashierDashboard = () => {
                 getItemSubtotalBirr={getItemSubtotalBirr}
               />
             ) : (
-              <div className="rounded-card border border-dashed border-border bg-card px-6 py-8">
+              <div className="rounded-card bg-muted/50 px-6 py-8">
                 <p className="eyebrow">Current order</p>
                 <p className="mt-1 text-sm text-muted-foreground">Pick an order on the left to charge it.</p>
               </div>

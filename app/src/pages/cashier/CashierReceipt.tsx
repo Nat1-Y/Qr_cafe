@@ -41,7 +41,7 @@ export const CashierReceipt: React.FC = () => {
 
           <button
             onClick={() => setShowSettings(!showSettings)}
-            className="w-full px-4 py-2 bg-card border border-border hover:bg-row-hover rounded-lg text-sm font-medium transition-colors"
+            className="w-full px-4 py-2 bg-card shadow-soft hover:bg-row-hover rounded-lg text-sm font-medium transition-colors"
           >
             {showSettings ? 'Hide receipt layout' : 'Change receipt layout'}
           </button>

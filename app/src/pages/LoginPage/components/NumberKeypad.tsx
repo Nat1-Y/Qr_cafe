@@ -10,7 +10,7 @@ interface NumberKeypadProps {
 }
 
 const KEY =
-  'flex h-16 w-16 items-center justify-center rounded-full border border-border bg-card text-2xl font-medium text-foreground transition-colors hover:bg-row-hover active:bg-highlight focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 sm:h-[72px] sm:w-[72px]';
+  'flex h-16 w-16 items-center justify-center rounded-full bg-card text-2xl shadow-soft font-medium text-foreground transition-colors hover:bg-row-hover active:bg-highlight focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 sm:h-[72px] sm:w-[72px]';
 const QUIET_KEY = 'border-transparent bg-transparent text-muted-foreground hover:bg-muted';
 
 /** PIN keypad with large round keys. */

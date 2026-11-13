@@ -153,7 +153,7 @@ const CashierSelectWaiterForOrder = () => {
         <button
           type="button"
           onClick={handleStartDelivery}
-          className="flex w-full items-center gap-4 rounded-card border border-border bg-card p-4 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring"
+          className="flex w-full items-center gap-4 rounded-card bg-card shadow-soft p-4 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring"
         >
           <Bike className="h-5 w-5 shrink-0 text-primary" />
           <div className="min-w-0 flex-1">
@@ -165,7 +165,7 @@ const CashierSelectWaiterForOrder = () => {
 
       {waiters.length === 0 ? (
         <EmptyState
-          className="rounded-card border border-dashed border-border"
+          className="rounded-card bg-muted/50"
           title={search ? 'No waiter by that name' : 'No waiters yet'}
           description={search ? 'Check the spelling or clear the search.' : 'Add waiters in Staff first.'}
         />
@@ -188,7 +188,7 @@ const CashierSelectWaiterForOrder = () => {
                 type="button"
                 onClick={() => handleSelect(u)}
                 disabled={inactive}
-                className="flex min-h-16 w-full items-center gap-3 rounded-card border border-border bg-card p-4 text-left transition-colors hover:border-primary/40 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-card"
+                className="flex min-h-16 w-full items-center gap-3 rounded-card bg-card shadow-soft p-4 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-card"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-highlight text-sm font-semibold text-highlight-foreground">
                   {initials}

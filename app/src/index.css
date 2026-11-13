@@ -3,7 +3,9 @@
 @tailwind utilities;
 
 /*
- * Fikre Kunspagna design tokens (from the logo). Kept in sync with web/app/globals.css — same palette,
+ * Fikre Kunspagna design tokens (from the logo), kept light and airy:
+ * near-white page, white sidebar, soft blush for "chosen", no heavy outlines.
+ * Kept in sync with web/app/globals.css — same palette,
  * expressed here as HSL triplets so Tailwind 3 can add opacity modifiers.
  * Tokens with a baked-in alpha (ring, sidebar-border, dark *-soft) are wired
  * without <alpha-value> in tailwind.config.js.
@@ -15,7 +17,7 @@
     --gold-foreground: 358.9 79.4% 13.3%;
     --wine: 350.8 50% 40.8%;
     --ink: 0 12.5% 12.5%;
-    --background: 22.5 33.3% 95.3%;
+    --background: 24 33% 98.2%;
     --foreground: 0 12.5% 12.5%;
     --body: 4.6 11.5% 22.2%;
     --card: 0 0% 100%;
@@ -25,18 +27,18 @@
     --primary: 359.3 78.4% 21.8%;
     --primary-foreground: 0 0% 100%;
     --primary-hover: 359.1 81% 16.5%;
-    --secondary: 10.9 28.2% 92.4%;
+    --secondary: 15 22% 95.5%;
     --secondary-foreground: 0 12.5% 12.5%;
-    --muted: 10.9 28.2% 92.4%;
+    --muted: 15 22% 95.5%;
     --muted-foreground: 5.5 10.5% 41.2%;
     --accent: 350.8 50% 40.8%;
     --accent-foreground: 0 0% 100%;
-    --highlight: 52.2 100% 82%;
+    --highlight: 357 62% 96%;
     --highlight-foreground: 359.3 78.4% 21.8%;
-    --border: 12.9 25% 89%;
-    --input: 12.6 22.9% 83.7%;
-    --ring: 359.3 78.4% 21.8% / 0.35;
-    --row-hover: 20 42.9% 97.3%;
+    --border: 15 20% 92.5%;
+    --input: 12 15% 87.5%;
+    --ring: 359.3 78.4% 21.8% / 0.22;
+    --row-hover: 20 33% 98.6%;
     --paper: 0 0% 100%;
     --paper-foreground: 0 0% 0%;
     --success: 143.8 48.6% 27.5%;
@@ -56,20 +58,22 @@
     --chart-3: 350.8 50% 40.8%;
     --chart-4: 211.6 52% 35.1%;
     --chart-5: 352.3 50% 69.4%;
-    --sidebar: 359.3 78.4% 21.8%;
-    --sidebar-foreground: 18 100% 98%;
-    --sidebar-muted: 1.4 48.9% 82.4%;
-    --sidebar-primary: 56.1 97.6% 50.2%;
-    --sidebar-primary-foreground: 358.9 79.4% 13.3%;
-    --sidebar-accent: 359.4 67.1% 28.6%;
-    --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 0 0% 100% / 0.11;
-    --sidebar-ring: 56.1 97.6% 50.2% / 0.6;
+    --sidebar: 0 0% 100%;
+    --sidebar-foreground: 4.6 11.5% 22.2%;
+    --sidebar-muted: 6 7% 55%;
+    --sidebar-primary: 359.3 78.4% 21.8%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 357 62% 96%;
+    --sidebar-accent-foreground: 359.3 78.4% 21.8%;
+    --sidebar-border: 15 20% 93% / 1;
+    --sidebar-ring: 359.3 78.4% 21.8% / 0.25;
 
-    --overlay: 0 50% 9.4% / 0.5;
+    --overlay: 0 20% 10% / 0.32;
 
     --radius: 1rem;
-    --shadow-pop: 0 12px 32px -12px rgba(99, 12, 13, 0.22);
+    --shadow-pop: 0 16px 40px -16px rgba(60, 20, 20, 0.18);
+    /* Feather-light lift for borderless cards: no outlines, just air. */
+    --shadow-soft: 0 1px 2px rgba(40, 20, 20, 0.04), 0 6px 20px -10px rgba(40, 20, 20, 0.12);
     color-scheme: light;
   }
 

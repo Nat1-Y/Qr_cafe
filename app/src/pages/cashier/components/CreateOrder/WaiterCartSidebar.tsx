@@ -81,11 +81,11 @@ export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
     <div
       className={cn(
         'flex h-full min-h-0 flex-col overflow-hidden bg-card',
-        !isMobile && 'rounded-card border border-border'
+        !isMobile && 'rounded-card shadow-soft'
       )}
     >
       {/* Header */}
-      <div className="shrink-0 border-b border-border px-5 pb-4 pt-5 pr-12">
+      <div className="shrink-0 px-5 pb-3 pt-5 pr-12">
         <p className="eyebrow">Current order</p>
         <div className="mt-1 flex items-baseline justify-between gap-3">
           <h3 className={cn('truncate text-section', tableLabel ? 'text-foreground' : 'text-muted-foreground')}>
@@ -105,7 +105,7 @@ export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
             <p className="mt-1 max-w-[240px] text-sm text-muted-foreground">Tap a menu item to add it.</p>
           </div>
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-border/60">
             {orderItems.map((item) => (
               <li key={item.menu_item_id} className="py-3">
                 <div className="flex items-baseline justify-between gap-3">
@@ -119,7 +119,7 @@ export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
                 </div>
 
                 <div className="mt-2 flex items-center gap-3">
-                  <div className="inline-flex h-12 items-center rounded-full border border-border bg-card">
+                  <div className="inline-flex h-12 items-center rounded-full bg-muted/70">
                     <button
                       type="button"
                       className="flex h-12 w-12 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -164,10 +164,10 @@ export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
                                 onUpdateItemNote(item.menu_item_id, togglePart(item.note, presetNote))
                               }
                               className={cn(
-                                'h-10 rounded-full border px-3.5 text-meta transition-colors',
+                                'h-10 rounded-full px-3.5 text-meta transition-colors',
                                 active
-                                  ? 'border-[1.5px] border-primary bg-card font-medium text-primary'
-                                  : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                                  ? 'bg-primary/[0.07] font-medium text-primary'
+                                  : 'bg-muted/70 text-muted-foreground hover:text-foreground'
                               )}
                             >
                               {presetNote}

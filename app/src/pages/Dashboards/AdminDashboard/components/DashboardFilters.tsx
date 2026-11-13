@@ -89,7 +89,7 @@ export const DashboardFilters: React.FC<DashboardFiltersProps> = ({
         </div>
 
         {timeRange === 'custom' && (
-          <div className="space-y-3 rounded-card border border-border bg-card p-4">
+          <div className="space-y-3 rounded-card bg-card shadow-soft p-4">
             <Segmented
               aria-label="Pick dates"
               value={customMode}

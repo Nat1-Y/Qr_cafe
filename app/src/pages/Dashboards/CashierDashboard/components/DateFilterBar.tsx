@@ -23,7 +23,7 @@ export const DateFilterBar: React.FC<DateFilterBarProps> = ({
 }) => {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <div role="tablist" className="inline-flex h-10 items-center gap-0.5 rounded-full border border-border bg-card p-1">
+      <div role="tablist" className="inline-flex h-10 items-center gap-0.5 rounded-full bg-muted/80 p-1">
         {RANGES.map((r) => (
           <button
             key={r.value}
@@ -34,7 +34,7 @@ export const DateFilterBar: React.FC<DateFilterBarProps> = ({
             className={cn(
               'h-8 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring',
               statsRange === r.value
-                ? 'bg-highlight text-highlight-foreground'
+                ? 'bg-card text-foreground shadow-soft'
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >

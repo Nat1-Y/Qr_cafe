@@ -20,7 +20,7 @@ const CreateOrderHeader: React.FC<CreateOrderHeaderProps> = ({
   onNavigateToDashboard
 }) => {
   return (
-    <header className="flex shrink-0 items-center gap-3 border-b border-border bg-background px-4 py-3 sm:px-6">
+    <header className="flex shrink-0 items-center gap-3 bg-background px-4 py-3 sm:px-6">
       <Button variant="ghost" size="icon" className="h-12 w-12" onClick={onNavigateToWaiters} aria-label={deliveryMode ? 'Change order type' : 'Change waiter'}>
         <ArrowLeftIcon />
       </Button>

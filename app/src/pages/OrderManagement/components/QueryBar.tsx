@@ -28,7 +28,7 @@ export const QueryBar: React.FC<QueryBarProps> = ({
   const useDerivedStatus = userRole === 'admin' || userRole === 'cashier';
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 space-y-4">
+    <div className="rounded-xl bg-card shadow-soft p-4 space-y-4">
       <div className="flex items-center gap-2">
         <Filter className="h-4 w-4 text-muted-foreground" />
         <h3 className="font-semibold text-sm">Filters</h3>
