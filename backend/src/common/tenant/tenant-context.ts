@@ -1,4 +1,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { ConflictException } from "@nestjs/common";
+
+/**
+ * Shown when an owner's business has no branch yet. Branches are created by
+ * hand (platform → business → Add branch), never automatically, so until then
+ * every branch-scoped page answers with this instead of a 500. Keep it a plain
+ * sentence: the web's friendlyError() shows plain 4xx messages as-is.
+ */
+export const NO_BRANCH_MESSAGE =
+  "This business has no branch yet. Add a branch first, then try again.";
 
 // Sentinel IDs of the default business/branch seeded by the multi-tenant migration.
 // Used as the fallback tenant for requests that don't yet carry tenant info (the
@@ -44,6 +54,12 @@ export function getTenant(): TenantContext | undefined {
 export function requireBranchId(): string {
   const t = getTenant();
   if (t?.branchId) return t.branchId;
+  // The tenant middleware already fell back to the owner's first branch, so a
+  // null here means the business has none. That's an expected state (branches
+  // are added manually), not a server bug — answer 409 with a clear message.
+  if (t?.scope === "owner") {
+    throw new ConflictException({ message: NO_BRANCH_MESSAGE, code: "NO_BRANCH" });
+  }
   if (t && t.scope !== "branch") {
     throw new Error(
       `No branch in context for scope "${t.scope}". Pass an explicit branch id.`,
