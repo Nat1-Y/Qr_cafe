@@ -15,10 +15,9 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Lets the layout reach under the notch / home bar; spacing uses safe-area insets.
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: BRAND.canvas },
-    { media: "(prefers-color-scheme: dark)", color: BRAND.canvasNight },
-  ],
+  // The guest menu is always light (see components/app-theme-provider).
+  themeColor: BRAND.canvas,
+  colorScheme: "light",
 };
 
 export default function GuestLayout({ children }: { children: ReactNode }) {

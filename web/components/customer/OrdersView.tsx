@@ -135,7 +135,7 @@ function MainOrder({
         <h1 className="text-xl font-semibold tracking-tight text-foreground">{t("yourOrders")}</h1>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-2xl bg-card shadow-soft">
         {/* Ticket stub: the number to show at the counter. */}
         <div className="flex items-center justify-between gap-4 border-b border-dashed border-border bg-[linear-gradient(135deg,color-mix(in_oklab,var(--highlight)_70%,transparent),transparent)] px-4 py-4">
           <div>
@@ -145,7 +145,7 @@ function MainOrder({
             </p>
           </div>
           {order.table_number != null ? (
-            <span className="rounded-xl border border-border bg-card px-3 py-1.5 text-center shadow-sm">
+            <span className="rounded-xl bg-card px-3 py-1.5 text-center shadow-soft">
               <span className="block text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">{t("tableWord")}</span>
               <span className="block text-xl leading-tight font-semibold text-foreground tabular-nums">{order.table_number}</span>
             </span>
@@ -242,7 +242,7 @@ export function OrdersView({
         ) : null}
 
         {payOptions.length > 1 && unpaid.length > 0 ? (
-          <section className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm" aria-label={t("howToPay")}>
+          <section className="space-y-3 rounded-2xl bg-card p-4 shadow-soft" aria-label={t("howToPay")}>
             <p className="text-[0.9375rem] font-semibold text-foreground">{t("howToPay")}</p>
             <div className="grid gap-2">
               {payOptions.map((p) => (
@@ -257,7 +257,7 @@ export function OrdersView({
         {earlier.length > 0 ? (
           <section className="space-y-2.5">
             <h2 className="text-sm font-medium text-muted-foreground">{t("earlierOrders")}</h2>
-            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+            <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl bg-card shadow-soft">
               {earlier.map((o) => (
                 <EarlierOrder key={o.id} order={o} showPrices={landing.options.show_prices} />
               ))}
@@ -266,7 +266,7 @@ export function OrdersView({
         ) : null}
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/75">
+      <div className="fixed inset-x-0 bottom-0 z-40 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
         <div className="mx-auto max-w-lg space-y-2.5 px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
           {assistSent ? (
             <p role="status" className="flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success">

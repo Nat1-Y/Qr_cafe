@@ -2,7 +2,7 @@ import React from "react";
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Ethiopic, Outfit } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { ThemeProvider } from "next-themes";
+import { AppThemeProvider } from "@/components/app-theme-provider";
 
 import "./globals.css";
 
@@ -55,16 +55,12 @@ export default function RootLayout({
   return (
     <html lang="en" className={cn(outfit.variable, ethiopic.variable)} suppressHydrationWarning>
       <body suppressHydrationWarning className="bg-background font-sans">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="light"
-          enableSystem
-          disableTransitionOnChange>
+        <AppThemeProvider>
           {children}
           <PWARegister />
           <Toaster position="top-center" />
           <TopLoader />
-        </ThemeProvider>
+        </AppThemeProvider>
       </body>
     </html>
   );

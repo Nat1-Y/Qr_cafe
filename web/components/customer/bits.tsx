@@ -16,7 +16,7 @@ type BigButtonVariant = "primary" | "secondary" | "success" | "quiet";
 const bigButtonStyles: Record<BigButtonVariant, string> = {
   primary: "bg-primary text-primary-foreground shadow-pop hover:bg-primary-hover active:scale-[0.99]",
   success: "bg-success text-success-foreground shadow-pop hover:opacity-95 active:scale-[0.99]",
-  secondary: "border border-border bg-card text-foreground shadow-sm hover:bg-row-hover active:scale-[0.99]",
+  secondary: "bg-card text-foreground shadow-soft hover:bg-row-hover active:scale-[0.99]",
   quiet: "text-primary underline-offset-4 hover:underline",
 };
 
@@ -48,7 +48,7 @@ export function LanguageToggle({ className }: { className?: string }) {
       onClick={() => setLang(lang === "en" ? "am" : "en")}
       aria-label={t("switchToLabel")}
       className={cn(
-        "inline-flex h-9 min-w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card/80 px-3.5 text-sm font-medium text-foreground shadow-sm backdrop-blur transition-colors hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
+        "inline-flex h-9 min-w-11 shrink-0 items-center justify-center rounded-full bg-secondary px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
         className,
       )}>
       {/* In English the only Ethiopic on screen is this label: draw it with the
@@ -162,13 +162,13 @@ export function QuantityControl({
   const atMin = value <= min;
   const btn = cn(
     "flex shrink-0 items-center justify-center border text-foreground transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-40",
-    size === "lg" ? "size-12 rounded-xl [&_svg]:size-5" : "size-11 rounded-xl [&_svg]:size-[1.125rem]",
+    size === "lg" ? "size-12 rounded-full [&_svg]:size-5" : "size-11 rounded-full [&_svg]:size-[1.125rem]",
   );
   return (
     <div role="group" aria-label={`${t("quantity")} ${name}`} className={cn("flex items-center gap-1", className)}>
       <button
         type="button"
-        className={cn(btn, atMin && removable ? "border-transparent bg-destructive-soft text-destructive" : "border-border bg-card hover:bg-row-hover")}
+        className={cn(btn, atMin && removable ? "border-transparent bg-destructive-soft text-destructive" : "border-transparent bg-secondary hover:bg-muted")}
         onClick={() => onChange(value - 1)}
         disabled={atMin && !removable}
         aria-label={atMin && removable ? t("removeItem", { name }) : t("decrease")}>
@@ -230,12 +230,12 @@ export function MenuSkeleton() {
         ))}
       </div>
       <Skeleton className="h-6 w-36" />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-7">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="space-y-2 rounded-2xl border border-border bg-card p-1.5">
-            <Skeleton className="aspect-[4/3] w-full rounded-xl" />
-            <Skeleton className="mx-1 h-4 w-3/4" />
-            <Skeleton className="h-11 w-full rounded-xl" />
+          <div key={i} className="space-y-2">
+            <Skeleton className="aspect-[4/3] w-full rounded-2xl" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-4 w-1/3" />
           </div>
         ))}
       </div>

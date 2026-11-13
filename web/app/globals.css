@@ -83,6 +83,7 @@
   --radius-field: 12px;
 
   --shadow-pop: var(--pop-shadow);
+  --shadow-soft: var(--soft-shadow);
 
   --text-title: 2rem;
   --text-title--line-height: 2.5rem;
@@ -167,6 +168,8 @@
 
   --radius: 1rem;
   --pop-shadow: 0 12px 32px -12px rgb(99 12 13 / 22%);
+  /* Feather-light lift for borderless cards (guest menu). */
+  --soft-shadow: 0 1px 2px rgb(36 28 28 / 4%), 0 6px 20px -10px rgb(36 28 28 / 14%);
   color-scheme: light;
 }
 
@@ -231,6 +234,7 @@
   --overlay: rgb(8 4 4 / 72%);
 
   --pop-shadow: 0 12px 32px -12px rgb(0 0 0 / 65%);
+  --soft-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 6px 20px -10px rgb(0 0 0 / 50%);
   color-scheme: dark;
 }
 

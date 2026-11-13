@@ -5,7 +5,6 @@ import { InfoIcon, SearchIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { matchesSearch } from "@/lib/ordering/menu";
 import { useI18n } from "@/lib/customer/i18n";
-import { sectionIcon } from "@/lib/customer/menu-look";
 import type { GuestTable, Landing, Menu, MenuItem } from "@/lib/customer/types";
 import { GuestHeader } from "./GuestHeader";
 import { MenuItemCard } from "./MenuItemCard";
@@ -60,7 +59,7 @@ export function MenuScreen({
       menu.sections.flatMap((s) =>
         s.groups.map((g) => {
           const drink = isDrinkSection(s.key, s.name);
-          return { ...g, sectionName: s.name, drink, Icon: sectionIcon(g.name, drink) };
+          return { ...g, sectionName: s.name, drink };
         }),
       ),
     [menu],
@@ -150,7 +149,7 @@ export function MenuScreen({
   );
 
   const chip =
-    "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none [&_svg]:size-4";
+    "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none [&_svg]:size-4";
 
   return (
     <div className={cn("min-h-dvh", bottomSpace ? "pb-[calc(8rem+env(safe-area-inset-bottom))]" : "pb-10")}>
@@ -168,14 +167,14 @@ export function MenuScreen({
                   placeholder={t("search")}
                   aria-label={t("search")}
                   enterKeyHint="search"
-                  className="h-10 w-full rounded-full border border-border bg-card pr-4 pl-10 text-[0.9375rem] text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+                  className="h-10 w-full rounded-full bg-card pr-4 pl-10 text-[0.9375rem] text-foreground shadow-soft outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
                 />
               </div>
               <button
                 type="button"
                 onClick={closeSearch}
                 aria-label={t("clearSearch")}
-                className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
+                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-foreground shadow-soft hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
                 <XIcon className="size-4" />
               </button>
             </div>
@@ -187,7 +186,7 @@ export function MenuScreen({
                     type="button"
                     onClick={() => setSearchOpen(true)}
                     aria-label={t("search")}
-                    className={cn(chip, "border-border bg-card px-3 text-foreground shadow-sm hover:bg-row-hover")}>
+                    className={cn(chip, "bg-card px-3 text-foreground shadow-soft hover:bg-row-hover")}>
                     <SearchIcon aria-hidden />
                   </button>
                 ) : null}
@@ -203,9 +202,8 @@ export function MenuScreen({
                           onClick={() => jumpTo(g.key)}
                           className={cn(
                             chip,
-                            on ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-foreground shadow-sm hover:bg-row-hover",
+                            on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                           )}>
-                          <g.Icon aria-hidden />
                           {g.name}
                         </button>
                       );
@@ -237,7 +235,7 @@ export function MenuScreen({
             {!searching ? null : results.length === 0 ? (
               <p className="py-12 text-center text-[0.9375rem] text-muted-foreground">{t("noResults", { q: query.trim() })}</p>
             ) : (
-              <ul className="grid grid-cols-2 gap-3">{results.map(({ item, drink, groupName }) => tile(item, drink, groupName, false))}</ul>
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-7">{results.map(({ item, drink, groupName }) => tile(item, drink, groupName, false))}</ul>
             )}
           </section>
         ) : (
@@ -248,14 +246,12 @@ export function MenuScreen({
               data-key={g.key}
               aria-labelledby={`group-title-${g.key}`}
               style={{ scrollMarginTop: HEADER_OFFSET }}
-              className="pt-6">
-              <h2 id={`group-title-${g.key}`} className="flex items-center gap-2 pb-3 text-lg font-semibold tracking-tight text-foreground">
-                <span aria-hidden className="flex size-7 items-center justify-center rounded-lg bg-highlight/70 text-highlight-foreground">
-                  <g.Icon className="size-4" />
-                </span>
+              className="pt-9 first:pt-6">
+              <h2 id={`group-title-${g.key}`} className="flex items-baseline justify-between gap-3 pb-4 text-xl font-semibold tracking-tight text-foreground">
                 {g.name}
+                <span className="text-sm font-normal text-muted-foreground tabular-nums">{g.items.length}</span>
               </h2>
-              <ul className="grid grid-cols-2 gap-3">{g.items.map((item, i) => tile(item, g.drink, g.name, gi === 0 && i < 4))}</ul>
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-7">{g.items.map((item, i) => tile(item, g.drink, g.name, gi === 0 && i < 4))}</ul>
             </section>
           ))
         )}

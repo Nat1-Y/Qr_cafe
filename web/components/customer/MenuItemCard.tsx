@@ -1,19 +1,19 @@
 "use client";
 
 import { memo } from "react";
-import { FlameIcon, PlusIcon, StarIcon } from "lucide-react";
+import { FlameIcon, MinusIcon, PlusIcon, StarIcon, Trash2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatETB } from "@/lib/format";
 import { useI18n } from "@/lib/customer/i18n";
 import { dishIcon, dishTint } from "@/lib/customer/menu-look";
 import type { MenuItem } from "@/lib/customer/types";
-import { ItemImage, QuantityControl } from "./bits";
+import { ItemImage } from "./bits";
 
 /**
- * One dish or drink as a picture tile, two to a row, so about four fit on a
- * phone screen: photo, name, price and an "Add" button. Once added, the tile
- * shows how many are in the order and turns the button into − n +. Tapping
- * the photo or name opens the details (description, "Anything special?").
+ * One dish or drink as a light picture tile, two to a row: the photo on its
+ * own (no box around it), then name and price. A small round "+" sits on the
+ * photo's corner; once added it becomes a "− n +" pill. Tapping the photo or
+ * name opens the details (description, "Anything special?").
  */
 export const MenuItemCard = memo(function MenuItemCard({
   item,
@@ -47,16 +47,12 @@ export const MenuItemCard = memo(function MenuItemCard({
   const chosen = inOrder > 0;
 
   return (
-    <li
-      className={cn(
-        "flex flex-col rounded-2xl border bg-card p-1.5 shadow-sm transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none",
-        chosen ? "border-primary ring-1 ring-primary" : "border-border",
-      )}>
+    <li className="relative flex flex-col">
       <button
         type="button"
         onClick={() => onOpen(item)}
         aria-label={t("moreAbout", { name: item.name })}
-        className="block w-full rounded-xl text-left outline-none focus-visible:ring-4 focus-visible:ring-ring">
+        className="group block w-full rounded-2xl text-left outline-none focus-visible:ring-4 focus-visible:ring-ring">
         <span className="relative block">
           <ItemImage
             src={item.image_url}
@@ -66,58 +62,74 @@ export const MenuItemCard = memo(function MenuItemCard({
             tint={dishTint(item.id)}
             sizes="(max-width: 512px) 50vw, 256px"
             priority={priority}
-            className={cn("aspect-[4/3] w-full rounded-xl", out && "grayscale")}
+            className={cn(
+              "aspect-[4/3] w-full rounded-2xl shadow-soft transition-[box-shadow] duration-200 motion-reduce:transition-none",
+              chosen && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+              out && "opacity-60 grayscale",
+            )}
           />
-          {/* Once chosen, the count badge takes that corner's attention instead. */}
-          {!out && (item.recommended || item.popular) && !chosen ? (
-            <span className="absolute top-1.5 left-1.5 inline-flex h-6 items-center gap-1 rounded-full bg-card/90 pr-2 pl-1.5 text-xs font-medium text-primary shadow-sm backdrop-blur">
+          {!out && (item.recommended || item.popular) ? (
+            <span className="absolute top-2 left-2 inline-flex h-6 items-center gap-1 rounded-full bg-card/90 pr-2 pl-1.5 text-xs font-medium text-primary shadow-sm backdrop-blur">
               {item.recommended ? <StarIcon className="size-3.5 fill-current" aria-hidden /> : <FlameIcon className="size-3.5" aria-hidden />}
               {item.recommended ? t("recommended") : t("popular")}
             </span>
           ) : null}
-          {chosen ? (
-            <span
-              key={inOrder}
-              aria-hidden
-              className="absolute top-1.5 right-1.5 flex h-7 min-w-7 items-center justify-center rounded-full bg-primary px-1.5 text-sm font-semibold text-primary-foreground shadow-sm ring-2 ring-card tabular-nums motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:duration-200">
-              {inOrder}
-            </span>
-          ) : null}
           {out ? (
-            <span className="absolute inset-x-0 bottom-0 rounded-b-xl bg-foreground/75 py-1 text-center text-xs font-medium tracking-wide text-background uppercase">
+            <span className="absolute top-2 left-2 rounded-full bg-card/90 px-2.5 py-0.5 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur">
               {t("soldOut")}
             </span>
           ) : null}
         </span>
-        <span className="mt-2 line-clamp-2 px-1 text-[0.9375rem] leading-snug font-medium text-foreground [overflow-wrap:anywhere]">
+        <span className="mt-2.5 line-clamp-2 px-0.5 text-[0.9375rem] leading-snug font-medium text-foreground [overflow-wrap:anywhere]">
           {item.name}
         </span>
-        <span className="mt-0.5 flex items-center gap-2 px-1 text-sm">
-          {showPrice && item.price != null ? <span className="font-semibold text-foreground tabular-nums">{formatETB(item.price)}</span> : null}
+        <span className="mt-0.5 flex items-center gap-2 px-0.5 text-sm">
+          {showPrice && item.price != null ? <span className="font-semibold text-primary tabular-nums">{formatETB(item.price)}</span> : null}
           {!out && low ? <span className="text-xs font-medium text-warning">{t("fewLeft")}</span> : null}
         </span>
       </button>
 
+      {/* The add control floats on the photo's corner, over a box the photo's size. */}
       {canOrder && !out ? (
-        <div className="mt-auto px-0.5 pt-2.5 pb-0.5">
-          {chosen ? (
-            <QuantityControl
-              size="md"
-              value={inOrder}
-              name={item.name}
-              removable
-              onChange={(n) => (n > inOrder ? onAdd(item) : onLess(item))}
-            />
-          ) : (
-            <button
-              type="button"
-              onClick={() => onAdd(item)}
-              aria-label={t("addItem", { name: item.name })}
-              className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-highlight/70 text-[0.9375rem] font-semibold text-highlight-foreground transition-[background-color,color,transform] outline-none hover:bg-primary hover:text-primary-foreground focus-visible:ring-4 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100">
-              <PlusIcon className="size-4" strokeWidth={2.5} aria-hidden />
-              {t("add")}
-            </button>
-          )}
+        <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/3]">
+          <div className="pointer-events-auto absolute right-2 bottom-2">
+            {chosen ? (
+              <div
+                role="group"
+                aria-label={`${t("quantity")} ${item.name}`}
+                className="flex items-center rounded-full bg-card/95 p-0.5 shadow-pop backdrop-blur motion-safe:animate-in motion-safe:zoom-in-90 motion-safe:duration-200">
+                <button
+                  type="button"
+                  onClick={() => onLess(item)}
+                  aria-label={inOrder <= 1 ? t("removeItem", { name: item.name }) : t("decrease")}
+                  className={cn(
+                    "flex size-11 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-4 focus-visible:ring-ring",
+                    inOrder <= 1 ? "text-destructive hover:bg-destructive-soft" : "text-foreground hover:bg-secondary",
+                  )}>
+                  {inOrder <= 1 ? <Trash2Icon className="size-4" aria-hidden /> : <MinusIcon className="size-4" strokeWidth={2.5} aria-hidden />}
+                </button>
+                <output aria-live="polite" className="min-w-6 text-center text-[0.9375rem] font-semibold text-foreground tabular-nums">
+                  {inOrder}
+                </output>
+                <button
+                  type="button"
+                  onClick={() => onAdd(item)}
+                  disabled={inOrder >= 50}
+                  aria-label={t("increase")}
+                  className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors outline-none hover:bg-primary-hover focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-40">
+                  <PlusIcon className="size-4" strokeWidth={2.5} aria-hidden />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onAdd(item)}
+                aria-label={t("addItem", { name: item.name })}
+                className="flex size-11 items-center justify-center rounded-full bg-card/95 text-primary shadow-pop backdrop-blur transition-[background-color,color,transform] outline-none hover:bg-primary hover:text-primary-foreground focus-visible:ring-4 focus-visible:ring-ring active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100">
+                <PlusIcon className="size-5" strokeWidth={2.5} aria-hidden />
+              </button>
+            )}
+          </div>
         </div>
       ) : null}
     </li>

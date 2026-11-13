@@ -37,7 +37,7 @@ export function BottomSheet({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none" />
         <Dialog.Content
           className={cn(
-            "fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[1.5rem] border-t border-border bg-card text-card-foreground shadow-pop outline-none",
+            "fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[1.75rem] bg-card text-card-foreground shadow-pop outline-none",
             "duration-200 data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-8 data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom-8 data-[state=closed]:fade-out-0 motion-reduce:animate-none",
             className,
           )}>
@@ -61,7 +61,7 @@ export function BottomSheet({
           )}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-4">{children}</div>
           {footer ? (
-            <div className="shrink-0 border-t border-border/70 bg-card px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+            <div className="shrink-0 bg-card px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
               {footer}
             </div>
           ) : null}

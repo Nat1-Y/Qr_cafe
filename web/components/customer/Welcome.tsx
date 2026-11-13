@@ -36,28 +36,20 @@ export function CafeMark({ landing, size = "lg" }: { landing: Pick<Landing, "caf
 function Hero({ landing }: { landing: Landing }) {
   const { t } = useI18n();
   return (
-    <header className="relative overflow-hidden rounded-b-[2.25rem] bg-maroon px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-10 text-white shadow-[0_18px_40px_-22px_rgb(99_12_13/0.75)]">
-      {/* Wine glow: depth without noise. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_70%_at_0%_0%,rgb(156_52_68/0.6),transparent_60%),radial-gradient(90%_70%_at_100%_100%,rgb(0_0_0/0.3),transparent_60%)]"
-      />
-
+    <header className="relative px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
       <div className="relative flex justify-end">
-        <LanguageToggle className="border-white/20 bg-white/10 text-white shadow-none hover:bg-white/20" />
+        <LanguageToggle />
       </div>
 
       <div className="relative mx-auto mt-1 flex max-w-md flex-col items-center text-center motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
-        <span className="rounded-full p-1 shadow-[0_0_0_2px_rgb(252_236_4/0.55),0_14px_30px_-10px_rgb(0_0_0/0.55)]">
-          <CafeMark landing={landing} size="xl" />
-        </span>
+        <CafeMark landing={landing} size="xl" />
         <h1
           lang="am"
-          className="mt-5 font-[family-name:var(--font-ethiopic)] text-[2.25rem] leading-[1.15] font-bold tracking-tight text-gold drop-shadow-[0_2px_0_rgb(0_0_0/0.25)] [overflow-wrap:anywhere]">
+          className="mt-5 font-[family-name:var(--font-ethiopic)] text-[2rem] leading-[1.15] font-bold tracking-tight text-maroon [overflow-wrap:anywhere]">
           {landing.cafe.name}
         </h1>
-        <span aria-hidden className="mt-4 block h-1 w-10 rounded-full bg-gold/90" />
-        <p className="mt-4 max-w-xs text-[0.9375rem] leading-relaxed text-white/80">{landing.cafe.welcome_message || t("welcomeSub")}</p>
+        <span aria-hidden className="mt-3.5 block h-1 w-10 rounded-full bg-gold" />
+        <p className="mt-3.5 max-w-xs text-[0.9375rem] leading-relaxed text-muted-foreground">{landing.cafe.welcome_message || t("welcomeSub")}</p>
       </div>
     </header>
   );
@@ -72,10 +64,10 @@ function TableTile({ table, picked, onPick }: { table: GuestTable; picked: boole
       aria-pressed={picked}
       aria-label={table.label ? `${t("table", { n: table.number })} · ${table.label}` : t("table", { n: table.number })}
       className={cn(
-        "relative flex min-h-[5.75rem] flex-col items-center justify-start rounded-2xl border px-2 pt-3.5 pb-3 text-center transition-[border-color,background-color,box-shadow,transform] outline-none focus-visible:ring-4 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
+        "relative flex min-h-[5.25rem] flex-col items-center justify-start rounded-2xl px-2 pt-3.5 pb-3 text-center transition-[border-color,background-color,box-shadow,transform] outline-none focus-visible:ring-4 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
         picked
-          ? "border-primary bg-highlight/50 text-foreground ring-1 ring-primary"
-          : "border-border bg-card text-foreground shadow-sm hover:border-primary/40",
+          ? "bg-card text-foreground shadow-soft ring-2 ring-primary"
+          : "bg-card text-foreground shadow-soft hover:ring-1 hover:ring-primary/30",
       )}>
       {picked ? (
         <span aria-hidden className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -116,9 +108,9 @@ export function Welcome({
     <main className="min-h-dvh pb-[max(2rem,env(safe-area-inset-bottom))]">
       <Hero landing={landing} />
 
-      <div className="mx-auto mt-7 max-w-md px-5">
+      <div className="mx-auto mt-9 max-w-md px-5">
         {closed ? (
-          <section role="status" className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <section role="status" className="space-y-3 rounded-2xl bg-card p-5 shadow-soft">
             <p className="flex items-center gap-2 text-base font-semibold text-foreground">
               <ClockIcon className="size-[1.125rem] shrink-0 text-warning" aria-hidden />
               {t("closedTitle")}
@@ -137,7 +129,7 @@ export function Welcome({
               {landing.cafe.phone ? (
                 <a
                   href={`tel:${landing.cafe.phone.replace(/\s+/g, "")}`}
-                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card px-5 text-[0.9375rem] font-medium text-foreground shadow-sm hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-card px-5 text-[0.9375rem] font-medium text-foreground shadow-soft hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
                   <PhoneIcon className="size-[1.125rem]" aria-hidden />
                   {t("callCafe")}
                 </a>
@@ -161,7 +153,7 @@ export function Welcome({
               </p>
             ) : null}
 
-            <div className={cn("mt-5 grid gap-2.5", few ? "grid-cols-2" : "grid-cols-3")}>
+            <div className={cn("mt-6 grid gap-3", few ? "grid-cols-2" : "grid-cols-3")}>
               {landing.tables.map((table) => (
                 <TableTile key={table.id} table={table} picked={table.id === pickedTableId} onPick={() => onPick(table)} />
               ))}

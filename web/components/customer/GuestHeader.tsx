@@ -20,10 +20,10 @@ export function TableButton({ table, onChange }: { table: GuestTable; onChange?:
       onClick={onChange}
       aria-label={`${name}. ${t("changeTable")}`}
       // The pill is slim; the invisible ::after makes the tap area 44px tall.
-      className="relative inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-highlight/70 pr-2.5 pl-2.5 text-[0.8125rem] font-medium text-highlight-foreground transition-colors after:absolute after:-inset-y-2 after:inset-x-0 hover:bg-highlight focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
+      className="relative inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-secondary pr-2.5 pl-2.5 text-[0.8125rem] font-medium text-foreground transition-colors after:absolute after:-inset-y-2 after:inset-x-0 hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
       <span className="truncate font-semibold">{name}</span>
-      <span aria-hidden className="text-highlight-foreground/50">·</span>
-      <span className="shrink-0">{t("change")}</span>
+      <span aria-hidden className="text-muted-foreground">·</span>
+      <span className="shrink-0 text-primary">{t("change")}</span>
     </button>
   );
 }
@@ -45,7 +45,7 @@ export function GuestHeader({
 }) {
   const { t } = useI18n();
   return (
-    <header className="sticky top-0 z-30 border-b border-border/70 bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md supports-[backdrop-filter]:bg-background/75">
+    <header className="sticky top-0 z-30 bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
       <div className="mx-auto flex min-h-14 max-w-lg items-center gap-2.5 px-4 py-2">
         {onBack ? (
           <button

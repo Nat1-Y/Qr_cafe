@@ -86,7 +86,7 @@ export default function ItemSheet({
         <div className="space-y-3">
           <h2 className="text-xl leading-tight font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">{item.name}</h2>
           <div className="flex flex-wrap items-center gap-2">
-            {showPrice && item.price != null ? <span className="mr-1 text-lg font-semibold text-foreground tabular-nums">{formatETB(item.price)}</span> : null}
+            {showPrice && item.price != null ? <span className="mr-1 text-lg font-semibold text-primary tabular-nums">{formatETB(item.price)}</span> : null}
             {out ? <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground">{t("soldOut")}</span> : null}
             {!out && item.availability === "low" ? (
               <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning">{t("fewLeft")}</span>
@@ -137,7 +137,7 @@ export default function ItemSheet({
                         onClick={() => toggleChip(chip)}
                         className={cn(
                           "inline-flex h-10 items-center gap-1 rounded-full border px-3.5 text-sm transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
-                          on ? "border-primary bg-highlight/60 font-medium text-highlight-foreground" : "border-border bg-card text-foreground hover:bg-row-hover",
+                          on ? "border-primary bg-primary/10 font-medium text-primary" : "border-transparent bg-secondary text-foreground hover:bg-muted",
                         )}>
                         {on ? <CheckIcon className="size-3.5" strokeWidth={3} aria-hidden /> : null}
                         {chip}

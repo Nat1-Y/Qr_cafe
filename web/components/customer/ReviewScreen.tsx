@@ -70,7 +70,7 @@ export function ReviewScreen({
           </p>
         ) : null}
 
-        <section className="flex items-center justify-between gap-4 rounded-2xl bg-highlight/50 px-4 py-3.5">
+        <section className="flex items-center justify-between gap-4 rounded-2xl bg-card px-4 py-3.5 shadow-soft">
           <div className="min-w-0">
             <p className="text-[0.8125rem] text-muted-foreground">{t("bringTo")}</p>
             <p className="text-lg leading-tight font-semibold tracking-tight text-foreground">
@@ -81,7 +81,7 @@ export function ReviewScreen({
           <button
             type="button"
             onClick={onChangeTable}
-            className="h-10 shrink-0 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
+            className="h-10 shrink-0 rounded-full bg-secondary px-4 text-sm font-medium text-primary transition-colors hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
             {t("change")}
           </button>
         </section>
@@ -95,7 +95,7 @@ export function ReviewScreen({
           </div>
         ) : (
           <>
-            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+            <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl bg-card shadow-soft">
               {lines.map((line) => (
                 <li key={line.key} className="flex items-center gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
@@ -143,7 +143,7 @@ export function ReviewScreen({
               )
             ) : null}
 
-            <section className="space-y-2 rounded-2xl bg-secondary/70 p-4">
+            <section className="space-y-2 rounded-2xl px-1 py-2">
               {showPrices ? (
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-[0.9375rem] font-medium text-foreground">{t("total")}</span>
@@ -162,7 +162,7 @@ export function ReviewScreen({
       </main>
 
       {lines.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/75">
+        <div className="fixed inset-x-0 bottom-0 z-40 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
           <div className="mx-auto max-w-lg px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
             <BigButton onClick={onSend} disabled={sending} aria-busy={sending}>
               {sending ? (
