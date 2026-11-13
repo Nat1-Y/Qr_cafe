@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { BarChart3Icon, BellIcon, ClipboardListIcon, HomeIcon, SoupIcon } from "lucide-react";
 
 import { BrandBadge } from "@/components/brand/brand-badge";
@@ -14,40 +13,20 @@ import { cn } from "@/lib/utils";
  * will apply (lib/brand-theme.ts), scoped to this box.
  */
 export function BrandPreview({ name, color, logoSrc }: { name: string; color: string | null; logoSrc: string | null }) {
-  const [mode, setMode] = useState<"light" | "dark">("light");
   const shown = name.trim() || "Your business";
 
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
         <p className="text-sm font-medium text-foreground">Live preview</p>
-        <div role="radiogroup" aria-label="Preview theme" className="inline-flex rounded-full bg-muted p-0.5 text-xs">
-          {(["light", "dark"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={mode === m}
-              onClick={() => setMode(m)}
-              className={cn(
-                "rounded-full px-3 py-1 font-medium capitalize transition-colors",
-                mode === m ? "bg-card text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground",
-              )}>
-              {m}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div className="relative pb-16">
         {/* ---------- Staff screen ---------- */}
         <div
           aria-hidden
-          style={brandStyle(color, mode) as React.CSSProperties}
-          className={cn(
-            "overflow-hidden rounded-2xl bg-background text-body shadow-pop ring-1 ring-black/[0.04] transition-colors duration-300 select-none",
-            mode === "dark" && "dark",
-          )}>
+          style={brandStyle(color, "light") as React.CSSProperties}
+          className="overflow-hidden rounded-2xl bg-background text-body shadow-pop ring-1 ring-black/[0.04] transition-colors duration-300 select-none">
           <div className="flex h-[17.5rem] text-[11px]">
             <div className="flex w-[34%] flex-col gap-1 border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground">
               <div className="mb-3 flex items-center gap-2">

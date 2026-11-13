@@ -65,7 +65,7 @@ export function sectionIcon(groupName: string, drink: boolean): LucideIcon {
   return iconFor(groupName) ?? (drink ? CoffeeIcon : UtensilsCrossedIcon);
 }
 
-// Warm tints built from the theme's own colours, so they follow dark mode.
+// Warm tints built from the theme's own colours, so they follow the brand.
 const TINTS = [
   "from-highlight to-secondary",
   "from-accent/25 to-secondary",

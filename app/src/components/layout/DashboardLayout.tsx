@@ -4,7 +4,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import api from '@/application';
 import { Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Package, Receipt, UserCog, Utensils, Wrench, ArrowLeftRight, MapPin, Printer, RefreshCw, Bike } from 'lucide-react';
 import { Wordmark } from '@/components/brand/Wordmark';
-import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -277,7 +276,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <ThemeToggle className="shrink-0 text-sidebar-muted hover:bg-sidebar-accent/50 hover:text-sidebar-foreground" />
           </div>
           {!mobile && (
             <button

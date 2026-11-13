@@ -1,19 +1,16 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { usePathname } from "next/navigation";
 import { ThemeProvider } from "next-themes";
 
 /**
- * Staff screens follow the user's light/dark choice. The guest QR menu
- * (/c/...) is always light: a bright, airy page reads best for food photos
- * and for guests who just scanned a code, whatever their phone is set to.
+ * The whole system is light only: staff screens and the guest QR menu.
+ * The theme is forced, so an old "dark" choice saved in the browser or a
+ * dark phone setting never changes the look.
  */
 export function AppThemeProvider({ children }: { children: ReactNode }) {
-  const pathname = usePathname() ?? "";
-  const guest = pathname === "/c" || pathname.startsWith("/c/");
   return (
-    <ThemeProvider attribute="class" defaultTheme="light" enableSystem forcedTheme={guest ? "light" : undefined} disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="light" forcedTheme="light" enableSystem={false} disableTransitionOnChange>
       {children}
     </ThemeProvider>
   );

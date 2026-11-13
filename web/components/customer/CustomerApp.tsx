@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { I18nProvider, stageLabelKey, useI18n, type MessageKey } from "@/lib/customer/i18n";
 import { guestApi, GuestApiError } from "@/lib/customer/api";
@@ -89,7 +88,6 @@ function useBackToClose(open: boolean, close: () => void) {
 
 function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAppProps) {
   const { t, lang } = useI18n();
-  const { setTheme } = useTheme();
 
   // With server-rendered info the first screen paints straight from HTML;
   // the guest session is started in the background right after.
@@ -138,15 +136,6 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
     () => (tableId ? (landing?.tables.find((x) => x.id === tableId) ?? null) : null),
     [landing, tableId],
   );
-
-  // Guests follow their phone's light/dark setting unless they've picked one.
-  useEffect(() => {
-    try {
-      if (!window.localStorage.getItem("theme")) setTheme("system");
-    } catch {
-      // storage blocked — stay on the default
-    }
-  }, [setTheme]);
 
   // After the first paint (which matches the server's), bring back this
   // phone's table and unsent items. A table from an old card wins, and the

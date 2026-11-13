@@ -252,10 +252,9 @@ const block = (vars: ThemeVars) =>
  * (`:root` / `.dark`) by specificity, so it works wherever it's placed.
  * Only hex digits, numbers and fixed words go in — safe to inline.
  */
-export function brandCss(input: string | null | undefined, opts: { lightOnly?: boolean } = {}): string {
-  const t = deriveTheme(input);
-  const light = `:root:not(.dark),:root.light{${block(t.light)}}`;
-  return opts.lightOnly ? light : `${light}:root.dark{${block(t.dark)}}`;
+export function brandCss(input: string | null | undefined, _opts: { lightOnly?: boolean } = {}): string {
+  // The system is light only, so only the light theme is ever written.
+  return `:root:not(.dark),:root.light{${block(deriveTheme(input).light)}}`;
 }
 
 /** The same theme as inline style for one element (the live preview). */

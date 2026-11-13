@@ -2,12 +2,11 @@
 
 import { PanelLeftIcon } from "lucide-react";
 
-import ThemeSwitch from "@/components/layout/header/theme-switch";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { BranchSwitcher } from "@/components/layout/branch-switcher";
 
-// A quiet row above the page, not a bar: sidebar toggle, branch, theme.
+// A quiet row above the page, not a bar: sidebar toggle, branch.
 export function SiteHeader() {
   const { toggleSidebar } = useSidebar();
 
@@ -18,7 +17,6 @@ export function SiteHeader() {
       </Button>
       <BranchSwitcher />
       <div className="ml-auto flex items-center gap-1">
-        <ThemeSwitch />
       </div>
     </header>
   );

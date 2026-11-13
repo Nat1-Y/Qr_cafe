@@ -12,10 +12,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: BRAND.canvas },
-    { media: "(prefers-color-scheme: dark)", color: BRAND.canvasNight },
-  ],
+  themeColor: BRAND.canvas,
 };
 
 export default function OldTableCardLayout({ children }: { children: ReactNode }) {

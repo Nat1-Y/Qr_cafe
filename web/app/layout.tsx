@@ -43,10 +43,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: BRAND.canvas },
-    { media: "(prefers-color-scheme: dark)", color: BRAND.canvasNight },
-  ],
+  themeColor: BRAND.canvas,
 };
 
 export default function RootLayout({
