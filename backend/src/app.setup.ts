@@ -1,6 +1,6 @@
 import type { INestApplication } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { isPublicUrl, publicAllowedOrigins } from "./common/tenant/public-path";
+import { isAllowedPublicOrigin, isPublicUrl } from "./common/tenant/public-path";
 
 const STAFF_ALLOWED_HEADERS = [
   "Content-Type",
@@ -34,10 +34,9 @@ export function configureApp(app: INestApplication) {
 
   app.enableCors((req: any, cb: (err: Error | null, options: any) => void) => {
     if (isPublicUrl(req.originalUrl ?? req.url)) {
-      const allowed = publicAllowedOrigins();
       const origin = req.headers?.origin as string | undefined;
       cb(null, {
-        origin: origin ? allowed.includes(origin.replace(/\/+$/, "")) : false,
+        origin: isAllowedPublicOrigin(origin),
         credentials: false,
         methods: ["GET", "POST", "OPTIONS"],
         allowedHeaders: ["Content-Type", "Accept", "If-None-Match", "X-Customer-Session"],

@@ -10,7 +10,7 @@ import { PaymentIntentStatus, TERMINAL_INTENT_STATUS, birrToCents } from "../pay
 import { orderTotal } from "../../common/ordering/order-line";
 import { GuestOrder, toGuestOrder } from "../../common/ordering/guest-order";
 import { runWithTenant } from "../../common/tenant/tenant-context";
-import { publicAllowedOrigins } from "../../common/tenant/public-path";
+import { isAllowedPublicOrigin } from "../../common/tenant/public-path";
 import { CustomerOrderService, PricedLine, isUniqueViolation } from "./customer-order.service";
 import type { CafeAccess, TableAccess } from "./customer-access.service";
 import type { CustomerSession } from "./customer-session.service";
@@ -241,7 +241,7 @@ export class GuestCheckoutService {
   private checkReturnUrl(value: unknown): string {
     try {
       const url = new URL(String(value ?? ""));
-      if ((url.protocol === "http:" || url.protocol === "https:") && publicAllowedOrigins().includes(url.origin)) {
+      if ((url.protocol === "http:" || url.protocol === "https:") && isAllowedPublicOrigin(url.origin)) {
         return url.toString();
       }
     } catch {

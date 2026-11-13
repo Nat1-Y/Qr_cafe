@@ -7,7 +7,7 @@ import {
 import type { Namespace, Socket } from "socket.io";
 import { CustomerAccessService } from "./customer-access.service";
 import { CustomerSessionService } from "./customer-session.service";
-import { publicAllowedOrigins } from "../../common/tenant/public-path";
+import { isAllowedPublicOrigin } from "../../common/tenant/public-path";
 import { guestRoom } from "../order/orders.gateway";
 
 /**
@@ -23,7 +23,7 @@ import { guestRoom } from "../order/orders.gateway";
   cors: {
     // Read lazily: dotenv may load after this decorator is evaluated.
     origin: (origin: string | undefined, cb: (err: Error | null, ok?: boolean) => void) =>
-      cb(null, !origin || publicAllowedOrigins().includes(origin.replace(/\/+$/, ""))),
+      cb(null, !origin || isAllowedPublicOrigin(origin)),
   },
 })
 export class CustomerGateway implements OnGatewayConnection {
