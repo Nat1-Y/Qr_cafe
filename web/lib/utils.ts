@@ -56,7 +56,7 @@ export function generateMeta({
   return {
     title: `${title} · ፍቅሬ ኩንስፓኛ`,
     description: description,
-    metadataBase: new URL(`https://syntaxcafe.com`),
+    metadataBase: new URL(`https://qrcafe.e-ticketoffice.com`),
     alternates: {
       canonical: `/dashboard${canonical}`,
     },

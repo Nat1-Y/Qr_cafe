@@ -55,9 +55,10 @@ export async function getCurrentVersion(): Promise<string> {
 export async function checkForUpdate(): Promise<AvailableUpdate | null> {
   if (!isDesktopRuntime()) return null;
   // Off unless a build turns it on with VITE_UPDATER_ENABLED=true. The feed in
-  // tauri.conf.json is the old Syntax-Software-Solutions one, which ships a
-  // different company's app: it must never be installed over this one.
-  // NYT releases live in the private QR-Cafe repo and are installed by hand.
+  // tauri.conf.json is NYT-Software-Solutions/QR-Cafe releases, but that repo
+  // is private and the updater can't log in, so for now new versions are
+  // installed by hand. Make the releases public (and sign builds with the NYT
+  // key) before turning this on.
   if (import.meta.env.VITE_UPDATER_ENABLED !== "true") return null;
 
   console.log("Checking for update…");

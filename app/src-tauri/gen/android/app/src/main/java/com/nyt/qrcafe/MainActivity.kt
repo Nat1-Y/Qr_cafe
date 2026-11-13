@@ -1,4 +1,4 @@
-package com.syntax.services.offline
+package com.nyt.qrcafe
 
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
