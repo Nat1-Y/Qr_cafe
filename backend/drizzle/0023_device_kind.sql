@@ -1,0 +1,1 @@
+ALTER TABLE "branch_devices" ADD COLUMN "kind" varchar(20) DEFAULT 'pos' NOT NULL;

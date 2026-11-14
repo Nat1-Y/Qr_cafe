@@ -127,7 +127,7 @@ const normalizeRow = (
 
   const password = str(raw.password);
   if (!password && !pin) {
-    warnings.push("No password or PIN. We will set a starting password.");
+    warnings.push("No password or PIN. This person can't sign in until you set one.");
   }
 
   const lowerUser = username.toLowerCase();

@@ -45,6 +45,8 @@ export interface QrSettingsResponse {
   /** The guest page's logo, if one was uploaded. */
   logo: { version: string } | null;
   settings: QrSettings;
+  /** False until a real online payment service is connected: "pay first" can't be chosen. */
+  pay_first_available?: boolean;
   providers: ProviderRow[];
   sections: SectionRouting[];
 }

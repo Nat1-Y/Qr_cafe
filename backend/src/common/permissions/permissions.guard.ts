@@ -8,7 +8,8 @@ import { Reflector } from "@nestjs/core";
 import { getTenant } from "../tenant/tenant-context";
 import { RolePermissionsService } from "../../modules/role-permissions/role-permissions.service";
 import { Action, isAllAccessRole } from "./permissions.constants";
-import { PERMISSION_RESOURCE } from "./require-permission.decorator";
+import { ALLOW_SELF_PARAM, PERMISSION_RESOURCE } from "./require-permission.decorator";
+import { MANAGER_ONLY_RESOURCES, isFloorRole } from "./roles";
 
 function methodToAction(method: string): Action {
   switch (method.toUpperCase()) {
@@ -25,9 +26,13 @@ function methodToAction(method: string): Action {
 }
 
 // Global, opt-in guard. Routes without @RequirePermission pass through untouched.
-// The desktop POS sends no back-office JWT, so its tenant context has no role and
-// it is exempt. Owners/platform admins and all-access roles bypass. Everyone else
-// is checked against their role's matrix for the resource + derived action.
+// The desktop POS (a "pos" device) sends no sign-in token, so its tenant context
+// has no role and it is exempt; phones and browsers ("web" devices) are refused
+// by the tenant middleware unless someone is signed in, so they always have a
+// role here. Owners/platform admins and all-access roles bypass. Everyone else
+// is checked against their role's matrix for the resource + derived action —
+// after two rules no matrix can change: people may manage their own account,
+// and floor staff never manage accounts, roles or devices.
 @Injectable()
 export class PermissionsGuard implements CanActivate {
   constructor(
@@ -44,13 +49,19 @@ export class PermissionsGuard implements CanActivate {
 
     const t = getTenant();
     const role = t?.role;
-    if (!role) return true; // POS / unauthenticated — exempt
+    if (!role) return true; // the till app — exempt
     if (t?.scope === "platform" || t?.scope === "owner" || isAllAccessRole(role)) {
       return true;
     }
 
     const req = context.switchToHttp().getRequest();
+    const selfParam = this.reflector.get<string>(ALLOW_SELF_PARAM, context.getHandler());
+    if (selfParam && t?.userId && req.params?.[selfParam] === t.userId) return true;
+
     const action = methodToAction(req.method);
+    if (action !== "read" && MANAGER_ONLY_RESOURCES.has(resource) && isFloorRole(role)) {
+      throw new ForbiddenException("Your role can't do this. Ask your manager.");
+    }
     const matrix = await this.service.getEffective(role);
     const allowed = matrix[resource]?.[action] ?? true;
     if (!allowed) {

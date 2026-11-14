@@ -4,7 +4,7 @@ import { SIGN_IN_COOKIE, signInPath } from "./lib/business-link";
 
 // Next.js "proxy" (formerly middleware — renamed in Next 16) guards both
 // portals, each by its own session cookie:
-//   - platform admins / owners → pa_token → /dashboard
+//   - platform admins (/admin), owners (/login, /<slug>) → pa_token → /dashboard
 //   - café waiters             → wp_token → /waiter
 //
 // The important bit for mobile: a waiter who opens a fresh tab lands on "/",
@@ -60,6 +60,7 @@ export function proxy(req: NextRequest) {
     wpToken &&
     (pathname === "/" ||
       pathname === "/login" ||
+      pathname === "/admin" ||
       pathname === "/branch" ||
       pathname.startsWith("/dashboard"))
   ) {
@@ -72,7 +73,7 @@ export function proxy(req: NextRequest) {
     return redirectTo(signInPath(req.cookies.get(SIGN_IN_COOKIE)?.value ?? null));
   }
 
-  if ((pathname === "/login" || pathname === "/") && paToken) {
+  if ((pathname === "/login" || pathname === "/admin" || pathname === "/") && paToken) {
     // Send each user to THEIR landing, not a blanket /dashboard/overview.
     // /dashboard/overview is platform-only (it calls /platform/overview), so
     // forcing an owner/operator there — exactly what a mobile cold-resume hitting
@@ -96,5 +97,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/dashboard/:path*", "/login", "/branch"],
+  matcher: ["/", "/dashboard/:path*", "/login", "/admin", "/branch"],
 };

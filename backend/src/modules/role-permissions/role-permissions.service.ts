@@ -10,6 +10,7 @@ import {
   isAllAccessRole,
   withDefaults,
 } from "../../common/permissions/permissions.constants";
+import { MANAGER_ONLY_RESOURCES, isFloorRole } from "../../common/permissions/roles";
 
 @Injectable()
 export class RolePermissionsService {
@@ -32,7 +33,17 @@ export class RolePermissionsService {
   async getEffective(role?: string | null): Promise<PermissionMatrix> {
     if (isAllAccessRole(role)) return allAllowedMatrix();
     if (!role) return allAllowedMatrix();
-    return withDefaults(await this.storedFor(role));
+    const matrix = withDefaults(await this.storedFor(role));
+    // Floor staff never manage accounts, roles or devices (PermissionsGuard
+    // refuses it whatever is stored); say so here too, so the app hides it.
+    if (isFloorRole(role)) {
+      for (const resource of MANAGER_ONLY_RESOURCES) {
+        if (matrix[resource]) {
+          matrix[resource] = { ...matrix[resource], write: false, update: false, delete: false };
+        }
+      }
+    }
+    return matrix;
   }
 
   /** Effective matrix for the signed-in user (drives the web nav/guard). */

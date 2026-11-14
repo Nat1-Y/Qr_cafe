@@ -204,16 +204,18 @@ export default function QrOrderingSettingsPage() {
                   },
                 ].map((o) => {
                   const on = draft.payFirst === o.payFirst;
+                  // No online payment service yet: paying first can't be chosen.
+                  const notReady = o.payFirst && data.pay_first_available === false;
                   return (
                     <button
                       key={String(o.payFirst)}
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      disabled={saving}
+                      disabled={saving || notReady}
                       onClick={() => !on && void save({ payFirst: o.payFirst })}
                       className={cn(
-                        "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
+                        "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
                         on ? "border-primary bg-highlight/30 ring-1 ring-primary" : "border-border hover:bg-row-hover",
                       )}>
                       <span
@@ -227,9 +229,15 @@ export default function QrOrderingSettingsPage() {
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-2 font-medium text-foreground">
                           {o.title}
-                          {o.payFirst ? <Badge variant="warning">Test payments</Badge> : null}
+                          {notReady ? (
+                            <Badge variant="secondary">Not ready yet</Badge>
+                          ) : o.payFirst ? (
+                            <Badge variant="warning">Test payments</Badge>
+                          ) : null}
                         </span>
-                        <span className="mt-0.5 block text-sm text-muted-foreground">{o.hint}</span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">
+                          {notReady ? "Paying online is not ready yet. Guests order now and pay at the counter." : o.hint}
+                        </span>
                       </span>
                     </button>
                   );

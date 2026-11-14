@@ -205,8 +205,8 @@ export default function BusinessDetailPage() {
 
   async function submitUser(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.username.trim() || form.password.length < 4) {
-      toast.error("Enter a username and a password with at least 4 characters.");
+    if (!form.username.trim() || form.password.length < 8) {
+      toast.error("Enter a username and a password with at least 8 characters.");
       return;
     }
     if (roleNeedsBranch && !form.branch_id) {

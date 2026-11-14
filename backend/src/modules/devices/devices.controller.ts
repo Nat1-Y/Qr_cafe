@@ -1,4 +1,6 @@
-import { Body, Controller, Delete, Get, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpException, Param, Post, Query, Req } from "@nestjs/common";
+import type { Request } from "express";
+import { ATTEMPT_RULES, AttemptRule, attemptLimiter } from "../../common/security/attempt-limiter";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { DevicesService } from "./devices.service";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
@@ -37,8 +39,19 @@ export class DevicesController {
     summary: "Redeem a branch enrollment code for a long-lived device token",
   })
   @Post("enroll")
-  enroll(@Body() body: { code: string; device_name?: string; business_slug?: string }) {
-    return this.devicesService.enroll(body?.code, body?.device_name, body?.business_slug);
+  async enroll(
+    @Body() body: { code: string; device_name?: string; business_slug?: string; kind?: string },
+    @Req() req: Request,
+  ) {
+    // The setup code is the only secret here, so wrong codes are counted.
+    const checks: Array<[string, AttemptRule]> = [[`enroll:ip:${req.ip}`, ATTEMPT_RULES.enrollPerIp]];
+    attemptLimiter.assertAllowed(checks);
+    try {
+      return await this.devicesService.enroll(body?.code, body?.device_name, body?.business_slug, body?.kind);
+    } catch (err) {
+      if (err instanceof HttpException && err.getStatus() === 400) attemptLimiter.fail(checks);
+      throw err;
+    }
   }
 
   @ApiOperation({

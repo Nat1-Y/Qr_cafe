@@ -12,10 +12,20 @@ import { branches } from "../../db/tables/branches.table";
 import { businesses } from "../../db/tables/businesses.table";
 import { getTenant } from "../../common/tenant/tenant-context";
 
+export type DeviceKind = "pos" | "web";
+
 export interface DeviceTenant {
+  deviceId: string;
   businessId: string;
   branchId: string;
+  /** "pos" = the till app; "web" = a phone or browser (needs a signed-in person). */
+  kind: DeviceKind;
 }
+
+// How long a resolved token is remembered before the database is asked again.
+// Removing a device clears it at once on this server; the time limit is the
+// backstop for anything else (a row changed by hand, a second server).
+const TOKEN_CACHE_TTL_MS = 60 * 1000;
 
 const sha256 = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -30,10 +40,10 @@ const HEARTBEAT_THROTTLE_MS = 60 * 1000;
 
 @Injectable()
 export class DevicesService {
-  // Long-lived device tokens are looked up on every sync request, so cache the
-  // token -> tenant resolution in memory. (Revocation requires a process restart
-  // or an explicit cache bust; acceptable for the device count we expect.)
-  private readonly tokenCache = new Map<string, DeviceTenant>();
+  // Device tokens are looked up on every request, so remember the answer for a
+  // short time. Keyed by the token hash (never the token itself), and each
+  // entry knows its device, so removing a device forgets it straight away.
+  private readonly tokenCache = new Map<string, { tenant: DeviceTenant; at: number }>();
 
   // Throttles heartbeat writes so we don't UPDATE branch_devices on every single
   // request. Keyed by token hash -> the last version+time we persisted. We write
@@ -76,6 +86,7 @@ export class DevicesService {
         id: branchDevices.id,
         name: branchDevices.name,
         status: branchDevices.status,
+        kind: branchDevices.kind,
         last_seen_at: branchDevices.last_seen_at,
         created_at: branchDevices.created_at,
       })
@@ -131,8 +142,8 @@ export class DevicesService {
    * `businessSlug`: set up from a business's own page (/<slug>/branch), so
    * only that business's setup codes are accepted.
    */
-  async enroll(code: string, deviceName?: string, businessSlug?: string) {
-    const trimmed = code?.trim().toUpperCase();
+  async enroll(code: string, deviceName?: string, businessSlug?: string, kind?: unknown) {
+    const trimmed = typeof code === "string" ? code.trim().toUpperCase() : "";
     if (!trimmed) throw new BadRequestException("Enter the setup code.");
 
     const [branch] = await db
@@ -165,9 +176,11 @@ export class DevicesService {
     await db.insert(branchDevices).values({
       business_id: branch.business_id,
       branch_id: branch.id,
-      name: deviceName?.trim() || null,
+      name: typeof deviceName === "string" ? deviceName.trim().slice(0, 200) || null : null,
       token_hash: sha256(token),
       status: "active",
+      // Browsers and phones say "web"; the till app says nothing and is "pos".
+      kind: kind === "web" ? "web" : "pos",
       last_seen_at: new Date(),
     });
 
@@ -202,25 +215,30 @@ export class DevicesService {
 
     await db.delete(branchDevices).where(eq(branchDevices.id, device.id));
 
-    // We cache by raw token (not its hash), so we can't evict a single entry —
-    // clear the whole map. It re-populates lazily on the next request.
-    this.tokenCache.clear();
+    // Forget the removed device now, so its very next request is refused.
+    for (const [key, entry] of this.tokenCache) {
+      if (entry.tenant.deviceId === device.id) this.tokenCache.delete(key);
+    }
+    if (device.token_hash) this.lastHeartbeat.delete(device.token_hash);
 
     return { id: device.id, removed: true };
   }
 
   /** Resolves a device token to its tenant, or null if unknown/revoked. */
   async resolveToken(token: string): Promise<DeviceTenant | null> {
-    if (!token) return null;
-    const cached = this.tokenCache.get(token);
-    if (cached) return cached;
+    if (!token || typeof token !== "string" || token.length > 256) return null;
+    const key = sha256(token);
+    const now = Date.now();
+    const cached = this.tokenCache.get(key);
+    if (cached && now - cached.at < TOKEN_CACHE_TTL_MS) return cached.tenant;
+    this.tokenCache.delete(key);
 
     const [device] = await db
       .select()
       .from(branchDevices)
       .where(
         and(
-          eq(branchDevices.token_hash, sha256(token)),
+          eq(branchDevices.token_hash, key),
           eq(branchDevices.status, "active"),
         ),
       )
@@ -228,10 +246,12 @@ export class DevicesService {
     if (!device) return null;
 
     const tenant: DeviceTenant = {
+      deviceId: device.id,
       businessId: device.business_id,
       branchId: device.branch_id,
+      kind: device.kind === "web" ? "web" : "pos",
     };
-    this.tokenCache.set(token, tenant);
+    this.tokenCache.set(key, { tenant, at: now });
     return tenant;
   }
 

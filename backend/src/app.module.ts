@@ -26,12 +26,12 @@ import { CustomerModule } from "./modules/customer/customer.module";
 import { BrandingModule } from "./modules/branding/branding.module";
 import { DbModule } from "./db/db.module";
 import { AppController } from "./app.controller";
+import { jwtSecret } from "./common/config/secrets";
 
 @Module({
   imports: [
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || "change_this_secret",
-      signOptions: { expiresIn: "8h" },
+    JwtModule.registerAsync({
+      useFactory: () => ({ secret: jwtSecret(), signOptions: { expiresIn: "8h" } }),
     }),
     DbModule,
     HealthModule,

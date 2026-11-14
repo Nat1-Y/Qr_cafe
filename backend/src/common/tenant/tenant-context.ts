@@ -33,6 +33,10 @@ export interface TenantContext {
   username?: string | null;
   /** Role string from the JWT (web back office). Null for device-token (POS). */
   role?: string | null;
+  /** Set when the request came from a paired device (x-device-token). */
+  deviceId?: string | null;
+  /** True when a signed-in person (a valid sign-in token) made the request. */
+  signedIn?: boolean;
 }
 
 const storage = new AsyncLocalStorage<TenantContext>();
@@ -85,6 +89,26 @@ export const PUBLIC_TENANT: TenantContext = {
   username: null,
   role: null,
 };
+
+/**
+ * Sign-in, pairing and health requests that carry no device token and no
+ * sign-in token. They belong to no business and no branch: a branch is only
+ * ever taken from a device token or a signed token, never from a header the
+ * caller typed. Branch lookups throw instead of reading the default branch.
+ */
+export const ANONYMOUS_TENANT: TenantContext = {
+  businessId: null,
+  branchId: null,
+  scope: "public",
+  userId: null,
+  username: null,
+  role: null,
+};
+
+/** The branch this request is pinned to, or null (never the default branch). */
+export function currentBranchId(): string | null {
+  return getTenant()?.branchId ?? null;
+}
 
 /** Spread into insert values for the 22 fully branch-scoped tables. */
 export function tenantInsert(): { business_id: string; branch_id: string } {

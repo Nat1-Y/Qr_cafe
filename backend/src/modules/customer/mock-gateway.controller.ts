@@ -6,7 +6,7 @@ import { db } from "../../db/drizzle";
 import { paymentIntents } from "../../db/tables/payment-intents.table";
 import { branches } from "../../db/tables/branches.table";
 import { PaymentIntentsService } from "../payment/providers/payment-intents.service";
-import { MockOutcome, mockGateway, signMockWebhook } from "../payment/providers/mock.provider";
+import { MockOutcome, mockGateway, mockPaymentsAllowed, signMockWebhook } from "../payment/providers/mock.provider";
 import { CustomerAccessService } from "./customer-access.service";
 import { GuestCheckoutService } from "./guest-checkout.service";
 import { PublicExceptionFilter } from "./public-exception.filter";
@@ -19,6 +19,9 @@ const OUTCOMES: MockOutcome[] = ["success", "failed", "cancelled"];
  * /pay/test/<ref> checkout page reads the payment from here and, when the
  * guest decides, "the gateway" calls our webhook with a signed body — exactly
  * the path a real gateway's callback takes — before sending the guest back.
+ *
+ * Anyone who opens the page can choose "paid", so on a live server these
+ * routes answer 404 (see mockPaymentsAllowed).
  */
 @ApiExcludeController()
 @UseFilters(PublicExceptionFilter)
@@ -33,6 +36,7 @@ export class MockGatewayController {
 
   @Get(":ref")
   async details(@Param("ref", new ParseUUIDPipe()) ref: string, @Req() req: Request) {
+    this.assertAllowed();
     this.limiter.consume(`landing:ip:${req.ip}`, RATE_RULES.landingPerIp, "Please wait a moment and try again.");
     const intent = await this.find(ref);
     const [branch] = await db.select({ name: branches.name }).from(branches).where(eq(branches.id, intent.branch_id)).limit(1);
@@ -54,6 +58,7 @@ export class MockGatewayController {
   @Post(":ref/complete")
   @HttpCode(200)
   async complete(@Param("ref", new ParseUUIDPipe()) ref: string, @Body() body: { outcome?: unknown } | null, @Req() req: Request) {
+    this.assertAllowed();
     this.limiter.consume(`landing:ip:${req.ip}`, RATE_RULES.landingPerIp, "Please wait a moment and try again.");
     const outcome = body?.outcome as MockOutcome;
     if (!OUTCOMES.includes(outcome)) throw new BadRequestException("Choose how the test payment ends.");
@@ -80,6 +85,10 @@ export class MockGatewayController {
     const [fresh] = await db.select({ status: paymentIntents.status }).from(paymentIntents).where(eq(paymentIntents.id, ref));
     const checkout = (intent.checkout ?? {}) as { return_url?: string };
     return { status: "success", data: { status: fresh?.status ?? intent.status, return_url: checkout.return_url ?? null } };
+  }
+
+  private assertAllowed() {
+    if (!mockPaymentsAllowed()) throw new NotFoundException("We couldn't find this payment.");
   }
 
   private async find(ref: string) {

@@ -16,6 +16,7 @@ import {
 import { runWithTenant } from "../../common/tenant/tenant-context";
 import { DEFAULT_BUSINESS_TIMEZONE } from "../../common/time/branch-timezone";
 import { isUuid } from "./customer.validation";
+import { onlinePaymentsReady } from "../payment/providers/mock.provider";
 
 /** The café a guest scanned: everything a guest request needs about it. */
 export interface CafeAccess {
@@ -216,7 +217,11 @@ export class CustomerAccessService {
       );
     const map: Record<string, string> = {};
     for (const r of rows) map[r.key] = r.value;
-    return parseQrSettings(map);
+    const settings = parseQrSettings(map);
+    // "Pay first" needs a way to pay online. Without one it is off, whatever
+    // was saved, so guests can still order (and pay at the counter).
+    if (settings.payFirst && !onlinePaymentsReady()) settings.payFirst = false;
+    return settings;
   }
 
   /** Open when the owner turned ordering on, there's a table to pick, and it's within hours. */

@@ -13,7 +13,7 @@ docker compose up -d --build
 ```
 
 - Web app: http://localhost:3000
-- API: http://localhost:5000/api (Swagger at `/api/docs`)
+- API: http://localhost:5000/api (API docs at `/api/docs` — off on a live server unless `ENABLE_API_DOCS=true`)
 
 The stack is three containers: `db` (PostgreSQL 16, data in the `db-data`
 volume), `backend` and `web`. When the backend starts, it prepares the database:

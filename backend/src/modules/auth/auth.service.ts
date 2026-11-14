@@ -22,6 +22,8 @@ export class AuthService {
   async login(
     user: any,
     impersonatedBy?: { id: string; username: string },
+    /** How long the sign-in lasts. Default: the module's 8 hours. */
+    expiresIn?: string,
   ) {
     // Platform super admins have no business and may cross tenants; owners act on
     // any branch of their business; everyone else is pinned to a single branch.
@@ -49,6 +51,10 @@ export class AuthService {
           }
         : {}),
     };
-    return { access_token: this.jwtService.sign(payload) };
+    return {
+      access_token: expiresIn
+        ? this.jwtService.sign(payload, { expiresIn })
+        : this.jwtService.sign(payload),
+    };
   }
 }

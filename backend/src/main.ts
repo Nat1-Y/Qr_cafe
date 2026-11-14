@@ -3,22 +3,29 @@ import { AppModule } from "./app.module";
 import { configureApp } from "./app.setup";
 import * as dotenv from "dotenv";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { isProduction, jwtSecret } from "./common/config/secrets";
 
 async function bootstrap() {
   dotenv.config();
+  // Stop here, with a clear message, if the signing key is missing or weak.
+  jwtSecret();
   // rawBody: payment provider webhooks verify signatures over the exact bytes.
   const app = await NestFactory.create(AppModule, { rawBody: true });
   configureApp(app);
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle("Cafe API")
-    .setDescription("API documentation for the Café Management System")
-    .setVersion("1.0")
-    .addBearerAuth()
-    .build();
+  // The API docs list every route and field: handy while building, a map for
+  // an attacker on a live server. Off in production unless asked for.
+  if (!isProduction() || process.env.ENABLE_API_DOCS === "true") {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle("Cafe API")
+      .setDescription("API documentation for the Café Management System")
+      .setVersion("1.0")
+      .addBearerAuth()
+      .build();
 
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup("api/docs", app, document);
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup("api/docs", app, document);
+  }
 
   const port = process.env.PORT ? Number(process.env.PORT) : 3000;
   await app.listen(port);

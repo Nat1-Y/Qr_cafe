@@ -17,15 +17,16 @@ export type CashierUser = {
 };
 
 const USER_KEY = "cp_user";
+const TOKEN_COOKIE = "cp_token";
 
 // Only cashiers may use this portal. Confirming payments is a cashier function.
 const ALLOWED_ROLES = ["cashier"];
 
-// Cashiers sign in with their name + password, exactly like the desktop POS
-// (`/auth/staff-login`). Like the POS, this issues no back-office JWT: every
-// subsequent request is scoped to the branch by the enrolled device's
-// x-device-token header and is exempt from the permissions guard (no role in the
-// tenant context). The login simply verifies credentials and caches the user.
+// Cashiers sign in with their name + password (`/auth/staff-login`). The
+// device's x-device-token says which branch this browser belongs to; the
+// sign-in token that comes back says WHO is at the till, and is sent with
+// every request (see lib/cashier/api.ts). A copied device token alone opens
+// nothing.
 export async function cashierLogin(
   name: string,
   password: string,
@@ -67,12 +68,28 @@ export async function cashierLogin(
       : [],
   };
 
+  const token = data?.token?.access_token;
+  if (token) {
+    // Same attribute handling as the waiter and back-office sessions.
+    const secure =
+      typeof window !== "undefined" && window.location.protocol === "https:"
+        ? " Secure;"
+        : "";
+    document.cookie = `${TOKEN_COOKIE}=${encodeURIComponent(token)}; path=/; max-age=${12 * 3600}; SameSite=Lax;${secure}`;
+  }
   localStorage.setItem(USER_KEY, JSON.stringify(user));
   return user;
 }
 
 export function cashierLogout() {
+  document.cookie = `${TOKEN_COOKIE}=; path=/; max-age=0`;
   localStorage.removeItem(USER_KEY);
+}
+
+export function getCashierToken(): string | null {
+  if (typeof document === "undefined") return null;
+  const m = document.cookie.match(new RegExp(`(?:^|; )${TOKEN_COOKIE}=([^;]+)`));
+  return m ? decodeURIComponent(m[1]) : null;
 }
 
 export function getCashierUser(): CashierUser | null {

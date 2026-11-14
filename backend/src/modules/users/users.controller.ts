@@ -12,6 +12,7 @@ import {
   BadRequestException,
   Headers,
   ForbiddenException,
+  HttpException,
 } from "@nestjs/common";
 import {
   ApiBody,
@@ -22,7 +23,19 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { UsersService } from "./users.service";
-import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import {
+  AllowSelf,
+  RequirePermission,
+} from "../../common/permissions/require-permission.decorator";
+import { getTenant } from "../../common/tenant/tenant-context";
+
+// Password and PIN hashes leave the server for one reader only: the till app,
+// which signs staff in while offline and so keeps its own copy. A signed-in
+// person (dashboard, waiter phone, web cashier) never needs them.
+function callerIsTill(): boolean {
+  const t = getTenant();
+  return !!t?.deviceId && !t.signedIn;
+}
 
 @ApiTags("users")
 @RequirePermission("staff")
@@ -50,6 +63,7 @@ export class UsersController {
     if (isActive !== undefined) params.is_active = isActive !== "false";
 
     const userList = await this.usersService.findAll(params);
+    const withHashes = callerIsTill();
     return {
       status: "success",
       data: {
@@ -62,8 +76,7 @@ export class UsersController {
           last_name: u.last_name,
           phone: u.phone,
           is_active: u.is_active,
-          pin_hash: u.pin_hash,
-          password_hash: u.password_hash,
+          ...(withHashes ? { pin_hash: u.pin_hash, password_hash: u.password_hash } : {}),
           created_at: u.created_at,
           updated_at: u.updated_at,
         })),
@@ -124,12 +137,14 @@ export class UsersController {
             phone: user.phone,
             is_active: user.is_active,
             created_at: user.created_at,
-            password_hash: user.password_hash,
-            pin_hash: user.pin_hash,
+            ...(callerIsTill()
+              ? { password_hash: user.password_hash, pin_hash: user.pin_hash }
+              : {}),
           },
         },
       };
     } catch (error: any) {
+      if (error instanceof HttpException) throw error;
       throw new BadRequestException(error.message || "Couldn't add the account. Please try again.");
     }
   }
@@ -203,6 +218,7 @@ export class UsersController {
         },
       };
     } catch (error: any) {
+      if (error instanceof HttpException) throw error;
       throw new BadRequestException(error.message || "Couldn't save the account. Please try again.");
     }
   }
@@ -213,7 +229,12 @@ export class UsersController {
   @ApiParam({ name: "id" })
   @Delete(":id")
   async delete(@Param("id") id: string) {
-    await this.usersService.deleteUser(id);
+    try {
+      await this.usersService.deleteUser(id);
+    } catch (error: any) {
+      if (error instanceof HttpException) throw error;
+      throw new NotFoundException(error.message || "We couldn't find that person.");
+    }
     return { status: "success", message: "Account deleted" };
   }
 
@@ -231,14 +252,17 @@ export class UsersController {
         data: result,
       };
     } catch (error: any) {
+      if (error instanceof HttpException) throw error;
       throw new NotFoundException(error.message || "We couldn't find that person.");
     }
   }
 
   // ─── Change password ──────────────────────────────────────────────────────
 
+  // Needs the current password, so people may always change their own.
   @ApiOperation({ summary: "Change a user's password" })
   @ApiParam({ name: "id" })
+  @AllowSelf("id")
   @Post(":id/change-password")
   async changePassword(@Param("id") id: string, @Body() body: any) {
     const { current_password, new_password } = body;
@@ -249,6 +273,7 @@ export class UsersController {
       await this.usersService.changePassword(id, current_password, new_password);
       return { status: "success", message: "Password changed" };
     } catch (error: any) {
+      if (error instanceof HttpException) throw error;
       throw new BadRequestException(error.message || "Couldn't change the password. Please try again.");
     }
   }
@@ -269,6 +294,7 @@ export class UsersController {
       await this.usersService.resetCredentials(id, { password, pin });
       return { status: "success", message: "Sign-in details changed" };
     } catch (error: any) {
+      if (error instanceof HttpException) throw error;
       throw new BadRequestException(error.message || "Couldn't change the sign-in details. Please try again.");
     }
   }
@@ -289,14 +315,17 @@ export class UsersController {
         data: { user: { id: updated.id, role: updated.role } },
       };
     } catch (error: any) {
+      if (error instanceof HttpException) throw error;
       throw new BadRequestException(error.message || "Couldn't change the role. Please try again.");
     }
   }
 
   // ─── Change PIN ───────────────────────────────────────────────────────────
 
+  // Needs the current PIN, so people may always change their own.
   @ApiOperation({ summary: "Change a user's 4-digit login PIN" })
   @ApiParam({ name: "id" })
+  @AllowSelf("id")
   @Post(":id/change-pin")
   async changePin(@Param("id") id: string, @Body() body: any) {
     const { current_pin, new_pin } = body;
@@ -310,6 +339,7 @@ export class UsersController {
       await this.usersService.changePin(id, current_pin, new_pin);
       return { status: "success", message: "PIN changed" };
     } catch (error: any) {
+      if (error instanceof HttpException) throw error;
       throw new BadRequestException(error.message || "Couldn't change the PIN. Please try again.");
     }
   }

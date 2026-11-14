@@ -10,6 +10,7 @@ import { db, pool } from "../src/db/drizzle";
 import { branches, businesses, users } from "../src/db/tables";
 import { eq } from "drizzle-orm";
 import { resetRateLimits, startApp } from "./helpers/app";
+import { adminSignIn } from "./helpers/admin";
 import { seedBranch, type BranchFixture } from "./helpers/fixtures";
 
 let app: INestApplication;
@@ -39,7 +40,7 @@ beforeAll(async () => {
     { name: "Admin", username: `brand-admin-${tag}`, password_hash: await hash("admin-pass", 4), role: "super_admin", is_active: true },
     { business_id: A.businessId, name: "Owner A", username: `brand-owner-${tag}`, password_hash: await hash("owner-pass", 4), role: "owner", is_active: true },
   ]);
-  adminToken = (await http().post("/api/auth/login").send({ username: `brand-admin-${tag}`, password: "admin-pass" }).expect(201)).body.token.access_token;
+  adminToken = await adminSignIn(http, `brand-admin-${tag}`, "admin-pass");
   ownerUsername = `brand-owner-${tag}`;
   ownerToken = (await http().post("/api/auth/login").send({ username: `brand-owner-${tag}`, password: "owner-pass" }).expect(201)).body.token.access_token;
 });

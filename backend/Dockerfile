@@ -51,7 +51,7 @@ ENV PORT=3000
 USER node
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
-  CMD wget -q -O /dev/null http://127.0.0.1:${PORT}/api/docs || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1:${PORT}/api/health || exit 1
 
 # Prepare the database (schema on first boot, then pending migrations), then
 # start the NestJS server

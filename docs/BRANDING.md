@@ -2,7 +2,7 @@
 
 QR Café has two kinds of branding.
 
-**The platform: NYT Software Solutions.** Everyone sees this before signing in, at `/login`. Platform admins always see it too. The navy is `#032551` and the blue is `#107CE2`. The logo files are `web/public/brand/nyt-logo.png` (the full logo) and `nyt-mark.png` (just the NYT letters). The app icons and favicon are made from the mark. Names and colours are in `web/lib/brand.ts`.
+**The platform: NYT Software Solutions.** Everyone sees this before signing in, at `/login` (owners) and `/admin` (platform admins). Platform admins always see it too. The navy is `#032551` and the blue is `#107CE2`. The logo files are `web/public/brand/nyt-logo.png` (the full logo) and `nyt-mark.png` (just the NYT letters). The app icons and favicon are made from the mark. Names and colours are in `web/lib/brand.ts`.
 
 **Each business: only its own logo.** Since 2026-11-14 every screen uses NYT colours, for every business. A platform admin uploads a business's logo on **Businesses → New business**, or later in the **Logo** section of the business's page. A live preview shows it. The logo (and the business name) is shown here:
 
@@ -34,7 +34,7 @@ Every link carries `utm_source=qrcafe` and `utm_content=<place>` (`guest-menu`, 
 
 Every business has its own sign-in address, made from its short name. For example, Fikre is at `https://qrcafe.e-ticketoffice.com/fikre`.
 
-- The page shows the business's logo and name from the first paint. Only that business's owners can sign in there. Anyone else gets the usual "Wrong username, password or PIN", which doesn't reveal that their account exists elsewhere. `/login` stays the NYT page for everyone.
+- The page shows the business's logo and name from the first paint. Only that business's owners can sign in there. Anyone else gets the usual "Wrong username, password or PIN", which doesn't reveal that their account exists elsewhere. `/login` stays the NYT page for owners. Platform admins sign in only at `/admin` (see docs/ADMIN_SIGN_IN.md).
 - Signing out, or a session running out, goes back to the page the person signed in on. A `pa_signin` cookie remembers it.
 - Saved to a phone's home screen, the page opens as an app with the business's name and logo (`/<slug>/manifest.webmanifest`).
 - The platform admin sees the link on the business's page, in **Sign-in link**, and can copy or change it there. Changing the short name stops the old link working. Owners see their own link on their **Profile** page.

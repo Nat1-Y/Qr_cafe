@@ -4,6 +4,10 @@
 //   pnpm superadmin:set --username platformadmin            (new random password)
 //   pnpm superadmin:set --username platformadmin --password "my pass"
 //   pnpm superadmin:set --password-only                      (keep name, new random password)
+//   pnpm superadmin:set --reset-two-step                     (lost phone: set the sign-in code up again)
+//
+// --reset-two-step works alone or with the others. The next sign-in at /admin
+// then shows a new QR code for the authenticator app.
 //
 // In Docker:  docker compose exec backend node scripts/set-superadmin.js --username ...
 //
@@ -27,10 +31,15 @@ function arg(name) {
 async function main() {
   const username = arg('username')?.trim();
   const passwordOnly = process.argv.includes('--password-only');
+  const resetTwoStep = process.argv.includes('--reset-two-step');
   let password = arg('password');
+  // --reset-two-step alone leaves the name and password as they are.
+  const changeLogin = !!username || passwordOnly || password !== undefined;
 
-  if (!username && !passwordOnly) {
-    console.error('Usage: set-superadmin --username <name> [--password <pass>]  |  --password-only');
+  if (!changeLogin && !resetTwoStep) {
+    console.error(
+      'Usage: set-superadmin --username <name> [--password <pass>]  |  --password-only  |  --reset-two-step',
+    );
     process.exit(1);
   }
   if (username && !/^[a-zA-Z0-9._-]{3,50}$/.test(username)) {
@@ -41,7 +50,7 @@ async function main() {
     console.error('Password must be at least 10 characters.');
     process.exit(1);
   }
-  const generated = password === undefined;
+  const generated = changeLogin && password === undefined;
   if (generated) password = generatePassword();
 
   const url = process.env.DATABASE_URL;
@@ -70,16 +79,27 @@ async function main() {
       if (taken.length) throw new Error(`The username "${username}" is already used by another account.`);
     }
 
-    const rounds = parseInt(process.env.BCRYPT_SALT_ROUNDS || '10', 10);
-    const hash = await bcrypt.hash(password, rounds);
-    await client.query(
-      'UPDATE users SET username = $1, password_hash = $2, updated_at = now() WHERE id = $3',
-      [username || admin.username, hash, admin.id],
-    );
+    if (changeLogin) {
+      const rounds = parseInt(process.env.BCRYPT_SALT_ROUNDS || '10', 10);
+      const hash = await bcrypt.hash(password, rounds);
+      await client.query(
+        'UPDATE users SET username = $1, password_hash = $2, updated_at = now() WHERE id = $3',
+        [username || admin.username, hash, admin.id],
+      );
+    }
+    if (resetTwoStep) {
+      await client.query('DELETE FROM user_two_step WHERE user_id = $1', [admin.id]);
+    }
 
     console.log('\nSuper admin updated.');
     console.log(`  Username: ${username || admin.username}${username && username !== admin.username ? `   (was ${admin.username})` : ''}`);
-    console.log(`  Password: ${generated ? password + '   <- save this now, it is not shown again' : '(the one you gave)'}\n`);
+    if (changeLogin) {
+      console.log(`  Password: ${generated ? password + '   <- save this now, it is not shown again' : '(the one you gave)'}`);
+    }
+    if (resetTwoStep) {
+      console.log('  Sign-in code: cleared. Sign in at /admin now and scan the new QR code.');
+    }
+    console.log('');
   } finally {
     await client.end();
   }

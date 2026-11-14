@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { isProduction } from "../../../common/config/secrets";
 import { and, eq } from "drizzle-orm";
 import { db } from "../../../db/drizzle";
 import { systemSettings } from "../../../db/tables/system-settings.table";
@@ -22,14 +23,37 @@ import type {
  *      (`x-mock-signature`, keyed by MOCK_GATEWAY_SECRET);
  *   4. we verify the signature, then ask the gateway (getStatus) how the
  *      payment really ended before trusting it.
- * No money moves. Never run a real café on it.
+ * No money moves, and anyone can press "paid" on its checkout page. So it
+ * only exists outside production: on a live server it is switched off — no
+ * checkout, no webhook, no "complete" call — unless ALLOW_MOCK_PAYMENTS=true
+ * is set on purpose (a demo server). Never run a real café on it.
  */
 
 /** The online gateway pay-first checkouts use. Change when a real one is built. */
 export const ONLINE_GATEWAY_ID = "mock" as const;
 
+/** May the test gateway be used on this server at all? */
+export function mockPaymentsAllowed(): boolean {
+  return !isProduction() || process.env.ALLOW_MOCK_PAYMENTS === "true";
+}
+
+/**
+ * Is there a way for guests to pay online before ordering? Today the only
+ * online gateway is the test one, so on a live server the answer is no and
+ * "pay first" stays off (guests order and pay at the counter) until a real
+ * gateway is built and ONLINE_GATEWAY_ID points at it.
+ */
+export function onlinePaymentsReady(): boolean {
+  return mockPaymentsAllowed();
+}
+
+// The webhook is signed and checked inside this one process, so when no
+// secret is configured a fresh random one per start is enough — and there is
+// never a well-known default for someone to sign with.
+const processSecret = randomBytes(32).toString("hex");
+
 function secret(): string {
-  return process.env.MOCK_GATEWAY_SECRET || "mock-gateway-secret";
+  return String(process.env.MOCK_GATEWAY_SECRET ?? "").trim() || processSecret;
 }
 
 export function signMockWebhook(rawBody: string): string {
@@ -79,7 +103,7 @@ export class MockGatewayProvider implements PaymentProvider {
   constructor(private readonly gateway: MockGateway = mockGateway) {}
 
   async isEnabled(branchId: string): Promise<boolean> {
-    return payFirstOn(branchId);
+    return mockPaymentsAllowed() && (await payFirstOn(branchId));
   }
 
   async createIntent(input: CreateIntentInput): Promise<CreateIntentResult> {
@@ -92,6 +116,7 @@ export class MockGatewayProvider implements PaymentProvider {
   }
 
   async handleWebhook(req: RawRequest): Promise<WebhookResult | null> {
+    if (!mockPaymentsAllowed()) return null;
     const raw = req.rawBody?.toString("utf8") ?? "";
     const given = String(req.headers["x-mock-signature"] ?? "");
     const expected = signMockWebhook(raw);

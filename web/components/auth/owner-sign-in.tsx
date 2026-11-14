@@ -14,9 +14,9 @@ import { login } from "@/lib/auth";
 import { friendlyError } from "@/lib/errors";
 
 /**
- * Owner sign-in. On /login it's the platform's (NYT) page for every owner and
- * platform admin; on a business's own page (/<slug>) it wears that business's
- * look and only lets its owners in.
+ * Owner sign-in. On /login it's the platform's (NYT) page for every owner; on a
+ * business's own page (/<slug>) it wears that business's look and only lets
+ * its owners in. Platform admins sign in at /admin.
  */
 export function OwnerSignIn({ business }: { business?: { slug: string; name: string } }) {
   const router = useRouter();
@@ -29,9 +29,9 @@ export function OwnerSignIn({ business }: { business?: { slug: string; name: str
     e.preventDefault();
     setLoading(true);
     try {
-      const user = await login(username.trim(), password, business?.slug);
+      await login(username.trim(), password, business?.slug);
       toast.success("Signed in");
-      router.push(user.role === "super_admin" ? "/dashboard/overview" : "/dashboard/home");
+      router.push("/dashboard/home");
     } catch (err) {
       toast.error(friendlyError(err, "Couldn't sign in. Please try again."));
       setLoading(false);

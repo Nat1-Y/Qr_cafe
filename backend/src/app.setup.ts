@@ -1,5 +1,6 @@
 import type { INestApplication } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import helmet from "helmet";
 import { isAllowedPublicOrigin, isPublicUrl } from "./common/tenant/public-path";
 
 const STAFF_ALLOWED_HEADERS = [
@@ -25,6 +26,16 @@ const STAFF_ALLOWED_HEADERS = [
  */
 export function configureApp(app: INestApplication) {
   const express = app as NestExpressApplication;
+  express.disable("x-powered-by");
+  // Standard protective headers (no sniffing, no framing, HTTPS only, …).
+  // This is a JSON API: it serves no pages, so the page-content policy is left
+  // to the web app, and pictures (logos, menu photos) stay loadable from it.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    }),
+  );
   // Behind a reverse proxy, set TRUST_PROXY (e.g. "1") so req.ip — which the
   // public rate limiter keys on — is the guest's address, not the proxy's.
   if (process.env.TRUST_PROXY) {
@@ -44,9 +55,12 @@ export function configureApp(app: INestApplication) {
       });
       return;
     }
+    // Staff clients (till app, web apps) call from several origins and prove
+    // who they are with headers (device token, sign-in token) — never cookies,
+    // so the browser is told not to send any.
     cb(null, {
       origin: "*",
-      credentials: true,
+      credentials: false,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: STAFF_ALLOWED_HEADERS,
     });

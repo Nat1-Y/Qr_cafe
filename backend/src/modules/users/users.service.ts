@@ -1,13 +1,16 @@
-import { Injectable } from "@nestjs/common";
-import { and, asc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { ForbiddenException, Injectable } from "@nestjs/common";
+import { randomBytes } from "node:crypto";
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import db from "../../db/drizzle";
 import { users } from "../../db/tables/users.table";
 import { hash, compare } from "bcryptjs";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
 import {
+  currentBranchId,
   requireBranchId,
   requireBusinessId,
 } from "../../common/tenant/tenant-context";
+import { assertCanManageAccount, branchStaffRole } from "../../common/permissions/roles";
 
 @Injectable()
 export class UsersService {
@@ -25,10 +28,22 @@ export class UsersService {
     await db.transaction(async (tx) => {
       for (const item of items) {
         const [existing] = item.id
-          ? await tx.select({ id: users.id }).from(users).where(eq(users.id, item.id)).limit(1)
+          ? await tx
+              .select({ id: users.id, branch_id: users.branch_id, role: users.role })
+              .from(users)
+              .where(eq(users.id, item.id))
+              .limit(1)
           : [];
+        // Owner and platform roles are never given out from a branch.
+        const role = item.role ? branchStaffRole(item.role) : undefined;
 
         if (existing) {
+          // Only this branch's own staff. An id from another branch or business
+          // (or an owner, who has no branch) must never be changed from here.
+          if (existing.branch_id !== branchId) {
+            throw new ForbiddenException("This person is not in your branch.");
+          }
+          assertCanManageAccount(existing);
           const updates: any = {
             updated_at: new Date(),
             is_active: item.is_active === 1 || item.is_active === true,
@@ -37,20 +52,24 @@ export class UsersService {
           if (item.first_name) updates.first_name = item.first_name;
           if (item.last_name) updates.last_name = item.last_name;
           if (item.phone) updates.phone = item.phone;
-          if (item.role) updates.role = item.role;
+          if (role) updates.role = role;
           if (item.username) updates.username = item.username;
           if (item.password) updates.password_hash = await hash(item.password, saltRounds);
           if (item.pin) updates.pin_hash = await hash(String(item.pin), saltRounds);
 
-          await tx.update(users).set(updates).where(eq(users.id, item.id));
+          await tx
+            .update(users)
+            .set(updates)
+            .where(and(eq(users.id, item.id), eq(users.branch_id, branchId)));
           updatedIds.push(item.id);
         } else {
-          // PIN-only staff are valid; only fall back to a default password when
-          // neither credential was supplied.
+          // PIN-only staff are valid. With neither a password nor a PIN the
+          // account gets a random password nobody knows: it can't be used
+          // until a manager sets a real one. There is no shared default.
           const pin_hash = item.pin ? await hash(String(item.pin), saltRounds) : null;
           const password_hash =
             item.password || !pin_hash
-              ? await hash(item.password || "123456", saltRounds)
+              ? await hash(item.password ? String(item.password) : randomBytes(24).toString("hex"), saltRounds)
               : null;
           const [created] = await tx
             .insert(users)
@@ -62,7 +81,7 @@ export class UsersService {
               name: item.name || item.full_name || item.username || "Staff",
               password_hash,
               pin_hash,
-              role: item.role || "employee",
+              role: role ?? "employee",
               first_name: item.first_name || null,
               last_name: item.last_name || null,
               phone: item.phone || null,
@@ -142,7 +161,7 @@ export class UsersService {
   }
 
   async verifyPassword(user: any, plain: string) {
-    if (!user || !user.password_hash) return false;
+    if (!user || !user.password_hash || typeof plain !== "string" || !plain) return false;
     return compare(plain, user.password_hash);
   }
 
@@ -173,13 +192,17 @@ export class UsersService {
    * device first — the x-device-token sets the branch for the scoped lookup.)
    */
   async findLoginCandidates(username: string) {
-    const scoped = await db
-      .select()
-      .from(users)
-      .where(
-        and(eq(users.username, username), eq(users.branch_id, requireBranchId())),
-      )
-      .limit(1);
+    // Branch staff are only looked up on a paired device (its token names the
+    // branch). With no device there is no branch, and only cross-branch
+    // accounts (owners, platform admins, F&B managers) can sign in.
+    const branchId = currentBranchId();
+    const scoped = branchId
+      ? await db
+          .select()
+          .from(users)
+          .where(and(eq(users.username, username), eq(users.branch_id, branchId)))
+          .limit(1)
+      : [];
 
     const crossBranch = await db
       .select()
@@ -216,9 +239,20 @@ export class UsersService {
    * The account this username + password opens. With `onlyBusinessId` (a
    * business's own sign-in page) only that business's people can get in.
    */
-  async authenticate(username: string, password: string, onlyBusinessId?: string) {
+  async authenticate(
+    username: string,
+    password: string,
+    onlyBusinessId?: string,
+    /**
+     * Which sign-in this is. Platform admins have a door of their own
+     * (/auth/admin/login) and are never let in through the one businesses use,
+     * and nobody else is let in through theirs.
+     */
+    door: "business" | "platform" = "business",
+  ) {
     let inactiveMatch: (typeof users.$inferSelect) | null = null;
     for (const candidate of await this.findLoginCandidates(username)) {
+      if ((candidate.role === "super_admin") !== (door === "platform")) continue;
       if (onlyBusinessId && candidate.business_id !== onlyBusinessId) continue;
       if (!(await this.verifyPassword(candidate, password))) continue;
       if (candidate.is_active) return candidate;
@@ -227,9 +261,17 @@ export class UsersService {
     return inactiveMatch;
   }
 
-  async findByName(name: string) {
-    const pattern = `%${name}%`;
-    const [user] = await db
+  /**
+   * Branch staff who go by exactly this name (their name, username or
+   * "first last"), ignoring letter case. Exact on purpose: a "contains" match
+   * let any single letter stand for some staff member. Needs a paired device —
+   * without one there is no branch to look in.
+   */
+  async findStaffByName(name: unknown) {
+    const branchId = currentBranchId();
+    const wanted = typeof name === "string" ? name.trim().toLowerCase() : "";
+    if (!branchId || !wanted || wanted.length > 200) return [];
+    return db
       .select({
         id: users.id,
         username: users.username,
@@ -249,17 +291,16 @@ export class UsersService {
       .where(
         and(
           eq(users.business_id, requireBusinessId()),
-          eq(users.branch_id, requireBranchId()),
+          eq(users.branch_id, branchId),
           or(
-            ilike(users.name, pattern),
-            ilike(users.username, pattern),
-            ilike(users.first_name, pattern),
-            ilike(users.last_name, pattern),
+            sql`lower(btrim(${users.name})) = ${wanted}`,
+            sql`lower(btrim(${users.username})) = ${wanted}`,
+            sql`lower(btrim(coalesce(${users.first_name}, '') || ' ' || coalesce(${users.last_name}, ''))) = ${wanted}`,
           ),
         ),
       )
-      .limit(1);
-    return user || null;
+      .orderBy(asc(users.created_at), asc(users.id))
+      .limit(5);
   }
 
   /**
@@ -302,20 +343,20 @@ export class UsersService {
   }
 
   async verifyPin(user: any, pin: string) {
-    if (!user) return false;
-    const bcrypt = require("bcryptjs");
+    if (!user || typeof pin !== "string" || !pin) return false;
     const pinHash = user.pin_hash || user.password_hash;
     if (!pinHash) return false;
-    return bcrypt.compare(pin, pinHash);
+    return compare(pin, pinHash);
   }
 
   async toggleStatus(id: string) {
     const [existing] = await db
-      .select({ id: users.id, is_active: users.is_active })
+      .select({ id: users.id, is_active: users.is_active, role: users.role })
       .from(users)
       .where(and(eq(users.id, id), eq(users.branch_id, requireBranchId())))
       .limit(1);
     if (!existing) throw new Error("We couldn't find that person.");
+    assertCanManageAccount(existing);
 
     const [updated] = await db
       .update(users)
@@ -331,11 +372,12 @@ export class UsersService {
 
   async deleteUser(id: string) {
     const [existing] = await db
-      .select({ id: users.id })
+      .select({ id: users.id, role: users.role })
       .from(users)
       .where(and(eq(users.id, id), eq(users.branch_id, requireBranchId())))
       .limit(1);
     if (!existing) throw new Error("We couldn't find that person.");
+    assertCanManageAccount(existing);
 
     await emitDeleted(db, "user", "USER_DELETED", id);
     await db.delete(users).where(eq(users.id, id));
@@ -419,11 +461,12 @@ export class UsersService {
   ) {
     const branchId = requireBranchId();
     const [user] = await db
-      .select({ id: users.id })
+      .select({ id: users.id, role: users.role })
       .from(users)
       .where(and(eq(users.id, id), eq(users.branch_id, branchId)))
       .limit(1);
     if (!user) throw new Error("We couldn't find that person.");
+    assertCanManageAccount(user);
 
     const saltRounds = parseInt(process.env.BCRYPT_SALT_ROUNDS || "10", 10);
     const updates: Record<string, any> = { updated_at: new Date() };
@@ -456,15 +499,17 @@ export class UsersService {
   // role requires their username to be unique platform-wide (mirrors register()).
   async changeRole(id: string, role: string) {
     const branchId = requireBranchId();
-    const cleanRole = String(role || "").trim();
-    if (!cleanRole) throw new Error("Pick a role.");
+    if (!String(role || "").trim()) throw new Error("Pick a role.");
+    // Never an owner or platform role: those come from the platform admin only.
+    const cleanRole = branchStaffRole(role);
 
     const [existing] = await db
-      .select({ id: users.id, username: users.username })
+      .select({ id: users.id, username: users.username, role: users.role })
       .from(users)
       .where(and(eq(users.id, id), eq(users.branch_id, branchId)))
       .limit(1);
     if (!existing) throw new Error("We couldn't find that person.");
+    assertCanManageAccount(existing);
 
     if (cleanRole === "fb_manager" && existing.username) {
       const [clash] = await db
@@ -499,13 +544,15 @@ export class UsersService {
       password,
       pin,
       cancel_password,
-      role,
       role_id,
       full_name,
       first_name,
       last_name,
       phone,
     } = payload;
+    // Branch staff only. Owner and platform roles are never given out here,
+    // whatever the caller sent — those come from the platform admin only.
+    const role = branchStaffRole(payload?.role);
 
     let fname = first_name;
     let lname = last_name;
@@ -547,8 +594,8 @@ export class UsersService {
 
 
     const saltRounds = parseInt(process.env.BCRYPT_SALT_ROUNDS || "10", 10);
-    const password_hash = password ? await hash(password, saltRounds) : null;
-    const pin_hash = pin ? await hash(pin, saltRounds) : null;
+    const password_hash = password ? await hash(String(password), saltRounds) : null;
+    const pin_hash = pin ? await hash(String(pin), saltRounds) : null;
 
     if (!password_hash && !pin_hash) {
       throw new Error("Enter a password or a PIN.");
@@ -565,7 +612,7 @@ export class UsersService {
         pin_hash,
         ...(payload.id ? { id: payload.id } : {}),
         cancel_password: cancel_password || null,
-        role: role || "employee",
+        role,
         role_id: role_id || null,
         first_name: fname,
         last_name: lname,
@@ -611,13 +658,14 @@ export class UsersService {
     }
 
     const [existing] = await db
-      .select({ id: users.id })
+      .select({ id: users.id, role: users.role })
       .from(users)
       .where(and(eq(users.id, userId), eq(users.branch_id, requireBranchId())))
       .limit(1);
     if (!existing) {
       throw new Error("We couldn't find that person.");
     }
+    assertCanManageAccount(existing);
 
     const updates: Record<string, any> = {};
     if (username !== undefined) updates.username = username;

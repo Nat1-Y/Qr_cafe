@@ -1,12 +1,27 @@
 import {
+  BadRequestException,
   Controller,
+  HttpException,
+  Logger,
   Post,
   Body,
   UnauthorizedException,
   Get,
   Param,
   Put,
+  Req,
 } from "@nestjs/common";
+import type { Request } from "express";
+import { getTenant } from "../../common/tenant/tenant-context";
+import {
+  ATTEMPT_RULES,
+  AttemptRule,
+  attemptLimiter,
+} from "../../common/security/attempt-limiter";
+import {
+  AllowSelf,
+  RequirePermission,
+} from "../../common/permissions/require-permission.decorator";
 import {
   ApiBody,
   ApiOperation,
@@ -15,10 +30,12 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { AuthService } from "./auth.service";
+import { AdminSignInService } from "./admin-sign-in.service";
 import { UsersService } from "../users/users.service";
 import { SettingsService } from "../settings/settings.service";
 import { BrandingService } from "../branding/branding.service";
 import {
+  AdminLoginRequestDto,
   AuthLoginResponseDto,
   AuthProfileResponseDto,
   AuthUserResponseDto,
@@ -38,10 +55,55 @@ export class AuthController {
     private usersService: UsersService,
     private settingsService: SettingsService,
     private branding: BrandingService,
+    private adminSignIn: AdminSignInService,
   ) {}
+
+  private readonly logger = new Logger(AuthController.name);
 
   private getServerTime() {
     return new Date().toISOString();
+  }
+
+  // Floor staff sign in for a shift; their sign-in lasts as long as one.
+  private static readonly STAFF_SESSION = "12h";
+  // Platform admins can enter every business, so their sign-in is short.
+  private static readonly ADMIN_SESSION = "2h";
+  private static readonly WRONG = "Wrong username, password or PIN.";
+  private static readonly WRONG_ADMIN = "Wrong username or password.";
+  private static readonly WRONG_CODE = "That code is not right. Use the newest code in your app.";
+  private static readonly NEEDS_DEVICE = "Set up this device for your branch first, then sign in.";
+
+  /**
+   * The counters one sign-in try is held against: the account being tried,
+   * the device it came from, and the network address. Wrong tries count on
+   * all three; a right one clears the account. Throws 429 when locked.
+   */
+  private guardAttempt(req: Request, account: unknown) {
+    const t = getTenant();
+    const name = (typeof account === "string" ? account : "").trim().toLowerCase().slice(0, 200);
+    const accountKey = `login:acct:${t?.branchId ?? "-"}:${name}`;
+    const checks: Array<[string, AttemptRule]> = [
+      [accountKey, ATTEMPT_RULES.loginPerAccount],
+      [`login:ip:${req.ip}`, ATTEMPT_RULES.loginPerIp],
+    ];
+    if (t?.deviceId) checks.push([`login:dev:${t.deviceId}`, ATTEMPT_RULES.loginPerDevice]);
+    try {
+      attemptLimiter.assertAllowed(checks);
+    } catch (err) {
+      this.logger.warn(`Sign-in locked after too many wrong tries (account "${name}", address ${req.ip})`);
+      throw err;
+    }
+    return {
+      failed: () => attemptLimiter.fail(checks),
+      passed: () => attemptLimiter.succeed(accountKey),
+    };
+  }
+
+  private requireText(value: unknown, max = 200): string {
+    if (typeof value !== "string" || !value || value.length > max) {
+      throw new UnauthorizedException(AuthController.WRONG);
+    }
+    return value;
   }
 
   // Days of past payment/order history this user's role may view, resolved for
@@ -63,8 +125,10 @@ export class AuthController {
   @ApiBody({ type: LoginRequestDto })
   @ApiOkResponse({ type: AuthLoginResponseDto })
   @Post("login")
-  async login(@Body() body: LoginRequestDto) {
-    const { username, password } = body;
+  async login(@Body() body: LoginRequestDto, @Req() req: Request) {
+    const username = this.requireText(body?.username);
+    const password = this.requireText(body?.password, 1000);
+    const attempt = this.guardAttempt(req, username);
     // On a business's own sign-in page only that business's people get in.
     let onlyBusinessId: string | undefined;
     if (body.business_slug !== undefined && body.business_slug !== null && body.business_slug !== "") {
@@ -73,9 +137,14 @@ export class AuthController {
       onlyBusinessId = page.business.id;
     }
     // The password picks the account: one username can belong to several
-    // cross-branch accounts (e.g. the super admin and a business's owner).
+    // cross-branch accounts (e.g. two businesses' owners). Platform admins are
+    // never among them: they sign in at /auth/admin/login only.
     const user = await this.usersService.authenticate(username, password, onlyBusinessId);
-    if (!user) throw new UnauthorizedException("Wrong username, password or PIN.");
+    if (!user) {
+      attempt.failed();
+      throw new UnauthorizedException(AuthController.WRONG);
+    }
+    attempt.passed();
     if (!user.is_active)
       throw new UnauthorizedException("This account is turned off. Ask your manager.");
     const token = await this.authService.login(user);
@@ -94,19 +163,106 @@ export class AuthController {
     };
   }
 
+  /**
+   * The platform admin's own sign-in: password first, then a 6-digit code
+   * from an authenticator app. Nobody else gets in here, and platform admins
+   * get in nowhere else.
+   *
+   * Sent without a code, a right password answers "code_required" — or, the
+   * first time, "setup_required" with the secret to put in the app. Sent again
+   * with the code, it signs in.
+   */
+  @ApiOperation({ summary: "Platform admin sign-in (password, then a 6-digit code)" })
+  @ApiBody({ type: AdminLoginRequestDto })
+  @Post("admin/login")
+  async adminLogin(@Body() body: AdminLoginRequestDto, @Req() req: Request) {
+    const username = this.requireText(body?.username);
+    const password = this.requireText(body?.password, 1000);
+    const attempt = this.guardAttempt(req, `admin:${username}`);
+    const user = await this.usersService.authenticate(username, password, undefined, "platform");
+    if (!user) {
+      attempt.failed();
+      throw new UnauthorizedException(AuthController.WRONG_ADMIN);
+    }
+    if (!user.is_active) throw new UnauthorizedException("This account is turned off.");
+
+    const twoStep = await this.adminSignIn.state(user);
+    const code = typeof body?.code === "string" ? body.code.trim() : "";
+    if (!code) {
+      return twoStep.state === "setup"
+        ? { status: "setup_required", secret: twoStep.secret, otpauth_url: twoStep.otpauth_url }
+        : { status: "code_required" };
+    }
+    // A wrong code counts like a wrong password, so codes can't be guessed.
+    if (!(await this.adminSignIn.checkCode(user.id, code))) {
+      attempt.failed();
+      this.logger.warn(`Wrong sign-in code for platform admin "${user.username}" from ${req.ip}`);
+      throw new UnauthorizedException(AuthController.WRONG_CODE);
+    }
+    attempt.passed();
+
+    const token = await this.authService.login(user, undefined, AuthController.ADMIN_SESSION);
+    // The activity list and the email notice must not slow the sign-in down.
+    void this.adminSignIn
+      .recordSignIn(user, { ip: req.ip, userAgent: String(req.headers["user-agent"] ?? "") })
+      .catch(() => undefined);
+    return {
+      status: "success",
+      message: "Signed in",
+      user: {
+        id: user.id,
+        username: user.username,
+        role: user.role,
+        full_name: `${user.first_name || ""} ${user.last_name || ""}`.trim(),
+        history_lookback_days: null,
+      },
+      token,
+      server_time: this.getServerTime(),
+    };
+  }
+
+  /**
+   * The branch staff member this name + secret opens, for PIN and staff
+   * sign-in. Staff are only found on a paired device (its token names the
+   * branch). Several people can share a name; the secret picks which one.
+   */
+  private async staffSignIn(
+    req: Request,
+    name: unknown,
+    secret: unknown,
+    check: (user: any, secret: string) => Promise<boolean>,
+  ) {
+    const cleanName = this.requireText(name);
+    const cleanSecret = this.requireText(secret, 1000);
+    if (!getTenant()?.branchId) throw new UnauthorizedException(AuthController.NEEDS_DEVICE);
+    const attempt = this.guardAttempt(req, cleanName);
+
+    let turnedOff = false;
+    for (const candidate of await this.usersService.findStaffByName(cleanName)) {
+      if (!(await check(candidate, cleanSecret))) continue;
+      if (candidate.is_active) {
+        attempt.passed();
+        return candidate;
+      }
+      turnedOff = true;
+    }
+    if (turnedOff) {
+      attempt.passed();
+      throw new UnauthorizedException("This account is turned off. Ask your manager.");
+    }
+    attempt.failed();
+    throw new UnauthorizedException(AuthController.WRONG);
+  }
+
   @ApiOperation({ summary: "Authenticate a user with PIN and display name" })
   @ApiBody({ type: PinLoginRequestDto })
   @ApiOkResponse({ type: AuthUserResponseDto })
   @Post("pin-login")
-  async pinLogin(@Body() body: PinLoginRequestDto) {
-    const { name, pin } = body;
-    const user = await this.usersService.findByName(name);
-    if (!user) throw new UnauthorizedException("Wrong username, password or PIN.");
-    if (!user.is_active)
-      throw new UnauthorizedException("This account is turned off. Ask your manager.");
-    const ok = await this.usersService.verifyPin(user, pin);
-    if (!ok) throw new UnauthorizedException("Wrong username, password or PIN.");
-    const token = await this.authService.login(user);
+  async pinLogin(@Body() body: PinLoginRequestDto, @Req() req: Request) {
+    const user = await this.staffSignIn(req, body?.name, body?.pin, (u, pin) =>
+      this.usersService.verifyPin(u, pin),
+    );
+    const token = await this.authService.login(user, undefined, AuthController.STAFF_SESSION);
     return {
       status: "success",
       message: "Signed in",
@@ -131,14 +287,12 @@ export class AuthController {
   @ApiBody({ type: StaffLoginRequestDto })
   @ApiOkResponse({ type: AuthUserResponseDto })
   @Post("staff-login")
-  async staffLogin(@Body() body: StaffLoginRequestDto) {
-    const { name, password } = body;
-    const user = await this.usersService.findByName(name);
-    if (!user) throw new UnauthorizedException("Wrong username, password or PIN.");
-    if (!user.is_active)
-      throw new UnauthorizedException("This account is turned off. Ask your manager.");
-    const ok = await this.usersService.verifyPassword(user, password);
-    if (!ok) throw new UnauthorizedException("Wrong username, password or PIN.");
+  async staffLogin(@Body() body: StaffLoginRequestDto, @Req() req: Request) {
+    const user = await this.staffSignIn(req, body?.name, body?.password, (u, password) =>
+      this.usersService.verifyPassword(u, password),
+    );
+    // A sign-in token, so the web cashier's requests say who is at the till.
+    const token = await this.authService.login(user, undefined, AuthController.STAFF_SESSION);
     return {
       status: "success",
       message: "Signed in",
@@ -154,16 +308,27 @@ export class AuthController {
           : [],
         history_lookback_days: await this.resolveLookback(user),
       },
+      token,
       server_time: this.getServerTime(),
     };
   }
 
-  @ApiOperation({ summary: "Register a new user" })
+  // Adding an account is staff management: the same permission as POST /users
+  // (and never for floor roles). The role is limited to branch staff roles in
+  // UsersService.register — owners and platform admins are not made here.
+  @ApiOperation({ summary: "Register a new branch staff account" })
   @ApiBody({ type: RegisterUserRequestDto })
   @ApiOkResponse({ type: AuthUserResponseDto })
+  @RequirePermission("staff")
   @Post("register")
   async register(@Body() body: RegisterUserRequestDto) {
-    const user = await this.usersService.register(body);
+    let user: Awaited<ReturnType<UsersService["register"]>>;
+    try {
+      user = await this.usersService.register(body ?? {});
+    } catch (error: any) {
+      if (error instanceof HttpException) throw error;
+      throw new BadRequestException(error?.message || "Couldn't add the account. Please try again.");
+    }
     return {
       status: "success",
       message: "Account added",
@@ -205,6 +370,9 @@ export class AuthController {
   @ApiOperation({ summary: "Get a user profile by ID" })
   @ApiParam({ name: "userId", required: true, description: "User ID" })
   @ApiOkResponse({ type: AuthProfileResponseDto })
+  // Your own profile, or — with the staff permission — a colleague's.
+  @RequirePermission("staff")
+  @AllowSelf("userId")
   @Get("profile/:userId?")
   async getProfile(@Param("userId") userId: string) {
     if (!userId) throw new UnauthorizedException("Please sign in again.");
@@ -231,12 +399,22 @@ export class AuthController {
   @ApiParam({ name: "userId", required: true, description: "User ID" })
   @ApiBody({ type: UpdateProfileRequestDto })
   @ApiOkResponse({ type: AuthUserResponseDto })
+  @RequirePermission("staff")
+  @AllowSelf("userId")
   @Put("profile/:userId")
   async updateProfile(
     @Param("userId") userId: string,
     @Body() body: UpdateProfileRequestDto,
   ) {
-    const updated = await this.usersService.updateProfile(userId, body);
+    let updated: Awaited<ReturnType<UsersService["updateProfile"]>>;
+    try {
+      // role_id is not part of a profile; only staff management changes it.
+      const { role_id: _roleId, ...profile } = (body ?? {}) as Record<string, unknown>;
+      updated = await this.usersService.updateProfile(userId, profile);
+    } catch (error: any) {
+      if (error instanceof HttpException) throw error;
+      throw new BadRequestException(error?.message || "Couldn't save the profile. Please try again.");
+    }
     return {
       status: "success",
       message: "Profile saved",

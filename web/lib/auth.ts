@@ -28,12 +28,16 @@ function setCookie(name: string, value: string, maxAgeSeconds: number) {
 // Keep the back-office session around for a week so reopening the app / new tabs
 // on mobile doesn't force a re-login mid-day.
 const SESSION_MAX_AGE = 7 * 24 * 3600;
+// Platform admins can enter every business, so their session is short. Matches
+// the 2-hour sign-in the backend gives them at /auth/admin/login.
+const ADMIN_SESSION_MAX_AGE = 2 * 3600;
 
-// The two sign-in tiers share the /auth/login endpoint and the same pa_token
-// session, but live behind separate login pages so each stays focused: owners &
-// platform admins on /login, branch operators (who must enroll a device first)
-// on /branch. The role gate below is what keeps the wrong tier out of each page.
-const OWNER_PORTAL_ROLES = ["super_admin", "owner", "business_admin"];
+// Owners and branch staff share the /auth/login endpoint and the pa_token
+// session, but live behind separate login pages so each stays focused: owners
+// on /login, branch operators (who must enroll a device first) on /branch.
+// Platform admins have their own door, /admin (adminLogin below); the backend
+// refuses them everywhere else.
+const OWNER_PORTAL_ROLES = ["owner", "business_admin"];
 // A business's own sign-in page (/<slug>) is for its owners only.
 const BUSINESS_PAGE_ROLES = ["owner", "business_admin"];
 // Every configurable (operation-level) role signs in through the branch portal;
@@ -62,14 +66,52 @@ async function authenticate(
     throw new Error(rejectionMessage);
   }
 
-  setCookie("pa_token", token, SESSION_MAX_AGE);
-  localStorage.setItem("pa_user", JSON.stringify(data.user));
+  await startSession(token, data.user, SESSION_MAX_AGE);
+  return data.user;
+}
+
+async function startSession(token: string, user: SessionUser, maxAge: number) {
+  setCookie("pa_token", token, maxAge);
+  localStorage.setItem("pa_user", JSON.stringify(user));
   // Load this user's effective permissions so the nav and route guard are ready
   // before the dashboard renders. Best-effort: failures fall back to all-allowed.
   await fetchMyPermissions();
   // The business's logo and colour (or the platform look) for what comes next.
   announceBrandChange();
-  return data.user;
+}
+
+/** What the platform admin sign-in asks for next. */
+export type AdminSignInStep =
+  | { kind: "code" }
+  | { kind: "setup"; secret: string; otpauthUrl: string }
+  | { kind: "done"; user: SessionUser };
+
+/**
+ * Platform admin sign-in (/admin). Call first without a code: a right password
+ * comes back asking for the 6-digit code (or, the first time, for the app to be
+ * set up). Call again with the code to sign in.
+ */
+export async function adminLogin(username: string, password: string, code?: string): Promise<AdminSignInStep> {
+  const data = await apiFetch<{
+    status?: string;
+    secret?: string;
+    otpauth_url?: string;
+    token?: { access_token?: string };
+    user?: SessionUser;
+  }>("/auth/admin/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password, ...(code ? { code } : {}) }),
+  });
+  if (data?.status === "code_required") return { kind: "code" };
+  if (data?.status === "setup_required") {
+    return { kind: "setup", secret: data.secret ?? "", otpauthUrl: data.otpauth_url ?? "" };
+  }
+  const token = data?.token?.access_token;
+  if (!token || data.user?.role !== "super_admin") throw new Error("We couldn't sign you in. Please try again.");
+  await startSession(token, data.user, ADMIN_SESSION_MAX_AGE);
+  // Signing out, or the 2 hours running out, comes back to /admin.
+  rememberSignInPage("admin");
+  return { kind: "done", user: data.user };
 }
 
 // Owner / platform sign-in (/login), or a business's own page (/<slug>), where
@@ -129,7 +171,7 @@ export async function impersonateOwner(businessId: string): Promise<SessionUser>
   const token = data?.token?.access_token;
   if (!token) throw new Error("We couldn't open this business. Please try again.");
 
-  setCookie("pa_admin_token", adminToken, SESSION_MAX_AGE);
+  setCookie("pa_admin_token", adminToken, ADMIN_SESSION_MAX_AGE);
   localStorage.setItem("pa_admin_user", JSON.stringify(adminUser));
 
   setCookie("pa_token", token, SESSION_MAX_AGE);
@@ -153,7 +195,7 @@ export async function returnToAdmin(): Promise<void> {
   const adminUserRaw = localStorage.getItem("pa_admin_user");
   if (!adminToken || !adminUserRaw) return;
 
-  setCookie("pa_token", adminToken, SESSION_MAX_AGE);
+  setCookie("pa_token", adminToken, ADMIN_SESSION_MAX_AGE);
   localStorage.setItem("pa_user", adminUserRaw);
   document.cookie = "pa_admin_token=; path=/; max-age=0";
   localStorage.removeItem("pa_admin_user");

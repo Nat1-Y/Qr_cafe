@@ -11,7 +11,7 @@
 // their defensive response-extraction logic unchanged.
 
 import { API_BASE } from "@/lib/api";
-import { getWaiterToken } from "@/lib/waiter/auth";
+import { getWaiterToken, waiterLogout } from "@/lib/waiter/auth";
 import { getDeviceToken } from "@/lib/waiter/device";
 import { ERROR_TEXT, messageForStatus } from "@/lib/errors";
 
@@ -47,6 +47,16 @@ async function request<T = any>(
     },
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
+
+  // The sign-in ran out (or this phone needs a fresh one): the cookie can
+  // outlive it, so the app would look signed in while every call is refused.
+  // Clear it and go back to the sign-in screen.
+  if (res.status === 401 && token && typeof window !== "undefined") {
+    waiterLogout();
+    if (!window.location.pathname.startsWith("/waiter/login")) {
+      window.location.href = "/waiter/login";
+    }
+  }
 
   if (!res.ok) {
     let message = messageForStatus(res.status) ?? ERROR_TEXT.generic;

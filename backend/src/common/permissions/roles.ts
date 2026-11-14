@@ -1,0 +1,78 @@
+import { BadRequestException, ForbiddenException } from "@nestjs/common";
+import { getTenant } from "../tenant/tenant-context";
+import { ALL_ACCESS_ROLES } from "./permissions.constants";
+
+// Who may hold which role, and who may manage whom. Kept apart from the
+// owner's permission grid on purpose: the grid is a setting, these are rules
+// no setting can switch off.
+
+/** "Super Admin", "super-admin", " OWNER " … all mean the same role. */
+export function normalizeRole(role: unknown): string {
+  return String(role ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+}
+
+/** Platform admins and owners: accounts that reach beyond one branch. */
+export function isPrivilegedRole(role: unknown): boolean {
+  return ALL_ACCESS_ROLES.includes(normalizeRole(role));
+}
+
+const ROLE_SHAPE = /^[a-z][a-z0-9_]{0,31}$/;
+
+/**
+ * The role for a branch staff account, cleaned up. Owner and platform roles
+ * are never given out from a branch: they are created by the platform admin
+ * only (PlatformService), whatever the caller sent.
+ */
+export function branchStaffRole(role: unknown, fallback = "employee"): string {
+  const raw = String(role ?? "").trim();
+  if (!raw) return fallback;
+  if (isPrivilegedRole(raw)) {
+    throw new ForbiddenException("Only the platform admin can add owners.");
+  }
+  if (!ROLE_SHAPE.test(raw)) {
+    throw new BadRequestException("Choose a role from the list.");
+  }
+  return raw;
+}
+
+// Staff who work the floor. They sign in on shared phones and tills with a
+// short PIN, so they can never manage accounts, roles or devices — even if the
+// permission grid says so.
+const FLOOR_ROLES = new Set([
+  "cafe_waiter",
+  "waiter",
+  "cashier",
+  "cafe_cashier",
+  "kitchen_staff",
+  "kitchen",
+  "barista",
+  "host",
+  "housekeeping",
+  "employee",
+]);
+
+export function isFloorRole(role: unknown): boolean {
+  return FLOOR_ROLES.has(normalizeRole(role));
+}
+
+/** Resources a floor role may read but never change. */
+export const MANAGER_ONLY_RESOURCES = new Set(["staff", "roles", "devices"]);
+
+/** Is the caller an owner or platform admin (by token scope, not by a header)? */
+export function callerIsOwnerTier(): boolean {
+  const t = getTenant();
+  return t?.scope === "owner" || t?.scope === "platform";
+}
+
+/**
+ * Branch tools must not touch an owner or platform account, even one that
+ * somehow carries a branch. Owners and platform admins manage those.
+ */
+export function assertCanManageAccount(target: { role?: string | null }): void {
+  if (isPrivilegedRole(target.role) && !callerIsOwnerTier()) {
+    throw new ForbiddenException("Only the owner can change this account.");
+  }
+}

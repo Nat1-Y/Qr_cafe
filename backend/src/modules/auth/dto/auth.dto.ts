@@ -49,6 +49,17 @@ export class LoginRequestDto {
   business_slug?: string;
 }
 
+export class AdminLoginRequestDto {
+  @ApiProperty()
+  username!: string;
+
+  @ApiProperty()
+  password!: string;
+
+  @ApiPropertyOptional({ description: "The 6-digit code from the authenticator app. Leave out to ask what is needed next." })
+  code?: string;
+}
+
 export class PinLoginRequestDto {
   @ApiProperty()
   name!: string;

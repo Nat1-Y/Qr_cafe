@@ -1,10 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// Online-only API client for the cashier portal. Like the desktop POS it carries
-// no back-office JWT — every request is scoped to the branch by the enrolled
-// device's x-device-token header, plus the X-App-Client marker.
+// Online-only API client for the cashier portal. Every request carries:
+//   - Authorization: the cashier's sign-in token (from the cp_token cookie)
+//   - x-device-token: the device's branch token, which pins the branch
+//   - X-App-Client: the marker several routes gate on
 
 import { API_BASE } from "@/lib/api";
 import { getDeviceToken } from "@/lib/cashier/device";
+import { cashierLogout, getCashierToken } from "@/lib/cashier/auth";
 import { ERROR_TEXT, messageForStatus } from "@/lib/errors";
 
 export interface ApiResult<T = any> {
@@ -17,6 +19,7 @@ async function request<T = any>(
   opts: { body?: any; params?: Record<string, any> } = {},
 ): Promise<ApiResult<T>> {
   const deviceToken = getDeviceToken();
+  const token = getCashierToken();
 
   let url = `${API_BASE}${path}`;
   if (opts.params) {
@@ -33,10 +36,20 @@ async function request<T = any>(
     headers: {
       "Content-Type": "application/json",
       "X-App-Client": "tauri-pos-app",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(deviceToken ? { "x-device-token": deviceToken } : {}),
     },
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
+
+  // The sign-in ran out (or this browser needs a fresh one): clear it and go
+  // back to the sign-in screen instead of failing every call.
+  if (res.status === 401 && typeof window !== "undefined") {
+    cashierLogout();
+    if (!window.location.pathname.startsWith("/cashier/login")) {
+      window.location.href = "/cashier/login";
+    }
+  }
 
   if (!res.ok) {
     let message = messageForStatus(res.status) ?? ERROR_TEXT.generic;

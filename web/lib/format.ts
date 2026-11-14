@@ -140,6 +140,7 @@ const KNOWN_LABELS: Record<string, string> = {
   "user.update": "User changed",
   "user.delete": "User deleted",
   "user.impersonate": "Signed in as owner",
+  "admin.sign_in": "Platform admin signed in",
   "user.reset_password": "Password reset",
 };
 

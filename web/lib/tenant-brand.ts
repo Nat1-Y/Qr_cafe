@@ -32,7 +32,7 @@ export const BRAND_CACHE_CHANGED = "tenant-brand-cache";
  */
 export function zoneFor(pathname: string): BrandZone | null {
   if (/^\/(c|t|pay)(\/|$)/.test(pathname)) return null;
-  if (pathname === "/" || pathname === "/login") return null;
+  if (pathname === "/" || pathname === "/login" || pathname === "/admin") return null;
   if (businessPageOf(pathname)) return null;
   if (pathname.startsWith("/waiter")) return "waiter";
   if (pathname.startsWith("/cashier")) return "cashier";

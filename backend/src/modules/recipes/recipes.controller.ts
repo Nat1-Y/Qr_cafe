@@ -10,8 +10,10 @@ import {
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { RecipesService } from "./recipes.service";
+import { RequirePermission } from "../../common/permissions/require-permission.decorator";
 
 @ApiTags("recipes")
+@RequirePermission("menu")
 @Controller("recipes")
 export class RecipesController {
   constructor(private readonly recipesService: RecipesService) {}

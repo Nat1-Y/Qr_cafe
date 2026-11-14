@@ -7,6 +7,7 @@ import { JwtService } from "@nestjs/jwt";
 import { DevicesService } from "../../modules/devices/devices.service";
 import { BranchesService } from "../../modules/branches/branches.service";
 import {
+  ANONYMOUS_TENANT,
   DEFAULT_BRANCH_ID,
   DEFAULT_BUSINESS_ID,
   PUBLIC_TENANT,
@@ -16,14 +17,12 @@ import {
 } from "./tenant-context";
 import { isPublicPath } from "./public-path";
 
-// Routes that legitimately run before a device is enrolled or a user signs in.
-// They still resolve the tenant the old way (headers, else the default
-// branch) because login looks users up by branch.
+// Routes that legitimately run before a device is paired or a user signs in.
 const ANONYMOUS_ROUTES = [
   /^\/api\/?$/,
   /^\/api\/health(\/|$)/,
   /^\/api\/docs(\/|-json|$)/,
-  /^\/api\/auth\/(login|pin-login|staff-login|time|logout)\/?$/,
+  /^\/api\/auth\/(login|admin\/login|pin-login|staff-login|time|logout)\/?$/,
   /^\/api\/devices\/enroll\/?$/,
 ];
 
@@ -33,14 +32,40 @@ function isAnonymousRoute(req: { originalUrl?: string; url?: string; method?: st
   return ANONYMOUS_ROUTES.some((re) => re.test(path));
 }
 
+// What a paired phone or browser may read BEFORE anyone signs in: only what
+// its sign-in screen shows (who works here, the business's look, and the
+// waiter screen's stock hints). Names only — never hashes, never writes.
+const SIGN_IN_SCREEN_ROUTES = [
+  /^\/api\/users\/public\/?$/,
+  /^\/api\/branding\/?$/,
+  /^\/api\/inventory\/waiter-visible\/?$/,
+];
+
+function isSignInScreenRead(req: { originalUrl?: string; url?: string; method?: string }): boolean {
+  if (req.method !== "GET") return false;
+  const path = String(req.originalUrl ?? req.url ?? "").split("?")[0];
+  return SIGN_IN_SCREEN_ROUTES.some((re) => re.test(path));
+}
+
+const SIGNED_OUT = "You were signed out. Please sign in again.";
+
+interface BearerClaims {
+  sub: string | null;
+  username: string | null;
+  role: string | null;
+  businessId: string | null;
+  branchId: string | null;
+  scope: TenantScope;
+}
+
 // Resolves the tenant for every request and runs the handler inside an
 // AsyncLocalStorage scope so singleton services can read it via getTenant().
 //
-// Resolution order:
+// A branch is only ever taken from something the server issued:
 //   1. A device token (x-device-token) — pins the request to the device's branch.
-//   2. A verified JWT (web admin / platform console) — authoritative tenant + scope.
-//   3. Explicit x-business-id / x-branch-id headers.
-//   4. The default business+branch (back-compat for the offline app pre-enrollment).
+//   2. A verified sign-in token (JWT) — authoritative tenant + scope.
+// Sign-in, pairing and health requests with neither run with no tenant at all.
+// A branch id typed into a header is never trusted on its own.
 @Injectable()
 export class TenantMiddleware implements NestMiddleware {
   constructor(
@@ -62,121 +87,151 @@ export class TenantMiddleware implements NestMiddleware {
   }
 
   private async resolve(req: any): Promise<TenantContext> {
+    const anonymous = isAnonymousRoute(req);
     const deviceToken = req.headers["x-device-token"] as string | undefined;
-    if (deviceToken) {
-      const tenant = await this.devices.resolveToken(deviceToken);
-      if (tenant) {
-        // Record the check-in (last_seen_at + reported app version) for the
-        // platform device monitor. Fire-and-forget + throttled, so it never adds
-        // latency to the request.
-        void this.devices.recordHeartbeat(
-          deviceToken,
-          req.headers["x-app-version"] as string | undefined,
-        );
-        // The device token pins the branch, but a web back-office operator also
-        // sends a Bearer JWT — decode it (if present) to carry their role, which
-        // the permission guard needs. The desktop POS sends no JWT, so role stays
-        // null and the guard treats it as exempt.
-        const jwt = this.tryDecodeBearer(req);
-        return {
-          businessId: tenant.businessId,
-          branchId: tenant.branchId,
-          scope: "branch",
-          userId: (jwt?.userId ?? (req.headers["x-user-id"] as string)) || null,
-          username: jwt?.username ?? null,
-          role: jwt?.role ?? null,
-        };
+    const device = deviceToken ? await this.devices.resolveToken(deviceToken) : null;
+    const bearer = this.readBearer(req);
+
+    if (device) {
+      // Record the check-in (last_seen_at + reported app version) for the
+      // platform device monitor. Fire-and-forget + throttled, so it never adds
+      // latency to the request.
+      void this.devices.recordHeartbeat(
+        deviceToken as string,
+        req.headers["x-app-version"] as string | undefined,
+      );
+
+      // The device token pins the branch; a sign-in token says WHO is using
+      // the device. It must be for this same branch (or this business's owner,
+      // or the platform admin): a token from somewhere else is refused, so a
+      // role earned in one branch can't be carried into another.
+      let claims = bearer.claims;
+      if (claims && !this.claimsFitDevice(claims, device)) {
+        if (!anonymous) throw new UnauthorizedException(SIGNED_OUT);
+        claims = null;
       }
+
+      // A phone or browser ("web") is not trusted on its token alone: that
+      // token sits in the browser where anyone holding the phone can copy it.
+      // It must also carry a signed-in person. Only the till app ("pos"),
+      // which works offline and has no sign-in token, runs on the device token.
+      if (!claims && device.kind !== "pos" && !anonymous && !isSignInScreenRead(req)) {
+        throw new UnauthorizedException(SIGNED_OUT);
+      }
+
+      return {
+        businessId: device.businessId,
+        branchId: device.branchId,
+        scope: "branch",
+        // A signed-in person is who they signed in as. Only the till app,
+        // which has no token, may say who is at the till with x-user-id.
+        userId: claims ? claims.sub : (req.headers["x-user-id"] as string) || null,
+        username: claims?.username ?? null,
+        role: claims?.role ?? null,
+        deviceId: device.deviceId,
+        signedIn: !!claims,
+      };
     }
 
-    const auth: string | undefined = req.headers["authorization"];
-    if (auth?.startsWith("Bearer ")) {
-      try {
-        const p: any = this.jwt.verify(auth.slice(7));
-        const ctx: TenantContext = {
-          businessId: p.business_id ?? null,
-          branchId: p.branch_id ?? null,
-          scope: (p.scope as TenantScope) ?? "branch",
-          userId: p.sub ?? null,
-          username: p.username ?? null,
-          role: p.role ?? null,
-        };
+    if (bearer.present) {
+      const claims = bearer.claims;
+      if (!claims) {
+        // A token was presented but is invalid/expired. Don't silently degrade:
+        // reject with 401 so the web client can clear the stale cookie and
+        // send the person to sign in. Sign-in routes themselves still work, so
+        // a stale cookie never blocks signing in again.
+        if (anonymous) return ANONYMOUS_TENANT;
+        throw new UnauthorizedException(SIGNED_OUT);
+      }
+      const ctx: TenantContext = {
+        businessId: claims.businessId,
+        branchId: claims.branchId,
+        scope: claims.scope,
+        userId: claims.sub,
+        username: claims.username,
+        role: claims.role,
+        signedIn: true,
+      };
 
-        // Owners/platform admins aren't pinned to a branch — they pick one via
-        // the branch switcher (x-branch-id). Validate it before honoring it.
-        const selected = req.headers["x-branch-id"] as string | undefined;
-        if (selected && ctx.scope === "platform") {
+      // Owners/platform admins aren't pinned to a branch — they pick one via
+      // the branch switcher (x-branch-id). Validate it before honoring it.
+      const selected = req.headers["x-branch-id"] as string | undefined;
+      if (selected && ctx.scope === "platform") {
+        ctx.branchId = selected;
+        const selBusiness = req.headers["x-business-id"] as string | undefined;
+        if (selBusiness) ctx.businessId = selBusiness;
+      } else if (selected && ctx.scope === "owner" && ctx.businessId) {
+        if (await this.branches.belongsToBusiness(selected, ctx.businessId)) {
           ctx.branchId = selected;
-          const selBusiness = req.headers["x-business-id"] as
-            | string
-            | undefined;
-          if (selBusiness) ctx.businessId = selBusiness;
-        } else if (selected && ctx.scope === "owner" && ctx.businessId) {
-          if (await this.branches.belongsToBusiness(selected, ctx.businessId)) {
-            ctx.branchId = selected;
-          }
         }
-
-        // Owner hasn't picked a branch yet (fresh login, before the switcher
-        // sets x-branch-id) — fall back to their first branch so branch-scoped
-        // reads/writes don't crash. The switcher reconciles the selection.
-        if (!ctx.branchId && ctx.scope === "owner" && ctx.businessId) {
-          ctx.branchId = await this.branches.firstBranchId(ctx.businessId);
-        }
-        return ctx;
-      } catch {
-        // A Bearer token was explicitly presented but is invalid/expired. Don't
-        // silently degrade to branch/default scope — that's what made an expired
-        // web session resurface as a confusing 403 ("Platform administrator
-        // access required") instead of a clean "log in again". Reject with 401 so
-        // the web client can clear the stale cookie and redirect to login. (The
-        // desktop POS never sends a Bearer — it uses x-device-token — so this
-        // can't affect it.)
-        throw new UnauthorizedException("You were signed out. Please sign in again.");
       }
+
+      // Owner hasn't picked a branch yet (fresh login, before the switcher
+      // sets x-branch-id) — fall back to their first branch so branch-scoped
+      // reads/writes don't crash. The switcher reconciles the selection.
+      if (!ctx.branchId && ctx.scope === "owner" && ctx.businessId) {
+        ctx.branchId = await this.branches.firstBranchId(ctx.businessId);
+      }
+      return ctx;
     }
 
-    // No device token and no JWT. Only the sign-in / enrollment / health
-    // endpoints may run like this; everything else used to trust the
-    // caller-supplied x-branch-id (or fall back to the default branch) — and
-    // the permission guard exempts role-less requests — so anyone could read
-    // any branch's data. Every real client (desktop POS, web cashier/waiter,
-    // owner dashboard) sends a device token or JWT, so they're unaffected.
-    // LEGACY_UNAUTHENTICATED_TENANT=true restores the old behaviour as an
-    // emergency rollback.
-    if (!isAnonymousRoute(req) && process.env.LEGACY_UNAUTHENTICATED_TENANT !== "true") {
+    // No device token and no sign-in token.
+    // LEGACY_UNAUTHENTICATED_TENANT=true restores the old behaviour (trust the
+    // x-branch-id header, else the default branch) as an emergency rollback.
+    if (process.env.LEGACY_UNAUTHENTICATED_TENANT === "true") {
+      const headerBranch = req.headers["x-branch-id"] as string | undefined;
+      const headerBusiness = req.headers["x-business-id"] as string | undefined;
+      return {
+        businessId: headerBusiness || DEFAULT_BUSINESS_ID,
+        branchId: headerBranch || DEFAULT_BRANCH_ID,
+        scope: "branch",
+        userId: (req.headers["x-user-id"] as string) || null,
+      };
+    }
+
+    // Only sign-in / pairing / health may run like this, and they run with no
+    // branch: owner sign-in needs none, and staff sign-in asks for a paired
+    // device. Everything else is refused.
+    if (!anonymous) {
       throw new UnauthorizedException("Sign in, or set up this device for your branch first.");
     }
-
-    const headerBranch = req.headers["x-branch-id"] as string | undefined;
-    const headerBusiness = req.headers["x-business-id"] as string | undefined;
-    return {
-      businessId: headerBusiness || DEFAULT_BUSINESS_ID,
-      branchId: headerBranch || DEFAULT_BRANCH_ID,
-      scope: "branch",
-      userId: (req.headers["x-user-id"] as string) || null,
-    };
+    return ANONYMOUS_TENANT;
   }
 
-  /** Best-effort decode of a Bearer JWT for identity/role. Null if absent/invalid. */
-  private tryDecodeBearer(
-    req: any,
-  ): {
-    role: string | null;
-    userId: string | null;
-    username: string | null;
-  } | null {
+  /** May this signed-in person use this device? */
+  private claimsFitDevice(
+    claims: BearerClaims,
+    device: { businessId: string; branchId: string },
+  ): boolean {
+    if (claims.scope === "platform") return true;
+    if (claims.businessId !== device.businessId) return false;
+    if (claims.scope === "owner") return true;
+    // Branch staff: their own branch only. (F&B managers and the like carry
+    // their branch in the token, so this holds for them too.)
+    return !claims.branchId || claims.branchId === device.branchId;
+  }
+
+  /** The Bearer token on the request: was one sent, and what does it say? */
+  private readBearer(req: any): { present: boolean; claims: BearerClaims | null } {
     const auth: string | undefined = req.headers["authorization"];
-    if (!auth?.startsWith("Bearer ")) return null;
+    if (!auth?.startsWith("Bearer ")) return { present: false, claims: null };
     try {
       const p: any = this.jwt.verify(auth.slice(7));
+      const scope: TenantScope =
+        p.scope === "platform" || p.scope === "owner" ? p.scope : "branch";
       return {
-        role: p.role ?? null,
-        userId: p.sub ?? null,
-        username: p.username ?? null,
+        present: true,
+        claims: {
+          sub: p.sub ?? null,
+          username: p.username ?? null,
+          role: p.role ?? null,
+          businessId: p.business_id ?? null,
+          branchId: p.branch_id ?? null,
+          scope,
+        },
       };
     } catch {
-      return null;
+      return { present: true, claims: null };
     }
   }
 }

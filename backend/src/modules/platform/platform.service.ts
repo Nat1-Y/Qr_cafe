@@ -862,9 +862,9 @@ export class PlatformService {
    */
   async resetUserPassword(userId: string, newPassword: string) {
     const password = String(newPassword || "");
-    if (password.length < 4) {
+    if (password.length < 8) {
       throw new BadRequestException(
-        "Password needs at least 4 characters.",
+        "Password needs at least 8 characters.",
       );
     }
 
@@ -975,9 +975,9 @@ export class PlatformService {
     const role = String(input?.role || "").trim() as AssignableRole;
 
     if (!username) throw new BadRequestException("Enter a username.");
-    if (password.length < 4) {
+    if (password.length < 8) {
       throw new BadRequestException(
-        "Password needs at least 4 characters.",
+        "Password needs at least 8 characters.",
       );
     }
     if (!ASSIGNABLE_ROLES.includes(role)) {

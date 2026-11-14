@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 const { generatePassword } = require('./password-gen');
+const { randomInt } = require('crypto');
 
 async function init() {
   const client = new Client({ connectionString: process.env.DATABASE_URL });
@@ -51,10 +52,16 @@ async function seedDefaults(client) {
   const superUsername = process.env.SUPERADMIN_USERNAME || 'platformadmin';
   const superPassword = process.env.SUPERADMIN_PASSWORD || generatePassword();
   const superHash = await bcrypt.hash(superPassword, 10);
-  const ownerHash = await bcrypt.hash('owner123', 10);
-  const adminHash = await bcrypt.hash('admin123', 10);
-  const staffHash = await bcrypt.hash('password123', 10);
-  const pinHash = await bcrypt.hash('1234', 10);
+  // Every first-boot login gets its own random password and PIN, printed once
+  // below. There are no well-known demo passwords to forget to change.
+  const ownerPassword = generatePassword();
+  const adminPassword = generatePassword();
+  const staffPassword = generatePassword();
+  const staffPin = String(randomInt(0, 10000)).padStart(4, '0');
+  const ownerHash = await bcrypt.hash(ownerPassword, 10);
+  const adminHash = await bcrypt.hash(adminPassword, 10);
+  const staffHash = await bcrypt.hash(staffPassword, 10);
+  const pinHash = await bcrypt.hash(staffPin, 10);
 
   // Platform Super Admin
   await client.query(`
@@ -96,10 +103,11 @@ async function seedDefaults(client) {
   console.log('=========================================');
   console.log('Credentials:');
   console.log(`  Super Admin: ${superUsername} / ${process.env.SUPERADMIN_PASSWORD ? '(SUPERADMIN_PASSWORD)' : superPassword + '  <- save this now'}`);
-  console.log('  Owner:       owner      / owner123');
-  console.log('  Admin:       admin      / admin123    (PIN: 1234)');
-  console.log('  Cashier:     cashier1   / password123 (PIN: 1234)');
-  console.log('  Waiter:      waiter1    / password123 (PIN: 1234)');
+  console.log(`  Owner:       owner      / ${ownerPassword}`);
+  console.log(`  Admin:       admin      / ${adminPassword}    (PIN: ${staffPin})`);
+  console.log(`  Cashier:     cashier1   / ${staffPassword} (PIN: ${staffPin})`);
+  console.log(`  Waiter:      waiter1    / ${staffPassword} (PIN: ${staffPin})`);
+  console.log('  Save these now: they are shown only this once.');
   console.log('=========================================\n');
 }
 

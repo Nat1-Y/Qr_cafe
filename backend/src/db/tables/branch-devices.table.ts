@@ -31,6 +31,11 @@ export const branchDevices = pgTable(
     code_hash: varchar("code_hash", { length: 64 }),
     code_expires_at: timestamp("code_expires_at"),
     status: varchar("status", { length: 20 }).default("pending").notNull(),
+    // What was paired. "pos": the till app — it works offline and sends no
+    // sign-in token, so its device token alone is trusted for its branch.
+    // "web": a phone or browser (waiter, cashier, dashboard) — its token only
+    // says which branch; every request also needs a signed-in person.
+    kind: varchar("kind", { length: 20 }).default("pos").notNull(),
     last_seen_at: timestamp("last_seen_at"),
     // App version reported by the device on its most recent request (x-app-version
     // header). Surfaced in the platform device monitor so we can see which build

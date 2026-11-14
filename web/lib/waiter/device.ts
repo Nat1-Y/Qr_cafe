@@ -71,6 +71,8 @@ export async function enrollDevice(
     body: JSON.stringify({
       code: trimmed,
       device_name: deviceName?.trim() || undefined,
+      // A browser, not the till app: its requests also need a signed-in person.
+      kind: "web",
     }),
   });
 

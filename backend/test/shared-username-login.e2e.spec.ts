@@ -9,6 +9,7 @@ import type { INestApplication } from "@nestjs/common";
 import { db, pool } from "../src/db/drizzle";
 import { businesses, users } from "../src/db/tables";
 import { resetRateLimits, startApp } from "./helpers/app";
+import { adminSignIn } from "./helpers/admin";
 
 let app: INestApplication;
 const http = () => request(app.getHttpServer());
@@ -53,10 +54,10 @@ afterAll(async () => {
 });
 
 describe("sign-in with a username two accounts share", () => {
-  it("each password signs in to its own account, whatever the row order", async () => {
+  it("each password signs in to its own account at its own door, whatever the row order", async () => {
     for (let round = 0; round < 3; round++) {
-      const sa = await login(shared, "super-pass").expect(201);
-      expect(sa.body.user.role).toBe("super_admin");
+      const sa = await http().post("/api/auth/admin/login").send({ username: shared, password: "super-pass" }).expect(201);
+      expect(["setup_required", "code_required"]).toContain(sa.body.status);
       const owner = await login(shared, "owner-pass").expect(201);
       expect(owner.body.user.role).toBe("owner");
       // Rewriting a row moves it in the heap, which is what used to flip the
@@ -89,7 +90,7 @@ describe("new business-wide accounts can't reuse a sign-in username", () => {
   let token: string;
   beforeAll(async () => {
     resetRateLimits(app);
-    token = (await login(shared, "super-pass").expect(201)).body.token.access_token;
+    token = await adminSignIn(http, shared, "super-pass");
   });
   const platform = (path: string, body: object) =>
     http().post(`/api/platform${path}`).set("Authorization", `Bearer ${token}`).send(body);

@@ -49,6 +49,8 @@ const MIGRATION_MARKERS = {
   '0020_branch_images': { table: 'branch_images' },
   '0021_pay_first_checkout': { table: 'payment_intents', column: 'checkout' },
   '0022_business_branding': { table: 'business_branding' },
+  '0023_device_kind': { table: 'branch_devices', column: 'kind' },
+  '0024_admin_two_step': { table: 'user_two_step' },
 };
 
 async function markerPresent(client, { table, column }) {
