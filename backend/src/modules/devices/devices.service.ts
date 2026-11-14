@@ -9,6 +9,7 @@ import { and, desc, eq } from "drizzle-orm";
 import db from "../../db/drizzle";
 import { branchDevices } from "../../db/tables/branch-devices.table";
 import { branches } from "../../db/tables/branches.table";
+import { businesses } from "../../db/tables/businesses.table";
 import { getTenant } from "../../common/tenant/tenant-context";
 
 export interface DeviceTenant {
@@ -126,7 +127,11 @@ export class DevicesService {
    * endpoint: possession of a valid code is the credential. The code is reusable,
    * so each call provisions a new device record/token.
    */
-  async enroll(code: string, deviceName?: string) {
+  /**
+   * `businessSlug`: set up from a business's own page (/<slug>/branch), so
+   * only that business's setup codes are accepted.
+   */
+  async enroll(code: string, deviceName?: string, businessSlug?: string) {
     const trimmed = code?.trim().toUpperCase();
     if (!trimmed) throw new BadRequestException("Enter the setup code.");
 
@@ -141,6 +146,20 @@ export class DevicesService {
       )
       .limit(1);
     if (!branch) throw new BadRequestException("That setup code is wrong. Check it and try again.");
+    if (businessSlug) {
+      const [business] = await db
+        .select({ id: businesses.id, name: businesses.name })
+        .from(businesses)
+        .where(eq(businesses.slug, String(businessSlug).toLowerCase()))
+        .limit(1);
+      if (!business || business.id !== branch.business_id) {
+        throw new BadRequestException(
+          business
+            ? `That setup code isn't for ${business.name}. Check it with your owner or manager.`
+            : "That setup code is wrong. Check it and try again.",
+        );
+      }
+    }
 
     const token = randomBytes(32).toString("hex"); // 64 chars
     await db.insert(branchDevices).values({

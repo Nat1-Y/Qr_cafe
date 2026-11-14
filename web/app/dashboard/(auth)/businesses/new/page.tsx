@@ -14,6 +14,8 @@ import { apiFetch } from "@/lib/api";
 import { BusinessBrand } from "@/lib/branding";
 import { friendlyError } from "@/lib/errors";
 import { ImagePrepError, LOGO_SHAPE, prepareImage } from "@/lib/image-prep";
+import { isBusinessSlug, slugify } from "@/lib/business-link";
+import { useWebHost } from "@/components/brand/business-link-card";
 
 function Field({ label, hint, ...props }: { label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
@@ -40,6 +42,12 @@ export default function NewBusinessPage() {
   const [color, setColor] = useState<string | null>(null);
   const [logo, setLogo] = useState<{ blob: Blob; url: string } | null>(null);
   const [preparing, setPreparing] = useState(false);
+  // The business's own sign-in address: follows the name until edited by hand.
+  const [slugEdited, setSlugEdited] = useState("");
+  const [slugTouched, setSlugTouched] = useState(false);
+  const slug = slugTouched ? slugify(slugEdited) : slugify(form.name);
+  const slugOk = !slug || isBusinessSlug(slug);
+  const host = useWebHost();
 
   useEffect(() => () => (logo ? URL.revokeObjectURL(logo.url) : undefined), [logo]);
 
@@ -68,6 +76,8 @@ export default function NewBusinessPage() {
           name: form.name,
           plan: form.plan,
           max_branches: form.max_branches ? Number(form.max_branches) : null,
+          // Empty = the system picks one from the name (e.g. an Amharic-only name).
+          ...(slug ? { slug } : {}),
           brand_color: color,
           owner: {
             name: form.owner_name || form.username,
@@ -118,6 +128,30 @@ export default function NewBusinessPage() {
             <CardContent className="grid gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <Field label="Business name" value={form.name} onChange={set("name")} placeholder="Example: Tomoca Bole" required />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <label htmlFor="biz-slug" className="text-sm font-medium text-foreground">
+                  Sign-in link
+                </label>
+                <div className="flex h-10 items-center rounded-field bg-muted/60 pl-3.5 text-sm text-muted-foreground ring-1 ring-input focus-within:ring-2 focus-within:ring-ring">
+                  <span className="shrink-0 select-none">{host}/</span>
+                  <input
+                    id="biz-slug"
+                    value={slugTouched ? slugEdited : slug}
+                    onChange={(e) => {
+                      setSlugTouched(true);
+                      setSlugEdited(e.target.value);
+                    }}
+                    placeholder="tomoca-bole"
+                    autoComplete="off"
+                    className="h-full min-w-0 flex-1 bg-transparent pr-3 font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/70"
+                  />
+                </div>
+                <span className={slugOk ? "block text-xs text-muted-foreground" : "block text-xs text-destructive"}>
+                  {slugOk
+                    ? "The owner's own sign-in page, in this business's logo and colours. Made from the name; you can change it."
+                    : "Use letters, numbers and dashes, like tomoca-bole. Some words are used by the system."}
+                </span>
               </div>
               <Field label="Package" value={form.plan} onChange={set("plan")} placeholder="standard" />
               <Field
@@ -172,7 +206,7 @@ export default function NewBusinessPage() {
           <Button type="button" variant="ghost" asChild>
             <Link href="/dashboard/businesses">Cancel</Link>
           </Button>
-          <Button type="submit" size="lg" disabled={!!saving || preparing}>
+          <Button type="submit" size="lg" disabled={!!saving || preparing || !slugOk}>
             {saving ? <Loader2Icon className="animate-spin" /> : null}
             {saving === "business" ? "Adding…" : saving === "logo" ? "Saving the logo…" : "Add business"}
           </Button>

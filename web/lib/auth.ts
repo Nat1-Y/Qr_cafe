@@ -5,6 +5,7 @@ import {
   fetchMyPermissions,
 } from "./permissions";
 import { announceBrandChange, clearCachedBrand } from "./tenant-brand";
+import { rememberSignInPage } from "./business-link";
 
 export type SessionUser = {
   id: string;
@@ -33,6 +34,8 @@ const SESSION_MAX_AGE = 7 * 24 * 3600;
 // platform admins on /login, branch operators (who must enroll a device first)
 // on /branch. The role gate below is what keeps the wrong tier out of each page.
 const OWNER_PORTAL_ROLES = ["super_admin", "owner", "business_admin"];
+// A business's own sign-in page (/<slug>) is for its owners only.
+const BUSINESS_PAGE_ROLES = ["owner", "business_admin"];
 // Every configurable (operation-level) role signs in through the branch portal;
 // what they can then see is governed by their role's permissions. Resolved
 // lazily because permissions.ts imports roleLabel from here (circular import).
@@ -46,10 +49,11 @@ async function authenticate(
   password: string,
   allowedRoles: string[],
   rejectionMessage: string,
+  extra: { business_slug?: string } = {},
 ): Promise<SessionUser> {
   const data = await apiFetch<any>("/auth/login", {
     method: "POST",
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username, password, ...extra }),
   });
   const token = data?.token?.access_token;
   if (!token) throw new Error("We couldn't sign you in. Please try again.");
@@ -68,28 +72,39 @@ async function authenticate(
   return data.user;
 }
 
-// Owner / platform sign-in (/login).
-export function login(username: string, password: string): Promise<SessionUser> {
-  return authenticate(
+// Owner / platform sign-in (/login), or a business's own page (/<slug>), where
+// only that business's owners get in.
+export async function login(username: string, password: string, businessSlug?: string): Promise<SessionUser> {
+  const user = await authenticate(
     username,
     password,
-    OWNER_PORTAL_ROLES,
+    businessSlug ? BUSINESS_PAGE_ROLES : OWNER_PORTAL_ROLES,
     "This sign-in is for owners. Staff, please use the branch sign-in.",
+    businessSlug ? { business_slug: businessSlug } : {},
   );
+  // Signing out later comes back to this same page.
+  rememberSignInPage(businessSlug ?? null);
+  return user;
 }
 
 // Branch-operator sign-in (/branch) for branch admins, F&B managers and finance
 // staff, used after the device has been enrolled to a branch.
-export function operatorLogin(
+// On a business's own staff page (/<slug>/branch) only that business's staff get in.
+export async function operatorLogin(
   username: string,
   password: string,
+  businessSlug?: string,
 ): Promise<SessionUser> {
-  return authenticate(
+  const user = await authenticate(
     username,
     password,
     operatorPortalRoles(),
     "This sign-in is for branch staff. Owners, please use the main sign-in.",
+    businessSlug ? { business_slug: businessSlug } : {},
   );
+  // Signing out later comes back to this same page.
+  rememberSignInPage(businessSlug ? `${businessSlug}/branch` : "branch");
+  return user;
 }
 
 export function logout() {

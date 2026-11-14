@@ -40,6 +40,7 @@ import { formatETB, humanize } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { BrandBadge } from "@/components/brand/brand-badge";
 import { BusinessBrandCard } from "@/components/brand/business-brand-card";
+import { BusinessLinkCard } from "@/components/brand/business-link-card";
 import { NO_BRAND, businessLogoSrc, type BrandInfo } from "@/lib/branding";
 
 type Branch = { id: string; name: string; slug: string; is_active: boolean };
@@ -354,6 +355,8 @@ export default function BusinessDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      <BusinessLinkCard businessId={biz.id} slug={biz.slug} onChange={(slug) => setBiz((b) => (b ? { ...b, slug } : b))} />
 
       <BusinessBrandCard
         businessId={biz.id}

@@ -212,9 +212,14 @@ export class UsersService {
    * match is still returned (is_active = false) so the caller can say the
    * account is turned off instead of "wrong password". null = no match.
    */
-  async authenticate(username: string, password: string) {
+  /**
+   * The account this username + password opens. With `onlyBusinessId` (a
+   * business's own sign-in page) only that business's people can get in.
+   */
+  async authenticate(username: string, password: string, onlyBusinessId?: string) {
     let inactiveMatch: (typeof users.$inferSelect) | null = null;
     for (const candidate of await this.findLoginCandidates(username)) {
+      if (onlyBusinessId && candidate.business_id !== onlyBusinessId) continue;
       if (!(await this.verifyPassword(candidate, password))) continue;
       if (candidate.is_active) return candidate;
       inactiveMatch ??= candidate;

@@ -21,6 +21,11 @@ export function useTenantBrand(): TenantBrand | null {
   return useContext(Ctx);
 }
 
+/** A page that already knows whose it is (a business's own sign-in page) says so here. */
+export function TenantBrandOverride({ brand, children }: { brand: TenantBrand; children: ReactNode }) {
+  return <Ctx.Provider value={brand}>{children}</Ctx.Provider>;
+}
+
 function subscribe(onChange: () => void) {
   window.addEventListener(BRAND_CACHE_CHANGED, onChange);
   // Another tab signed in or out.

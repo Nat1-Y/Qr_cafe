@@ -9,12 +9,15 @@
 
 import { API_BASE } from "@/lib/api";
 import { brandCss, normalizeHex } from "@/lib/brand-theme";
+import { businessPageOf } from "@/lib/business-link";
 
 export type BrandZone = "dashboard" | "waiter" | "cashier";
 
 export interface TenantBrand {
   businessId: string;
   name: string;
+  /** Short name = the business's own sign-in page (/<slug>). */
+  slug?: string | null;
   color: string | null;
   logoSrc: string | null;
 }
@@ -29,10 +32,17 @@ const KEY = brandCacheKey;
 /** Fired whenever a cached look is written or cleared (the provider re-reads it). */
 export const BRAND_CACHE_CHANGED = "tenant-brand-cache";
 
-/** Pages that never take a business's look: guest pages theme themselves; /login is the platform's front door. */
+/** The app's own one-segment pages; any other single segment is a business sign-in page. */
+const APP_ROOTS = "dashboard|login|branch|waiter|cashier|c|t|pay|brand";
+
+/**
+ * Pages that never take the cached business look: guest pages and business
+ * sign-in pages (/<slug>) theme themselves; /login is the platform's front door.
+ */
 export function zoneFor(pathname: string): BrandZone | null {
   if (/^\/(c|t|pay)(\/|$)/.test(pathname)) return null;
   if (pathname === "/" || pathname === "/login") return null;
+  if (businessPageOf(pathname)) return null;
   if (pathname.startsWith("/waiter")) return "waiter";
   if (pathname.startsWith("/cashier")) return "cashier";
   return "dashboard";
@@ -76,7 +86,7 @@ export function readCachedBrandRaw(zone: BrandZone | null): string | null {
 export function parseCachedBrand(raw: string | null): TenantBrand | null {
   try {
     const c = JSON.parse(raw || "null") as Cached | null;
-    return c?.businessId ? { businessId: c.businessId, name: c.name, color: c.color, logoSrc: c.logoSrc } : null;
+    return c?.businessId ? { businessId: c.businessId, name: c.name, slug: c.slug ?? null, color: c.color, logoSrc: c.logoSrc } : null;
   } catch {
     return null;
   }
@@ -132,13 +142,14 @@ export async function fetchTenantBrand(zone: BrandZone): Promise<TenantBrand | n
     }
     if (!res.ok) return undefined;
     const body = (await res.json()) as {
-      data: { business: { id: string; name: string }; brand: { color: string | null; logo_version: string | null } } | null;
+      data: { business: { id: string; name: string; slug?: string }; brand: { color: string | null; logo_version: string | null } } | null;
     };
     const d = body?.data;
     const brand: TenantBrand | null = d
       ? {
           businessId: d.business.id,
           name: d.business.name,
+          slug: d.business.slug ?? null,
           color: normalizeHex(d.brand.color),
           logoSrc: brandLogoSrc(d.business.id, d.brand.logo_version),
         }
@@ -172,4 +183,4 @@ export function applyBrandCss(color: string | null) {
  * Runs in <head> before the page paints: re-applies the cached business theme
  * so a reload never flashes the platform's colours first. Mirrors zoneFor().
  */
-export const BRAND_BOOT_SCRIPT = `(function(){try{var p=location.pathname;if(/^\\/(c|t|pay)(\\/|$)/.test(p)||p==="/"||p==="/login")return;var z=p.indexOf("/waiter")===0?"waiter":p.indexOf("/cashier")===0?"cashier":"dashboard";var b=JSON.parse(localStorage.getItem("pa_brand_"+z)||"null");if(b&&b.css){var s=document.createElement("style");s.id="${BRAND_STYLE_ID}";s.textContent=b.css;document.head.appendChild(s);}}catch(e){}})();`;
+export const BRAND_BOOT_SCRIPT = `(function(){try{var p=location.pathname;if(/^\\/(c|t|pay)(\\/|$)/.test(p)||p==="/"||p==="/login")return;var q=/^\\/([^/]+)(\\/branch)?\\/?$/.exec(p);if(q&&!/^(${APP_ROOTS})$/.test(q[1]))return;var z=p.indexOf("/waiter")===0?"waiter":p.indexOf("/cashier")===0?"cashier":"dashboard";var b=JSON.parse(localStorage.getItem("pa_brand_"+z)||"null");if(b&&b.css){var s=document.createElement("style");s.id="${BRAND_STYLE_ID}";s.textContent=b.css;document.head.appendChild(s);}}catch(e){}})();`;

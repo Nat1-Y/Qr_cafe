@@ -1,6 +1,7 @@
 // Thin client for the NestJS backend. The super-admin app is online-only and
 // talks to the same API the desktop app syncs against.
 import { ERROR_TEXT, messageForStatus } from "./errors";
+import { signInPath } from "./business-link";
 
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -74,8 +75,10 @@ export async function apiFetch<T = any>(
   // stale cookie and bounce to login instead of leaking a raw error to the UI.
   if (res.status === 401 && token && typeof window !== "undefined") {
     document.cookie = "pa_token=; path=/; max-age=0";
-    if (window.location.pathname !== "/login") {
-      window.location.href = "/login";
+    // Back to where they signed in: their business's own page, or /login.
+    const target = signInPath();
+    if (window.location.pathname !== target) {
+      window.location.href = target;
     }
   }
 

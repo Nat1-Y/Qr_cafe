@@ -17,6 +17,7 @@ import {
 import { AuthService } from "./auth.service";
 import { UsersService } from "../users/users.service";
 import { SettingsService } from "../settings/settings.service";
+import { BrandingService } from "../branding/branding.service";
 import {
   AuthLoginResponseDto,
   AuthProfileResponseDto,
@@ -36,6 +37,7 @@ export class AuthController {
     private authService: AuthService,
     private usersService: UsersService,
     private settingsService: SettingsService,
+    private branding: BrandingService,
   ) {}
 
   private getServerTime() {
@@ -63,9 +65,16 @@ export class AuthController {
   @Post("login")
   async login(@Body() body: LoginRequestDto) {
     const { username, password } = body;
+    // On a business's own sign-in page only that business's people get in.
+    let onlyBusinessId: string | undefined;
+    if (body.business_slug !== undefined && body.business_slug !== null && body.business_slug !== "") {
+      const page = await this.branding.bySlug(String(body.business_slug));
+      if (!page) throw new UnauthorizedException("This sign-in page doesn't exist any more. Ask for your new link.");
+      onlyBusinessId = page.business.id;
+    }
     // The password picks the account: one username can belong to several
     // cross-branch accounts (e.g. the super admin and a business's owner).
-    const user = await this.usersService.authenticate(username, password);
+    const user = await this.usersService.authenticate(username, password, onlyBusinessId);
     if (!user) throw new UnauthorizedException("Wrong username, password or PIN.");
     if (!user.is_active)
       throw new UnauthorizedException("This account is turned off. Ask your manager.");

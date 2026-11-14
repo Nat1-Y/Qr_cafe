@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { SIGN_IN_COOKIE, signInPath } from "./lib/business-link";
 
 // Next.js "proxy" (formerly middleware — renamed in Next 16) guards both
 // portals, each by its own session cookie:
@@ -66,8 +67,9 @@ export function proxy(req: NextRequest) {
   }
 
   // Platform admin / owner guard.
+  // (to the sign-in page this browser last used: a business's own, or /login)
   if (pathname.startsWith("/dashboard") && !paToken) {
-    return redirectTo("/login");
+    return redirectTo(signInPath(req.cookies.get(SIGN_IN_COOKIE)?.value ?? null));
   }
 
   if ((pathname === "/login" || pathname === "/") && paToken) {

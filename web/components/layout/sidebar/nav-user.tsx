@@ -20,6 +20,7 @@ import {
 import Link from "next/link";
 import { EllipsisVerticalIcon, LogOutIcon, UserIcon } from "lucide-react";
 import { getUser, logout, roleLabel, type SessionUser } from "@/lib/auth";
+import { signInPath } from "@/lib/business-link";
 
 export function NavUser() {
   const { isMobile } = useSidebar();
@@ -39,8 +40,10 @@ export function NavUser() {
     .toUpperCase();
 
   function onLogout() {
+    // Back to the page they signed in on: their business's own, or /login.
+    const back = signInPath();
     logout();
-    router.push("/login");
+    router.push(back);
   }
 
   return (

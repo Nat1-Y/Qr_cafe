@@ -24,6 +24,7 @@ import {
 } from "../../common/time/branch-timezone";
 import { AuthService } from "../auth/auth.service";
 import { BrandingService, parseBrandColor } from "../branding/branding.service";
+import { RESERVED_SLUGS, parseBusinessSlug, slugify } from "../../common/business-slug";
 
 // How long without a heartbeat before a device counts as offline.
 const DEVICE_ONLINE_WINDOW_MS = 5 * 60 * 1000;
@@ -60,12 +61,6 @@ type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 // birr (see orders.table.ts); we coalesce nulls so the SUM never returns null.
 const REVENUE_FILTER = sql`lower(coalesce(${orders.status}, '')) not in ('cancelled', 'canceled', 'voided', 'void')`;
 
-const slugify = (value: string) =>
-  String(value || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
 
 // All platform queries run UNSCOPED (super admin sees every tenant). The
 // PlatformGuard restricts these routes to scope === "platform".
@@ -536,17 +531,15 @@ export class PlatformService {
       throw new BadRequestException("Enter the owner's username and password.");
     }
 
-    const slug = slugify(input.slug || name) || `business-${Date.now()}`;
+    // The short name is also the business's own sign-in address (/<slug>).
+    // Typed by the admin: must be free. Made from the name: made free.
+    const typedSlug = input.slug ? parseBusinessSlug(input.slug) : null;
+    const slug = typedSlug ?? (await this.freeSlugFrom(name));
     // Check the colour before creating anything, so a typo can't leave a half-made business.
     const brandColor = parseBrandColor(input.brand_color);
 
-    const [existing] = await db
-      .select({ id: businesses.id })
-      .from(businesses)
-      .where(eq(businesses.slug, slug))
-      .limit(1);
-    if (existing) {
-      throw new BadRequestException(`A business with the short name "${slug}" already exists.`);
+    if (typedSlug && (await this.slugTaken(typedSlug))) {
+      throw new BadRequestException(`Another business already uses the short name "${typedSlug}".`);
     }
 
     const ownerUsername = String(input.owner.username).trim();
@@ -607,9 +600,31 @@ export class PlatformService {
     return { ...result, brand };
   }
 
+  private async slugTaken(slug: string, exceptId?: string): Promise<boolean> {
+    const [row] = await db
+      .select({ id: businesses.id })
+      .from(businesses)
+      .where(eq(businesses.slug, slug))
+      .limit(1);
+    return !!row && row.id !== exceptId;
+  }
+
+  /** A free short name made from the business name: "tomoca", then "tomoca-2"… */
+  private async freeSlugFrom(name: string): Promise<string> {
+    let base = slugify(name);
+    if (!base || RESERVED_SLUGS.has(base)) base = base ? `${base}-cafe` : "cafe";
+    base = base.slice(0, 55).replace(/-$/, "");
+    for (let n = 1; n < 1000; n++) {
+      const candidate = n === 1 ? base : `${base}-${n}`;
+      if (!(await this.slugTaken(candidate))) return candidate;
+    }
+    return `${base}-${Date.now().toString(36)}`;
+  }
+
   async updateBusiness(
     id: string,
     patch: {
+      slug?: string;
       name?: string;
       plan?: string;
       max_branches?: number | null;
@@ -618,6 +633,13 @@ export class PlatformService {
   ) {
     const updates: Record<string, any> = { updated_at: new Date() };
     if (patch.name !== undefined) updates.name = String(patch.name).trim();
+    if (patch.slug !== undefined) {
+      const slug = parseBusinessSlug(patch.slug);
+      if (await this.slugTaken(slug, id)) {
+        throw new BadRequestException(`Another business already uses the short name "${slug}".`);
+      }
+      updates.slug = slug;
+    }
     if (patch.plan !== undefined) updates.plan = patch.plan;
     if (patch.max_branches !== undefined)
       updates.max_branches = patch.max_branches;

@@ -41,6 +41,12 @@ export class LoginRequestDto {
 
   @ApiProperty()
   password!: string;
+
+  @ApiProperty({
+    required: false,
+    description: "Signing in on a business's own page (/<slug>): only that business's accounts are accepted.",
+  })
+  business_slug?: string;
 }
 
 export class PinLoginRequestDto {

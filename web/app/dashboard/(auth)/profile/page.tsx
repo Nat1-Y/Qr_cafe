@@ -29,6 +29,7 @@ import { PageHeader } from "@/components/page-header";
 import { getUser, roleLabel, setUser, type SessionUser } from "@/lib/auth";
 import { Account } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
+import { OwnerLinkCard } from "@/components/brand/business-link-card";
 
 export default function ProfilePage() {
   const [user, setUserState] = useState<SessionUser | null>(null);
@@ -238,6 +239,8 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
       </div>
+
+      <OwnerLinkCard role={user?.role} />
 
       {/* Change password */}
       <Card className="max-w-2xl">

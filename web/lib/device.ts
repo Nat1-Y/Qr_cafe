@@ -63,6 +63,8 @@ interface EnrollResponse {
 export async function enrollDevice(
   code: string,
   deviceName?: string,
+  /** Set up from a business's own page: only its setup codes are accepted. */
+  businessSlug?: string,
 ): Promise<DeviceEnrollment> {
   const trimmed = code.trim();
   if (!trimmed) throw new Error("Enter the setup code.");
@@ -76,6 +78,7 @@ export async function enrollDevice(
     body: JSON.stringify({
       code: trimmed,
       device_name: deviceName?.trim() || undefined,
+      business_slug: businessSlug || undefined,
     }),
   });
 

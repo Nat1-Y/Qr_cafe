@@ -31,6 +31,15 @@ export class BrandingController {
 export class PublicBrandController {
   constructor(private readonly branding: BrandingService) {}
 
+  /** Name and look for a business's own sign-in page. Declared before :businessId/logo. */
+  @Get("by-slug/:slug")
+  async bySlug(@Param("slug") slug: string, @Res({ passthrough: true }) res: Response) {
+    const data = await this.branding.bySlug(slug);
+    if (!data) throw new NotFoundException("We couldn't find this business's sign-in page.");
+    res.setHeader("Cache-Control", "public, max-age=60");
+    return { status: "success", data };
+  }
+
   @Get(":businessId/logo")
   async logo(@Param("businessId", new ParseUUIDPipe()) businessId: string, @Req() req: Request, @Res() res: Response) {
     const img = await this.branding.logo(businessId);

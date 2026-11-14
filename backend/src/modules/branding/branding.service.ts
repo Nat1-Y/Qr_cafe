@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { businessBranding } from "../../db/tables/business-branding.table";
 import { businesses } from "../../db/tables/businesses.table";
 import { MAX_IMAGE_BYTES, imageVersion, sniffImage } from "../customer/branch-images.service";
+import { SLUG_PATTERN } from "../../common/business-slug";
 
 /** A business's look, without the picture bytes. Null fields = platform default. */
 export interface BrandInfo {
@@ -59,12 +60,28 @@ export class BrandingService {
   async forBusiness(businessId: string | null | undefined) {
     if (!businessId) return null;
     const [business] = await db
-      .select({ id: businesses.id, name: businesses.name })
+      .select({ id: businesses.id, name: businesses.name, slug: businesses.slug })
       .from(businesses)
       .where(eq(businesses.id, businessId))
       .limit(1);
     if (!business) return null;
     return { business, brand: await this.info(businessId) };
+  }
+
+  /**
+   * A business's own sign-in page (/<slug> on the web app): its name and
+   * look, nothing else. Null when no live business has that short name.
+   */
+  async bySlug(slug: string) {
+    const s = String(slug || "").toLowerCase();
+    if (!SLUG_PATTERN.test(s)) return null;
+    const [business] = await db
+      .select({ id: businesses.id, name: businesses.name, slug: businesses.slug })
+      .from(businesses)
+      .where(and(eq(businesses.slug, s), isNull(businesses.deleted_at)))
+      .limit(1);
+    if (!business) return null;
+    return { business, brand: await this.info(business.id) };
   }
 
   async setColor(businessId: string, color: unknown): Promise<BrandInfo> {

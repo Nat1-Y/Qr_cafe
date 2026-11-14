@@ -37,8 +37,8 @@ export class DevicesController {
     summary: "Redeem a branch enrollment code for a long-lived device token",
   })
   @Post("enroll")
-  enroll(@Body() body: { code: string; device_name?: string }) {
-    return this.devicesService.enroll(body?.code, body?.device_name);
+  enroll(@Body() body: { code: string; device_name?: string; business_slug?: string }) {
+    return this.devicesService.enroll(body?.code, body?.device_name, body?.business_slug);
   }
 
   @ApiOperation({
