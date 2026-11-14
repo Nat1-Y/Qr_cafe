@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { BrandPicker } from "@/components/brand/brand-picker";
+import { LogoPicker } from "@/components/brand/logo-picker";
 import { apiFetch } from "@/lib/api";
 import { BusinessBrand } from "@/lib/branding";
 import { friendlyError } from "@/lib/errors";
@@ -38,8 +38,7 @@ export default function NewBusinessPage() {
     username: "",
     password: "",
   });
-  // Brand: chosen now, saved right after the business is created.
-  const [color, setColor] = useState<string | null>(null);
+  // Logo: chosen now, saved right after the business is created.
   const [logo, setLogo] = useState<{ blob: Blob; url: string } | null>(null);
   const [preparing, setPreparing] = useState(false);
   // The business's own sign-in address: follows the name until edited by hand.
@@ -78,7 +77,6 @@ export default function NewBusinessPage() {
           max_branches: form.max_branches ? Number(form.max_branches) : null,
           // Empty = the system picks one from the name (e.g. an Amharic-only name).
           ...(slug ? { slug } : {}),
-          brand_color: color,
           owner: {
             name: form.owner_name || form.username,
             username: form.username,
@@ -114,7 +112,7 @@ export default function NewBusinessPage() {
         </Button>
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">New business</h1>
-          <p className="text-sm text-muted-foreground">Three short parts: the business, who runs it, and how it looks.</p>
+          <p className="text-sm text-muted-foreground">Three short parts: the business, who runs it, and its logo.</p>
         </div>
       </div>
 
@@ -149,7 +147,7 @@ export default function NewBusinessPage() {
                 </div>
                 <span className={slugOk ? "block text-xs text-muted-foreground" : "block text-xs text-destructive"}>
                   {slugOk
-                    ? "The owner's own sign-in page, in this business's logo and colours. Made from the name; you can change it."
+                    ? "The owner's own sign-in page, with this business's logo. Made from the name; you can change it."
                     : "Use letters, numbers and dashes, like tomoca-bole. Some words are used by the system."}
                 </span>
               </div>
@@ -183,16 +181,14 @@ export default function NewBusinessPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Brand</CardTitle>
+            <CardTitle>Logo</CardTitle>
             <CardDescription>
-              Once this business signs in, every screen wears its logo and colour: staff screens, the guest menu and table cards. You can skip this and add it later.
+              Once this business signs in, its logo is shown on staff screens, the guest menu and table cards. You can skip this and add it later.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <BrandPicker
+            <LogoPicker
               name={form.name}
-              color={color}
-              onColorChange={setColor}
               logoSrc={logo?.url ?? null}
               onLogoFile={(f) => void pickLogo(f)}
               onLogoRemove={() => setLogo(null)}

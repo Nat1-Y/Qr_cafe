@@ -5,14 +5,13 @@ import { notFound, redirect } from "next/navigation";
 import { OwnerSignIn } from "@/components/auth/owner-sign-in";
 import { TenantBrandOverride } from "@/components/brand/tenant-brand";
 import { BRAND } from "@/lib/brand";
-import { brandCss } from "@/lib/brand-theme";
 import { loadBusinessPage } from "@/lib/business-page";
 
 type Props = { params: Promise<{ slug: string }> };
 
 /**
- * A business's own sign-in page, e.g. /fikre: its logo, name and colours from
- * the very first paint, and only its owners can sign in here. Unknown short
+ * A business's own sign-in page, e.g. /fikre: its logo and name from the very
+ * first paint (colours are always NYT's), and only its owners can sign in here. Unknown short
  * names are a plain 404.
  */
 export default async function BusinessSignInPage({ params }: Props) {
@@ -26,12 +25,9 @@ export default async function BusinessSignInPage({ params }: Props) {
 
   const { brand } = page;
   return (
-    <>
-      {brand.color ? <style id="business-page-brand" dangerouslySetInnerHTML={{ __html: brandCss(brand.color) }} /> : null}
-      <TenantBrandOverride brand={brand}>
-        <OwnerSignIn business={{ slug: brand.slug, name: brand.name }} />
-      </TenantBrandOverride>
-    </>
+    <TenantBrandOverride brand={brand}>
+      <OwnerSignIn business={{ slug: brand.slug, name: brand.name }} />
+    </TenantBrandOverride>
   );
 }
 

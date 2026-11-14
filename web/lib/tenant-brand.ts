@@ -1,14 +1,13 @@
-// Which brand a staff screen wears.
+// Which business a staff screen shows.
 //
-// Before signing in (and for platform admins) it's the platform's own look
-// (lib/brand.ts). Once a business's people sign in, or on a device set up for
-// one of its branches, the screens take that business's logo and colour.
+// The colours are always NYT Software Solutions' own (app/globals.css). The
+// only thing that changes per business is its logo and name: shown once its
+// people sign in, or on a device set up for one of its branches.
 //
-// The look is cached per portal so a reload paints in the right colours
-// straight away (see BRAND_BOOT_SCRIPT), then refreshed from the API.
+// The name and logo are cached per portal so a reload shows them straight
+// away, then refreshed from the API.
 
 import { API_BASE } from "@/lib/api";
-import { brandCss, normalizeHex } from "@/lib/brand-theme";
 import { businessPageOf } from "@/lib/business-link";
 
 export type BrandZone = "dashboard" | "waiter" | "cashier";
@@ -18,12 +17,7 @@ export interface TenantBrand {
   name: string;
   /** Short name = the business's own sign-in page (/<slug>). */
   slug?: string | null;
-  color: string | null;
   logoSrc: string | null;
-}
-
-interface Cached extends TenantBrand {
-  css: string;
 }
 
 export const brandCacheKey = (zone: BrandZone) => `pa_brand_${zone}`;
@@ -31,9 +25,6 @@ const KEY = brandCacheKey;
 
 /** Fired whenever a cached look is written or cleared (the provider re-reads it). */
 export const BRAND_CACHE_CHANGED = "tenant-brand-cache";
-
-/** The app's own one-segment pages; any other single segment is a business sign-in page. */
-const APP_ROOTS = "dashboard|login|branch|waiter|cashier|c|t|pay|brand";
 
 /**
  * Pages that never take the cached business look: guest pages and business
@@ -69,7 +60,7 @@ function readDevice(key: string): string | null {
 /** The credentials each portal signs its requests with. */
 function credentials(zone: BrandZone): { bearer: string | null; device: string | null } {
   if (zone === "waiter") return { bearer: readCookie("wp_token"), device: readDevice("wp_device") };
-  if (zone === "cashier") return { bearer: null, device: readDevice("cp_device") };
+  if (zone === "cashier") return { bearer: readCookie("cp_token"), device: readDevice("cp_device") };
   return { bearer: readCookie("pa_token"), device: readDevice("pa_device") };
 }
 
@@ -85,8 +76,8 @@ export function readCachedBrandRaw(zone: BrandZone | null): string | null {
 
 export function parseCachedBrand(raw: string | null): TenantBrand | null {
   try {
-    const c = JSON.parse(raw || "null") as Cached | null;
-    return c?.businessId ? { businessId: c.businessId, name: c.name, slug: c.slug ?? null, color: c.color, logoSrc: c.logoSrc } : null;
+    const c = JSON.parse(raw || "null") as TenantBrand | null;
+    return c?.businessId ? { businessId: c.businessId, name: c.name, slug: c.slug ?? null, logoSrc: c.logoSrc } : null;
   } catch {
     return null;
   }
@@ -94,7 +85,7 @@ export function parseCachedBrand(raw: string | null): TenantBrand | null {
 
 function writeCache(zone: BrandZone, brand: TenantBrand | null) {
   try {
-    const next = brand ? JSON.stringify({ ...brand, css: brand.color ? brandCss(brand.color) : "" } satisfies Cached) : null;
+    const next = brand ? JSON.stringify(brand satisfies TenantBrand) : null;
     if (localStorage.getItem(KEY(zone)) === next) return;
     if (next === null) localStorage.removeItem(KEY(zone));
     else localStorage.setItem(KEY(zone), next);
@@ -142,7 +133,7 @@ export async function fetchTenantBrand(zone: BrandZone): Promise<TenantBrand | n
     }
     if (!res.ok) return undefined;
     const body = (await res.json()) as {
-      data: { business: { id: string; name: string; slug?: string }; brand: { color: string | null; logo_version: string | null } } | null;
+      data: { business: { id: string; name: string; slug?: string }; brand: { logo_version: string | null } } | null;
     };
     const d = body?.data;
     const brand: TenantBrand | null = d
@@ -150,7 +141,6 @@ export async function fetchTenantBrand(zone: BrandZone): Promise<TenantBrand | n
           businessId: d.business.id,
           name: d.business.name,
           slug: d.business.slug ?? null,
-          color: normalizeHex(d.brand.color),
           logoSrc: brandLogoSrc(d.business.id, d.brand.logo_version),
         }
       : null;
@@ -160,27 +150,3 @@ export async function fetchTenantBrand(zone: BrandZone): Promise<TenantBrand | n
     return undefined;
   }
 }
-
-export const BRAND_STYLE_ID = "tenant-brand";
-
-/** Put a business's theme on the page (or take it off with null). */
-export function applyBrandCss(color: string | null) {
-  let el = document.getElementById(BRAND_STYLE_ID) as HTMLStyleElement | null;
-  if (!color) {
-    el?.remove();
-    return;
-  }
-  if (!el) {
-    el = document.createElement("style");
-    el.id = BRAND_STYLE_ID;
-    document.head.appendChild(el);
-  }
-  const css = brandCss(color);
-  if (el.textContent !== css) el.textContent = css;
-}
-
-/**
- * Runs in <head> before the page paints: re-applies the cached business theme
- * so a reload never flashes the platform's colours first. Mirrors zoneFor().
- */
-export const BRAND_BOOT_SCRIPT = `(function(){try{var p=location.pathname;if(/^\\/(c|t|pay)(\\/|$)/.test(p)||p==="/"||p==="/login")return;var q=/^\\/([^/]+)(\\/branch)?\\/?$/.exec(p);if(q&&!/^(${APP_ROOTS})$/.test(q[1]))return;var z=p.indexOf("/waiter")===0?"waiter":p.indexOf("/cashier")===0?"cashier":"dashboard";var b=JSON.parse(localStorage.getItem("pa_brand_"+z)||"null");if(b&&b.css){var s=document.createElement("style");s.id="${BRAND_STYLE_ID}";s.textContent=b.css;document.head.appendChild(s);}}catch(e){}})();`;

@@ -5,12 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design tokens. The defaults below are the platform's own look (NYT Software
- * Solutions navy, from public/brand/nyt-logo.png). A signed-in business gets
- * its own colour on top: lib/brand-theme.ts works out every brand-related
- * token from that one colour and components/brand/tenant-brand.tsx applies
- * it. The values here are that same function's output for #032551, so a
- * business that picks navy looks exactly like the platform.
+ * Design tokens: NYT Software Solutions' own look (navy #032551, from
+ * public/brand/nyt-logo.png). Every business uses these same colours; only
+ * its logo changes (components/brand/tenant-brand.tsx).
  * --font-outfit / --font-ethiopic come from next/font in app/layout.tsx.
  */
 @theme inline {

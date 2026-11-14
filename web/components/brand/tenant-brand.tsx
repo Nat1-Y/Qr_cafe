@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import {
   BRAND_CACHE_CHANGED,
   BRAND_CHANGED,
-  applyBrandCss,
   fetchTenantBrand,
   parseCachedBrand,
   readCachedBrandRaw,
@@ -16,7 +15,7 @@ import {
 
 const Ctx = createContext<TenantBrand | null>(null);
 
-/** The signed-in business's name, logo and colour; null = the platform's own look. */
+/** The signed-in business's name and logo; null = the platform's own look. */
 export function useTenantBrand(): TenantBrand | null {
   return useContext(Ctx);
 }
@@ -37,11 +36,11 @@ function subscribe(onChange: () => void) {
 }
 
 /**
- * Dresses every staff screen in the signed-in business's look: its colour as
- * the theme, its logo and name in the header. Guest pages and /login are left
- * alone (see zoneFor). What's shown comes from a per-portal cache that the
- * API keeps fresh; the server renders the platform look and the browser
- * swaps in the cached one right after (no hydration mismatch).
+ * Puts the signed-in business's logo and name on every staff screen; the
+ * colours stay NYT's. Guest pages and /login are left alone (see zoneFor).
+ * What's shown comes from a per-portal cache that the API keeps fresh; the
+ * server renders the platform look and the browser swaps in the cached one
+ * right after (no hydration mismatch).
  */
 export function TenantBrandProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
@@ -65,14 +64,6 @@ export function TenantBrandProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (zone) void fetchTenantBrand(zone);
   }, [zone, tick]);
-
-  // The theme itself.
-  const color = brand?.color ?? null;
-  useEffect(() => {
-    // While hydrating, the colour is briefly unknown; don't strip what the
-    // boot script painted unless this portal really has no business look.
-    if (color || !zone || readCachedBrandRaw(zone) === null) applyBrandCss(color);
-  }, [color, zone]);
 
   return <Ctx.Provider value={brand}>{children}</Ctx.Provider>;
 }

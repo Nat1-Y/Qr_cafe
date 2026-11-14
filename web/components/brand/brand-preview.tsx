@@ -3,16 +3,14 @@
 import { BarChart3Icon, BellIcon, ClipboardListIcon, HomeIcon, SoupIcon } from "lucide-react";
 
 import { BrandBadge } from "@/components/brand/brand-badge";
-import { brandStyle } from "@/lib/brand-theme";
 import { PLATFORM } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 /**
- * A small, true-to-life picture of the system in a given brand: a staff
- * screen with a guest's phone resting on it. Uses the very theme the system
- * will apply (lib/brand-theme.ts), scoped to this box.
+ * A small, true-to-life picture of the system with a business's logo: a staff
+ * screen with a guest's phone resting on it, in NYT's own colours.
  */
-export function BrandPreview({ name, color, logoSrc }: { name: string; color: string | null; logoSrc: string | null }) {
+export function BrandPreview({ name, logoSrc }: { name: string; logoSrc: string | null }) {
   const shown = name.trim() || "Your business";
 
   return (
@@ -25,7 +23,6 @@ export function BrandPreview({ name, color, logoSrc }: { name: string; color: st
         {/* ---------- Staff screen ---------- */}
         <div
           aria-hidden
-          style={brandStyle(color, "light") as React.CSSProperties}
           className="overflow-hidden rounded-2xl bg-background text-body shadow-pop ring-1 ring-black/[0.04] transition-colors duration-300 select-none">
           <div className="flex h-[17.5rem] text-[11px]">
             <div className="flex w-[34%] flex-col gap-1 border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground">
@@ -99,7 +96,7 @@ export function BrandPreview({ name, color, logoSrc }: { name: string; color: st
 
         {/* ---------- Guest phone (always light, like the real guest page) ---------- */}
         <div aria-hidden className="absolute right-5 bottom-0 w-[9.5rem] rounded-[1.6rem] bg-[#0f1115] p-[5px] shadow-[0_20px_40px_-18px_rgb(15_23_42/0.55)]">
-          <div style={brandStyle(color, "light") as React.CSSProperties} className="overflow-hidden rounded-[1.3rem] bg-background px-3 pt-4 pb-3 text-center text-[9px]">
+          <div className="overflow-hidden rounded-[1.3rem] bg-background px-3 pt-4 pb-3 text-center text-[9px]">
             <BrandBadge src={logoSrc} name={shown} className="mx-auto size-9 text-xs" />
             <p className="mt-2 truncate text-[11.5px] font-bold text-primary">{shown}</p>
             <p className="mt-0.5 text-muted-foreground">Which table are you at?</p>

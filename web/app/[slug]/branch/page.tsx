@@ -5,15 +5,14 @@ import { notFound, redirect } from "next/navigation";
 import { BranchSignIn } from "@/components/auth/branch-sign-in";
 import { TenantBrandOverride } from "@/components/brand/tenant-brand";
 import { BRAND } from "@/lib/brand";
-import { brandCss } from "@/lib/brand-theme";
 import { loadBusinessPage } from "@/lib/business-page";
 
 type Props = { params: Promise<{ slug: string }> };
 
 /**
  * A business's own staff sign-in (/fikre/branch): managers, food & drinks
- * managers and finance. Same device set-up and sign-in as /branch, in the
- * business's look from the first screen, and only for that business.
+ * managers and finance. Same device set-up and sign-in as /branch, with the
+ * business's logo from the first screen, and only for that business.
  */
 export default async function BusinessStaffSignInPage({ params }: Props) {
   const { slug } = await params;
@@ -25,12 +24,9 @@ export default async function BusinessStaffSignInPage({ params }: Props) {
 
   const { brand } = page;
   return (
-    <>
-      {brand.color ? <style id="business-page-brand" dangerouslySetInnerHTML={{ __html: brandCss(brand.color) }} /> : null}
-      <TenantBrandOverride brand={brand}>
-        <BranchSignIn business={{ businessId: brand.businessId, slug: brand.slug, name: brand.name }} />
-      </TenantBrandOverride>
-    </>
+    <TenantBrandOverride brand={brand}>
+      <BranchSignIn business={{ businessId: brand.businessId, slug: brand.slug, name: brand.name }} />
+    </TenantBrandOverride>
   );
 }
 

@@ -2,7 +2,8 @@
 
 import { PlatformMark, Wordmark } from "@/components/brand/wordmark";
 import { useTenantBrand } from "@/components/brand/tenant-brand";
-import { PLATFORM } from "@/lib/brand";
+import { PLATFORM, nytLink } from "@/lib/brand";
+import { PoweredByNyt } from "@/components/brand/nyt-promo";
 
 /**
  * Sign-in / PIN / device set-up frame: a quiet panel on the left with the
@@ -52,22 +53,21 @@ export function AuthSplitLayout({
             <p className="mt-4 text-base text-muted-foreground">{subline}</p>
           </div>
         )}
-        <p className="relative flex items-center gap-2 text-xs text-muted-foreground">
-          {tenant ? (
-            <>
-              Powered by <PlatformMark className="h-3 opacity-80" /> <span className="sr-only">NYT</span>
-              {PLATFORM.company}
-            </>
-          ) : (
-            <>
-              <span lang="am" className="font-[family-name:var(--font-ethiopic)] font-semibold text-primary">
-                እንኳን ደህና መጡ
-              </span>
-              <span className="opacity-50">·</span>
-              Welcome
-            </>
-          )}
-        </p>
+        {tenant ? (
+          <PoweredByNyt placement="business-sign-in" className="relative w-fit" />
+        ) : (
+          <p className="relative flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span lang="am" className="font-[family-name:var(--font-ethiopic)] font-semibold text-primary">
+              እንኳን ደህና መጡ
+            </span>
+            <span className="opacity-50">·</span>
+            Welcome
+            <span className="opacity-50">·</span>
+            <a href={nytLink("sign-in")} target="_blank" rel="noopener" className="font-medium hover:text-foreground hover:underline">
+              {PLATFORM.websiteLabel}
+            </a>
+          </p>
+        )}
       </aside>
 
       <main className="flex min-h-screen flex-col px-5 py-8 md:px-12">
@@ -76,10 +76,16 @@ export function AuthSplitLayout({
           <div className="w-full max-w-sm">{children}</div>
         </div>
         {tenant ? (
-          <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground md:hidden">
-            Powered by <PlatformMark className="h-2.5 opacity-80" /> {PLATFORM.company}
-          </p>
-        ) : null}
+          <PoweredByNyt placement="business-sign-in" className="mx-auto text-[11px] md:hidden" />
+        ) : (
+          <a
+            href={nytLink("sign-in")}
+            target="_blank"
+            rel="noopener"
+            className="mx-auto text-[11px] text-muted-foreground hover:text-foreground md:hidden">
+            {PLATFORM.company} · {PLATFORM.websiteLabel}
+          </a>
+        )}
       </main>
     </div>
   );

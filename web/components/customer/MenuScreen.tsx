@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/customer/i18n";
 import type { GuestTable, Landing, Menu, MenuItem } from "@/lib/customer/types";
 import { GuestHeader } from "./GuestHeader";
 import { MenuItemCard } from "./MenuItemCard";
+import { GuestNytCard } from "@/components/brand/nyt-promo";
 
 const DRINK_SECTION = /barista|drink|coffee|juice|tea|bar\b|ቡና|መጠጥ|ሻይ|ጭማቂ/i;
 
@@ -255,6 +256,8 @@ export function MenuScreen({
             </section>
           ))
         )}
+        {/* End of the menu: a quiet word from the people who made it. */}
+        {!searchOpen && groups.length > 0 ? <GuestNytCard placement="guest-menu" className="mt-14" /> : null}
       </main>
     </div>
   );

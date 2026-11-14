@@ -10,6 +10,8 @@ import { QrOrdering, Tables } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import { cafeGuestUrl, guestLogoUrl, pointsAtLocalhost, type QrSettingsResponse, type QrTable } from "@/lib/qr";
 import { useTenantBrand } from "@/components/brand/tenant-brand";
+import { PlatformMark } from "@/components/brand/wordmark";
+import { PLATFORM } from "@/lib/brand";
 
 const MAX_COPIES = 100;
 
@@ -125,6 +127,9 @@ export function PrintCards() {
                   <p className="text-[11pt] font-semibold">1 Scan · 2 Choose your table · 3 Order</p>
                   <p lang="am" className="mt-[1mm] text-[10pt]">1 ይቃኙ · 2 ጠረጴዛዎን ይምረጡ · 3 ይዘዙ</p>
                   <p className="mt-[2mm] text-[8.5pt] opacity-70">Point your phone camera at the code · No app needed</p>
+                  <p className="mt-[2.5mm] flex items-center justify-center gap-[1.5mm] text-[7pt] opacity-60">
+                    Powered by <PlatformMark className="h-[2.2mm]" /> {PLATFORM.company} · {PLATFORM.websiteLabel}
+                  </p>
                 </footer>
               </section>
             ))

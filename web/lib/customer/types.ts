@@ -20,8 +20,6 @@ export interface Landing {
     phone: string | null;
     currency: string;
     welcome_message: string | null;
-    /** The business's brand colour ("#rrggbb"); the page themes itself with it. Null = platform look. */
-    brand_color?: string | null;
   };
   tables: GuestTable[];
   ordering: {

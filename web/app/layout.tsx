@@ -7,7 +7,6 @@ import { AppThemeProvider } from "@/components/app-theme-provider";
 import "./globals.css";
 
 import { BRAND, PLATFORM } from "@/lib/brand";
-import { BRAND_BOOT_SCRIPT } from "@/lib/tenant-brand";
 import { TenantBrandProvider } from "@/components/brand/tenant-brand";
 import { Toaster } from "@/components/ui/sonner";
 import { TopLoader } from "@/components/top-loader";
@@ -53,10 +52,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={cn(outfit.variable, ethiopic.variable)} suppressHydrationWarning>
-      <head>
-        {/* Re-applies a signed-in business's colours before first paint (lib/tenant-brand.ts). */}
-        <script dangerouslySetInnerHTML={{ __html: BRAND_BOOT_SCRIPT }} />
-      </head>
       <body suppressHydrationWarning className="bg-background font-sans">
         <AppThemeProvider>
           <TenantBrandProvider>{children}</TenantBrandProvider>

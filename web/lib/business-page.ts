@@ -2,7 +2,6 @@
 
 import { SERVER_API } from "@/lib/customer/server";
 import { isBusinessSlug } from "@/lib/business-link";
-import { normalizeHex } from "@/lib/brand-theme";
 import { brandLogoSrc, type TenantBrand } from "@/lib/tenant-brand";
 
 export interface BusinessPage {
@@ -20,7 +19,7 @@ export async function loadBusinessPage(slug: string): Promise<BusinessPage | nul
   if (res.status === 404 || res.status === 400) return null;
   if (!res.ok) throw new Error(`business page ${s}: ${res.status}`);
   const body = (await res.json()) as {
-    data: { business: { id: string; name: string; slug: string }; brand: { color: string | null; logo_version: string | null } };
+    data: { business: { id: string; name: string; slug: string }; brand: { logo_version: string | null } };
   };
   const { business, brand } = body.data;
   return {
@@ -28,7 +27,6 @@ export async function loadBusinessPage(slug: string): Promise<BusinessPage | nul
       businessId: business.id,
       name: business.name,
       slug: business.slug,
-      color: normalizeHex(brand.color),
       logoSrc: brandLogoSrc(business.id, brand.logo_version),
     },
   };

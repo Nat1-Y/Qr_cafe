@@ -16,6 +16,7 @@ import { NavMain } from "@/components/layout/sidebar/nav-main";
 import { NavUser } from "@/components/layout/sidebar/nav-user";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Wordmark } from "@/components/brand/wordmark";
+import { SidebarNytCard } from "@/components/brand/nyt-promo";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
@@ -41,6 +42,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </ScrollArea>
       </SidebarContent>
       <SidebarFooter>
+        <SidebarNytCard />
         <NavUser />
       </SidebarFooter>
     </Sidebar>

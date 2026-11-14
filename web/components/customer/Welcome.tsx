@@ -8,11 +8,12 @@ import { useI18n } from "@/lib/customer/i18n";
 import type { GuestTable, Landing } from "@/lib/customer/types";
 import { BigButton, LanguageToggle } from "./bits";
 import { initialsOf } from "@/components/brand/brand-badge";
+import { GuestPoweredBy } from "@/components/brand/nyt-promo";
 
 export function CafeMark({ landing, size = "lg" }: { landing: Pick<Landing, "cafe">; size?: "xl" | "lg" | "sm" }) {
   const [failed, setFailed] = useState(false);
   const box = size === "xl" ? "size-[6.5rem]" : size === "lg" ? "size-16" : "size-9";
-  // The café's (or its business's) logo; with none, its initials in its colour.
+  // The café's (or its business's) logo; with none, its initials.
   const uploaded = landing.cafe.logo_url && !failed ? landing.cafe.logo_url : null;
   if (!uploaded) {
     return (
@@ -167,6 +168,7 @@ export function Welcome({
             </div>
           </section>
         )}
+        <GuestPoweredBy placement="guest-welcome" className="mt-14" />
       </div>
     </main>
   );

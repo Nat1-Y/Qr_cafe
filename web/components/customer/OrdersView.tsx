@@ -7,6 +7,7 @@ import { stageLabelKey, useI18n, type MessageKey } from "@/lib/customer/i18n";
 import type { GuestOrder, GuestStage, GuestTable, Landing, PaymentOption } from "@/lib/customer/types";
 import { BigButton } from "./bits";
 import { GuestHeader } from "./GuestHeader";
+import { GuestNytCard } from "@/components/brand/nyt-promo";
 
 const STEPS: Array<{ stage: Exclude<GuestStage, "cancelled">; key: MessageKey; Icon: typeof ChefHatIcon }> = [
   { stage: "sent", key: "stepReceived", Icon: ClipboardCheckIcon },
@@ -261,6 +262,8 @@ export function OrdersView({
             </ul>
           </section>
         ) : null}
+
+        <GuestNytCard placement="guest-orders" className="mt-4" />
       </main>
 
       <div className="fixed inset-x-0 bottom-0 z-40 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">

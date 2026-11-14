@@ -36,9 +36,6 @@ const columns: Column<Business>[] = [
       <Link href={`/dashboard/businesses/${b.id}`} className="group inline-flex items-center gap-3 font-medium">
         <BrandBadge src={businessLogoSrc(b.id, b.brand)} name={b.name} className="size-8 text-xs" />
         <span className="group-hover:underline">{b.name}</span>
-        {b.brand?.color ? (
-          <span aria-hidden title={b.brand.color.toUpperCase()} className="size-2.5 rounded-full" style={{ background: b.brand.color }} />
-        ) : null}
       </Link>
     ),
   },

@@ -133,6 +133,10 @@ const en = {
   errGeneric: "Something went wrong. Please try again.",
   menuLoadError: "We couldn't load the menu.",
   imageOf: "Photo of {name}",
+  poweredBy: "Powered by {company}",
+  nytTitle: "Do you own a café or restaurant?",
+  nytBody: "Get a QR menu like this one, plus a till and daily reports, from {company}.",
+  nytCta: "Visit {site}",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -262,6 +266,10 @@ const am: Record<MessageKey, string> = {
   errGeneric: "የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
   menuLoadError: "ምናሌውን መጫን አልቻልንም።",
   imageOf: "የ{name} ፎቶ",
+  poweredBy: "በ{company} የተሰራ",
+  nytTitle: "ካፌ ወይም ምግብ ቤት አለዎት?",
+  nytBody: "እንደዚህ ያለ የQR ምናሌ፣ የሽያጭ መመዝገቢያ እና የዕለት ሪፖርት ከ{company} ያግኙ።",
+  nytCta: "{site} ይጎብኙ",
 };
 
 const dictionaries: Record<Lang, Record<MessageKey, string>> = { en, am };
