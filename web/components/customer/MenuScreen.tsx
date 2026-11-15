@@ -19,7 +19,7 @@ export function isDrinkSection(key: string, name: string): boolean {
 // Long menus get a search button; short ones are easier to just scroll.
 const SEARCH_FROM_ITEMS = 12;
 // Sticky header (café row + section tabs), so jumps land below it.
-const HEADER_OFFSET = 124;
+const HEADER_OFFSET = 132;
 
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;

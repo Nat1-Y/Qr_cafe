@@ -12,7 +12,7 @@ import { GuestPoweredBy } from "@/components/brand/nyt-promo";
 
 export function CafeMark({ landing, size = "lg" }: { landing: Pick<Landing, "cafe">; size?: "xl" | "lg" | "sm" }) {
   const [failed, setFailed] = useState(false);
-  const box = size === "xl" ? "size-[6.5rem]" : size === "lg" ? "size-16" : "size-9";
+  const box = size === "xl" ? "size-36" : size === "lg" ? "size-24" : "size-12";
   // The café's (or its business's) logo; with none, its initials.
   const uploaded = landing.cafe.logo_url && !failed ? landing.cafe.logo_url : null;
   if (!uploaded) {
@@ -21,7 +21,7 @@ export function CafeMark({ landing, size = "lg" }: { landing: Pick<Landing, "caf
         aria-hidden
         className={cn(
           "flex shrink-0 items-center justify-center rounded-full bg-brand-soft font-semibold tracking-tight text-primary shadow-soft",
-          size === "xl" ? "text-3xl" : size === "lg" ? "text-xl" : "text-xs",
+          size === "xl" ? "text-4xl" : size === "lg" ? "text-2xl" : "text-sm",
           box,
         )}>
         {initialsOf(landing.cafe.name)}
@@ -34,19 +34,19 @@ export function CafeMark({ landing, size = "lg" }: { landing: Pick<Landing, "caf
         src={uploaded}
         alt=""
         fill
-        sizes={size === "xl" ? "104px" : size === "lg" ? "64px" : "36px"}
+        sizes={size === "xl" ? "144px" : size === "lg" ? "96px" : "48px"}
         unoptimized
         priority
         onError={() => setFailed(true)}
-        className="object-contain p-[8%]"
+        className="object-contain p-[6%]"
       />
     </span>
   );
 }
 
 /**
- * Quiet top of the first screen: the café's badge and name on the cream page,
- * one short line under it. The name stands alone (no "Welcome to …" wrapper).
+ * Quiet top of the first screen: the business's logo, big, and one short line
+ * under it. No branch name on screen (screen readers still hear it).
  */
 function Hero({ landing }: { landing: Landing }) {
   const { t } = useI18n();
@@ -57,13 +57,9 @@ function Hero({ landing }: { landing: Landing }) {
       </div>
 
       <div className="relative mx-auto flex max-w-md flex-col items-center text-center motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
-        <CafeMark landing={landing} size="lg" />
-        <h1
-          lang="am"
-          className="mt-4 font-[family-name:var(--font-ethiopic)] text-[1.625rem] leading-[1.2] font-bold tracking-tight text-primary [overflow-wrap:anywhere]">
-          {landing.cafe.name}
-        </h1>
-        <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">{landing.cafe.welcome_message || t("welcomeSub")}</p>
+        <CafeMark landing={landing} size="xl" />
+        <h1 className="sr-only">{landing.cafe.name}</h1>
+        <p className="mt-5 max-w-xs text-sm leading-relaxed text-muted-foreground">{landing.cafe.welcome_message || t("welcomeSub")}</p>
       </div>
     </header>
   );

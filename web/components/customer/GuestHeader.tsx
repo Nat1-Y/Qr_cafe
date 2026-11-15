@@ -46,7 +46,7 @@ export function GuestHeader({
   const { t } = useI18n();
   return (
     <header className="sticky top-0 z-30 bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
-      <div className="mx-auto flex min-h-14 max-w-lg items-center gap-2.5 px-4 py-2">
+      <div className="mx-auto flex min-h-16 max-w-lg items-center gap-3 px-4 py-2">
         {onBack ? (
           <button
             type="button"
@@ -56,10 +56,12 @@ export function GuestHeader({
             {t("back")}
           </button>
         ) : (
-          <CafeMark landing={landing} size="sm" />
+          <span className="contents">
+            <CafeMark landing={landing} size="sm" />
+            <span className="sr-only">{landing.cafe.name}</span>
+          </span>
         )}
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-          {onBack ? null : <p className="max-w-full truncate text-[0.9375rem] leading-tight font-semibold text-foreground">{landing.cafe.name}</p>}
+        <div className="flex min-w-0 flex-1 flex-col items-start justify-center">
           {table ? <TableButton table={table} onChange={onChangeTable} /> : null}
         </div>
         <LanguageToggle />
