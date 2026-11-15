@@ -55,9 +55,6 @@ export class AdminLoginRequestDto {
 
   @ApiProperty()
   password!: string;
-
-  @ApiPropertyOptional({ description: "The 6-digit code from the authenticator app. Leave out to ask what is needed next." })
-  code?: string;
 }
 
 export class PinLoginRequestDto {

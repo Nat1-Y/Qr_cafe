@@ -70,7 +70,6 @@ export class AuthController {
   private static readonly ADMIN_SESSION = "2h";
   private static readonly WRONG = "Wrong username, password or PIN.";
   private static readonly WRONG_ADMIN = "Wrong username or password.";
-  private static readonly WRONG_CODE = "That code is not right. Use the newest code in your app.";
   private static readonly NEEDS_DEVICE = "Set up this device for your branch first, then sign in.";
 
   /**
@@ -164,15 +163,12 @@ export class AuthController {
   }
 
   /**
-   * The platform admin's own sign-in: password first, then a 6-digit code
-   * from an authenticator app. Nobody else gets in here, and platform admins
-   * get in nowhere else.
-   *
-   * Sent without a code, a right password answers "code_required" — or, the
-   * first time, "setup_required" with the secret to put in the app. Sent again
-   * with the code, it signs in.
+   * The platform admin's own sign-in, with username and password. Nobody else
+   * gets in here, and platform admins get in nowhere else. Wrong passwords are
+   * counted like everywhere else; every sign-in is written down (and emailed
+   * when that is set up).
    */
-  @ApiOperation({ summary: "Platform admin sign-in (password, then a 6-digit code)" })
+  @ApiOperation({ summary: "Platform admin sign-in" })
   @ApiBody({ type: AdminLoginRequestDto })
   @Post("admin/login")
   async adminLogin(@Body() body: AdminLoginRequestDto, @Req() req: Request) {
@@ -184,22 +180,8 @@ export class AuthController {
       attempt.failed();
       throw new UnauthorizedException(AuthController.WRONG_ADMIN);
     }
-    if (!user.is_active) throw new UnauthorizedException("This account is turned off.");
-
-    const twoStep = await this.adminSignIn.state(user);
-    const code = typeof body?.code === "string" ? body.code.trim() : "";
-    if (!code) {
-      return twoStep.state === "setup"
-        ? { status: "setup_required", secret: twoStep.secret, otpauth_url: twoStep.otpauth_url }
-        : { status: "code_required" };
-    }
-    // A wrong code counts like a wrong password, so codes can't be guessed.
-    if (!(await this.adminSignIn.checkCode(user.id, code))) {
-      attempt.failed();
-      this.logger.warn(`Wrong sign-in code for platform admin "${user.username}" from ${req.ip}`);
-      throw new UnauthorizedException(AuthController.WRONG_CODE);
-    }
     attempt.passed();
+    if (!user.is_active) throw new UnauthorizedException("This account is turned off.");
 
     const token = await this.authService.login(user, undefined, AuthController.ADMIN_SESSION);
     // The activity list and the email notice must not slow the sign-in down.

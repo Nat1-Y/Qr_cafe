@@ -57,7 +57,7 @@ describe("sign-in with a username two accounts share", () => {
   it("each password signs in to its own account at its own door, whatever the row order", async () => {
     for (let round = 0; round < 3; round++) {
       const sa = await http().post("/api/auth/admin/login").send({ username: shared, password: "super-pass" }).expect(201);
-      expect(["setup_required", "code_required"]).toContain(sa.body.status);
+      expect(sa.body.user.role).toBe("super_admin");
       const owner = await login(shared, "owner-pass").expect(201);
       expect(owner.body.user.role).toBe("owner");
       // Rewriting a row moves it in the heap, which is what used to flip the

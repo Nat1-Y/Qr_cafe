@@ -80,38 +80,23 @@ async function startSession(token: string, user: SessionUser, maxAge: number) {
   announceBrandChange();
 }
 
-/** What the platform admin sign-in asks for next. */
-export type AdminSignInStep =
-  | { kind: "code" }
-  | { kind: "setup"; secret: string; otpauthUrl: string }
-  | { kind: "done"; user: SessionUser };
-
-/**
- * Platform admin sign-in (/admin). Call first without a code: a right password
- * comes back asking for the 6-digit code (or, the first time, for the app to be
- * set up). Call again with the code to sign in.
- */
-export async function adminLogin(username: string, password: string, code?: string): Promise<AdminSignInStep> {
+/** Platform admin sign-in (/admin), with username and password. */
+export async function adminLogin(username: string, password: string): Promise<SessionUser> {
   const data = await apiFetch<{
-    status?: string;
-    secret?: string;
-    otpauth_url?: string;
     token?: { access_token?: string };
     user?: SessionUser;
   }>("/auth/admin/login", {
     method: "POST",
-    body: JSON.stringify({ username, password, ...(code ? { code } : {}) }),
+    body: JSON.stringify({ username, password }),
   });
-  if (data?.status === "code_required") return { kind: "code" };
-  if (data?.status === "setup_required") {
-    return { kind: "setup", secret: data.secret ?? "", otpauthUrl: data.otpauth_url ?? "" };
-  }
   const token = data?.token?.access_token;
-  if (!token || data.user?.role !== "super_admin") throw new Error("We couldn't sign you in. Please try again.");
+  if (!token || !data.user || data.user.role !== "super_admin") {
+    throw new Error("We couldn't sign you in. Please try again.");
+  }
   await startSession(token, data.user, ADMIN_SESSION_MAX_AGE);
   // Signing out, or the 2 hours running out, comes back to /admin.
   rememberSignInPage("admin");
-  return { kind: "done", user: data.user };
+  return data.user;
 }
 
 // Owner / platform sign-in (/login), or a business's own page (/<slug>), where

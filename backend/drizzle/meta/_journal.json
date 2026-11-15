@@ -176,6 +176,13 @@
       "when": 1794679606280,
       "tag": "0024_admin_two_step",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794701683662,
+      "tag": "0025_remove_admin_two_step",
+      "breakpoints": true
     }
   ]
 }

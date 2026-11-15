@@ -4,7 +4,7 @@
 import { createHash, randomBytes, randomUUID } from "crypto";
 import request from "supertest";
 import type { INestApplication } from "@nestjs/common";
-import { hashSync } from "bcryptjs";
+import { hash } from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { db, pool } from "../src/db/drizzle";
 import { branchDevices, branches, users } from "../src/db/tables";
@@ -58,8 +58,8 @@ beforeAll(async () => {
   A2 = await seedBranch({ businessId: A.businessId, name: "Second branch" });
   B = await seedBranch();
 
-  await db.update(users).set({ pin_hash: hashSync(WAITER_PIN, 4) }).where(eq(users.id, A.waiterId));
-  await db.update(users).set({ password_hash: hashSync(CASHIER_PASSWORD, 4) }).where(eq(users.id, A.cashierId));
+  await db.update(users).set({ pin_hash: await hash(WAITER_PIN, 4) }).where(eq(users.id, A.waiterId));
+  await db.update(users).set({ password_hash: await hash(CASHIER_PASSWORD, 4) }).where(eq(users.id, A.cashierId));
   adminId = randomUUID();
   ownerId = randomUUID();
   await db.insert(users).values([
@@ -70,7 +70,7 @@ beforeAll(async () => {
       name: "Manager A",
       username: "manager-a",
       role: "admin",
-      password_hash: hashSync(ADMIN_PASSWORD, 4),
+      password_hash: await hash(ADMIN_PASSWORD, 4),
     },
     {
       id: ownerId,
@@ -79,7 +79,7 @@ beforeAll(async () => {
       name: "Owner A",
       username: "owner-a",
       role: "owner",
-      password_hash: hashSync(OWNER_PASSWORD, 4),
+      password_hash: await hash(OWNER_PASSWORD, 4),
     },
   ]);
 
