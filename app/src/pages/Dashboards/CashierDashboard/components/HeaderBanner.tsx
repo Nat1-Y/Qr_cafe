@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Printer, RefreshCw, Settings2, Users } from 'lucide-react';
+import { Printer, RefreshCw, Settings2, Users } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/layout/PageHeader';
 import { cn } from '@/lib/utils';

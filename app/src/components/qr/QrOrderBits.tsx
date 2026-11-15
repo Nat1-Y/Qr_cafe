@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, Check, Printer, QrCode, ReceiptText } from 'lucide-react';
+import { BellRing, Check, Printer, QrCode, ReceiptText } from "@/components/icons";
 import toast from 'react-hot-toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

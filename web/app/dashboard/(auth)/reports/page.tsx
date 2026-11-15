@@ -9,7 +9,7 @@ import {
   PackageSearch,
   PieChart,
   TrendingUp,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";

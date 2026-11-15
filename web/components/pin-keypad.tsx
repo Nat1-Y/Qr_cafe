@@ -1,10 +1,10 @@
-import { DeleteIcon } from "lucide-react";
+import { DeleteIcon } from "@/components/icons";
 
 import { cn } from "@/lib/utils";
 
 const KEY =
-  "flex size-16 items-center justify-center rounded-full border border-border bg-card text-2xl font-medium text-foreground transition-colors outline-none hover:bg-row-hover active:bg-highlight focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 sm:size-[72px]";
-const QUIET = "border-transparent bg-transparent text-muted-foreground hover:bg-muted";
+  "flex size-16 items-center justify-center rounded-full bg-card text-2xl font-normal text-foreground shadow-soft transition-[background-color,color,transform] duration-150 outline-none hover:text-primary active:scale-95 active:bg-highlight motion-reduce:active:scale-100 focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 sm:size-[72px]";
+const QUIET = "bg-transparent text-muted-foreground shadow-none hover:bg-primary/[0.06]";
 
 /** PIN keypad with large round keys. */
 export function PinKeypad({
@@ -43,7 +43,7 @@ export function PinKeypad({
   );
 }
 
-/** Row of PIN dots: outlined when empty, filled terracotta when entered. */
+/** Row of PIN dots: pale when empty, sky blue when entered. */
 export function PinDots({ length, filled, className }: { length: number; filled: number; className?: string }) {
   return (
     <div className={cn("flex gap-3", className)} aria-label={`${filled} of ${length} numbers typed`}>
@@ -51,8 +51,8 @@ export function PinDots({ length, filled, className }: { length: number; filled:
         <span
           key={i}
           className={cn(
-            "size-3.5 rounded-full border-2 transition-colors",
-            filled > i ? "border-primary bg-primary" : "border-input bg-transparent",
+            "size-3.5 rounded-full transition-[background-color,transform] duration-200",
+            filled > i ? "scale-110 bg-primary" : "bg-input",
           )}
         />
       ))}

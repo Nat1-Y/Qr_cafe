@@ -1,5 +1,5 @@
 import LoadingSpinner from '@/components/common/LoadingSpinner';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from "@/components/icons";
 import BranchBadge from '@/components/common/BranchBadge';
 import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/layout/PageHeader';

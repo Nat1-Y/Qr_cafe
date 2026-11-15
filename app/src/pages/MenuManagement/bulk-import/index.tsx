@@ -10,7 +10,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   XCircle,
-} from "lucide-react";
+} from "@/components/icons";
 
 import api from "@/application";
 import { useAuth } from "@/context/AuthContext";

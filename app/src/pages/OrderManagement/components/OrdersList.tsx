@@ -3,7 +3,7 @@ import StatusBadge from '@/components/common/StatusBadge';
 import React, { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Clock, Utensils, Eye } from 'lucide-react';
+import { Clock, Utensils, Eye } from "@/components/icons";
 import {
   Table,
   TableBody,

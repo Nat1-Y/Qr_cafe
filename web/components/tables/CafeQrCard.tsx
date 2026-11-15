@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
-import { AlertTriangleIcon, DownloadIcon, ExternalLinkIcon, PrinterIcon, QrCodeIcon, RefreshCwIcon } from "lucide-react";
+import { AlertTriangleIcon, DownloadIcon, ExternalLinkIcon, PrinterIcon, QrCodeIcon, RefreshCwIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";

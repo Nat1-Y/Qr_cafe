@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { History, RefreshCw } from 'lucide-react';
+import { History, RefreshCw } from "@/components/icons";
 import { InventoryMovement } from '../types';
 import { humanize } from '@/lib/format';
 

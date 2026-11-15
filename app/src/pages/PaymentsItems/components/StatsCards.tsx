@@ -1,5 +1,5 @@
 import React from 'react';
-import { Coffee, TrendingUp } from 'lucide-react';
+import { Coffee, TrendingUp } from "@/components/icons";
 import StatsCard from '@/components/common/StatsCard';
 import { ItemSalesCounts } from '../types';
 

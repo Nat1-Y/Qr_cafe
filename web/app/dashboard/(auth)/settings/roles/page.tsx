@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { SaveIcon, ShieldCheckIcon, MapPinIcon, ChevronDownIcon } from "lucide-react";
+import { SaveIcon, ShieldCheckIcon, MapPinIcon, ChevronDownIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

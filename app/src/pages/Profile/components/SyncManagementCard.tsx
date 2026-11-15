@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Globe, RefreshCw, UploadCloud, DownloadCloud } from 'lucide-react';
+import { Globe, RefreshCw, UploadCloud, DownloadCloud } from "@/components/icons";
 import { SyncFormData, SyncMetaData } from '../types';
 import { friendlyError, messageForStatus } from '@/lib/errors';
 

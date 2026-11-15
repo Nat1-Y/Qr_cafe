@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, RefreshCw, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, Download, RefreshCw, AlertTriangle } from "@/components/icons";
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

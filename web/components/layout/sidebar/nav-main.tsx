@@ -41,8 +41,8 @@ import {
   SlidersHorizontalIcon,
   ContactIcon,
   SettingsIcon,
-  type LucideIcon,
-} from "lucide-react";
+  type IconType,
+} from "@/components/icons";
 import { getUser } from "@/lib/auth";
 import { can, isAllAccessRole, type ResourceId } from "@/lib/permissions";
 import Link from "next/link";
@@ -64,7 +64,7 @@ type NavGroup = {
 type NavItem = {
   title: string;
   href: string;
-  icon?: LucideIcon;
+  icon?: IconType;
   isComing?: boolean;
   isDataBadge?: string;
   isNew?: boolean;

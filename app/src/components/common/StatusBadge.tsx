@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Clock, Plus, X, type LucideIcon } from 'lucide-react';
+import { Check, Clock, Plus, X, type IconType } from "@/components/icons";
 import { cn, displayStatus } from '@/lib/utils';
 import { humanize } from '@/lib/format';
 
@@ -27,7 +27,7 @@ const TONE_CLASS: Record<Tone, string> = {
 interface Resolved {
   tone: Tone;
   label: string;
-  icon?: LucideIcon;
+  icon?: IconType;
 }
 
 

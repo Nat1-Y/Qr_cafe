@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { toast } from "sonner";
-import { BellRingIcon, CheckIcon, PrinterIcon, QrCodeIcon, ReceiptTextIcon } from "lucide-react";
+import { BellRingIcon, CheckIcon, PrinterIcon, QrCodeIcon, ReceiptTextIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -20,12 +20,15 @@ export function QrStaffAlerts({
 }: {
   auth: StaffAuth;
   onNewQrOrder?: () => void;
-  /** Waiter app: only this waiter's tables (and tables with no waiter). */
+  /** Waiter app: only tables assigned to this waiter. Leave out (cashier) to see every table. */
   forWaiterId?: string | null;
   className?: string;
 }) {
   const isMine = useCallback(
-    (waiterId: string | null | undefined) => !forWaiterId || !waiterId || waiterId === forWaiterId,
+    (waiterId: string | null | undefined) => {
+      if (forWaiterId === undefined) return true; // cashier: every table
+      return !!forWaiterId && waiterId != null && String(waiterId) === forWaiterId;
+    },
     [forWaiterId],
   );
   const handleOrder = useCallback(

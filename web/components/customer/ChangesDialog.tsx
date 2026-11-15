@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircleIcon } from "lucide-react";
+import { AlertCircleIcon } from "@/components/icons";
 import { formatETB } from "@/lib/format";
 import { useI18n } from "@/lib/customer/i18n";
 import type { MenuChange } from "@/lib/customer/types";

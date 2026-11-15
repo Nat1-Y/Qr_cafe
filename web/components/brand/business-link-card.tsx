@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { CheckIcon, CopyIcon, ExternalLinkIcon, Loader2Icon, PencilIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, ExternalLinkIcon, Loader2Icon, PencilIcon } from "@/components/icons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";

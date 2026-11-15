@@ -4,7 +4,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Link2, Trash2, ArrowRight, Plus } from 'lucide-react';
+import { Link2, Trash2, ArrowRight, Plus } from "@/components/icons";
 import toast from 'react-hot-toast';
 import { NormalizedInventoryItem, InventoryItemLink } from '../types';
 import api from '@/application';

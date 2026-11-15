@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckIcon, FlameIcon, StarIcon, TimerIcon } from "lucide-react";
+import { CheckIcon, FlameIcon, StarIcon, TimerIcon } from "@/components/icons";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { formatETB } from "@/lib/format";

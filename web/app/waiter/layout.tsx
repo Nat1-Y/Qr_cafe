@@ -18,7 +18,7 @@ export default function WaiterLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-background text-body">
+    <div className="min-h-screen text-body">
       <WaiterAuthProvider>{children}</WaiterAuthProvider>
     </div>
   );

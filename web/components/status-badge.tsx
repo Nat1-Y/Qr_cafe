@@ -1,4 +1,4 @@
-import { CheckIcon, ClockIcon, PlusIcon, XIcon, type LucideIcon } from "lucide-react";
+import { CheckIcon, ClockIcon, PlusIcon, XIcon, type IconType } from "@/components/icons";
 
 import { cn } from "@/lib/utils";
 import { displayStatus, humanize } from "@/lib/format";
@@ -24,7 +24,7 @@ const TONE_CLASS: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground",
 };
 
-type Resolved = { tone: Tone; label: string; icon?: LucideIcon };
+type Resolved = { tone: Tone; label: string; icon?: IconType };
 
 
 function resolve(kind: StatusKind, raw: string): Resolved {

@@ -5,16 +5,18 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design tokens: NYT Software Solutions' own look (navy #032551, from
- * public/brand/nyt-logo.png). Every business uses these same colours; only
- * its logo changes (components/brand/tenant-brand.tsx).
- * --font-outfit / --font-ethiopic come from next/font in app/layout.tsx.
+ * Design tokens: "fresh air". An open morning sky: white and pale sky blue,
+ * soft deep-blue text instead of black, no outlines, things float on faint
+ * blue shadows. The blue is NYT's own (public/brand/nyt-logo.png), worn
+ * light. Every business uses these same colours; only its logo changes
+ * (components/brand/tenant-brand.tsx).
+ * --font-latin / --font-ethiopic come from next/font in app/layout.tsx.
  */
 @theme inline {
-  --font-sans: var(--font-outfit), var(--font-ethiopic), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-outfit), var(--font-ethiopic), ui-sans-serif, system-ui, sans-serif;
-  /* Outfit is the only Latin face; codes and IDs use it with tabular figures. */
-  --font-mono: var(--font-outfit), var(--font-ethiopic), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-latin), var(--font-ethiopic), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-latin), var(--font-ethiopic), ui-sans-serif, system-ui, sans-serif;
+  /* Figtree is the only Latin face; codes and IDs use it with tabular figures. */
+  --font-mono: var(--font-latin), var(--font-ethiopic), ui-sans-serif, system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -71,30 +73,34 @@
   --color-brand-soft: var(--brand-soft);
   --color-ink: var(--foreground);
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 12px;
-  --radius-2xl: 16px;
-  --radius-3xl: 20px;
-  --radius-4xl: 24px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 26px;
+  --radius-4xl: 32px;
   --radius-card: var(--radius);
-  --radius-field: 12px;
+  --radius-field: 14px;
 
   --shadow-pop: var(--pop-shadow);
   --shadow-soft: var(--soft-shadow);
+  --shadow-glow: var(--glow-shadow);
+
+  --animate-breathe: breathe 7s ease-in-out infinite;
+  --animate-rise: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 
   --text-title: 2rem;
   --text-title--line-height: 2.5rem;
-  --text-title--letter-spacing: -0.02em;
-  --text-title--font-weight: 600;
+  --text-title--letter-spacing: -0.025em;
+  --text-title--font-weight: 500;
   --text-section: 1.125rem;
   --text-section--line-height: 1.625rem;
   --text-section--font-weight: 600;
   --text-kpi: 1.75rem;
   --text-kpi--line-height: 2.125rem;
-  --text-kpi--letter-spacing: -0.01em;
-  --text-kpi--font-weight: 600;
+  --text-kpi--letter-spacing: -0.02em;
+  --text-kpi--font-weight: 500;
   --text-base: 0.9375rem;
   --text-base--line-height: 1.375rem;
   --text-meta: 0.8125rem;
@@ -105,87 +111,181 @@
 }
 
 :root {
-  /* NYT Software Solutions: navy #032551 · blue #107CE2 · white. */
+  /* Sky blue from the NYT logo, worn light. Navy stays for the logo only. */
   --brand: #032551;
-  --brand-soft: #e7f1ff;
-  --background: #f8fafd;
-  --foreground: #141b25;
-  --body: #363e49;
+  --brand-soft: #e2f0fd;
+  --background: #f6fafe;
+  --foreground: #16304d;
+  --body: #40546a;
   --card: #ffffff;
-  --card-foreground: #141b25;
+  --card-foreground: #16304d;
   --popover: #ffffff;
-  --popover-foreground: #141b25;
-  --primary: #032551;
+  --popover-foreground: #16304d;
+  --primary: #0b72d0;
   --primary-foreground: #ffffff;
-  --primary-hover: #00163c;
-  --secondary: #f1f4f9;
-  --secondary-foreground: #141b25;
-  --muted: #f1f4f9;
-  --muted-foreground: #5d6775;
-  --accent: #1d4a86;
+  --primary-hover: #0863b8;
+  --secondary: #edf5fc;
+  --secondary-foreground: #16304d;
+  --muted: #edf5fc;
+  --muted-foreground: #5c6f85;
+  /* A breath of green next to the blue: small labels, good numbers. */
+  --accent: #0b7d72;
   --accent-foreground: #ffffff;
-  --highlight: #e7f1ff;
-  --highlight-foreground: #032551;
-  --border: #e6eaf0;
-  --input: #d9dee6;
-  --ring: rgb(3 37 81 / 32%);
-  --row-hover: #fafcfe;
+  --highlight: #e2f0fd;
+  --highlight-foreground: #0b5fb3;
+  --border: #e4edf6;
+  --input: #d5e1ed;
+  --ring: rgb(11 114 208 / 22%);
+  --row-hover: #f5faff;
   --paper: #FFFFFF;
   --paper-foreground: #000000;
-  --success: #24683F;
+  --success: #18774f;
   --success-foreground: #FFFFFF;
-  --success-soft: #DCF0E2;
-  --warning: #8A5A00;
+  --success-soft: #e0f5ea;
+  --warning: #8f5b07;
   --warning-foreground: #FFFFFF;
-  --warning-soft: #FFF3C2;
-  --info: #2B5788;
+  --warning-soft: #fdf2d3;
+  --info: #1867ad;
   --info-foreground: #FFFFFF;
-  --info-soft: #DDE8F5;
-  --destructive: #C42B2B;
+  --info-soft: #e2f0fd;
+  --destructive: #c43245;
   --destructive-foreground: #FFFFFF;
-  --destructive-soft: #FBE1E0;
-  --chart-1: #032551;
-  --chart-2: #D9B800;
-  --chart-3: #1d4a86;
-  --chart-4: #0F8C7E;
-  --chart-5: #93baf1;
-  /* Light sidebar: white, dark text, the current page in a soft brand tint. */
-  --sidebar: #ffffff;
-  --sidebar-foreground: #363e49;
-  --sidebar-muted: #818a97;
-  --sidebar-primary: #032551;
+  --destructive-soft: #fde8eb;
+  --chart-1: #2b8fea;
+  --chart-2: #f2b63d;
+  --chart-3: #2fb9a0;
+  --chart-4: #8f9bf0;
+  --chart-5: #a9d2f8;
+  /* The side menu sits straight on the sky; the current page is a white pill. */
+  --sidebar: #f4f9fe;
+  --sidebar-foreground: #40546a;
+  --sidebar-muted: #6f8196;
+  --sidebar-primary: #0b72d0;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgb(3 37 81 / 7%);
-  --sidebar-accent-foreground: #032551;
-  --sidebar-border: #eaedf2;
-  --sidebar-ring: rgb(3 37 81 / 30%);
+  --sidebar-accent: #ffffff;
+  --sidebar-accent-foreground: #0b5fb3;
+  --sidebar-border: #e4edf6;
+  --sidebar-ring: rgb(11 114 208 / 26%);
 
-  --overlay: rgb(11 18 27 / 45%);
+  /* Pop-ups rest on pale mist, never on a dark screen. */
+  --overlay: rgb(214 231 247 / 62%);
 
-  --radius: 1rem;
-  --pop-shadow: 0 12px 32px -12px rgb(3 37 81 / 20%);
-  /* Feather-light lift for borderless cards (guest menu). */
-  --soft-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 6px 20px -10px rgb(15 23 42 / 14%);
+  --radius: 1.5rem;
+  --pop-shadow: 0 0 0 1px rgb(20 90 170 / 5%), 0 26px 60px -22px rgb(20 90 170 / 34%), 0 8px 22px -14px rgb(20 90 170 / 18%);
+  /* Things float: a wide, faint blue shadow instead of an outline. */
+  --soft-shadow: 0 1px 2px rgb(20 90 170 / 4%), 0 12px 32px -16px rgb(20 90 170 / 20%);
+  /* Under the one main button on a screen. */
+  --glow-shadow: 0 10px 24px -10px rgb(11 114 208 / 58%);
   color-scheme: light;
 }
 
+/*
+ * The sky behind every screen. It stays still while the page scrolls: pale
+ * blue at the top that clears to white, with soft patches of light that
+ * drift very slowly, like thin cloud. Off on paper and for people who ask
+ * for less motion.
+ */
+html {
+  background: var(--background);
+}
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+}
+body::before {
+  inset: 0;
+  background:
+    radial-gradient(52rem 26rem at 96% -8%, #d3e9ff, transparent 64%),
+    linear-gradient(180deg, #e4f2ff 0%, #f1f8ff 30%, #fafdff 66%, #ffffff 100%);
+}
+body::after {
+  inset: -10% -30%;
+  background:
+    radial-gradient(34rem 13rem at 22% 16%, rgb(255 255 255 / 95%), transparent 68%),
+    radial-gradient(26rem 10rem at 64% 7%, rgb(255 255 255 / 85%), transparent 70%),
+    radial-gradient(40rem 16rem at 84% 30%, rgb(255 255 255 / 70%), transparent 70%);
+  animation: drift 90s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes drift {
+  from { transform: translate3d(-6%, 0, 0); }
+  to { transform: translate3d(6%, 1.5%, 0); }
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(0.9); opacity: 0.5; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::after { animation: none; }
+}
+@media print {
+  html { background: #fff; }
+  body::before, body::after { display: none; }
+}
 
-/* Active sidebar item: a soft tint with the icon in the brand colour, no outline. */
+/* Current page in the side menu: a white pill that floats, icon in sky blue. */
 [data-sidebar="menu-button"][data-active="true"],
 [data-sidebar="menu-sub-button"][data-active="true"] {
   font-weight: 600;
+  box-shadow: var(--soft-shadow);
 }
 [data-sidebar="menu-button"][data-active="true"] > svg,
 [data-sidebar="menu-sub-button"][data-active="true"] > svg {
   color: var(--sidebar-primary);
 }
 
-/* Small accent-coloured label above a title, e.g. "Current order". Sentence case. */
+/* Small green label above a title, e.g. "Current order". Sentence case. */
 @utility eyebrow {
   font-size: var(--text-eyebrow);
   line-height: var(--text-eyebrow--line-height);
   font-weight: 600;
   color: var(--accent);
+}
+
+/*
+ * A slow breath of light behind a logo or a big icon: two soft rings that
+ * grow and fade about once every seven seconds (a calm breathing pace).
+ */
+@utility breath {
+  position: relative;
+  isolation: isolate;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -22%;
+    z-index: -1;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, rgb(118 186 250 / 38%), transparent 72%);
+    animation: var(--animate-breathe);
+    pointer-events: none;
+  }
+  &::after {
+    inset: -52%;
+    background: radial-gradient(closest-side, rgb(150 205 255 / 26%), transparent 72%);
+    animation-delay: -3.5s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::before,
+    &::after {
+      animation: none;
+      opacity: 0.8;
+    }
+  }
+}
+
+/* Frosted bar: sticky headers let the sky show through. */
+@utility glass {
+  background: rgb(255 255 255 / 55%);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
 }
 
 @layer base {
@@ -196,7 +296,7 @@
     @apply font-sans;
   }
   body {
-    @apply bg-background text-body text-base antialiased;
+    @apply text-body text-base antialiased;
     /* Money, quantities, order numbers and times all line up. */
     font-variant-numeric: tabular-nums;
   }
@@ -212,4 +312,9 @@
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
+}
+
+/* Side-menu icons carry a little of the sky. */
+[data-sidebar="menu-button"] > svg {
+  color: color-mix(in oklab, var(--sidebar-primary) 62%, var(--sidebar-muted));
 }

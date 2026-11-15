@@ -1,5 +1,5 @@
 import React from 'react';
-import { TrendingUp } from 'lucide-react';
+import { TrendingUp } from "@/components/icons";
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendData } from '../types';
 import { formatETB } from '@/lib/format';

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { Calendar, Lock } from 'lucide-react';
+import { Calendar, Lock } from "@/components/icons";
 import {
   getApproximateServerDate,
   getApproximateServerDateString,

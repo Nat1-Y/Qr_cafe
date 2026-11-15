@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldAlertIcon } from "lucide-react";
+import { ShieldAlertIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { getUser, isImpersonating, returnToAdmin } from "@/lib/auth";

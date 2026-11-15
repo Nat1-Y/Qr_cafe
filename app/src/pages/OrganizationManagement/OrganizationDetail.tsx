@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Plus, RefreshCw } from "@/components/icons";
 import toast from 'react-hot-toast';
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';

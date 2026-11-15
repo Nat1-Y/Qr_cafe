@@ -4,9 +4,9 @@
 
 /** Colours for places CSS variables can't reach: the browser theme-color meta and the PWA manifests. Mirrors app/globals.css. */
 export const BRAND = {
-  canvas: "#f8fafd",
+  canvas: "#e6f3ff",
   canvasNight: "#0d1014",
-  primary: "#032551",
+  primary: "#0b72d0",
   blue: "#107ce2",
 } as const;
 

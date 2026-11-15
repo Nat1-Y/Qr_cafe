@@ -21,7 +21,7 @@ export default function CashierLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-background text-body">
+    <div className="min-h-screen text-body">
       <CashierAuthProvider>{children}</CashierAuthProvider>
     </div>
   );

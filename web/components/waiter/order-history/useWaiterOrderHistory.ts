@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { waiterServices as api } from "@/lib/waiter/api";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
 import { toast } from "sonner";
-import { Clock, CheckCircle, AlertCircle, DollarSign } from "lucide-react";
+import { Clock, CheckCircle, AlertCircle, DollarSign } from "@/components/icons";
 import { formatETB } from "@/lib/format";
 
 // sessionStorage handoff key for "Add Items" navigation — the create-order

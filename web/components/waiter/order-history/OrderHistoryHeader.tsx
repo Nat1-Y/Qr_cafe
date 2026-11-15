@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, LogOut } from "lucide-react";
+import { Plus, LogOut } from "@/components/icons";
 import BranchBadge from "@/components/waiter/BranchBadge";
 import { Button } from "@/components/ui/button";
 

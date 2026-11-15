@@ -1,5 +1,5 @@
 import React from 'react';
-import { ToggleRight, ToggleLeft, Edit3, Trash2, ChefHat } from 'lucide-react';
+import { ToggleRight, ToggleLeft, Edit3, Trash2, ChefHat } from "@/components/icons";
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

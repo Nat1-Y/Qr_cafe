@@ -1,6 +1,6 @@
 // How a dish looks on the guest menu when the café hasn't uploaded a photo:
 // an icon that matches what it is (a cup for coffee, a lemon for juice, a
-// bowl for stews…) on one of a few warm tints, so the grid reads like a
+// bowl for stews…) on one of a few pale tints, so the grid reads like a
 // picture menu instead of a wall of grey boxes. Pure: no React.
 import {
   BeefIcon,
@@ -21,11 +21,11 @@ import {
   SoupIcon,
   UtensilsCrossedIcon,
   WineIcon,
-  type LucideIcon,
-} from "lucide-react";
+  type IconType,
+} from "@/components/icons";
 
 // First match wins, so the more specific words come first.
-const RULES: Array<[RegExp, LucideIcon]> = [
+const RULES: Array<[RegExp, IconType]> = [
   [/juice|smoothie|ጭማቂ/i, CitrusIcon],
   [/ice ?cream|gelato|አይስክሬም/i, IceCreamConeIcon],
   [/\bcold\b|\biced\b|\bsoda\b|soft drink|ቀዝቃዛ|ለስላሳ/i, CupSodaIcon],
@@ -45,13 +45,13 @@ const RULES: Array<[RegExp, LucideIcon]> = [
   [/meat|beef|steak|tibs|grill|kitfo|\bsega\b|goden|senber|dulet|ጥብስ|ስጋ|ክትፎ/i, BeefIcon],
 ];
 
-function iconFor(text: string): LucideIcon | null {
+function iconFor(text: string): IconType | null {
   for (const [re, icon] of RULES) if (re.test(text)) return icon;
   return null;
 }
 
 /** The icon for a dish: from its name, else its menu section, else its description. */
-export function dishIcon(item: { name: string; description?: string | null }, groupName: string, drink: boolean): LucideIcon {
+export function dishIcon(item: { name: string; description?: string | null }, groupName: string, drink: boolean): IconType {
   return (
     iconFor(item.name) ??
     iconFor(groupName) ??
@@ -61,16 +61,16 @@ export function dishIcon(item: { name: string; description?: string | null }, gr
 }
 
 /** The icon for a menu section tab and heading. */
-export function sectionIcon(groupName: string, drink: boolean): LucideIcon {
+export function sectionIcon(groupName: string, drink: boolean): IconType {
   return iconFor(groupName) ?? (drink ? CoffeeIcon : UtensilsCrossedIcon);
 }
 
-// Warm tints built from the theme's own colours, so they follow the brand.
+// Pale sky, mint and morning-sun tints, built from the theme's own colours.
 const TINTS = [
   "from-highlight to-secondary",
-  "from-accent/25 to-secondary",
+  "from-success-soft to-secondary",
   "from-warning-soft to-secondary",
-  "from-primary/20 to-secondary",
+  "from-primary/15 to-card",
 ];
 
 /** A stable tint per dish (same dish, same colour, every visit). */

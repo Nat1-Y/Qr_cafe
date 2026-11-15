@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Plus, Minus, RefreshCw } from 'lucide-react';
+import { Plus, Minus, RefreshCw } from "@/components/icons";
 import { NormalizedInventoryItem, InventoryQtyData, StockLocation } from '../types';
 
 interface InventoryQtyDialogProps {

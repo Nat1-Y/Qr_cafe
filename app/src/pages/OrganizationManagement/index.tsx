@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Building2, RefreshCw, List, ClipboardCheck } from 'lucide-react';
+import { Plus, Building2, RefreshCw, List, ClipboardCheck } from "@/components/icons";
 import { useAuth } from '@/context/AuthContext';
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeftIcon, HouseIcon } from 'lucide-react';
+import { ArrowLeftIcon, HouseIcon } from "@/components/icons";
 import BranchBadge from '../../../../components/common/BranchBadge';
 import { Button } from '@/components/ui/button';
 

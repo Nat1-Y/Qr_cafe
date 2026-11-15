@@ -15,7 +15,7 @@ interface StatsCardProps {
   className?: string;
 }
 
-// Olive only when the number means good or available.
+// Green only when the number means good or available.
 const VALUE_TONE: Record<NonNullable<StatsCardProps['variant']>, string> = {
   default: 'text-foreground',
   info: 'text-foreground',
@@ -33,9 +33,9 @@ const StatsCard: React.FC<StatsCardProps> = ({
   className,
 }) => {
   return (
-    <div className={cn('min-w-0 rounded-card bg-card px-5 py-4 shadow-soft', className)}>
+    <div className={cn('min-w-0 rounded-card bg-card px-6 py-5 shadow-soft', className)}>
       <p className="truncate text-meta text-muted-foreground">{title}</p>
-      <p className={cn('mt-1 text-kpi leading-tight break-words', VALUE_TONE[variant])}>{value}</p>
+      <p className={cn('mt-1.5 text-kpi leading-tight break-words', VALUE_TONE[variant])}>{value}</p>
       {subtitle && <p className="mt-0.5 truncate text-meta text-muted-foreground">{subtitle}</p>}
     </div>
   );

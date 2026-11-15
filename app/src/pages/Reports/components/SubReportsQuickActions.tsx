@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from "@/components/icons";
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 interface SubReportsQuickActionsProps {

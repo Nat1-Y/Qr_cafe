@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { UploadIcon } from "lucide-react";
+import { UploadIcon } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

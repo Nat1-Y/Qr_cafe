@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CheckIcon, ImageUpIcon, Loader2Icon, SmartphoneIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, ImageUpIcon, Loader2Icon, SmartphoneIcon, Trash2Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

@@ -1,5 +1,5 @@
 import React from 'react';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon } from "@/components/icons";
 import { formatETB } from '@/lib/format';
 
 interface MenuItemCardProps {

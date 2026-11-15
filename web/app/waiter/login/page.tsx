@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "@/components/icons";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
 import { getDeviceEnrollment, isDeviceEnrolled } from "@/lib/waiter/device";
 import { waiterServices } from "@/lib/waiter/api";

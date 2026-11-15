@@ -18,7 +18,7 @@ import {
   useSidebar
 } from "@/components/ui/sidebar";
 import Link from "next/link";
-import { EllipsisVerticalIcon, LogOutIcon, UserIcon } from "lucide-react";
+import { EllipsisVerticalIcon, LogOutIcon, UserIcon } from "@/components/icons";
 import { getUser, logout, roleLabel, type SessionUser } from "@/lib/auth";
 import { signInPath } from "@/lib/business-link";
 

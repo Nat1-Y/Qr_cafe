@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { QrCodeIcon } from "lucide-react";
+import { QrCodeIcon } from "@/components/icons";
 import { formatETB } from "@/lib/format";
 import { qrStaffApi, timeAgo, type OpenQrOrder, type StaffAuth } from "@/lib/staff/qr-live";
 import { QrOrderBadges, QrStaffAlerts } from "@/components/staff/QrStaffAlerts";
@@ -10,16 +10,15 @@ const POLL_MS = 15_000;
 
 /**
  * Waiter view of QR ordering: open orders and guest requests from the tables
- * assigned to this waiter, plus tables nobody is assigned to (so they're
- * never missed).
+ * assigned to this waiter only. Tables with no waiter go to the cashier.
  */
 export function QrTableOrders({ auth, waiterId }: { auth: StaffAuth; waiterId: string | null }) {
   const [orders, setOrders] = useState<OpenQrOrder[]>([]);
   const load = useCallback(async () => {
     try {
-      // This waiter's tables, plus tables nobody is assigned to.
+      // Only orders from tables assigned to this waiter.
       const all = await qrStaffApi.openQrOrders(auth);
-      setOrders(all.filter((o) => !waiterId || !o.waiter_id || o.waiter_id === waiterId));
+      setOrders(waiterId ? all.filter((o) => o.waiter_id != null && String(o.waiter_id) === waiterId) : []);
     } catch {
       // keep the last list
     }

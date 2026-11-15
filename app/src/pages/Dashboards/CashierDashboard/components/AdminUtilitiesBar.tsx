@@ -1,5 +1,5 @@
 import React from 'react';
-import { DollarSign, TrendingUp, User } from 'lucide-react';
+import { DollarSign, TrendingUp, User } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 

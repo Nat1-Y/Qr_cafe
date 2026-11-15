@@ -10,8 +10,8 @@ import {
   SlidersHorizontalIcon,
   UserIcon,
   WalletCardsIcon,
-  type LucideIcon,
-} from "lucide-react";
+  type IconType,
+} from "@/components/icons";
 
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
@@ -20,7 +20,7 @@ type SettingLink = {
   title: string;
   description: string;
   href: string;
-  icon: LucideIcon;
+  icon: IconType;
 };
 
 const SECTIONS: SettingLink[] = [

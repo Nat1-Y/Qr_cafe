@@ -1,7 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
-import '@fontsource-variable/outfit'
+import '@fontsource-variable/figtree'
 import '@fontsource-variable/noto-sans-ethiopic'
 import './index.css'
 import { BrowserRouter } from 'react-router-dom';
@@ -20,9 +20,9 @@ void bootstrapApp()
   .then(() => startSyncServices());
 void registerClearDiningTablesOnClose();
 
-// Compact toast: ink on white with a coloured left rule for the status.
+// Compact toast: a floating white pill; the icon carries the status colour.
 const TOAST_BASE =
-  '!bg-card !text-foreground !border !border-border !border-l-4 !shadow-pop !rounded-xl !text-meta !font-medium !px-3 !py-2';
+  '!bg-card !text-foreground !shadow-pop !rounded-full !text-meta !font-medium !px-4 !py-2.5';
 
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
@@ -34,18 +34,18 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
           position="bottom-center"
           toastOptions={{
             duration: 2000,
-            className: `${TOAST_BASE} !border-l-muted-foreground`,
+            className: TOAST_BASE,
             success: {
-              className: `${TOAST_BASE} !border-l-success`,
+              className: TOAST_BASE,
               iconTheme: { primary: 'hsl(var(--success))', secondary: 'hsl(var(--success-foreground))' },
             },
             error: {
               duration: 2000,
-              className: `${TOAST_BASE} !border-l-destructive`,
+              className: TOAST_BASE,
               iconTheme: { primary: 'hsl(var(--destructive))', secondary: 'hsl(var(--destructive-foreground))' },
             },
             loading: {
-              className: `${TOAST_BASE} !border-l-primary`,
+              className: TOAST_BASE,
             },
           }}
         />

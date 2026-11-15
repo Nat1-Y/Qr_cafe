@@ -1,6 +1,6 @@
 import React from "react";
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Ethiopic, Outfit } from "next/font/google";
+import { Figtree, Noto_Sans_Ethiopic } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { AppThemeProvider } from "@/components/app-theme-provider";
 
@@ -12,9 +12,10 @@ import { Toaster } from "@/components/ui/sonner";
 import { TopLoader } from "@/components/top-loader";
 import { PWARegister } from "@/components/pwa-register";
 
-const outfit = Outfit({
+// Light, open letters with room inside them: part of the "fresh air" look.
+const latin = Figtree({
   subsets: ["latin", "latin-ext"],
-  variable: "--font-outfit",
+  variable: "--font-latin",
   display: "swap",
 });
 
@@ -51,8 +52,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn(outfit.variable, ethiopic.variable)} suppressHydrationWarning>
-      <body suppressHydrationWarning className="bg-background font-sans">
+    <html lang="en" className={cn(latin.variable, ethiopic.variable)} suppressHydrationWarning>
+      {/* No background here: the sky behind every screen is drawn in globals.css. */}
+      <body suppressHydrationWarning className="font-sans">
         <AppThemeProvider>
           <TenantBrandProvider>{children}</TenantBrandProvider>
           <PWARegister />

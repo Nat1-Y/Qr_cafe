@@ -1,5 +1,5 @@
 import React from 'react';
-import { LogOut } from 'lucide-react';
+import { LogOut } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/layout/PageHeader';
 

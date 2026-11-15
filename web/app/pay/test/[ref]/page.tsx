@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { CheckCircle2Icon, CreditCardIcon, FlaskConicalIcon, Loader2Icon, LockIcon, SmartphoneIcon, XCircleIcon } from "lucide-react";
+import { CheckCircle2Icon, CreditCardIcon, FlaskConicalIcon, Loader2Icon, LockIcon, SmartphoneIcon, XCircleIcon } from "@/components/icons";
 import { testGateway, GuestApiError } from "@/lib/customer/api";
 import { cn } from "@/lib/utils";
 

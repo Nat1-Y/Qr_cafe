@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Skeleton } from '@/components/ui/skeleton';
 import StatsCard from '@/components/common/StatsCard';
 import { useAuth } from '@/context/AuthContext';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from "@/components/icons";
 
 // Hooks
 import { useCashierData } from './hooks/useCashierData';

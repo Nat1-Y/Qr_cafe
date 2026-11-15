@@ -1,7 +1,7 @@
 import { uuidToDisplayId } from "@/lib/utils";
 import StatusBadge from '@/components/common/StatusBadge';
 import React from 'react';
-import { CreditCard, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CreditCard, Eye, ChevronLeft, ChevronRight } from "@/components/icons";
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';

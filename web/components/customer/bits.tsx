@@ -5,7 +5,7 @@
 // nothing that only works with a swipe or a long press.
 import { forwardRef, useEffect, useState, useSyncExternalStore, type ButtonHTMLAttributes } from "react";
 import Image from "next/image";
-import { CheckIcon, CoffeeIcon, MinusIcon, PlusIcon, Trash2Icon, UtensilsCrossedIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
+import { CheckIcon, CoffeeIcon, MinusIcon, PlusIcon, Trash2Icon, UtensilsCrossedIcon, WifiOffIcon, type IconType } from "@/components/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/customer/i18n";
@@ -14,9 +14,9 @@ import { resolveImageUrl } from "@/lib/customer/api";
 type BigButtonVariant = "primary" | "secondary" | "success" | "quiet";
 
 const bigButtonStyles: Record<BigButtonVariant, string> = {
-  primary: "bg-primary text-primary-foreground shadow-pop hover:bg-primary-hover active:scale-[0.99]",
-  success: "bg-success text-success-foreground shadow-pop hover:opacity-95 active:scale-[0.99]",
-  secondary: "bg-card text-foreground shadow-soft hover:bg-row-hover active:scale-[0.99]",
+  primary: "bg-primary text-primary-foreground shadow-glow hover:bg-primary-hover active:scale-[0.98]",
+  success: "bg-success text-success-foreground shadow-[0_10px_24px_-10px_rgb(24_119_79/55%)] hover:opacity-95 active:scale-[0.98]",
+  secondary: "bg-card text-foreground shadow-soft hover:text-primary active:scale-[0.98]",
   quiet: "text-primary underline-offset-4 hover:underline",
 };
 
@@ -30,7 +30,7 @@ export const BigButton = forwardRef<
       ref={ref}
       type={type}
       className={cn(
-        "inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 text-[0.9375rem] transition-[background-color,border-color,transform,opacity] outline-none select-none focus-visible:ring-4 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100 [&_svg]:size-[1.125rem] [&_svg]:shrink-0",
+        "inline-flex w-full items-center justify-center gap-2 rounded-full px-6 text-[0.9375rem] transition-[background-color,color,box-shadow,transform,opacity] duration-200 outline-none select-none focus-visible:ring-4 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100 [&_svg]:size-[1.125rem] [&_svg]:shrink-0",
         size === "xl" ? "min-h-[3.25rem] py-2.5 font-semibold" : "min-h-12 py-2 font-medium",
         bigButtonStyles[variant],
         className,
@@ -48,7 +48,7 @@ export function LanguageToggle({ className }: { className?: string }) {
       onClick={() => setLang(lang === "en" ? "am" : "en")}
       aria-label={t("switchToLabel")}
       className={cn(
-        "inline-flex h-9 min-w-11 shrink-0 items-center justify-center rounded-full bg-secondary px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
+        "inline-flex h-9 min-w-11 shrink-0 items-center justify-center rounded-full bg-card px-3.5 text-sm font-medium text-foreground shadow-soft transition-colors hover:text-primary focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
         className,
       )}>
       {/* In English the only Ethiopic on screen is this label: draw it with the
@@ -86,7 +86,7 @@ export function OfflineBanner() {
   );
 }
 
-/** Menu photo, or a warm illustrated tile when there's none (or it fails). */
+/** Menu photo, or a soft illustrated tile when there's none (or it fails). */
 export function ItemImage({
   src,
   name,
@@ -104,7 +104,7 @@ export function ItemImage({
   className?: string;
   priority?: boolean;
   /** What the dish is, for the no-photo tile (see lib/customer/menu-look). */
-  icon?: LucideIcon;
+  icon?: IconType;
   tint?: string;
 }) {
   const { t } = useI18n();
@@ -128,7 +128,7 @@ export function ItemImage({
       ) : (
         <div aria-hidden className={cn("relative flex h-full w-full items-center justify-center bg-gradient-to-br text-primary/70", tint)}>
           {/* A soft plate under the icon. */}
-          <span className="absolute size-[52%] max-h-24 max-w-24 rounded-full bg-card/50" />
+          <span className="absolute aspect-square h-[60%] max-h-24 rounded-full bg-card/70" />
           <Icon className="relative size-[28%] max-h-12 max-w-12" strokeWidth={1.3} />
         </div>
       )}
@@ -233,7 +233,7 @@ export function MenuSkeleton() {
       <div className="grid grid-cols-2 gap-x-4 gap-y-7">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="space-y-2">
-            <Skeleton className="aspect-[4/3] w-full rounded-2xl" />
+            <Skeleton className="aspect-[4/3] w-full rounded-3xl" />
             <Skeleton className="h-4 w-3/4" />
             <Skeleton className="h-4 w-1/3" />
           </div>
@@ -251,7 +251,7 @@ export function WelcomeSkeleton() {
       <Skeleton className="h-4 w-64" />
       <div className="mt-8 grid w-full max-w-md grid-cols-3 gap-3">
         {[...Array(9)].map((_, i) => (
-          <Skeleton key={i} className="h-20 rounded-2xl" />
+          <Skeleton key={i} className="h-20 rounded-3xl" />
         ))}
       </div>
     </div>

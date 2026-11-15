@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, X } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import PageHeader from '@/components/layout/PageHeader';

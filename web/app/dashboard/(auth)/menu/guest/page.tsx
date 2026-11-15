@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { CameraIcon, ExternalLinkIcon, SearchIcon, UtensilsCrossedIcon, XIcon } from "lucide-react";
+import { CameraIcon, ExternalLinkIcon, SearchIcon, UtensilsCrossedIcon, XIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";

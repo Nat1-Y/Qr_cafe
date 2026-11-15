@@ -1,5 +1,5 @@
 import React from 'react';
-import { Edit3, Trash2, ToggleLeft, ToggleRight, Filter } from 'lucide-react';
+import { Edit3, Trash2, ToggleLeft, ToggleRight, Filter } from "@/components/icons";
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';

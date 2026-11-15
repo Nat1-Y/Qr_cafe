@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TrendingUp, ChevronDown, ChevronUp } from 'lucide-react';
+import { TrendingUp, ChevronDown, ChevronUp } from "@/components/icons";
 
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';

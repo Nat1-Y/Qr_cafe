@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { EyeOffIcon, QrCodeIcon } from "lucide-react";
+import { EyeOffIcon, QrCodeIcon } from "@/components/icons";
 import { ResourceManager, type Column } from "@/components/resource-manager";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";

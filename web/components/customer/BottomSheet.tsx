@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Dialog } from "radix-ui";
-import { XIcon } from "lucide-react";
+import { XIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/customer/i18n";
 
@@ -34,14 +34,14 @@ export function BottomSheet({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-overlay backdrop-blur-[6px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none" />
         <Dialog.Content
           className={cn(
-            "fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[1.75rem] bg-card text-card-foreground shadow-pop outline-none",
-            "duration-200 data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-8 data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom-8 data-[state=closed]:fade-out-0 motion-reduce:animate-none",
+            "fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[2.25rem] bg-card text-card-foreground shadow-pop outline-none",
+            "duration-300 data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-8 data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom-8 data-[state=closed]:fade-out-0 motion-reduce:animate-none",
             className,
           )}>
-          <div aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border" />
+          <div aria-hidden className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-input/70" />
           {hideTitle ? <Dialog.Title className="sr-only">{title}</Dialog.Title> : null}
           <div className={cn("flex items-start justify-between gap-3 px-5 pt-3", hideTitle && "absolute top-3 right-0 z-10 pt-0")}>
             {hideTitle ? null : <Dialog.Title className="text-lg font-semibold tracking-tight text-foreground">{title}</Dialog.Title>}

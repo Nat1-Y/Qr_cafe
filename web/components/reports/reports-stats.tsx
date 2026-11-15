@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarRange } from "lucide-react";
+import { CalendarRange } from "@/components/icons";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Segmented } from "@/components/segmented";

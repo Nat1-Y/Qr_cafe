@@ -1,6 +1,6 @@
 "use client";
 
-import { QrCodeIcon } from "lucide-react";
+import { QrCodeIcon } from "@/components/icons";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatETB } from "@/lib/format";
 import type { SourceSales } from "@/lib/reports";

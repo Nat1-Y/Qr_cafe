@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PlusIcon, PencilIcon, Trash2Icon, UtensilsCrossedIcon, UploadIcon, SmartphoneIcon } from "lucide-react";
+import { PlusIcon, PencilIcon, Trash2Icon, UtensilsCrossedIcon, UploadIcon, SmartphoneIcon } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 

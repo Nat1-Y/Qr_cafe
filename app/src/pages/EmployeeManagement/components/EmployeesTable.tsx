@@ -2,7 +2,7 @@ import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Users } from 'lucide-react';
+import { Users } from "@/components/icons";
 import EmptyState from '@/components/common/EmptyState';
 import { EmployeeSummary } from '../types';
 import { formatETB } from '@/lib/format';

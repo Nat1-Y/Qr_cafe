@@ -1,5 +1,5 @@
 import React from "react";
-import { HouseIcon, ListIcon, LogOutIcon } from "lucide-react";
+import { HouseIcon, ListIcon, LogOutIcon } from "@/components/icons";
 import Logo from "@/components/layout/logo";
 import BranchBadge from "@/components/waiter/BranchBadge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ export const WaiterHeader: React.FC<WaiterHeaderProps> = ({
   onNavigateToDashboard,
 }) => {
   return (
-    <header className="flex shrink-0 items-center gap-3 border-b border-border bg-background px-4 py-2 sm:px-6">
+    <header className="glass flex shrink-0 items-center gap-3 px-4 py-2.5 sm:px-6">
       <Logo className="size-10" />
       <div className="min-w-0 flex-1">
         <h1 className="text-section text-foreground">New order</h1>

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React from "react";
-import { ShoppingCart } from "lucide-react";
+import { ShoppingCart } from "@/components/icons";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { WaiterCartSidebar } from "./WaiterCartSidebar";
 
@@ -47,7 +47,7 @@ export const MobileCartDialog: React.FC<MobileCartDialogProps> = ({
     <>
       {/* Cart bar, stuck to the bottom on phones and tablets */}
       <div
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-4 pt-3 lg:hidden"
+        className="glass fixed inset-x-0 bottom-0 z-40 px-4 pt-3 lg:hidden"
         style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
         <button
           type="button"

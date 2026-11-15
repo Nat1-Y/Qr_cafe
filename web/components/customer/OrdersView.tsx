@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRingIcon, CheckIcon, ChefHatIcon, ClipboardCheckIcon, InfoIcon, PlusIcon, ReceiptTextIcon, UtensilsIcon } from "lucide-react";
+import { BellRingIcon, CheckIcon, ChefHatIcon, ClipboardCheckIcon, InfoIcon, PlusIcon, ReceiptTextIcon, UtensilsIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { formatETB } from "@/lib/format";
 import { stageLabelKey, useI18n, type MessageKey } from "@/lib/customer/i18n";
@@ -121,7 +121,7 @@ function MainOrder({
     <article className="space-y-5" aria-labelledby={`order-${order.id}`}>
       {celebrate ? (
         <div className="flex flex-col items-center gap-2 pt-1 text-center">
-          <span className="mb-1 flex size-14 items-center justify-center rounded-full bg-success-soft text-success motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-500">
+          <span className="breath mt-3 mb-3 flex size-16 items-center justify-center rounded-full bg-success-soft text-success motion-safe:animate-rise">
             <CheckIcon className="size-7" strokeWidth={2.5} aria-hidden />
           </span>
           <h1 className="text-[1.375rem] leading-tight font-semibold tracking-tight text-foreground motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:delay-200 motion-safe:duration-500 motion-safe:fill-mode-backwards">
@@ -272,7 +272,7 @@ export function OrdersView({
         <GuestNytCard placement="guest-orders" className="mt-4" />
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
+      <div className="glass fixed inset-x-0 bottom-0 z-40">
         <div className="mx-auto max-w-lg space-y-2.5 px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
           {assistSent ? (
             <p role="status" className="flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success">

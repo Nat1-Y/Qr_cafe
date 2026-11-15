@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowRightIcon, EyeIcon, EyeOffIcon, UsersRoundIcon } from "lucide-react";
+import { ArrowRightIcon, EyeIcon, EyeOffIcon, UsersRoundIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

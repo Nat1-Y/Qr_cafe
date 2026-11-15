@@ -1,13 +1,13 @@
 "use client";
 
-import { PlatformMark, Wordmark } from "@/components/brand/wordmark";
+import { Wordmark } from "@/components/brand/wordmark";
 import { useTenantBrand } from "@/components/brand/tenant-brand";
 import { PLATFORM, nytLink } from "@/lib/brand";
 import { PoweredByNyt } from "@/components/brand/nyt-promo";
 
 /**
- * Sign-in / PIN / device set-up frame: a quiet panel on the left with the
- * brand, the form on the right with plenty of room. Wears the business's
+ * Sign-in / PIN / device set-up frame: open sky on the left with the brand
+ * and one calm line, the form on the right on a white card that floats. Wears the business's
  * look on a device set up for one of its branches, the platform's otherwise.
  */
 export function AuthSplitLayout({
@@ -24,33 +24,20 @@ export function AuthSplitLayout({
 }) {
   const tenant = useTenantBrand();
   return (
-    <div className="grid min-h-screen bg-background md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <aside className="relative hidden flex-col justify-between gap-8 overflow-hidden bg-brand-soft/60 p-10 text-foreground md:flex lg:p-14">
-        {/* Two faint glows of the brand colour: presence without a heavy block of colour. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(110%_75%_at_0%_0%,color-mix(in_oklab,var(--primary)_9%,transparent),transparent_62%),radial-gradient(90%_70%_at_100%_100%,color-mix(in_oklab,var(--accent)_10%,transparent),transparent_60%)]"
-        />
-        {tenant?.logoSrc ? (
-          // eslint-disable-next-line @next/next/no-img-element -- decorative watermark
-          <img
-            src={tenant.logoSrc}
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -bottom-24 size-[24rem] max-w-none object-contain opacity-[0.05] select-none"
-          />
-        ) : !tenant ? (
-          <PlatformMark className="pointer-events-none absolute -right-10 bottom-16 h-auto w-[22rem] max-w-none opacity-[0.045]" />
-        ) : null}
-
+    <div className="grid min-h-screen md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      {/* No panel fill: the page's own sky shows through. */}
+      <aside className="relative hidden flex-col justify-between gap-8 overflow-hidden p-10 text-foreground md:flex lg:p-16">
         <Wordmark size="lg" className="relative" />
         {panel ? (
           <div className="relative">{panel}</div>
         ) : (
           <div className="relative max-w-sm">
-            <span aria-hidden="true" className="mb-6 block h-1 w-10 rounded-full bg-accent/40" />
-            <p className="text-[32px] leading-[1.2] font-semibold tracking-[-0.02em]">{headline}</p>
-            <p className="mt-4 text-base text-muted-foreground">{subline}</p>
+            {/* A small light that breathes: slow in, slow out. */}
+            <span aria-hidden="true" className="breath mb-8 -ml-4 grid size-14 place-items-center rounded-full">
+              <span className="block size-2.5 rounded-full bg-primary/70" />
+            </span>
+            <p className="text-[34px] leading-[1.18] font-medium tracking-[-0.03em]">{headline}</p>
+            <p className="mt-5 text-base leading-relaxed text-muted-foreground">{subline}</p>
           </div>
         )}
         {tenant ? (
@@ -73,7 +60,9 @@ export function AuthSplitLayout({
       <main className="flex min-h-screen flex-col px-5 py-8 md:px-12">
         <Wordmark className="md:hidden" />
         <div className="flex flex-1 items-center justify-center py-10">
-          <div className="w-full max-w-sm">{children}</div>
+          <div className="w-full max-w-[27rem] animate-rise rounded-[2rem] bg-card/85 px-6 py-8 shadow-soft backdrop-blur-sm motion-reduce:animate-none sm:px-9 sm:py-10">
+            {children}
+          </div>
         </div>
         {tenant ? (
           <PoweredByNyt placement="business-sign-in" className="mx-auto text-[11px] md:hidden" />

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { AlertTriangleIcon, PrinterIcon, ScanLineIcon } from "lucide-react";
+import { AlertTriangleIcon, PrinterIcon, ScanLineIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -62,7 +62,7 @@ export function PrintCards() {
         }
       `}</style>
 
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-border bg-card px-6 py-4 print:hidden">
+      <div className="glass sticky top-0 z-10 flex flex-wrap items-center gap-3 px-6 py-4 print:hidden">
         <div className="min-w-0 flex-1">
           <h1 className="text-section text-foreground">Table QR cards</h1>
           <p className="text-sm text-muted-foreground">The same code on every table · A6, one per page</p>

@@ -26,7 +26,7 @@ import {
   CheckCircle2,
   RefreshCw,
   Package2,
-} from 'lucide-react';
+} from "@/components/icons";
 import { NormalizedInventoryItem, StockLocation, StockTransfer, InventoryMovement } from '../types';
 import api from '@/application';
 import { humanize } from '@/lib/format';

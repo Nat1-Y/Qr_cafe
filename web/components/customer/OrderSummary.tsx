@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRightIcon, ReceiptTextIcon } from "lucide-react";
+import { ChevronRightIcon, ReceiptTextIcon } from "@/components/icons";
 import { formatETB } from "@/lib/format";
 import { useI18n } from "@/lib/customer/i18n";
 import type { GuestOrder } from "@/lib/customer/types";

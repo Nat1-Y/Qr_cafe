@@ -1,5 +1,5 @@
 import React from 'react';
-import { DollarSign, Calendar, BarChart3, PieChart } from 'lucide-react';
+import { DollarSign, Calendar, BarChart3, PieChart } from "@/components/icons";
 import StatsCard from '@/components/common/StatsCard';
 import { DashboardData } from '../types';
 import { formatETB } from '@/lib/format';

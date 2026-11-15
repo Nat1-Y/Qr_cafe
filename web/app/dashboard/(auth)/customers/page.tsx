@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRightIcon, Loader2, RefreshCwIcon } from "lucide-react";
+import { ArrowUpRightIcon, Loader2, RefreshCwIcon } from "@/components/icons";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";

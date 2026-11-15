@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { RefreshCw, X } from 'lucide-react';
+import { RefreshCw, X } from "@/components/icons";
 
 interface TableSummary {
   table_number: string;

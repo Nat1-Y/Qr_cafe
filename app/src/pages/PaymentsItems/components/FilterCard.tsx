@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, BarChart3, CheckCircle } from 'lucide-react';
+import { Calendar, BarChart3, CheckCircle } from "@/components/icons";
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

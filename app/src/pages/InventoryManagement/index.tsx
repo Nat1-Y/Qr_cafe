@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, RefreshCw, ArrowLeftRight } from 'lucide-react';
+import { Plus, RefreshCw, ArrowLeftRight } from "@/components/icons";
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';

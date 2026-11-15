@@ -5,7 +5,7 @@
 // card for guests at the end of the menu and after they order (the moments
 // they're happiest with the café and have time to read).
 
-import { ArrowUpRightIcon } from "lucide-react";
+import { ArrowUpRightIcon } from "@/components/icons";
 
 import { PlatformMark } from "@/components/brand/wordmark";
 import { useTenantBrand } from "@/components/brand/tenant-brand";
@@ -49,9 +49,9 @@ export function GuestPoweredBy({ placement, className }: { placement: PromoPlace
 export function GuestNytCard({ placement, className }: { placement: PromoPlacement; className?: string }) {
   const { t } = useI18n();
   return (
-    <aside aria-label={PLATFORM.company} className={cn("rounded-2xl bg-card p-5 shadow-soft", className)}>
+    <aside aria-label={PLATFORM.company} className={cn("rounded-3xl bg-card p-6 shadow-soft", className)}>
       <div className="flex items-center gap-2.5">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft">
           <PlatformMark className="h-3" />
         </span>
         <p className="text-xs font-medium text-muted-foreground">{PLATFORM.company}</p>
@@ -61,7 +61,7 @@ export function GuestNytCard({ placement, className }: { placement: PromoPlaceme
       <a
         href={nytLink(placement)}
         {...external}
-        className="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-secondary px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
+        className="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-highlight px-4 text-sm font-medium text-highlight-foreground transition-colors hover:bg-primary/15 focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
         {t("nytCta", { site: PLATFORM.websiteLabel })}
         <ArrowUpRightIcon className="size-4" aria-hidden />
       </a>
@@ -81,7 +81,7 @@ export function SidebarNytCard() {
     <a
       href={nytLink("staff-sidebar")}
       {...external}
-      className="group mx-1 mb-1 block rounded-xl bg-sidebar-accent/60 px-3 py-3 transition-colors hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden">
+      className="group mx-1 mb-1 block rounded-2xl bg-sidebar-accent/70 px-3.5 py-3.5 transition-[background-color,box-shadow] hover:bg-sidebar-accent hover:shadow-soft group-data-[collapsible=icon]:hidden">
       <span className="flex items-center gap-2">
         <PlatformMark className="h-3" />
         <span className="truncate text-[11px] font-medium text-sidebar-muted">{PLATFORM.company}</span>

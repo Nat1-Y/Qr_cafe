@@ -10,7 +10,7 @@ import {
   Loader2,
   QrCode,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { Scanner, type IDetectedBarcode } from "@yudiel/react-qr-scanner";
 import { enrollDevice, isDeviceEnrolled } from "@/lib/cashier/device";
 import { AuthSplitLayout } from "@/components/auth-split-layout";

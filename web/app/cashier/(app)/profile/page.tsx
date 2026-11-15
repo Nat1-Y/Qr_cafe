@@ -4,7 +4,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2, Save, KeyRound } from "lucide-react";
+import { ArrowLeft, Loader2, Save, KeyRound } from "@/components/icons";
 import {
   Card,
   CardContent,

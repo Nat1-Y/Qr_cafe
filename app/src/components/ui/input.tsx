@@ -1,10 +1,10 @@
 import * as React from "react"
-import { Search } from "lucide-react"
+import { Search } from "@/components/icons"
 import { cn } from "@/lib/utils"
 
 // Form fields use a 12px radius; search fields are full pills.
 const fieldClasses =
-  "flex h-10 w-full border border-input bg-card px-3.5 py-2 text-base text-foreground transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive"
+  "flex h-10 w-full border border-input/70 bg-card px-3.5 py-2 text-base text-foreground transition-[border-color,box-shadow] duration-200 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-primary/45 focus-visible:ring-4 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive"
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, type, ...props }, ref) => {
@@ -32,7 +32,7 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
       <input
         ref={ref}
         type="search"
-        className={cn(fieldClasses, "rounded-full pl-10 pr-4 [&::-webkit-search-cancel-button]:hidden", className)}
+        className={cn(fieldClasses, "rounded-full border-transparent pl-10 pr-4 shadow-soft [&::-webkit-search-cancel-button]:hidden", className)}
         {...props}
       />
     </div>

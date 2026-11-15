@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import api from '@/application';
 import toast from 'react-hot-toast';
-import { Plus } from 'lucide-react';
+import { Plus } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 

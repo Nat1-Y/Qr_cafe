@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import React, { useMemo, useState } from "react";
-import { X, MapPin, ChevronDown, PackageX } from "lucide-react";
+import { X, MapPin, ChevronDown, PackageX } from "@/components/icons";
 import { SearchInput } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
@@ -126,8 +126,8 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
 
   // Touch-first: every control is at least 48px tall.
   const pill =
-    "inline-flex h-12 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors outline-none hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring";
-  const pillOn = "border-primary/20 bg-primary/[0.07] text-primary";
+    "inline-flex h-12 shrink-0 items-center gap-2 rounded-full border border-transparent bg-card px-4 shadow-soft text-sm font-medium text-foreground transition-colors outline-none hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring";
+  const pillOn = "bg-highlight text-highlight-foreground shadow-none";
   const tile =
     "flex items-center justify-center rounded-xl border border-border bg-card text-sm font-medium text-foreground transition-colors hover:bg-row-hover";
   const tileOn = "border-primary/20 bg-primary/[0.07] text-primary";

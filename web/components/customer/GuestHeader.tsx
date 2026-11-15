@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon } from "@/components/icons";
 import { useI18n } from "@/lib/customer/i18n";
 import type { GuestTable, Landing } from "@/lib/customer/types";
 import { LanguageToggle } from "./bits";
@@ -20,7 +20,7 @@ export function TableButton({ table, onChange }: { table: GuestTable; onChange?:
       onClick={onChange}
       aria-label={`${name}. ${t("changeTable")}`}
       // The pill is slim; the invisible ::after makes the tap area 44px tall.
-      className="relative inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-secondary pr-2.5 pl-2.5 text-[0.8125rem] font-medium text-foreground transition-colors after:absolute after:-inset-y-2 after:inset-x-0 hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
+      className="relative inline-flex h-8 max-w-full items-center gap-1.5 rounded-full bg-card pr-3 pl-3 text-[0.8125rem] font-medium text-foreground shadow-soft transition-colors after:absolute after:-inset-y-2 after:inset-x-0 focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
       <span className="truncate font-semibold">{name}</span>
       <span aria-hidden className="text-muted-foreground">·</span>
       <span className="shrink-0 text-primary">{t("change")}</span>
@@ -45,13 +45,13 @@ export function GuestHeader({
 }) {
   const { t } = useI18n();
   return (
-    <header className="sticky top-0 z-30 bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
+    <header className="glass sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex min-h-16 max-w-lg items-center gap-3 px-4 py-2">
         {onBack ? (
           <button
             type="button"
             onClick={onBack}
-            className="-ml-1 inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full pr-3 pl-2 text-[0.9375rem] font-medium text-foreground transition-colors hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
+            className="-ml-1 inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full pr-3 pl-2 text-[0.9375rem] font-medium text-foreground transition-colors hover:bg-primary/[0.06] focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
             <ArrowLeftIcon className="size-5" aria-hidden />
             {t("back")}
           </button>

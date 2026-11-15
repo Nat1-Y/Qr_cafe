@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { BoxesIcon, HistoryIcon, KeyRoundIcon, SlidersHorizontalIcon } from "lucide-react";
+import { BoxesIcon, HistoryIcon, KeyRoundIcon, SlidersHorizontalIcon } from "@/components/icons";
 
 import {
   Card,

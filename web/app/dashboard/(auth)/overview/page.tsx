@@ -9,7 +9,7 @@ import {
   UsersIcon,
   ReceiptTextIcon,
   BanknoteIcon,
-} from "lucide-react";
+} from "@/components/icons";
 import { toast } from "sonner";
 
 

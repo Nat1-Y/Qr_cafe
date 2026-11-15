@@ -1,4 +1,4 @@
-import { TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { TrendingDown, TrendingUp, Wallet } from "@/components/icons";
 
 import { StatCard } from "@/components/stat-card";
 import { formatETB } from "@/lib/format";

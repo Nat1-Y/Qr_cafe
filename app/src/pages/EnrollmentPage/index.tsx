@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { WifiOff, RefreshCw, Loader2 } from 'lucide-react';
+import { WifiOff, RefreshCw, Loader2 } from "@/components/icons";
 import syncEngine from '@/infrastructure/sync/sync-engine';
 import { enrollDevice } from '@/infrastructure/api/device-enrollment';
 

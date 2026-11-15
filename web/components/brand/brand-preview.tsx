@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3Icon, BellIcon, ClipboardListIcon, HomeIcon, SoupIcon } from "lucide-react";
+import { BarChart3Icon, BellIcon, ClipboardListIcon, HomeIcon, SoupIcon } from "@/components/icons";
 
 import { BrandBadge } from "@/components/brand/brand-badge";
 import { PLATFORM } from "@/lib/brand";

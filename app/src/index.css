@@ -3,78 +3,119 @@
 @tailwind utilities;
 
 /*
- * Fikre Kunspagna design tokens (from the logo), kept light and airy:
- * near-white page, white sidebar, soft blush for "chosen", no heavy outlines.
- * Kept in sync with web/app/globals.css — same palette,
+ * Design tokens: "fresh air". An open morning sky: white and pale sky blue,
+ * soft deep-blue text instead of black, no outlines, things float on faint
+ * blue shadows. Kept in sync with web/app/globals.css — same palette,
  * expressed here as HSL triplets so Tailwind 3 can add opacity modifiers.
- * Tokens with a baked-in alpha (ring, sidebar-border, dark *-soft) are wired
+ * Tokens with a baked-in alpha (ring, sidebar-border, overlay) are wired
  * without <alpha-value> in tailwind.config.js.
  */
 @layer base {
   :root {
-    --maroon: 359.3 78.4% 21.8%;
-    --gold: 56.1 97.6% 50.2%;
-    --gold-foreground: 358.9 79.4% 13.3%;
-    --wine: 350.8 50% 40.8%;
-    --ink: 0 12.5% 12.5%;
-    --background: 24 33% 98.2%;
-    --foreground: 0 12.5% 12.5%;
-    --body: 4.6 11.5% 22.2%;
+    --maroon: 208.6 90% 42.9%;
+    --gold: 40.1 87.4% 59.4%;
+    --gold-foreground: 211.6 55.6% 19.4%;
+    --wine: 174.2 83.8% 26.7%;
+    --ink: 211.6 55.6% 19.4%;
+    --background: 210 80% 98%;
+    --foreground: 211.6 55.6% 19.4%;
+    --body: 211.4 24.7% 33.3%;
     --card: 0 0% 100%;
-    --card-foreground: 0 12.5% 12.5%;
+    --card-foreground: 211.6 55.6% 19.4%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 12.5% 12.5%;
-    --primary: 359.3 78.4% 21.8%;
+    --popover-foreground: 211.6 55.6% 19.4%;
+    --primary: 208.6 90% 42.9%;
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 359.1 81% 16.5%;
-    --secondary: 15 22% 95.5%;
-    --secondary-foreground: 0 12.5% 12.5%;
-    --muted: 15 22% 95.5%;
-    --muted-foreground: 5.5 10.5% 41.2%;
-    --accent: 350.8 50% 40.8%;
+    --primary-hover: 209 91.7% 37.6%;
+    --secondary: 208 71.4% 95.9%;
+    --secondary-foreground: 211.6 55.6% 19.4%;
+    --muted: 208 71.4% 95.9%;
+    --muted-foreground: 212.2 18.2% 44.1%;
+    --accent: 174.2 83.8% 26.7%;
     --accent-foreground: 0 0% 100%;
-    --highlight: 357 62% 96%;
-    --highlight-foreground: 359.3 78.4% 21.8%;
-    --border: 15 20% 92.5%;
-    --input: 12 15% 87.5%;
-    --ring: 359.3 78.4% 21.8% / 0.22;
-    --row-hover: 20 33% 98.6%;
+    --highlight: 208.9 87.1% 93.9%;
+    --highlight-foreground: 210 88.4% 37.3%;
+    --border: 210 50% 92.9%;
+    --input: 210 40% 88.2%;
+    --ring: 208.6 90% 42.9% / 0.22;
+    --row-hover: 210 100% 98%;
     --paper: 0 0% 100%;
     --paper-foreground: 0 0% 0%;
-    --success: 143.8 48.6% 27.5%;
+    --success: 154.7 66.4% 28%;
     --success-foreground: 0 0% 100%;
-    --success-soft: 138 40% 90.2%;
-    --warning: 39.1 100% 27.1%;
+    --success-soft: 148.6 51.2% 92%;
+    --warning: 37.1 90.7% 29.4%;
     --warning-foreground: 0 0% 100%;
-    --warning-soft: 48.2 100% 88%;
-    --info: 211.6 52% 35.1%;
+    --warning-soft: 44.3 91.3% 91%;
+    --info: 208.2 75.6% 38.6%;
     --info-foreground: 0 0% 100%;
-    --info-soft: 212.5 54.5% 91.4%;
-    --destructive: 0 64% 46.9%;
+    --info-soft: 208.9 87.1% 93.9%;
+    --destructive: 352.2 59.3% 48.2%;
     --destructive-foreground: 0 0% 100%;
-    --destructive-soft: 2.2 77.1% 93.1%;
-    --chart-1: 359.3 78.4% 21.8%;
-    --chart-2: 50.9 100% 42.5%;
-    --chart-3: 350.8 50% 40.8%;
-    --chart-4: 211.6 52% 35.1%;
-    --chart-5: 352.3 50% 69.4%;
-    --sidebar: 0 0% 100%;
-    --sidebar-foreground: 4.6 11.5% 22.2%;
-    --sidebar-muted: 6 7% 55%;
-    --sidebar-primary: 359.3 78.4% 21.8%;
+    --destructive-soft: 351.4 84% 95.1%;
+    --chart-1: 208.6 82% 54.3%;
+    --chart-2: 40.1 87.4% 59.4%;
+    --chart-3: 169.1 59.5% 45.5%;
+    --chart-4: 232.6 76.4% 75.1%;
+    --chart-5: 208.9 84.9% 81.8%;
+    --sidebar: 210 83.3% 97.6%;
+    --sidebar-foreground: 211.4 24.7% 33.3%;
+    --sidebar-muted: 212.3 15.7% 51.2%;
+    --sidebar-primary: 208.6 90% 42.9%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 357 62% 96%;
-    --sidebar-accent-foreground: 359.3 78.4% 21.8%;
-    --sidebar-border: 15 20% 93% / 1;
-    --sidebar-ring: 359.3 78.4% 21.8% / 0.25;
+    --sidebar-accent: 0 0% 100%;
+    --sidebar-accent-foreground: 210 88.4% 37.3%;
+    --sidebar-border: 210 50% 92.9% / 1;
+    --sidebar-ring: 208.6 90% 42.9% / 0.26;
 
-    --overlay: 0 20% 10% / 0.32;
+    /* Pop-ups rest on pale mist, never on a dark screen. */
+    --overlay: 209 67% 90% / 0.62;
 
-    --radius: 1rem;
-    --shadow-pop: 0 16px 40px -16px rgba(60, 20, 20, 0.18);
-    /* Feather-light lift for borderless cards: no outlines, just air. */
-    --shadow-soft: 0 1px 2px rgba(40, 20, 20, 0.04), 0 6px 20px -10px rgba(40, 20, 20, 0.12);
+    --radius: 1.5rem;
+    --shadow-pop: 0 0 0 1px rgb(20 90 170 / 0.05), 0 26px 60px -22px rgb(20 90 170 / 0.34), 0 8px 22px -14px rgb(20 90 170 / 0.18);
+    /* Things float: a wide, faint blue shadow instead of an outline. */
+    --shadow-soft: 0 1px 2px rgb(20 90 170 / 0.04), 0 12px 32px -16px rgb(20 90 170 / 0.2);
+    /* Under the one main button on a screen. */
+    --shadow-glow: 0 10px 24px -10px rgb(11 114 208 / 0.58);
     color-scheme: light;
+  }
+
+  /*
+   * The sky behind every screen. It stays still while the page scrolls: pale
+   * blue at the top that clears to white, with soft patches of light that
+   * drift very slowly, like thin cloud.
+   */
+  html {
+    background: hsl(var(--background));
+  }
+  body::before,
+  body::after {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    pointer-events: none;
+  }
+  body::before {
+    inset: 0;
+    background:
+      radial-gradient(52rem 26rem at 96% -8%, #d3e9ff, transparent 64%),
+      linear-gradient(180deg, #e4f2ff 0%, #f1f8ff 30%, #fafdff 66%, #ffffff 100%);
+  }
+  body::after {
+    inset: -10% -30%;
+    background:
+      radial-gradient(34rem 13rem at 22% 16%, rgb(255 255 255 / 0.95), transparent 68%),
+      radial-gradient(26rem 10rem at 64% 7%, rgb(255 255 255 / 0.85), transparent 70%),
+      radial-gradient(40rem 16rem at 84% 30%, rgb(255 255 255 / 0.7), transparent 70%);
+    animation: drift 90s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body::after { animation: none; }
+  }
+  @media print {
+    html { background: #fff; }
+    body::before, body::after { display: none; }
   }
 
 
@@ -83,7 +124,7 @@
   }
 
   body {
-    @apply bg-background text-body text-base font-sans antialiased;
+    @apply text-body text-base font-sans antialiased;
     /* Money, quantities, order numbers and times all line up. */
     font-variant-numeric: tabular-nums;
   }
@@ -105,9 +146,48 @@
 }
 
 @layer components {
-  /* Small olive label above a title, e.g. "Current order". Sentence case. */
+  /* Small green label above a title, e.g. "Current order". Sentence case. */
   .eyebrow {
     @apply text-eyebrow text-accent;
+  }
+
+  /*
+   * A slow breath of light behind a logo or a big icon: two soft rings that
+   * grow and fade about once every seven seconds (a calm breathing pace).
+   */
+  .breath {
+    position: relative;
+    isolation: isolate;
+  }
+  .breath::before,
+  .breath::after {
+    content: "";
+    position: absolute;
+    inset: -22%;
+    z-index: -1;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, rgb(118 186 250 / 0.38), transparent 72%);
+    animation: breathe 7s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .breath::after {
+    inset: -52%;
+    background: radial-gradient(closest-side, rgb(150 205 255 / 0.26), transparent 72%);
+    animation-delay: -3.5s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .breath::before,
+    .breath::after {
+      animation: none;
+      opacity: 0.8;
+    }
+  }
+
+  /* Frosted bar: sticky headers let the sky show through. */
+  .glass {
+    background: rgb(255 255 255 / 0.55);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
   }
 }
 
@@ -139,4 +219,13 @@
 @keyframes spin {
   0%   { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
+}
+
+@keyframes drift {
+  from { transform: translate3d(-6%, 0, 0); }
+  to { transform: translate3d(6%, 1.5%, 0); }
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(0.9); opacity: 0.5; }
+  50% { transform: scale(1.1); opacity: 1; }
 }

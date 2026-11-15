@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Download, RefreshCw, Sparkles } from 'lucide-react';
+import { Download, RefreshCw, Sparkles } from "@/components/icons";
 import {
   Dialog,
   DialogContent,

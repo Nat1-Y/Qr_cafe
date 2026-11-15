@@ -1,6 +1,6 @@
 "use client";
 
-import { HandHelpingIcon, Loader2Icon, ShieldCheckIcon } from "lucide-react";
+import { HandHelpingIcon, Loader2Icon, ShieldCheckIcon } from "@/components/icons";
 import { useI18n } from "@/lib/customer/i18n";
 import { BigButton } from "./bits";
 

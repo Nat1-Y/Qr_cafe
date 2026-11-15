@@ -4,7 +4,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Eye } from 'lucide-react';
+import { Eye } from "@/components/icons";
 import EmptyState from '@/components/common/EmptyState';
 import { OrderDetailsDialog } from '@/components/common/OrderDetailsDialog';
 import { EmployeeDetailsData } from '../types';

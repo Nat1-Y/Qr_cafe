@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, ExternalLinkIcon, TriangleAlertIcon } from "lucide-react";
+import { ArrowLeftIcon, ExternalLinkIcon, TriangleAlertIcon } from "@/components/icons";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";

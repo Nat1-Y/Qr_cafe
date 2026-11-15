@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRight } from "@/components/icons";
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
 import useInventoryData from '../InventoryManagement/hooks/useInventoryData';

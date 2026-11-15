@@ -1,5 +1,5 @@
 import React from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons";
 
 const LoadingSpinner: React.FC<{ text?: string }> = ({ text }) => {
   return (

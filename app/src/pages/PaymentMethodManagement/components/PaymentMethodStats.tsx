@@ -1,5 +1,5 @@
 import React from 'react';
-import { CreditCard, DollarSign, Smartphone, Wifi } from 'lucide-react';
+import { CreditCard, DollarSign, Smartphone, Wifi } from "@/components/icons";
 import StatsCard from '@/components/common/StatsCard';
 import { PaymentMethod } from '../types';
 

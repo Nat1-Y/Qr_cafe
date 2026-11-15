@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart2, DollarSign, TrendingUp, Calendar } from 'lucide-react';
+import { BarChart2, DollarSign, TrendingUp, Calendar } from "@/components/icons";
 import StatsCard from '@/components/common/StatsCard';
 import { ReportData } from '../types';
 import { formatETB } from '@/lib/format';

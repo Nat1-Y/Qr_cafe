@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { X, MapPin, ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { X, MapPin, ChevronDown, SlidersHorizontal } from "@/components/icons";
 import { SearchInput } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import {

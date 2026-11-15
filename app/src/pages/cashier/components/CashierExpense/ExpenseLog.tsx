@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, Pencil, Trash2, Receipt } from 'lucide-react';
+import { Calendar, Pencil, Trash2, Receipt } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import {
   Table,

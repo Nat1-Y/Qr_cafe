@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '@/application';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
-import { ArrowLeftIcon } from 'lucide-react';
-import { Bike } from 'lucide-react';
+import { ArrowLeftIcon } from "@/components/icons";
+import { Bike } from "@/components/icons";
 
 import PageHeader from '@/components/layout/PageHeader';
 import EmptyState from '@/components/common/EmptyState';

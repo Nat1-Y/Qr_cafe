@@ -11,7 +11,7 @@ import {
   XCircle,
   MapPin,
   Clock,
-} from "lucide-react";
+} from "@/components/icons";
 import {
   Card,
   CardAction,

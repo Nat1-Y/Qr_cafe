@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Printer, RotateCw } from 'lucide-react';
+import { AlertTriangle, Printer, RotateCw } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import type { StuckPrintOrder } from '../hooks/useCashierPrinting';
 

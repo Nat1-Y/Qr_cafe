@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { IconType } from "@/components/icons";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -8,7 +8,7 @@ export type StatCard = {
   value: React.ReactNode;
   hint?: string;
   /** Accepted for compatibility; KPI cards deliberately show no icon. */
-  icon?: LucideIcon;
+  icon?: IconType;
   valueClass?: string;
 };
 

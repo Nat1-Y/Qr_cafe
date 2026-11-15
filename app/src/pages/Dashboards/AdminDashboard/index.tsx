@@ -4,7 +4,7 @@ import {
   Clipboard,
   CreditCard,
   Activity,
-} from 'lucide-react';
+} from "@/components/icons";
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAdminDashboardData } from './hooks/useAdminDashboardData';

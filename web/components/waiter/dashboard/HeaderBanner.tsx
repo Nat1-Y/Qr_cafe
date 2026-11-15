@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { ClockIcon, LogOutIcon } from "lucide-react";
+import { ClockIcon, LogOutIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import BranchBadge from "@/components/waiter/BranchBadge";
 

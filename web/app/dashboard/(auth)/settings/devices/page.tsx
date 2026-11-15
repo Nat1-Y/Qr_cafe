@@ -12,7 +12,7 @@ import {
   CheckIcon,
   XIcon,
   EraserIcon,
-} from "lucide-react";
+} from "@/components/icons";
 import { QRCodeSVG } from "qrcode.react";
 
 import { Badge } from "@/components/ui/badge";

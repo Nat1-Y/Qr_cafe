@@ -4,7 +4,7 @@ import { Order } from '@/types/api.types';
 import { ReceiptFormat } from '../../hooks/useReceiptData';
 import { Button } from '@/components/ui/button';
 import toast from 'react-hot-toast';
-import { Printer, ChevronDown } from 'lucide-react';
+import { Printer, ChevronDown } from "@/components/icons";
 
 interface ReceiptPreviewProps {
   order: Order | null;

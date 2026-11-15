@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AlertTriangleIcon, CheckCircle2Icon, PrinterIcon, TableIcon, WalletCardsIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckCircle2Icon, PrinterIcon, TableIcon, WalletCardsIcon } from "@/components/icons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

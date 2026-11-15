@@ -11,7 +11,7 @@ import {
   PackageIcon,
   PlusIcon,
   XIcon,
-} from "lucide-react";
+} from "@/components/icons";
 import Link from "next/link";
 import { toast } from "sonner";
 

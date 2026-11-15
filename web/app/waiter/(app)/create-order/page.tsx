@@ -70,7 +70,7 @@ export default function CreateOrderPage() {
   const trimmedSearchQuery = searchQuery.trim();
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background">
+    <div className="flex h-screen flex-col overflow-hidden">
       <WaiterHeader
         onLogout={handleLogout}
         onNavigateToHistory={() => router.push("/waiter/order-history")}

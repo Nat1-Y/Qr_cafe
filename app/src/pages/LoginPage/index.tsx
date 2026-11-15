@@ -6,7 +6,7 @@ import { useLoginPhase } from './hooks/useLoginPhase';
 import { AdminLoginScreen } from './components/AdminLoginScreen';
 import AuthSplitLayout from '@/components/layout/AuthSplitLayout';
 import syncEngine from '@/infrastructure/sync/sync-engine';
-import { WifiOff, RefreshCw } from 'lucide-react';
+import { WifiOff, RefreshCw } from "@/components/icons";
 
 const LoginPageContainer = () => {
   const { login } = useAuth();

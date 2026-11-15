@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShoppingCart } from 'lucide-react';
+import { ShoppingCart } from "@/components/icons";
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { WaiterCartSidebar } from './WaiterCartSidebar';
 

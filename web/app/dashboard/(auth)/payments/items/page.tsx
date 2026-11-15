@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Coffee, Coins, Download, RefreshCw, TrendingUp } from "lucide-react";
+import { Coffee, Coins, Download, RefreshCw, TrendingUp } from "@/components/icons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";

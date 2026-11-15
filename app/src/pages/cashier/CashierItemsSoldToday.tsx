@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { RefreshCw, Printer, Coffee, TrendingUp } from 'lucide-react';
+import { RefreshCw, Printer, Coffee, TrendingUp } from "@/components/icons";
 import toast from 'react-hot-toast';
 import api from '@/application';
 import PageHeader from '@/components/layout/PageHeader';

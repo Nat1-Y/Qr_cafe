@@ -1,5 +1,5 @@
 import React from 'react';
-import { Users, DollarSign, TrendingDown } from 'lucide-react';
+import { Users, DollarSign, TrendingDown } from "@/components/icons";
 import StatsCard from '@/components/common/StatsCard';
 import { formatETB } from '@/lib/format';
 

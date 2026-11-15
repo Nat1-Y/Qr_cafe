@@ -1,5 +1,5 @@
 import React from 'react';
-import { Package, AlertTriangle, Coffee } from 'lucide-react';
+import { Package, AlertTriangle, Coffee } from "@/components/icons";
 import StatsCard from '@/components/common/StatsCard';
 
 interface InventoryStatsProps {

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { EyeIcon, EyeOffIcon, MonitorSmartphoneIcon, QrCodeIcon, XIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon, MonitorSmartphoneIcon, QrCodeIcon, XIcon } from "@/components/icons";
 import { Scanner, type IDetectedBarcode } from "@yudiel/react-qr-scanner";
 
 import { Button } from "@/components/ui/button";

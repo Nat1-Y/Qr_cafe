@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Save } from 'lucide-react';
+import { Save } from "@/components/icons";
 import api from '@/application';
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';

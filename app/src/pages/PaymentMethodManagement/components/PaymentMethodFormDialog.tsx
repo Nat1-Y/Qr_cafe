@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
-import { DollarSign, Square, Smartphone, CreditCard } from 'lucide-react';
+import { DollarSign, Square, Smartphone, CreditCard } from "@/components/icons";
 import { PaymentMethodFormData } from '../types';
 
 const AVAILABLE_ICONS = [

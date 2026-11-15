@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '@/application';
-import { Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Package, Receipt, UserCog, Utensils, Wrench, ArrowLeftRight, MapPin, Printer, RefreshCw, Bike } from 'lucide-react';
+import { Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Package, Receipt, UserCog, Utensils, Wrench, ArrowLeftRight, MapPin, Printer, RefreshCw, Bike } from "@/components/icons";
 import { Wordmark } from '@/components/brand/Wordmark';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -183,7 +183,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
     const roleLine = [getRoleDisplayName(), BRANCH_NAME].filter(Boolean).join(' · ');
 
     return (
-      <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+      <div className={cn('flex h-full flex-col text-sidebar-foreground', mobile && 'bg-sidebar shadow-pop')}>
         {/* Wordmark */}
         <div className={cn('flex h-16 shrink-0 items-center gap-2.5 px-4', rowAlign)}>
           <Wordmark tone="onLight" textClassName={labelBlock} />
@@ -223,8 +223,8 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                               'flex h-10 w-full items-center gap-3 rounded-full px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                               rowAlign,
                               active
-                                ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground [&>svg]:text-sidebar-primary'
-                                : 'text-sidebar-foreground/80 hover:bg-muted/70 hover:text-sidebar-foreground'
+                                ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-soft [&>svg]:text-sidebar-primary'
+                                : 'text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground [&>svg]:text-sidebar-primary/60'
                             )}
                           >
                             <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -297,10 +297,10 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
 
   return (
     <CashierPrintingProvider>
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-screen overflow-hidden">
       {/* Desktop / tablet sidebar */}
       <aside className={cn(
-        'hidden h-full shrink-0 border-r border-sidebar-border transition-[width] duration-200 ease-out md:flex md:w-16 md:flex-col',
+        'hidden h-full shrink-0 transition-[width] duration-200 ease-out md:flex md:w-16 md:flex-col',
         collapsed ? 'lg:w-16' : 'lg:w-52'
       )}>
         <NavContent />
@@ -309,7 +309,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       {/* Mobile drawer */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-overlay md:hidden"
+          className="fixed inset-0 z-40 bg-overlay backdrop-blur-[6px] md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -322,7 +322,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Slim mobile bar — on larger screens the sidebar carries everything */}
-        <header className="flex h-14 shrink-0 items-center gap-3 bg-background px-4 md:hidden">
+        <header className="glass flex h-14 shrink-0 items-center gap-3 px-4 md:hidden">
           <button
             onClick={() => setSidebarOpen(true)}
             className="-ml-1.5 flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-muted"

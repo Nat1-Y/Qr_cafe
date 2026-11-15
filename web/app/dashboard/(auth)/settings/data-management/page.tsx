@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangleIcon, DatabaseIcon, Trash2Icon } from "lucide-react";
+import { AlertTriangleIcon, DatabaseIcon, Trash2Icon } from "@/components/icons";
 
 import {
   Card,

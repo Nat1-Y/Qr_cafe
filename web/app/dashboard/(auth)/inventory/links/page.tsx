@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRightIcon, Link2Icon, PlusIcon } from "lucide-react";
+import { ArrowRightIcon, Link2Icon, PlusIcon } from "@/components/icons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";

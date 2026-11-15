@@ -42,8 +42,8 @@ import {
   ReceiptText,
   CheckCircle2,
   Loader2,
-  type LucideIcon,
-} from 'lucide-react';
+  type IconType,
+} from "@/components/icons";
 import { formatETB, humanize } from '@/lib/format';
 import StatsCard from '@/components/common/StatsCard';
 import PageHeader from '@/components/layout/PageHeader';
@@ -67,7 +67,7 @@ const shortDate = (value: string | null | undefined) => {
 // Small icon+label heading used to separate the Manage dialog's
 // sections (items / status / courier / payments) so a dense form reads as
 // distinct steps instead of one long stack of fields.
-const SectionLabel: React.FC<{ icon: LucideIcon; children: React.ReactNode; className?: string }> = ({
+const SectionLabel: React.FC<{ icon: IconType; children: React.ReactNode; className?: string }> = ({
   icon: Icon,
   children,
   className,

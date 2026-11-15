@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, Shield } from 'lucide-react';
+import { User, Shield } from "@/components/icons";
 import StatsCard from '@/components/common/StatsCard';
 import { UserItem } from '../types';
 

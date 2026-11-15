@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Plus } from 'lucide-react';
+import { Plus } from "@/components/icons";
 import api from '@/application';
 import { formatOrderNumber } from '@/lib/utils';
 import { formatETB, humanize } from '@/lib/format';

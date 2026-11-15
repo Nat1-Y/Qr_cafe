@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { WifiOff } from 'lucide-react';
+import { WifiOff } from "@/components/icons";
 import { humanize } from '@/lib/format';
 
 interface OperatorProfileModalProps {

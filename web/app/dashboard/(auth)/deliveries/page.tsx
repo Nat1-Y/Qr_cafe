@@ -15,8 +15,8 @@ import {
   TruckIcon,
   MapPinIcon,
   ReceiptTextIcon,
-  type LucideIcon,
-} from "lucide-react";
+  type IconType,
+} from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -107,7 +107,7 @@ function SectionLabel({
   children,
   className,
 }: {
-  icon: LucideIcon;
+  icon: IconType;
   children: React.ReactNode;
   className?: string;
 }) {

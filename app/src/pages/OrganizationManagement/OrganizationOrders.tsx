@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from "@/components/icons";
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
 import { SearchInput } from '@/components/ui/input';

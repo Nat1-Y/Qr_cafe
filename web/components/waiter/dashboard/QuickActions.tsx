@@ -1,5 +1,5 @@
 import React from "react";
-import { ListIcon, PlusIcon, UserIcon } from "lucide-react";
+import { ListIcon, PlusIcon, UserIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 interface QuickActionsProps {

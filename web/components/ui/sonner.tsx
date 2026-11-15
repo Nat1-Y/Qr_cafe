@@ -2,7 +2,7 @@
 
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "@/components/icons"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
@@ -32,20 +32,20 @@ const Toaster = ({ ...props }: ToasterProps) => {
         {
           "--normal-bg": "var(--card)",
           "--normal-text": "var(--foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "12px",
+          "--normal-border": "transparent",
+          "--border-radius": "20px",
         } as React.CSSProperties
       }
-      // Compact toast: ink on white with a coloured left rule for the status.
+      // Compact toast: a floating white pill; the icon carries the status colour.
       toastOptions={{
         classNames: {
-          toast: "cn-toast border-l-4! py-3! px-4! gap-2! text-meta! shadow-pop!",
+          toast: "cn-toast border-0! py-3! px-4! gap-2.5! text-meta! shadow-pop! [&_[data-icon]_svg]:size-[18px]",
           description: "text-muted-foreground!",
-          success: "border-l-success! [&_[data-icon]]:text-success",
-          error: "border-l-destructive! [&_[data-icon]]:text-destructive",
-          warning: "border-l-warning! [&_[data-icon]]:text-warning",
-          info: "border-l-info! [&_[data-icon]]:text-info",
-          loading: "border-l-primary!",
+          success: "[&_[data-icon]]:text-success",
+          error: "[&_[data-icon]]:text-destructive",
+          warning: "[&_[data-icon]]:text-warning",
+          info: "[&_[data-icon]]:text-info",
+          loading: "[&_[data-icon]]:text-primary",
         },
       }}
       {...props}

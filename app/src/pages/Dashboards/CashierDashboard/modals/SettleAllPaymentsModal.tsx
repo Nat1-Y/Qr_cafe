@@ -8,7 +8,7 @@ import {
   DialogFooter
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from "@/components/icons";
 import api from '@/application';
 import toast from 'react-hot-toast';
 import { humanize } from '@/lib/format';

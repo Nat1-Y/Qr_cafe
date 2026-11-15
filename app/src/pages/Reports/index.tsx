@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart2, Download, FileText, ListOrdered, PackageSearch, PieChart, TrendingUp } from 'lucide-react';
+import { BarChart2, Download, FileText, ListOrdered, PackageSearch, PieChart, TrendingUp } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';

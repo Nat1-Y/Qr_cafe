@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Minus, Plus, X } from 'lucide-react';
+import { AlertTriangle, Minus, Plus, X } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { ButtonSpinner } from '@/components/common/LoadingSpinner';
 import { Input } from '@/components/ui/input';

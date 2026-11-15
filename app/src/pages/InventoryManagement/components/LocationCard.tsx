@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Warehouse, Coffee, ChefHat, MapPin, ChevronRight, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Warehouse, Coffee, ChefHat, MapPin, ChevronRight, AlertTriangle, CheckCircle2 } from "@/components/icons";
 import { StockLocation } from '../types';
 import { humanize } from '@/lib/format';
 

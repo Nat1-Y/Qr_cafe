@@ -1,5 +1,5 @@
 import React from 'react';
-import { CreditCard, DollarSign, CheckCircle } from 'lucide-react';
+import { CreditCard, DollarSign, CheckCircle } from "@/components/icons";
 import StatsCard from '@/components/common/StatsCard';
 import { PaymentStats as StatsType } from '../types';
 

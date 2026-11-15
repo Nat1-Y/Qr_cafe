@@ -2,7 +2,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, Warehouse, Coffee, ChefHat, MapPin, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
+import { ArrowLeft, Warehouse, Coffee, ChefHat, MapPin, ChevronLeft, ChevronRight, Printer } from "@/components/icons";
 import { StockLocation } from '../types';
 import { FormattedQuantity } from '../hooks/useQuantityFormatter';
 import ItemsTable from './ItemsTable';

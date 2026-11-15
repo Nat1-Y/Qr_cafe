@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircleIcon, LockIcon, MessageSquareTextIcon, PlusIcon, ReceiptTextIcon, SendIcon, ShieldCheckIcon } from "lucide-react";
+import { AlertCircleIcon, LockIcon, MessageSquareTextIcon, PlusIcon, ReceiptTextIcon, SendIcon, ShieldCheckIcon } from "@/components/icons";
 import { Textarea } from "@/components/ui/textarea";
 import { formatETB } from "@/lib/format";
 import { useI18n } from "@/lib/customer/i18n";
@@ -159,7 +159,7 @@ export function ReviewScreen({
       </main>
 
       {lines.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
+        <div className="glass fixed inset-x-0 bottom-0 z-40">
           <div className="mx-auto max-w-lg px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
             <BigButton onClick={onSend} disabled={sending} aria-busy={sending}>
               {sending ? (

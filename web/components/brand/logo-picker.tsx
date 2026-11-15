@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImageUpIcon, Loader2Icon, Trash2Icon } from "lucide-react";
+import { ImageUpIcon, Loader2Icon, Trash2Icon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { BrandPreview } from "@/components/brand/brand-preview";

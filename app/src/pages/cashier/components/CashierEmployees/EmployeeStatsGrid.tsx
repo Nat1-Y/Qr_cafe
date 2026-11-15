@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clipboard, CheckCircle, Coffee, DollarSign } from 'lucide-react';
+import { Clipboard, CheckCircle, Coffee, DollarSign } from "@/components/icons";
 import StatsCard from '@/components/common/StatsCard';
 
 interface Stats {

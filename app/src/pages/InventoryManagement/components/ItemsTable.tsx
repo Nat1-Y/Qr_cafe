@@ -2,7 +2,7 @@ import React from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { History, Edit3, Trash2 } from 'lucide-react';
+import { History, Edit3, Trash2 } from "@/components/icons";
 import { NormalizedInventoryItem } from '../types';
 import { FormattedQuantity } from '../hooks/useQuantityFormatter';
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, Package, MapPin, Receipt, MonitorSmartphone, Eraser } from 'lucide-react';
+import { AlertTriangle, Package, MapPin, Receipt, MonitorSmartphone, Eraser } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import PageHeader from '@/components/layout/PageHeader';

@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/layout/PageHeader';
 import { useTableData } from './hooks/useTableData';

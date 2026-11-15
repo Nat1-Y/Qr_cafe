@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Settings } from 'lucide-react';
+import { Settings } from "@/components/icons";
 import { MANAGEMENT_CENTER_ITEMS } from '../constants';
 
 export const ManagementCenter: React.FC = () => {

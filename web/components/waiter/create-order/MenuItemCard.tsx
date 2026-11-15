@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React from "react";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon } from "@/components/icons";
 
 import { StatusBadge } from "@/components/status-badge";
 import { formatETB } from "@/lib/format";

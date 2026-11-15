@@ -579,7 +579,7 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
   if (sessionEnded) return <LoadError message={t("errSession")} onRetry={() => window.location.reload()} />;
   if (paying) {
     return (
-      <div className="min-h-dvh bg-background text-[0.9375rem] antialiased">
+      <div className="min-h-dvh text-[0.9375rem] antialiased">
         <PaymentScreen
           phase={paying.phase}
           intentId={paying.intentId}
@@ -594,7 +594,7 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
   }
 
   return (
-    <div className="min-h-dvh bg-background text-[0.9375rem] antialiased">
+    <div className="min-h-dvh text-[0.9375rem] antialiased">
       <OfflineBanner />
       <LiveRegion message={liveMessage} />
 

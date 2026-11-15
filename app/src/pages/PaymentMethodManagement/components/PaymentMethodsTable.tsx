@@ -1,5 +1,5 @@
 import React from 'react';
-import { Edit3, Trash2, DollarSign, Wifi, Smartphone, CreditCard } from 'lucide-react';
+import { Edit3, Trash2, DollarSign, Wifi, Smartphone, CreditCard } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';

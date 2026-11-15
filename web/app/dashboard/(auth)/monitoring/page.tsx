@@ -18,7 +18,7 @@ import {
   ReceiptTextIcon,
   StoreIcon,
   TrendingUpIcon,
-} from "lucide-react";
+} from "@/components/icons";
 import { toast } from "sonner";
 
 import {

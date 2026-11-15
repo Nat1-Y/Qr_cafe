@@ -1,7 +1,7 @@
 import React from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Plus, Utensils, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Utensils, ChevronLeft, ChevronRight } from "@/components/icons";
 import EmptyState from '@/components/common/EmptyState';
 import MenuItemCard from './MenuItemCard';
 import { MenuItem } from '../types';
