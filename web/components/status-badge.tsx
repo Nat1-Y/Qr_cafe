@@ -37,7 +37,9 @@ function resolve(kind: StatusKind, raw: string): Resolved {
       if (d === "paid") return { tone: "success", label: "Paid", icon: CheckIcon };
       if (d === "done") return { tone: "success", label: "Served", icon: CheckIcon };
       if (d === "deleted") return { tone: "destructive", label: "Cancelled", icon: XIcon };
-      return { tone: "warning", label: kind === "payment" ? "Not paid yet" : "Waiting", icon: ClockIcon };
+      return kind === "payment"
+        ? { tone: "destructive", label: "Not paid yet", icon: ClockIcon }
+        : { tone: "warning", label: "Waiting", icon: ClockIcon };
     }
     case "delivery":
       if (s === "delivered" || s === "completed") return { tone: "success", label: "Delivered", icon: CheckIcon };

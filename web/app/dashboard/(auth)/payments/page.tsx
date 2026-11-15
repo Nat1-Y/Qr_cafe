@@ -160,7 +160,7 @@ export default function PaymentsPage() {
         value: serverStats.pending ?? 0,
         hint: "Waiting to be confirmed",
         icon: ClockIcon,
-        valueClass: "text-warning",
+        valueClass: "text-destructive",
       },
       {
         label: "Average payment",

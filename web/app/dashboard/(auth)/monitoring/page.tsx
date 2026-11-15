@@ -35,7 +35,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import { DateFilterBar } from "@/components/date-filter-bar";
+import { DateFilterBar, todayIso } from "@/components/date-filter-bar";
 import { apiFetch } from "@/lib/api";
 import { formatETB, humanize } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
@@ -101,17 +101,9 @@ export default function MonitoringPage() {
   const [businesses, setBusinesses] = useState<BusinessRow[]>([]);
   const [businessId, setBusinessId] = useState("");
   const [branchId, setBranchId] = useState("");
-  // Seeded to match DateFilterBar's "month" preset (rolling 30 days) so the
-  // first fetch already has real bounds instead of firing once unbounded.
-  const [range, setRange] = useState<{ from: string; to: string }>(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const from = new Date(today);
-    from.setDate(from.getDate() - 29);
-    const iso = (d: Date) =>
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    return { from: iso(from), to: iso(today) };
-  });
+  // Seeded to match DateFilterBar's "Today" default so the first fetch
+  // already has real bounds instead of firing once unbounded.
+  const [range, setRange] = useState<{ from: string; to: string }>(() => ({ from: todayIso(), to: todayIso() }));
   const [data, setData] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -211,9 +203,7 @@ export default function MonitoringPage() {
             <label className="text-muted-foreground text-xs font-medium">
               Date range
             </label>
-            <DateFilterBar
-              presets={["today", "week", "month", "custom"]}
-              defaultPreset="month"
+            <DateFilterBar
               viewingPrefix="Showing:"
               onChange={(r) => setRange({ from: r.from ?? "", to: r.to ?? "" })}
             />

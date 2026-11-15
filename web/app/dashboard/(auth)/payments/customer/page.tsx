@@ -127,10 +127,7 @@ export default function CustomerPaymentsPage() {
         }
       />
 
-      <DateFilterBar
-        presets={["today", "week", "month", "all", "custom"]}
-        defaultPreset="today"
-        allLabel="All time"
+      <DateFilterBar
         viewingPrefix="Showing"
         onChange={(r, meta) => {
           setRange(r);
@@ -239,7 +236,7 @@ export default function CustomerPaymentsPage() {
           <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
             <SmartphoneIcon className="size-6 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
-              No customer payments {rangeLabel === "All time" ? "yet" : "for this time"}.
+              No customer payments {"for this time"}.
             </p>
           </div>
         ) : (

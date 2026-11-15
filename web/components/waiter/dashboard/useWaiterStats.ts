@@ -3,54 +3,19 @@
 
 import { useMemo } from "react";
 
-export const useWaiterStats = (orders: any[], statsRange: string) => {
+import type { DateRange } from "@/components/date-filter-bar";
+
+export const useWaiterStats = (orders: any[], statsRange: DateRange) => {
   const normalizeStatus = (s: any) =>
     String(s || "")
       .toLowerCase()
       .replace(/[^a-z]/g, "")
       .trim();
 
-  const getDateRange = (range: string) => {
-    const now = new Date();
-    let from: Date | null = null;
-    let to: Date | null = null;
-
-    if (range === "today") {
-      from = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        0,
-        0,
-        0,
-        0,
-      );
-      to = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        23,
-        59,
-        59,
-        999,
-      );
-    } else if (range === "yesterday") {
-      const y = new Date(now);
-      y.setDate(y.getDate() - 1);
-      from = new Date(y.getFullYear(), y.getMonth(), y.getDate(), 0, 0, 0, 0);
-      to = new Date(y.getFullYear(), y.getMonth(), y.getDate(), 23, 59, 59, 999);
-    } else if (range === "week") {
-      from = new Date(now);
-      from.setDate(from.getDate() - 6);
-      from.setHours(0, 0, 0, 0);
-      to = new Date(now);
-    } else if (range === "month") {
-      from = new Date(now);
-      from.setDate(from.getDate() - 29);
-      from.setHours(0, 0, 0, 0);
-      to = new Date(now);
-    }
-
+  // Whole local days: from 00:00 on the first day to 23:59 on the last.
+  const getDateRange = (range: DateRange) => {
+    const from = range.from ? new Date(`${range.from}T00:00:00`) : null;
+    const to = range.to ? new Date(`${range.to}T23:59:59.999`) : null;
     return { from, to };
   };
 

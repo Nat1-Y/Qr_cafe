@@ -6,7 +6,7 @@ type Variant = "default" | "success" | "info" | "warning" | "destructive";
 const valueTone: Record<Variant, string> = {
   default: "text-foreground",
   info: "text-foreground",
-  success: "text-accent",
+  success: "text-success",
   warning: "text-warning",
   destructive: "text-destructive",
 };

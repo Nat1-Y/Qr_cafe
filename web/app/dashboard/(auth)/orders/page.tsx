@@ -223,7 +223,7 @@ export default function OrdersPage() {
         value: formatETB(serverStats.outstanding ?? 0),
         hint: "Orders not paid yet",
         icon: ClockIcon,
-        valueClass: "text-warning",
+        valueClass: "text-destructive",
       },
       {
         label: "Waiting",

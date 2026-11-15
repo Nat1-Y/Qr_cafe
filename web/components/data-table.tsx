@@ -327,9 +327,7 @@ export function DataTable<T>({
 
           {dateFilters?.map((f) => (
             <DateFilterBar
-              key={f.key}
-              defaultPreset="all"
-              allLabel={server ? "Last 30 days" : "All time"}
+              key={f.key}
               viewingPrefix={`${f.label}:`}
               onChange={(range) => onDateFilterChange(f.key, range)}
             />

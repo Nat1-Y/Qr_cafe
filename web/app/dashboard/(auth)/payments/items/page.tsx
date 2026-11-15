@@ -6,7 +6,6 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Card,
@@ -24,6 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/page-header";
+import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filter-bar";
 import { Orders, Payments, Menu } from "@/lib/resources";
 import { formatETB, humanize } from "@/lib/format";
 import {
@@ -42,8 +42,6 @@ type AggregatedItemRow = {
   qtySold: number;
   revenue: number;
 };
-
-const TIME_FILTERS = ["all", "today", "week", "month", "custom"] as const;
 
 // A business unit counts as "beverages" when its name looks drink-related;
 // everything else is treated as food. Keyed off the menu item's main_category,
@@ -75,12 +73,8 @@ export default function PaymentsItemsPage() {
   const [payments, setPayments] = useState<any[]>([]);
   const [menuItems, setMenuItems] = useState<any[]>([]);
 
-  const [timeFilter, setTimeFilter] = useState<string>("today");
-  const [customMode, setCustomMode] = useState<"specific" | "range">("specific");
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
-  const [customDate, setCustomDate] = useState(today);
-  const [customFrom, setCustomFrom] = useState(today);
-  const [customTo, setCustomTo] = useState(today);
+  const [dateRange, setDateRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
+  const [viewingLabel, setViewingLabel] = useState("Today");
   const [unitFilter, setUnitFilter] = useState<string>("all");
 
   const fetchData = async () => {
@@ -148,34 +142,8 @@ export default function PaymentsItemsPage() {
     const isPaidOrder = makeIsPaidOrder(paidOrderIdSet);
     const paidOrders = orders.filter(isPaidOrder);
 
-    const now = new Date();
-    const todayFrom = startOfLocalDay(now);
-    const todayTo = endOfLocalDay(now);
-    const weekFrom = new Date(todayFrom);
-    weekFrom.setDate(weekFrom.getDate() - 6);
-    const monthFrom = new Date(todayFrom);
-    monthFrom.setDate(monthFrom.getDate() - 29);
-
-    let from: Date | null = null;
-    let to: Date | null = null;
-    if (timeFilter === "today") {
-      from = todayFrom;
-      to = todayTo;
-    } else if (timeFilter === "week") {
-      from = weekFrom;
-      to = todayTo;
-    } else if (timeFilter === "month") {
-      from = monthFrom;
-      to = todayTo;
-    } else if (timeFilter === "custom") {
-      if (customMode === "specific") {
-        from = customDate ? startOfLocalDay(new Date(customDate)) : null;
-        to = customDate ? endOfLocalDay(new Date(customDate)) : null;
-      } else {
-        from = customFrom ? startOfLocalDay(new Date(customFrom)) : null;
-        to = customTo ? endOfLocalDay(new Date(customTo)) : null;
-      }
-    }
+    const from = dateRange.from ? startOfLocalDay(new Date(`${dateRange.from}T00:00:00`)) : null;
+    const to = dateRange.to ? endOfLocalDay(new Date(`${dateRange.to}T00:00:00`)) : null;
 
     const within = (o: any) => {
       if (!from && !to) return true;
@@ -187,7 +155,7 @@ export default function PaymentsItemsPage() {
     };
 
     return { paidPayments: paid, filteredOrders: paidOrders.filter(within) };
-  }, [orders, payments, timeFilter, customMode, customDate, customFrom, customTo]);
+  }, [orders, payments, dateRange]);
 
   const itemsRows = useMemo<AggregatedItemRow[]>(() => {
     const map = new Map<string, AggregatedItemRow>();
@@ -245,17 +213,6 @@ export default function PaymentsItemsPage() {
     return ["all", ...Array.from(set).sort()];
   }, [menuItems]);
 
-  const viewingLabel = useMemo(() => {
-    if (timeFilter === "all") return "All";
-    if (timeFilter === "today") return "Today";
-    if (timeFilter === "week") return "Week";
-    if (timeFilter === "month") return "Month";
-    if (customMode === "specific") {
-      return customDate ? new Date(customDate).toLocaleDateString() : "Custom";
-    }
-    return `${customFrom || "..."} to ${customTo || "..."}`;
-  }, [timeFilter, customMode, customDate, customFrom, customTo]);
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -289,65 +246,12 @@ export default function PaymentsItemsPage() {
           {/* Filters */}
           <Card>
             <CardContent className="space-y-4 pt-6">
-              <div className="flex flex-wrap gap-1.5 border-b pb-2">
-                {TIME_FILTERS.map((filter) => (
-                  <Button
-                    key={filter}
-                    variant={timeFilter === filter ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setTimeFilter(filter)}>
-                    {humanize(filter)}
-                  </Button>
-                ))}
-              </div>
-
-              {timeFilter === "custom" && (
-                <div className="bg-muted/40 space-y-4 rounded-xl border p-4">
-                  <div className="grid max-w-xs grid-cols-2 gap-2">
-                    <Button
-                      variant={customMode === "specific" ? "secondary" : "ghost"}
-                      size="sm"
-                      onClick={() => setCustomMode("specific")}
-                     >
-                      One day
-                    </Button>
-                    <Button
-                      variant={customMode === "range" ? "secondary" : "ghost"}
-                      size="sm"
-                      onClick={() => setCustomMode("range")}
-                     >
-                      Date range 
-                    </Button>
-                  </div>
-                  {customMode === "specific" ? (
-                    <Input
-                      type="date"
-                      value={customDate}
-                      onChange={(e) => setCustomDate(e.target.value)}
-                      className="max-w-xs"
-                    />
-                  ) : (
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                      <Input
-                        type="date"
-                        value={customFrom}
-                        onChange={(e) => setCustomFrom(e.target.value)}
-                        className="max-w-48"
-                      />
-                      <span className="text-muted-foreground text-sm">to</span>
-                      <Input
-                        type="date"
-                        value={customTo}
-                        onChange={(e) => setCustomTo(e.target.value)}
-                        className="max-w-48"
-                      />
-                    </div>
-                  )}
-                  <Badge variant="muted">
-                    Showing: {viewingLabel}
-                  </Badge>
-                </div>
-              )}
+              <DateFilterBar
+                onChange={(range, meta) => {
+                  setDateRange(range);
+                  setViewingLabel(meta.label);
+                }}
+              />
 
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {unitFilters.map((unit) => (

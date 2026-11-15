@@ -51,7 +51,6 @@ export default function ReportsPage() {
   const [businessUnit, setBusinessUnit] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [topItemsPeriod, setTopItemsPeriod] = useState("selected_range");
   const [placedBy, setPlacedBy] = useState<"all" | OrderSourceKey>("all");
 
   const loadSource = async (silent = false) => {
@@ -110,9 +109,9 @@ export default function ReportsPage() {
       filtered.payments,
       filtered.menuItems,
       businessUnit,
-      topItemsPeriod,
+      "selected_range",
     );
-  }, [loading, scopedSource, businessUnit, dateFrom, dateTo, topItemsPeriod]);
+  }, [loading, scopedSource, businessUnit, dateFrom, dateTo]);
 
   const handleExport = async () => {
     if (dateFrom && dateTo && dateFrom > dateTo) {
@@ -175,9 +174,7 @@ export default function ReportsPage() {
 
       <Card>
         <CardContent className="pt-6">
-          <DateFilterBar
-            defaultPreset="all"
-            allLabel="All time"
+          <DateFilterBar
             viewingPrefix="Showing:"
             onChange={(range) => {
               setDateFrom(range.from ?? "");
@@ -237,11 +234,7 @@ export default function ReportsPage() {
 
             <TabsContent value="product-mix" className="space-y-6">
               <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.1fr_1fr]">
-                <PopularMenuItems
-                  topItems={reportData.topItems}
-                  topItemsPeriod={topItemsPeriod}
-                  setTopItemsPeriod={setTopItemsPeriod}
-                />
+                <PopularMenuItems topItems={reportData.topItems} />
                 <CategorySales items={reportData.categorySales} />
               </div>
             </TabsContent>

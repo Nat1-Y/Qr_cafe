@@ -220,9 +220,7 @@ export function StaffActivity() {
 
           <div className="w-full space-y-2 sm:w-auto">
             <Label>Date range</Label>
-            <DateFilterBar
-              defaultPreset="all"
-              allLabel="All time"
+            <DateFilterBar
               viewingPrefix="Showing:"
               onChange={(range) => {
                 setDateFrom(range.from ?? "");

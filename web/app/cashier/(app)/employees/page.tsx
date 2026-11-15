@@ -24,7 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatETB } from "@/lib/format";
 import { SearchInput } from "@/components/ui/input";
-import { Segmented } from "@/components/segmented";
+import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filter-bar";
 import { PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,15 +47,6 @@ import { friendlyError } from "@/lib/errors";
 // Items can be added to an open order or a served ("done") one, which
 // reopens it — mirrors the desktop/waiter portals' canAddItems.
 const ADDABLE_STATUSES = new Set(["pending", "done"]);
-
-const RANGES = [
-  { key: "today", label: "Today" },
-  { key: "yesterday", label: "Yesterday" },
-  { key: "week", label: "Week" },
-  { key: "month", label: "Month" },
-  { key: "all", label: "All" },
-] as const;
-type Range = (typeof RANGES)[number]["key"];
 
 const PAYMENT_METHODS = [
   { value: "cash", label: "Cash" },
@@ -129,35 +120,12 @@ function clockTime(iso: any): string {
   });
 }
 
-function rangeBounds(range: Range): { from: Date | null; to: Date | null } {
-  const now = new Date();
-  if (range === "today") {
-    return {
-      from: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0),
-      to: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999),
-    };
-  }
-  if (range === "yesterday") {
-    const y = new Date(now);
-    y.setDate(y.getDate() - 1);
-    return {
-      from: new Date(y.getFullYear(), y.getMonth(), y.getDate(), 0, 0, 0, 0),
-      to: new Date(y.getFullYear(), y.getMonth(), y.getDate(), 23, 59, 59, 999),
-    };
-  }
-  if (range === "week") {
-    const from = new Date(now);
-    from.setDate(from.getDate() - 6);
-    from.setHours(0, 0, 0, 0);
-    return { from, to: new Date(now) };
-  }
-  if (range === "month") {
-    const from = new Date(now);
-    from.setDate(from.getDate() - 29);
-    from.setHours(0, 0, 0, 0);
-    return { from, to: new Date(now) };
-  }
-  return { from: null, to: null };
+// Whole local days: from 00:00 on the first day to 23:59 on the last.
+function rangeBounds(range: DateRange): { from: Date | null; to: Date | null } {
+  return {
+    from: range.from ? new Date(`${range.from}T00:00:00`) : null,
+    to: range.to ? new Date(`${range.to}T23:59:59.999`) : null,
+  };
 }
 
 type Employee = {
@@ -195,7 +163,7 @@ export default function CashierEmployeesPage() {
   const [search, setSearch] = useState("");
 
   const [selectedId, setSelectedId] = useState<string>("");
-  const [range, setRange] = useState<Range>("today");
+  const [range, setRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
   const [tableFilter, setTableFilter] = useState("");
 
   const [queueOrders, setQueueOrders] = useState<any[]>([]);
@@ -787,15 +755,10 @@ export default function CashierEmployeesPage() {
         <StatsCard title="Orders taken" value={stats.created} />
         <StatsCard title="Orders paid" value={stats.served} variant="success" />
         <StatsCard title={isAttached ? "Taken for your section" : "Taken"} value={formatCurrency(stats.revenue)} />
-        <StatsCard title="Still to pay" value={formatCurrency(stats.pending)} variant="warning" />
+        <StatsCard title="Still to pay" value={formatCurrency(stats.pending)} variant="destructive" />
       </div>
 
-      <Segmented
-        aria-label="Time range"
-        value={range}
-        onChange={(v) => setRange(v)}
-        options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
-      />
+      <DateFilterBar onChange={(r) => setRange(r)} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
         {/* Active invoices */}

@@ -27,7 +27,7 @@ import { Orders, Payments, Menu } from "@/lib/resources";
 import { formatETB } from "@/lib/format";
 import { salesSplit } from "@/lib/profit";
 import { StatCards } from "@/components/stat-cards";
-import { Segmented } from "@/components/segmented";
+import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filter-bar";
 import {
   getItemSubtotal,
   isVoidedOrderStatus,
@@ -42,14 +42,6 @@ import { friendlyError } from "@/lib/errors";
 // of food-and-beverage sales, the items driving them and how revenue splits
 // across units (café / barista / restaurant). Numbers reuse the same paid-order
 // detection as the Reports and Items Sold pages so they reconcile.
-
-type Period = "today" | "week" | "month";
-
-const PERIODS: { value: Period; label: string }[] = [
-  { value: "today", label: "Today" },
-  { value: "week", label: "Last 7 days" },
-  { value: "month", label: "Last 30 days" },
-];
 
 const startOfLocalDay = (d: Date) => {
   const x = new Date(d);
@@ -76,7 +68,7 @@ const unitLabel = (u: string) => UNIT_LABELS[u] ?? u;
 export default function FbOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [period, setPeriod] = useState<Period>("today");
+  const [dateRange, setDateRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
 
   const [orders, setOrders] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
@@ -120,13 +112,9 @@ export default function FbOverviewPage() {
   };
 
   const range = useMemo(() => {
-    const now = new Date();
-    const to = endOfLocalDay(now);
-    const from = startOfLocalDay(now);
-    if (period === "week") from.setDate(from.getDate() - 6);
-    if (period === "month") from.setDate(from.getDate() - 29);
-    return { from, to };
-  }, [period]);
+    const day = (iso?: string) => (iso ? new Date(`${iso}T00:00:00`) : new Date());
+    return { from: startOfLocalDay(day(dateRange.from)), to: endOfLocalDay(day(dateRange.to)) };
+  }, [dateRange]);
 
   const getItemDepartment = useMemo(
     () => makeGetItemDepartment(menuItems),
@@ -216,7 +204,7 @@ export default function FbOverviewPage() {
       value: sales.unpaid,
       hint: "Still owed",
       icon: ClockIcon,
-      valueClass: "text-warning",
+      valueClass: "text-destructive",
     },
     {
       label: "Average order",
@@ -246,12 +234,7 @@ export default function FbOverviewPage() {
         }
       />
 
-      <Segmented
-        aria-label="Dates"
-        value={period}
-        onChange={(v) => setPeriod(v)}
-        options={PERIODS.map((p) => ({ value: p.value, label: p.label }))}
-      />
+      <DateFilterBar onChange={(r) => setDateRange(r)} />
 
       <StatCards
         loading={loading}
@@ -260,7 +243,7 @@ export default function FbOverviewPage() {
           label: c.label,
           value: formatETB(c.value),
           hint: c.hint,
-          valueClass: c.valueClass === "text-success" ? "text-accent" : c.valueClass,
+          valueClass: c.valueClass,
         }))}
       />
 

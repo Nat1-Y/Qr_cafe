@@ -264,9 +264,7 @@ export function StaffPenalties() {
           )}
         </CardHeader>
         <CardContent>
-          <DateFilterBar
-            defaultPreset="all"
-            allLabel="All time"
+          <DateFilterBar
             viewingPrefix="Showing:"
             onChange={(range) => {
               setDateFrom(range.from ?? "");
@@ -280,7 +278,7 @@ export function StaffPenalties() {
         <StatCard
           title="Total warnings & fines"
           value={summary?.count ?? 0}
-          subtitle={dateFrom || dateTo ? "In these dates" : "All time"}
+          subtitle="In these dates"
           icon={<AlertTriangle className="size-5" />}
           variant="warning"
         />

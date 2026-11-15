@@ -3,31 +3,14 @@ import { Badge } from "@/components/ui/badge";
 import { formatETB } from "@/lib/format";
 import type { TopItem } from "@/lib/reports";
 
-export function PopularMenuItems({
-  topItems,
-  topItemsPeriod,
-  setTopItemsPeriod,
-}: {
-  topItems: TopItem[];
-  topItemsPeriod: string;
-  setTopItemsPeriod: (period: string) => void;
-}) {
+export function PopularMenuItems({ topItems }: { topItems: TopItem[] }) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between border-b pb-3">
         <div>
           <CardTitle>Best sellers</CardTitle>
-          <CardDescription>What customers buy most</CardDescription>
+          <CardDescription>What customers buy most in these dates</CardDescription>
         </div>
-        <select
-          value={topItemsPeriod}
-          onChange={(e) => setTopItemsPeriod(e.target.value)}
-          className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50">
-          <option value="selected_range">These dates</option>
-          <option value="this_week">This week</option>
-          <option value="this_month">This month</option>
-          <option value="all_time">All time</option>
-        </select>
       </CardHeader>
       <CardContent className="pt-6">
         <div className="max-h-[420px] overflow-y-auto pr-1">

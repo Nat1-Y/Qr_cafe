@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { CalendarRange } from "@/components/icons";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { Segmented } from "@/components/segmented";
 import { cn } from "@/lib/utils";
 import { formatETB } from "@/lib/format";
 import {
@@ -14,8 +13,6 @@ import {
   type StatsDateRange,
   type StatsPeriod,
 } from "@/lib/reports";
-
-const PERIODS: StatsPeriod[] = ["today", "month", "year"];
 
 // Parse a `YYYY-MM-DD` value (from the date picker) into a local day boundary.
 const parseLocalDateOnly = (ymd: string) => {
@@ -45,7 +42,8 @@ export function ReportsStats({
   dateFrom?: string;
   dateTo?: string;
 }) {
-  const [period, setPeriod] = useState<StatsPeriod>("today");
+  // With no dates given, show today.
+  const period: StatsPeriod = "today";
 
   const range = useMemo<StatsDateRange | null>(() => {
     if (!dateFrom && !dateTo) return null;
@@ -84,14 +82,7 @@ export function ReportsStats({
               <CalendarRange className="size-3.5" />
               {rangeLabel}
             </div>
-          ) : (
-            <Segmented
-              aria-label="Dates"
-              value={period}
-              onChange={setPeriod}
-              options={PERIODS.map((p) => ({ value: p, label: PERIOD_LABELS[p] }))}
-            />
-          )}
+          ) : null}
         </div>
 
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -127,7 +118,7 @@ function Metric({
       <p
         className={cn(
           "text-kpi leading-tight break-words text-foreground",
-          accent === "success" && "text-accent",
+          accent === "success" && "text-success",
         )}>
         {value}
       </p>

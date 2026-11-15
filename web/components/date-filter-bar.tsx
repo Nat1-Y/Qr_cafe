@@ -5,87 +5,72 @@ import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { humanize } from "@/lib/format";
 
-export type DateFilterPreset = "all" | "today" | "week" | "month" | "custom";
-export type DateFilterCustomMode = "specific" | "range";
+/** The only three date choices anywhere in the app: today, one day you pick, or a date range. */
+export type DateFilterPreset = "today" | "custom" | "range";
 export type DateRange = { from?: string; to?: string };
 
-const ALL_PRESETS: DateFilterPreset[] = ["all", "today", "week", "month", "custom"];
+export const DATE_PRESETS: { value: DateFilterPreset; label: string }[] = [
+  { value: "today", label: "Today" },
+  { value: "custom", label: "Custom" },
+  { value: "range", label: "Date range" },
+];
 
-const fmt = (d: Date) => {
+/** yyyy-mm-dd in local time. */
+export const isoDay = (d: Date) => {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 };
 
-const todayStr = () => fmt(new Date());
+export const todayIso = () => isoDay(new Date());
 
-function rangeForPreset(preset: DateFilterPreset): DateRange {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (preset === "today") return { from: fmt(today), to: fmt(today) };
-  if (preset === "week") {
-    const from = new Date(today);
-    from.setDate(from.getDate() - 6);
-    return { from: fmt(from), to: fmt(today) };
-  }
-  if (preset === "month") {
-    const from = new Date(today);
-    from.setDate(from.getDate() - 29);
-    return { from: fmt(from), to: fmt(today) };
-  }
-  return {};
+const niceDay = (iso: string) =>
+  iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "...";
+
+/** Text for a resolved range: "Today", "3 Nov 2026" or "1 Nov 2026 to 7 Nov 2026". */
+export function rangeLabel(preset: DateFilterPreset, from?: string, to?: string) {
+  if (preset === "today") return "Today";
+  if (preset === "custom") return niceDay(from ?? "");
+  return `${niceDay(from ?? "")} to ${niceDay(to ?? "")}`;
 }
 
 /**
- * Today / Week / Month / Custom filter bar shared across the dashboard.
- * "Custom" reveals a Specific Date ↔ Date Range toggle, matching the
- * Foods & Drinks Sold page. Manages its own state and reports the resolved
- * {from, to} (yyyy-mm-dd, inclusive) up via onChange, including on mount.
+ * Today / Custom / Date range filter shared across the app.
+ * "Custom" picks one day; "Date range" picks a start and end day.
+ * Manages its own state and reports the resolved {from, to}
+ * (yyyy-mm-dd, inclusive) up via onChange, including on mount.
  */
 export function DateFilterBar({
-  presets = ALL_PRESETS,
-  defaultPreset = "all",
+  defaultPreset = "today",
   onChange,
-  allLabel = "All",
   viewingPrefix = "Showing:",
   showViewingBadge = true,
   className = "",
 }: {
-  presets?: DateFilterPreset[];
   defaultPreset?: DateFilterPreset;
   onChange: (range: DateRange, meta: { preset: DateFilterPreset; label: string }) => void;
-  allLabel?: string;
   viewingPrefix?: string;
   showViewingBadge?: boolean;
   className?: string;
 }) {
   const [preset, setPreset] = useState<DateFilterPreset>(defaultPreset);
-  const [customMode, setCustomMode] = useState<DateFilterCustomMode>("specific");
-  const today = useMemo(() => todayStr(), []);
+  const today = useMemo(() => todayIso(), []);
   const [customDate, setCustomDate] = useState(today);
-  const [customFrom, setCustomFrom] = useState(today);
-  const [customTo, setCustomTo] = useState(today);
+  const [rangeFrom, setRangeFrom] = useState(today);
+  const [rangeTo, setRangeTo] = useState(today);
 
   const range = useMemo<DateRange>(() => {
-    if (preset !== "custom") return rangeForPreset(preset);
-    return customMode === "specific"
-      ? { from: customDate, to: customDate }
-      : { from: customFrom, to: customTo };
-  }, [preset, customMode, customDate, customFrom, customTo]);
+    if (preset === "today") return { from: today, to: today };
+    if (preset === "custom") return { from: customDate, to: customDate };
+    // Swap if the end day is before the start day.
+    return rangeFrom && rangeTo && rangeTo < rangeFrom
+      ? { from: rangeTo, to: rangeFrom }
+      : { from: rangeFrom, to: rangeTo };
+  }, [preset, today, customDate, rangeFrom, rangeTo]);
 
-  const label = useMemo(() => {
-    if (preset === "all") return allLabel;
-    if (preset === "today") return "Today";
-    if (preset === "week") return "Week";
-    if (preset === "month") return "Month";
-    if (customMode === "specific") {
-      return customDate ? new Date(customDate).toLocaleDateString() : "Custom";
-    }
-    return `${customFrom || "..."} to ${customTo || "..."}`;
-  }, [preset, customMode, customDate, customFrom, customTo, allLabel]);
+  const label = useMemo(() => rangeLabel(preset, range.from, range.to), [preset, range]);
 
   useEffect(() => {
     onChange(range, { preset, label });
@@ -97,39 +82,24 @@ export function DateFilterBar({
   return (
     <div className={className}>
       <div className="flex flex-wrap gap-1.5">
-        {presets.map((p) => (
+        {DATE_PRESETS.map((p) => (
           <Button
-            key={p}
+            key={p.value}
             type="button"
-            variant={preset === p ? "selected" : "outline"}
+            variant={preset === p.value ? "selected" : "outline"}
             size="sm"
-            onClick={() => setPreset(p)}>
-            {p === "all" ? allLabel : humanize(p)}
+            onClick={() => setPreset(p.value)}>
+            {p.label}
           </Button>
         ))}
       </div>
 
-      {preset === "custom" && (
-        <div className="mt-3 space-y-4 rounded-card bg-card shadow-soft p-4">
-          <div className="grid max-w-xs grid-cols-2 gap-2">
-            <Button
-              type="button"
-              variant={customMode === "specific" ? "selected" : "ghost"}
-              size="sm"
-              onClick={() => setCustomMode("specific")}>
-              One day
-            </Button>
-            <Button
-              type="button"
-              variant={customMode === "range" ? "selected" : "ghost"}
-              size="sm"
-              onClick={() => setCustomMode("range")}>
-              Date range
-            </Button>
-          </div>
-          {customMode === "specific" ? (
+      {preset !== "today" && (
+        <div className="mt-3 space-y-3 rounded-card bg-card p-4 shadow-soft">
+          {preset === "custom" ? (
             <Input
               type="date"
+              aria-label="Day"
               value={customDate}
               onChange={(e) => setCustomDate(e.target.value)}
               className="max-w-xs"
@@ -138,15 +108,17 @@ export function DateFilterBar({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <Input
                 type="date"
-                value={customFrom}
-                onChange={(e) => setCustomFrom(e.target.value)}
+                aria-label="From"
+                value={rangeFrom}
+                onChange={(e) => setRangeFrom(e.target.value)}
                 className="max-w-[12rem]"
               />
               <span className="text-sm text-muted-foreground">to</span>
               <Input
                 type="date"
-                value={customTo}
-                onChange={(e) => setCustomTo(e.target.value)}
+                aria-label="To"
+                value={rangeTo}
+                onChange={(e) => setRangeTo(e.target.value)}
                 className="max-w-[12rem]"
               />
             </div>

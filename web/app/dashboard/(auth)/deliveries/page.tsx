@@ -266,7 +266,7 @@ function ManageDeliveryDialog({
                 To pay
               </div>
               <div
-                className={`text-sm font-semibold ${remainingDueCents > 0 ? "text-warning" : "text-success"}`}
+                className={`text-sm font-semibold ${remainingDueCents > 0 ? "text-destructive" : "text-success"}`}
               >
                 {formatETB(remainingDueCents / 100)}
               </div>
@@ -435,12 +435,12 @@ function ManageDeliveryDialog({
             )}
 
             {remainingDueCents > 0 ? (
-              <div className="mt-3 space-y-2 rounded-lg border border-warning/30 bg-warning-soft p-3">
+              <div className="mt-3 space-y-2 rounded-lg border border-destructive/30 bg-destructive-soft p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-warning">
+                  <span className="text-xs font-medium text-destructive">
                     Amount to pay
                   </span>
-                  <span className="text-sm font-semibold text-warning">
+                  <span className="text-sm font-semibold text-destructive">
                     {formatETB(remainingDueCents / 100)}
                   </span>
                 </div>
@@ -990,7 +990,7 @@ export default function DeliveriesPage() {
     { label: "Delivered", value: stats.delivered, icon: PackageCheckIcon, valueClass: "text-success" },
     { label: "Cancelled", value: stats.cancelled, icon: XCircleIcon, valueClass: "text-destructive" },
     { label: "Paid so far", value: formatETB(stats.collectedCents / 100), icon: CreditCardIcon, valueClass: "text-success" },
-    { label: "Still owed", value: formatETB(stats.outstanding), icon: WalletIcon, valueClass: "text-warning" },
+    { label: "Still owed", value: formatETB(stats.outstanding), icon: WalletIcon, valueClass: "text-destructive" },
   ];
 
   return (

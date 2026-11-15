@@ -112,8 +112,6 @@ export default function HomePage() {
       />
 
       <DateFilterBar
-        defaultPreset="month"
-        allLabel="All time"
         viewingPrefix="Showing"
         onChange={(range) => {
           setDateFrom(range.from ?? "");
@@ -124,8 +122,8 @@ export default function HomePage() {
       <StatCards
         loading={loading}
         cards={[
-          { label: "Money in", value: formatETB(sales.paid), hint: "Paid", valueClass: "text-accent" },
-          { label: "Not paid yet", value: formatETB(sales.unpaid), hint: "Still owed", valueClass: "text-warning" },
+          { label: "Money in", value: formatETB(sales.paid), hint: "Paid", valueClass: "text-success" },
+          { label: "Not paid yet", value: formatETB(sales.unpaid), hint: "Still owed", valueClass: "text-destructive" },
           { label: "Total sales", value: formatETB(sales.total), hint: "Paid and not paid yet" },
           { label: "Orders", value: inRange.length, hint: `${stats.orders} all time` },
         ]}

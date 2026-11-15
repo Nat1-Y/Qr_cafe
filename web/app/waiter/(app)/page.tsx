@@ -12,7 +12,7 @@ import { useWaiterStats } from "@/components/waiter/dashboard/useWaiterStats";
 import HeaderBanner from "@/components/waiter/dashboard/HeaderBanner";
 import QuickActions from "@/components/waiter/dashboard/QuickActions";
 import RecentOrdersPanel from "@/components/waiter/dashboard/RecentOrdersPanel";
-import { Segmented } from "@/components/segmented";
+import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filter-bar";
 import { formatETB } from "@/lib/format";
 import { QrTableOrders } from "@/components/waiter/dashboard/QrTableOrders";
 import { getDeviceToken } from "@/lib/waiter/device";
@@ -21,7 +21,7 @@ import { getWaiterToken } from "@/lib/waiter/auth";
 export default function WaiterDashboardPage() {
   const { user, logout } = useWaiterAuth();
   const router = useRouter();
-  const [statsRange, setStatsRange] = useState("today");
+  const [statsRange, setStatsRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
   // QR table orders + guest requests, scoped to this device's branch.
   const [qrAuth] = useState(() => ({ deviceToken: getDeviceToken(), bearer: getWaiterToken() }));
 
@@ -81,18 +81,7 @@ export default function WaiterDashboardPage() {
       <QrTableOrders auth={qrAuth} waiterId={user?.id ? String(user.id) : null} />
 
       <section className="space-y-3">
-        <Segmented
-          aria-label="Time range"
-          value={statsRange}
-          onChange={(v) => setStatsRange(v)}
-          options={[
-            { value: "today", label: "Today" },
-            { value: "yesterday", label: "Yesterday" },
-            { value: "week", label: "Week" },
-            { value: "month", label: "Month" },
-            { value: "all", label: "All" },
-          ]}
-        />
+        <DateFilterBar onChange={(r) => setStatsRange(r)} />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {statsCards.map((card, index) => (
             <StatsCard key={index} title={card.title} value={card.value} variant={card.variant} />

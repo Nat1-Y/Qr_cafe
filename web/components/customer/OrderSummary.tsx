@@ -36,7 +36,7 @@ export function BillSummary({ orders, showPrices }: { orders: GuestOrder[]; show
       ) : null}
       <div className="mt-2 flex items-center justify-between gap-3 border-t border-border/70 pt-2 text-sm">
         <span className="text-muted-foreground">{t("billToPay")}</span>
-        <span className="font-semibold text-foreground tabular-nums">{formatETB(bill.due)}</span>
+        <span className={`font-semibold tabular-nums ${bill.due > 0 ? "text-destructive" : "text-success"}`}>{formatETB(bill.due)}</span>
       </div>
     </section>
   );
