@@ -207,7 +207,7 @@ export default function BulkMenuImportPage() {
             between them), description (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">description</code>), can be ordered{" "}
             (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">is_available</code>) (true or false), minutes to make{" "}
             (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">prep_time_minutes</code>), product code (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">sku</code>), barcode{" "}
-            (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">barcode</code>).
+            (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">barcode</code>), photo link (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">image_url</code>).
           </p>
 
           <div
@@ -317,6 +317,7 @@ export default function BulkMenuImportPage() {
                     <TableHeader className="sticky top-0">
                       <TableRow>
                         <TableHead className="w-10">#</TableHead>
+                        <TableHead className="w-12">Photo</TableHead>
                         <TableHead>Name</TableHead>
                         <TableHead className="text-right">Price</TableHead>
                         <TableHead>Category</TableHead>
@@ -366,6 +367,14 @@ function RowView({ row }: { row: ParsedMenuRow }) {
     <TableRow className={hasError ? "bg-destructive/5" : undefined}>
       <TableCell className="text-muted-foreground">
         {row.rowNumber}
+      </TableCell>
+      <TableCell>
+        {row.image_url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- small preview of a link from the file
+          <img src={row.image_url} alt="" className="size-9 rounded-md object-cover" loading="lazy" />
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )}
       </TableCell>
       <TableCell className="font-medium">{row.name || "—"}</TableCell>
       <TableCell className="text-right tabular-nums">

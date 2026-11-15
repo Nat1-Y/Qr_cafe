@@ -22,6 +22,8 @@ export interface ParsedMenuRow {
   prep_time_minutes: number;
   sku: string;
   barcode: string;
+  /** Photo link: a path on this site ("/menu/tibs.webp") or an https:// address. Empty = no photo. */
+  image_url: string;
   errors: string[];
   warnings: string[];
 }
@@ -37,6 +39,7 @@ type RawRow = {
   prep_time_minutes?: unknown;
   sku?: unknown;
   barcode?: unknown;
+  image_url?: unknown;
 };
 
 /** Columns we understand. The first matching alias wins. */
@@ -51,6 +54,7 @@ const COLUMN_ALIASES: Record<keyof RawRow, string[]> = {
   prep_time_minutes: ["prep_time_minutes", "prep_time", "prep", "prep_minutes"],
   sku: ["sku", "code", "item_code"],
   barcode: ["barcode", "ean", "upc"],
+  image_url: ["image_url", "image", "photo", "photo_url", "picture"],
 };
 
 export const TEMPLATE_HEADERS = [
@@ -64,12 +68,13 @@ export const TEMPLATE_HEADERS = [
   "prep_time_minutes",
   "sku",
   "barcode",
+  "image_url",
 ] as const;
 
 export const CSV_TEMPLATE = [
   TEMPLATE_HEADERS.join(","),
-  `Macchiato,80,Hot Drinks,barista,Popular;Coffee,"Rich espresso with milk",true,5,MAC-01,`,
-  `Cheesecake,150,Desserts,kitchen,Sweet,Classic baked cheesecake,true,0,CKE-02,`,
+  `Macchiato,80,Hot Drinks,barista,Popular;Coffee,"Rich espresso with milk",true,5,MAC-01,,`,
+  `Cheesecake,150,Desserts,kitchen,Sweet,Classic baked cheesecake,true,0,CKE-02,,`,
 ].join("\n");
 
 export const JSON_TEMPLATE = JSON.stringify(
@@ -266,6 +271,13 @@ const normalizeRow = (
     if (Number.isFinite(p) && p >= 0) prep = p;
   }
 
+  // Photo: only a path on this site or a secure web address.
+  let imageUrl = str(raw.image_url);
+  if (imageUrl && !(/^\/[^/]/.test(imageUrl) || /^https:\/\//i.test(imageUrl))) {
+    warnings.push("The photo link must start with / or https://. The item will be added without a photo.");
+    imageUrl = "";
+  }
+
   const lowerName = name.toLowerCase();
   if (lowerName) {
     if (seenNames.has(lowerName)) {
@@ -288,6 +300,7 @@ const normalizeRow = (
     prep_time_minutes: prep,
     sku: str(raw.sku),
     barcode: str(raw.barcode),
+    image_url: imageUrl,
     errors,
     warnings,
   };
@@ -335,6 +348,7 @@ export const rowToMenuItemPayload = (row: ParsedMenuRow) => ({
   prep_time_minutes: row.prep_time_minutes,
   sku: row.sku || null,
   barcode: row.barcode || null,
+  image_url: row.image_url || null,
   categories: [
     { name: row.category, slug: slugify(row.category), type: "main" },
     ...row.tags.map((tag) => ({ name: tag, slug: slugify(tag), type: "tag" })),
