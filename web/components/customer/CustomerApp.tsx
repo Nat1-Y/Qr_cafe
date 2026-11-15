@@ -148,6 +148,7 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
         setTableId(readJSON<string | null>(storageKeys.table(token), null));
       }
       setLines(readJSON<CartLine[]>(storageKeys.cart(token), []));
+      setOrderNote(readJSON<string>(storageKeys.note(token), ""));
       setRestored(true);
     }, 0);
     return () => window.clearTimeout(id);
@@ -156,6 +157,10 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
   useEffect(() => {
     if (restored) writeJSON(storageKeys.cart(token), lines);
   }, [token, lines, restored]);
+
+  useEffect(() => {
+    if (restored) writeJSON(storageKeys.note(token), orderNote);
+  }, [token, orderNote, restored]);
 
   // A remembered table that's gone (removed, or hidden by the owner) is forgotten.
   useEffect(() => {
@@ -621,6 +626,8 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
             onAdd={(item) => addItem(item, 1, "")}
             onLess={lessItem}
             bottomSpace={count > 0}
+            orders={orders}
+            onOpenOrders={() => go("orders")}
           />
         ) : menuFailed ? (
           <LoadError message={t("menuLoadError")} onRetry={() => void loadMenu()} />

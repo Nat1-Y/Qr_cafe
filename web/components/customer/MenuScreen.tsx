@@ -5,7 +5,8 @@ import { InfoIcon, SearchIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { matchesSearch } from "@/lib/ordering/menu";
 import { useI18n } from "@/lib/customer/i18n";
-import type { GuestTable, Landing, Menu, MenuItem } from "@/lib/customer/types";
+import type { GuestOrder, GuestTable, Landing, Menu, MenuItem } from "@/lib/customer/types";
+import { MyOrdersCard } from "./OrderSummary";
 import { GuestHeader } from "./GuestHeader";
 import { MenuItemCard } from "./MenuItemCard";
 import { GuestNytCard } from "@/components/brand/nyt-promo";
@@ -40,6 +41,8 @@ export function MenuScreen({
   onAdd,
   onLess,
   bottomSpace,
+  orders,
+  onOpenOrders,
 }: {
   landing: Landing;
   menu: Menu;
@@ -51,6 +54,9 @@ export function MenuScreen({
   onAdd: (item: MenuItem) => void;
   onLess: (item: MenuItem) => void;
   bottomSpace: boolean;
+  /** This guest's orders this visit; shown as a card at the top once there are any. */
+  orders: GuestOrder[];
+  onOpenOrders: () => void;
 }) {
   const { t } = useI18n();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -219,6 +225,11 @@ export function MenuScreen({
       </GuestHeader>
 
       <main className="mx-auto max-w-lg px-4">
+        {!searchOpen && orders.length > 0 ? (
+          <div className="pt-4">
+            <MyOrdersCard orders={orders} showPrices={landing.options.show_prices} onOpen={onOpenOrders} />
+          </div>
+        ) : null}
         {!canOrder || !landing.options.show_prices ? (
           <div className="space-y-3 pt-4">
             {!canOrder ? (

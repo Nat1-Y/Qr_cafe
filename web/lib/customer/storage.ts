@@ -32,6 +32,8 @@ export const storageKeys = {
   session: (token: string) => `buna.qr.session.${token}`,
   table: (token: string) => `buna.qr.table.${token}`,
   cart: (token: string) => `buna.qr.cart.${token}`,
+  /** The "Message for the kitchen" being written, so a reload keeps it. */
+  note: (token: string) => `buna.qr.note.${token}`,
   pending: (token: string) => `buna.qr.pending.${token}`,
   /** The pay-first checkout this phone is paying for (until it ends). */
   checkout: (token: string) => `buna.qr.checkout.${token}`,

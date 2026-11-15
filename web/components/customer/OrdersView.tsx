@@ -8,6 +8,7 @@ import type { GuestOrder, GuestStage, GuestTable, Landing, PaymentOption } from 
 import { BigButton } from "./bits";
 import { GuestHeader } from "./GuestHeader";
 import { GuestNytCard } from "@/components/brand/nyt-promo";
+import { BillSummary } from "./OrderSummary";
 
 const STEPS: Array<{ stage: Exclude<GuestStage, "cancelled">; key: MessageKey; Icon: typeof ChefHatIcon }> = [
   { stage: "sent", key: "stepReceived", Icon: ClipboardCheckIcon },
@@ -230,6 +231,9 @@ export function OrdersView({
     <div className="min-h-dvh pb-[calc(10rem+env(safe-area-inset-bottom))]">
       <GuestHeader landing={landing} table={table} />
       <main className="mx-auto max-w-lg space-y-5 px-4 pt-5">
+        {/* The bill first, except right after sending: then "Thank you" leads. */}
+        {celebrate ? null : <BillSummary orders={orders} showPrices={landing.options.show_prices} />}
+
         {main ? (
           <MainOrder
             order={main}
@@ -238,6 +242,8 @@ export function OrdersView({
             payInstructions={celebrate?.id === main.id ? payInstructions : null}
           />
         ) : null}
+
+        {celebrate ? <BillSummary orders={orders} showPrices={landing.options.show_prices} /> : null}
 
         {payOptions.length > 1 && unpaid.length > 0 ? (
           <section className="space-y-3 rounded-2xl bg-card p-4 shadow-soft" aria-label={t("howToPay")}>
