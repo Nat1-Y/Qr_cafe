@@ -1,7 +1,6 @@
 // Client for the guest QR API. Public: no staff auth, no cookies — the café's
 // QR token in the URL plus a session token header are the only credentials.
 import type {
-  CheckoutStart,
   CheckoutStarted,
   CheckoutState,
   GuestOrder,
@@ -10,7 +9,6 @@ import type {
   MenuChange,
   OrderLineInput,
   PaymentOption,
-  PlaceOrderResult,
 } from "./types";
 
 const CONFIGURED_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -146,7 +144,12 @@ export const guestApi = {
     return menu;
   },
 
-  placeOrder(
+  /**
+   * The only way to order: price the cart and get the payment page. Nothing
+   * is ordered until the payment goes through. `provider` picks Chapa or
+   * EthSwitch when the café offers both.
+   */
+  startCheckout(
     token: string,
     session: string,
     body: {
@@ -154,16 +157,9 @@ export const guestApi = {
       table_id: string;
       items: OrderLineInput[];
       order_note?: string;
+      return_url: string;
+      provider?: string;
     },
-  ) {
-    return call<PlaceOrderResult>(`${t(token)}/orders`, { method: "POST", session, body: JSON.stringify(body) });
-  },
-
-  /** Pay-first: price the cart and get the payment page. Nothing is ordered yet. */
-  startCheckout(
-    token: string,
-    session: string,
-    body: { client_order_id: string; table_id: string; items: OrderLineInput[]; order_note?: string; return_url: string },
   ) {
     return call<CheckoutStarted>(`${t(token)}/checkout`, { method: "POST", session, body: JSON.stringify(body) });
   },
@@ -171,14 +167,6 @@ export const guestApi = {
   /** Back from paying: has it gone through, and is the order in? */
   checkoutStatus(token: string, session: string, intentId: string) {
     return call<CheckoutState>(`${t(token)}/checkout/${encodeURIComponent(intentId)}`, { session });
-  },
-
-  addItems(token: string, session: string, orderId: string, body: { addition_id: string; items: OrderLineInput[] }) {
-    return call<{ order: GuestOrder }>(`${t(token)}/orders/${orderId}/items`, {
-      method: "POST",
-      session,
-      body: JSON.stringify(body),
-    });
   },
 
   async orders(token: string, session: string): Promise<GuestOrder[]> {
@@ -193,16 +181,9 @@ export const guestApi = {
     });
   },
 
+  /** The ways guests can pay right now (Chapa, EthSwitch…). */
   paymentOptions(token: string) {
     return call<{ options: PaymentOption[] }>(`${t(token)}/payment-options`);
-  },
-
-  startPayment(token: string, session: string, orderId: string, provider: string) {
-    return call<CheckoutStart>(`${t(token)}/orders/${orderId}/pay`, {
-      method: "POST",
-      session,
-      body: JSON.stringify({ provider, return_url: typeof window !== "undefined" ? window.location.href : "" }),
-    });
   },
 };
 

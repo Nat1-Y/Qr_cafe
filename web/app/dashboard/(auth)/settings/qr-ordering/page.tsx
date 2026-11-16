@@ -15,7 +15,6 @@ import { CafeQrCard } from "@/components/tables/CafeQrCard";
 import { GuestPageCard } from "@/components/guest-page/GuestPageCard";
 import { QrOrdering } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
-import { cn } from "@/lib/utils";
 import type { QrSettings, QrSettingsResponse } from "@/lib/qr";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -123,16 +122,6 @@ export default function QrOrderingSettingsPage() {
               <Row title="Let guests order from their phone" hint="Off: the QR code only shows the menu.">
                 <Switch checked={draft.enabled} disabled={saving} onCheckedChange={(v) => void save({ enabled: v })} />
               </Row>
-              <Row title="Print QR orders automatically" hint="Each item prints on its section's printer, like a waiter order.">
-                <Switch checked={draft.autoPrint} disabled={saving} onCheckedChange={(v) => void save({ autoPrint: v })} />
-              </Row>
-              <Row title="A cashier accepts each order first" hint="The order prints when a cashier accepts it.">
-                <Switch
-                  checked={draft.requireCashierAccept}
-                  disabled={saving}
-                  onCheckedChange={(v) => void save({ requireCashierAccept: v })}
-                />
-              </Row>
               <Row title="Show prices on the guest menu">
                 <Switch checked={draft.showPrices} disabled={saving} onCheckedChange={(v) => void save({ showPrices: v })} />
               </Row>
@@ -188,66 +177,40 @@ export default function QrOrderingSettingsPage() {
                 <CardTitle className="flex items-center gap-2">
                   <WalletCardsIcon className="size-5 text-muted-foreground" /> How guests pay
                 </CardTitle>
-                <CardDescription>Choose when guests pay for what they order from their phone.</CardDescription>
+                <CardDescription>
+                  Guests pay online on their phone before ordering. An order reaches the kitchen only once it&rsquo;s paid,
+                  and it prints straight away: no cashier has to accept it.
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                {[
-                  {
-                    payFirst: false,
-                    title: "At the counter, after eating",
-                    hint: "Orders go to the kitchen straight away. Guests pay the cashier when they're ready.",
-                  },
-                  {
-                    payFirst: true,
-                    title: "Online, before ordering",
-                    hint: "Guests pay on their phone first. The order reaches the kitchen only once it's paid.",
-                  },
-                ].map((o) => {
-                  const on = draft.payFirst === o.payFirst;
-                  // No online payment service yet: paying first can't be chosen.
-                  const notReady = o.payFirst && data.pay_first_available === false;
-                  return (
-                    <button
-                      key={String(o.payFirst)}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      disabled={saving || notReady}
-                      onClick={() => !on && void save({ payFirst: o.payFirst })}
-                      className={cn(
-                        "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
-                        on ? "border-primary bg-highlight/30 ring-1 ring-primary" : "border-border hover:bg-row-hover",
-                      )}>
-                      <span
-                        aria-hidden
-                        className={cn(
-                          "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border-2",
-                          on ? "border-primary" : "border-muted-foreground/40",
-                        )}>
-                        {on ? <span className="size-2 rounded-full bg-primary" /> : null}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex flex-wrap items-center gap-2 font-medium text-foreground">
-                          {o.title}
-                          {notReady ? (
-                            <Badge variant="secondary">Not ready yet</Badge>
-                          ) : o.payFirst ? (
-                            <Badge variant="warning">Test payments</Badge>
-                          ) : null}
-                        </span>
-                        <span className="mt-0.5 block text-sm text-muted-foreground">
-                          {notReady ? "Paying online is not ready yet. Guests order now and pay at the counter." : o.hint}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-                {draft.payFirst ? (
+                {data.payments.ready ? (
+                  <ul className="flex flex-wrap gap-2" aria-label="Ways to pay">
+                    {data.payments.options.map((o) => (
+                      <li key={o.id}>
+                        <Badge variant={data.payments.test_only ? "warning" : "success"}>
+                          <CheckCircle2Icon className="size-3.5" /> {o.name}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {!data.payments.ready ? (
                   <p className="flex gap-2 rounded-xl bg-warning-soft px-3.5 py-3 text-sm text-warning">
                     <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
-                    Payments are only a test for now: guests see a test payment page and no real money is taken. Connect a real payment service before taking real orders.
+                    No online payment is set up yet, so guests can&rsquo;t order from their phones. The platform team switches on
+                    Chapa or EthSwitch for your café.
                   </p>
-                ) : null}
+                ) : data.payments.test_only ? (
+                  <p className="flex gap-2 rounded-xl bg-warning-soft px-3.5 py-3 text-sm text-warning">
+                    <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
+                    Test payments only: guests see a test payment page and no real money is taken. Don&rsquo;t take real
+                    orders until Chapa or EthSwitch is switched on.
+                  </p>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    The money shows under Customer payments. Paid orders print on each section&rsquo;s printer automatically.
+                  </p>
+                )}
               </CardContent>
             </Card>
 

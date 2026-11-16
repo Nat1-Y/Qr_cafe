@@ -4,18 +4,20 @@ import type { INestApplication } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import { io, Socket } from "socket.io-client";
 import { db, pool } from "../src/db/drizzle";
-import { orders, order_items, order_item_additions, payments, syncEvents, diningTables, customerSessions } from "../src/db/tables";
+import { orders, order_items, order_item_additions, payments, paymentIntents, diningTables, customerSessions } from "../src/db/tables";
 import { hashToken } from "../src/common/qr/qr-token";
 import { InventoryService } from "../src/modules/inventory/inventory.service";
 import { QR_SETTING_KEYS } from "../src/common/qr/qr-settings";
 import { generateQrToken } from "../src/common/qr/qr-token";
 import { startApp, resetRateLimits } from "./helpers/app";
 import { BranchFixture, seedBranch, setBranchSetting } from "./helpers/fixtures";
+import { guest } from "./helpers/guest";
 
 let app: INestApplication;
 let url: string;
 let A: BranchFixture;
 let B: BranchFixture;
+let g: ReturnType<typeof guest>;
 
 const http = () => request(app.getHttpServer());
 const ORIGIN = "http://localhost:3000";
@@ -25,12 +27,18 @@ async function startSession(cafeToken: string): Promise<string> {
   return res.body.data.session.token as string;
 }
 
-/** Order from the café's table 7 unless the body picks another table. */
-function placeOrder(f: BranchFixture, session: string, body: Record<string, unknown>) {
-  return http()
-    .post(`/api/public/c/${f.cafeToken}/orders`)
-    .set("X-Customer-Session", session)
-    .send({ client_order_id: randomUUID(), table_id: f.tableId, ...body });
+/**
+ * Start paying for an order from the café's table 7 (unless the body picks
+ * another table). Guests always pay first: every check on what they order
+ * happens here, before any money moves.
+ */
+function checkout(f: BranchFixture, session: string, body: Record<string, unknown>) {
+  return g.checkout(f, session, body);
+}
+
+/** Checkout → pay → back: the placed order, as the guest sees it. */
+async function placePaidOrder(f: BranchFixture, session: string, body: Record<string, unknown>) {
+  return (await g.placePaidOrder(f, session, body)).order;
 }
 
 async function sessionId(token: string): Promise<string> {
@@ -57,6 +65,7 @@ function connected(socket: Socket): Promise<void> {
 
 beforeAll(async () => {
   ({ app, url } = await startApp());
+  g = guest(app);
   A = await seedBranch({ name: "Café A" });
   B = await seedBranch({ businessId: A.businessId, name: "Café B" });
 });
@@ -130,21 +139,23 @@ describe("café QR code → tenant", () => {
     const s = await startSession(A.cafeToken);
     const item = [{ menu_item_id: A.items.tea, quantity: 1 }];
     for (const table_id of [A.offTableId, B.tableId, "not-a-table", undefined]) {
-      const res = await placeOrder(A, s, { items: item, table_id });
+      const res = await checkout(A, s, { items: item, table_id });
       expect(res.status).toBe(409);
       expect(res.body.code).toBe("table_unavailable");
     }
     expect(await db.select().from(orders).where(eq(orders.customer_session_id, await sessionId(s)))).toHaveLength(0);
+    // Nothing to pay for either.
+    expect(await db.select().from(paymentIntents).where(eq(paymentIntents.customer_session_id, await sessionId(s)))).toHaveLength(0);
   });
 
   it("remembers the table the guest ordered from, and lets them switch", async () => {
     const f = await seedBranch({ businessId: A.businessId });
     await db.update(diningTables).set({ qr_enabled: true }).where(eq(diningTables.id, f.offTableId));
     const s = await startSession(f.cafeToken);
-    const first = await placeOrder(f, s, { items: [{ menu_item_id: f.items.tea, quantity: 1 }] }).expect(201);
-    expect(first.body.data.order.table_number).toBe(7);
-    const second = await placeOrder(f, s, { items: [{ menu_item_id: f.items.tea, quantity: 1 }], table_id: f.offTableId }).expect(201);
-    expect(second.body.data.order.table_number).toBe(8);
+    const first = await placePaidOrder(f, s, { items: [{ menu_item_id: f.items.tea, quantity: 1 }] });
+    expect(first.table_number).toBe(7);
+    const second = await placePaidOrder(f, s, { items: [{ menu_item_id: f.items.tea, quantity: 1 }], table_id: f.offTableId });
+    expect(second.table_number).toBe(8);
     const [row] = await db.select().from(customerSessions).where(eq(customerSessions.id, await sessionId(s)));
     expect(row.table_id).toBe(f.offTableId);
   });
@@ -155,9 +166,10 @@ describe("café QR code → tenant", () => {
     expect(r.body.data.ordering.reason).toBe("not_available");
     expect(r.body.data.cafe.phone).toBe("+251 911 000 000");
     const s = r.body.data.session.token;
-    const res = await placeOrder(closed, s, { items: [{ menu_item_id: closed.items.tea, quantity: 1 }] });
+    const res = await checkout(closed, s, { items: [{ menu_item_id: closed.items.tea, quantity: 1 }] });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe("ordering_closed");
+    expect(await db.select().from(paymentIntents).where(eq(paymentIntents.branch_id, closed.branchId))).toHaveLength(0);
 
     // No table guests can pick → nothing to order for.
     const bare = await seedBranch({ businessId: A.businessId });
@@ -236,10 +248,10 @@ describe("menu", () => {
   });
 });
 
-describe("placing an order", () => {
-  it("recomputes every price on the server and creates a normal pending QR order", async () => {
+describe("paying for and placing an order", () => {
+  it("recomputes every price on the server, charges that, and creates a normal paid QR order for the kitchen", async () => {
     const s = await startSession(A.cafeToken);
-    const res = await placeOrder(A, s, {
+    const started = await checkout(A, s, {
       items: [
         { menu_item_id: A.items.macchiato, quantity: 2, note: "<b>No sugar</b>", unit_price: 1, subtotal: 2 },
         { menu_item_id: A.items.firfir, quantity: 1, note: "Extra spicy" },
@@ -249,16 +261,25 @@ describe("placing an order", () => {
       customer_name: "Abebe",
       customer_phone: "+251 911 234 567",
     }).expect(201);
+    // The guest is charged the server's total, not what the client sent.
+    expect(started.body.data).toMatchObject({ total: 270, status: "pending", provider: "mock" });
+    const intentId = started.body.data.intent_id;
+    const [intent] = await db.select().from(paymentIntents).where(eq(paymentIntents.id, intentId));
+    expect(intent.amount_cents).toBe(27000);
 
-    const o = res.body.data.order;
-    expect(o).toMatchObject({ table_number: 7, stage: "sent", paid: false, total: 270, customer_name: "Abebe", can_add_items: true });
+    await g.pay(intentId).expect(200);
+    const back = (await g.checkoutStatus(A, s, intentId).expect(200)).body.data;
+    expect(back.status).toBe("succeeded");
+    const o = back.order;
+    expect(o).toMatchObject({ table_number: 7, stage: "sent", paid: true, total: 270, customer_name: "Abebe", can_add_items: false, waiting_for_staff: false });
     expect(o.order_number).toBeGreaterThan(0);
-    expect(res.body.data.payment.auto).toMatchObject({ provider: "counter", instructions: `Pay at the counter. Show your order number #${o.order_number}.` });
 
     const [row] = await db.select().from(orders).where(eq(orders.id, o.id));
     expect(row).toMatchObject({
       source: "qr",
+      // Still to be made: paid, but open for the kitchen.
       status: "pending",
+      payment_status: "paid",
       table_number: 7,
       total_amount: 270,
       // attributed to the table's assigned waiter
@@ -267,20 +288,31 @@ describe("placing an order", () => {
       branch_id: A.branchId,
       notes: "We're in a hurry",
     });
-    expect(row.payment_status).toBeNull();
-    expect(row.meta).toMatchObject({ customer_name: "Abebe", customer_phone: "+251 911 234 567", qr_table_label: "Terrace 7" });
+    expect(row.meta).toMatchObject({
+      customer_name: "Abebe",
+      customer_phone: "+251 911 234 567",
+      qr_table_label: "Terrace 7",
+      paid_online: true,
+      payment_provider: "mock",
+      payment_intent_id: intentId,
+    });
+    expect(row.meta).not.toHaveProperty("awaiting_accept");
+    expect(row.meta).not.toHaveProperty("no_auto_print");
     const lines = await db.select().from(order_items).where(eq(order_items.order_id, o.id));
     const mac = lines.find((l) => l.menu_item_id === A.items.macchiato)!;
     expect(mac).toMatchObject({ unit_price: 60, subtotal: 120, quantity: 2, main_category: "barista", item_type: "beverage", note: "No sugar" });
     const food = lines.find((l) => l.menu_item_id === A.items.firfir)!;
     expect(food).toMatchObject({ unit_price: 150, main_category: "kitchen", item_type: "food", note: "Extra spicy" });
+    const pays = await db.select().from(payments).where(eq(payments.order_id, o.id));
+    expect(pays).toHaveLength(1);
+    expect(pays[0]).toMatchObject({ amount: 270, status: "paid", payment_method: "mock", processed_by: null });
   });
 
   it("prices a QR order exactly like a waiter order for the same items", async () => {
     const s = await startSession(A.cafeToken);
-    const qr = await placeOrder(A, s, {
+    const qr = await placePaidOrder(A, s, {
       items: [{ menu_item_id: A.items.macchiato, quantity: 3 }, { menu_item_id: A.items.tea, quantity: 1 }],
-    }).expect(201);
+    });
 
     // What the waiter screen sends today (parseFloat(menu.price), toFixed total).
     const waiter = await http()
@@ -304,48 +336,61 @@ describe("placing an order", () => {
       (await db.select().from(order_items).where(eq(order_items.order_id, orderId)))
         .map((l) => [l.menu_item_id, l.unit_price, l.subtotal, l.main_category, l.item_type])
         .sort();
-    expect(await pick(qr.body.data.order.id)).toEqual(await pick(waiter.body.data.order.id));
-    expect(qr.body.data.order.total).toBe(waiter.body.data.order.total_amount);
+    expect(await pick(qr.id)).toEqual(await pick(waiter.body.data.order.id));
+    expect(qr.total).toBe(waiter.body.data.order.total_amount);
     expect(waiter.body.data.order.source).toBe("waiter");
   });
 
-  it("is idempotent on client_order_id for the same session", async () => {
+  it("is idempotent on client_order_id for the same session: one payment page, one order", async () => {
     const s = await startSession(A.cafeToken);
     const body = { client_order_id: randomUUID(), items: [{ menu_item_id: A.items.tea, quantity: 1 }] };
-    const first = await placeOrder(A, s, body).expect(201);
-    const second = await placeOrder(A, s, body).expect(201);
-    expect(second.body.data.replay).toBe(true);
-    expect(second.body.data.order.id).toBe(first.body.data.order.id);
-    expect(second.body.data.order.order_number).toBe(first.body.data.order.order_number);
-    const rows = await db.select().from(orders).where(eq(orders.id, body.client_order_id));
-    expect(rows).toHaveLength(1);
+    const first = await checkout(A, s, body).expect(201);
+    const second = await checkout(A, s, body).expect(201);
+    expect(second.body.data.intent_id).toBe(first.body.data.intent_id);
+    expect(second.body.data.checkout_url).toBe(first.body.data.checkout_url);
+
+    await g.pay(first.body.data.intent_id).expect(200);
+    const again = await checkout(A, s, body).expect(201);
+    expect(again.body.data).toMatchObject({ intent_id: first.body.data.intent_id, status: "succeeded", checkout_url: null });
+    expect(await db.select().from(orders).where(eq(orders.id, body.client_order_id))).toHaveLength(1);
+    expect(await db.select().from(payments).where(eq(payments.order_id, body.client_order_id))).toHaveLength(1);
   });
 
-  it("concurrent double-submit creates exactly one order", async () => {
+  it("concurrent double-submit and double-pay create exactly one order and one payment", async () => {
     const s = await startSession(A.cafeToken);
     const body = { client_order_id: randomUUID(), items: [{ menu_item_id: A.items.tea, quantity: 1 }] };
-    const [r1, r2] = await Promise.all([placeOrder(A, s, body), placeOrder(A, s, body)]);
+    const [r1, r2] = await Promise.all([checkout(A, s, body), checkout(A, s, body)]);
     expect([r1.status, r2.status]).toEqual([201, 201]);
-    expect(r1.body.data.order.id).toBe(r2.body.data.order.id);
+    // Worst case: the guest pays every page that was opened, one after another.
+    const ids = [...new Set([r1.body.data.intent_id, r2.body.data.intent_id])] as string[];
+    for (const id of ids) await g.pay(id).expect(200);
     expect(await db.select().from(orders).where(eq(orders.id, body.client_order_id))).toHaveLength(1);
+    expect(await db.select().from(payments).where(eq(payments.order_id, body.client_order_id))).toHaveLength(1);
+    const intents = await db.select().from(paymentIntents).where(eq(paymentIntents.customer_session_id, await sessionId(s)));
+    const linked = intents.filter((i) => i.order_id === body.client_order_id);
+    expect(linked).toHaveLength(1);
+    // Any second charge is flagged for a refund, never silently kept.
+    for (const extra of intents.filter((i) => i.status === "succeeded" && i.order_id == null)) {
+      expect(extra.raw).toMatchObject({ needs_refund: true, reason: "paid_twice" });
+    }
   });
 
   it("treats a client_order_id from another session or branch as an error, never a replay", async () => {
     const s1 = await startSession(A.cafeToken);
     const s2 = await startSession(A.cafeToken);
     const body = { client_order_id: randomUUID(), items: [{ menu_item_id: A.items.tea, quantity: 1 }] };
-    await placeOrder(A, s1, body).expect(201);
-    const other = await placeOrder(A, s2, body);
+    await placePaidOrder(A, s1, body);
+    const other = await checkout(A, s2, body);
     expect(other.status).toBe(409);
     expect(JSON.stringify(other.body)).not.toContain(body.client_order_id);
 
     const sB = await startSession(B.cafeToken);
-    const cross = await placeOrder(B, sB, { ...body, table_id: B.tableId, items: [{ menu_item_id: B.items.tea, quantity: 1 }] });
+    const cross = await checkout(B, sB, { ...body, table_id: B.tableId, items: [{ menu_item_id: B.items.tea, quantity: 1 }] });
     expect(cross.status).toBe(409);
 
     // An existing staff order id can't be "replayed" by a guest either.
     const [staff] = await db.select({ id: orders.id }).from(orders).where(and(eq(orders.branch_id, A.branchId), eq(orders.source, "waiter"))).limit(1);
-    const hijack = await placeOrder(A, s1, { client_order_id: staff.id, items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    const hijack = await checkout(A, s1, { client_order_id: staff.id, items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
     expect(hijack.status).toBe(409);
   });
 
@@ -359,7 +404,7 @@ describe("placing an order", () => {
       [{ items: [] }, /at least one item/],
     ];
     for (const [body, msg] of cases) {
-      const res = await placeOrder(A, s, body);
+      const res = await checkout(A, s, body);
       expect(res.status).toBe(400);
       expect(res.body.message).toMatch(msg);
     }
@@ -367,7 +412,7 @@ describe("placing an order", () => {
     resetRateLimits(app);
     await setBranchSetting(A, QR_SETTING_KEYS.maxItemsPerOrder, "3");
     try {
-      const big = await placeOrder(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 4 }] });
+      const big = await checkout(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 4 }] });
       expect(big.status).toBe(400);
       expect(big.body.message).toMatch(/up to 3/);
     } finally {
@@ -375,12 +420,12 @@ describe("placing an order", () => {
     }
   });
 
-  it("refuses unavailable, other-branch, sold-out and fractional-price items as one diff", async () => {
+  it("refuses unavailable, other-branch, sold-out and fractional-price items as one diff, before any payment", async () => {
     const s = await startSession(A.cafeToken);
     jest.spyOn(app.get(InventoryService), "menuAvailability").mockResolvedValue([
       { menu_item_id: A.items.firfir, makeable: 0, status: "out" },
     ] as never);
-    const res = await placeOrder(A, s, {
+    const res = await checkout(A, s, {
       items: [
         { menu_item_id: A.items.hidden, quantity: 1 },
         { menu_item_id: B.items.macchiato, quantity: 1 },
@@ -403,22 +448,23 @@ describe("placing an order", () => {
     expect(res.body.changes.find((c: { reason: string }) => c.reason === "price_changed").price).toBe(60);
     // B's item name never leaks through the diff
     expect(JSON.stringify(res.body)).not.toContain("Café B");
+    expect(await db.select().from(paymentIntents).where(eq(paymentIntents.customer_session_id, await sessionId(s)))).toHaveLength(0);
   });
 
   it("needs a valid session for this café", async () => {
-    const res = await placeOrder(A, "bogus-session-token-xxxxxxxxx", { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    const res = await checkout(A, "bogus-session-token-xxxxxxxxx", { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
     expect(res.status).toBe(401);
     const sB = await startSession(B.cafeToken);
-    const wrongCafe = await placeOrder(A, sB, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    const wrongCafe = await checkout(A, sB, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
     expect(wrongCafe.status).toBe(401);
   });
 
   it("rate-limits orders per session with a friendly 429", async () => {
     const s = await startSession(A.cafeToken);
     for (let i = 0; i < 5; i++) {
-      await placeOrder(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] }).expect(201);
+      await checkout(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] }).expect(201);
     }
-    const res = await placeOrder(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    const res = await checkout(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
     expect(res.status).toBe(429);
     expect(res.body.message).toMatch(/wait a few minutes/);
     expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
@@ -434,70 +480,42 @@ describe("the guest's own orders", () => {
   it("lists only this session's orders", async () => {
     const s1 = await startSession(A.cafeToken);
     const s2 = await startSession(A.cafeToken);
-    const mine = await placeOrder(A, s1, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] }).expect(201);
-    await placeOrder(A, s2, { items: [{ menu_item_id: A.items.tea, quantity: 2 }] }).expect(201);
+    const mine = await placePaidOrder(A, s1, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    await placePaidOrder(A, s2, { items: [{ menu_item_id: A.items.tea, quantity: 2 }] });
     const res = await http().get(`/api/public/c/${A.cafeToken}/orders`).set("X-Customer-Session", s1).expect(200);
-    expect(res.body.data.orders.map((o: { id: string }) => o.id)).toEqual([mine.body.data.order.id]);
+    expect(res.body.data.orders.map((o: { id: string }) => o.id)).toEqual([mine.id]);
   });
 
-  it("adds items idempotently, keeps their notes, and records only the new items", async () => {
-    const s = await startSession(A.cafeToken);
-    const created = await placeOrder(A, s, {
-      items: [{ menu_item_id: A.items.macchiato, quantity: 1, note: "Extra hot" }],
-    }).expect(201);
-    const orderId = created.body.data.order.id;
-    const additionId = randomUUID();
-    const add = () =>
-      http()
-        .post(`/api/public/c/${A.cafeToken}/orders/${orderId}/items`)
-        .set("X-Customer-Session", s)
-        .send({
-          addition_id: additionId,
-          items: [
-            { menu_item_id: A.items.macchiato, quantity: 1, note: "No sugar" },
-            { menu_item_id: A.items.macchiato, quantity: 2, note: "Extra hot" },
-          ],
-        });
-    const r1 = await add().expect(201);
-    const r2 = await add().expect(201);
-    expect(r2.body.data.order.total).toBe(r1.body.data.order.total);
-    expect(r1.body.data.order.total).toBe(240);
-
-    const lines = await db.select().from(order_items).where(eq(order_items.order_id, orderId));
-    const byNote = Object.fromEntries(lines.map((l) => [l.note, l.quantity]));
-    expect(byNote).toEqual({ "Extra hot": 3, "No sugar": 1 });
-
-    const additions = await db.select().from(order_item_additions).where(eq(order_item_additions.order_id, orderId));
-    expect(additions).toHaveLength(1);
-    expect(additions[0].items).toEqual([
-      expect.objectContaining({ menu_item_id: A.items.macchiato, quantity: 1, note: "No sugar", main_category: "barista" }),
-      expect.objectContaining({ menu_item_id: A.items.macchiato, quantity: 2, note: "Extra hot" }),
-    ]);
-  });
-
-  it("can't add to someone else's order, reuse an addition id elsewhere, or add to a paid order", async () => {
+  it("can't add unpaid items to a sent order — their own or anyone else's — so more is a new, paid order", async () => {
     const s1 = await startSession(A.cafeToken);
     const s2 = await startSession(A.cafeToken);
-    const o1 = (await placeOrder(A, s1, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] })).body.data.order;
-    const o2 = (await placeOrder(A, s2, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] })).body.data.order;
-    const addTo = (session: string, id: string, additionId = randomUUID()) =>
+    const o1 = await placePaidOrder(A, s1, { items: [{ menu_item_id: A.items.macchiato, quantity: 1, note: "Extra hot" }] });
+    const o2 = await placePaidOrder(A, s2, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    expect(o1.can_add_items).toBe(false);
+    const addTo = (session: string, id: string) =>
       http()
         .post(`/api/public/c/${A.cafeToken}/orders/${id}/items`)
         .set("X-Customer-Session", session)
-        .send({ addition_id: additionId, items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+        .send({ addition_id: randomUUID(), items: [{ menu_item_id: A.items.macchiato, quantity: 2 }] });
 
-    await addTo(s1, o2.id).expect(404);
-    const shared = randomUUID();
-    await addTo(s2, o2.id, shared).expect(201);
-    await addTo(s1, o1.id, shared).expect(409);
+    for (const [session, id] of [[s1, o1.id], [s1, o2.id], [s2, o1.id]] as const) {
+      const res = await addTo(session, id);
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe("pay_first");
+    }
+    for (const id of [o1.id, o2.id]) {
+      expect(await db.select().from(order_item_additions).where(eq(order_item_additions.order_id, id))).toHaveLength(0);
+    }
+    const lines = await db.select().from(order_items).where(eq(order_items.order_id, o1.id));
+    expect(lines.map((l) => [l.quantity, l.note])).toEqual([[1, "Extra hot"]]);
+    const [row] = await db.select().from(orders).where(eq(orders.id, o1.id));
+    expect(row.total_amount).toBe(60);
 
-    // Cashier settles o1 exactly as today; the guest can no longer add to it.
-    await http().post("/api/payments").set("X-Device-Token", A.deviceToken).send({ order_id: o1.id, amount: 35, payment_method: "cash", processed_by: A.cashierId }).expect(201);
-    const closed = await addTo(s1, o1.id);
-    expect(closed.status).toBe(409);
-    expect(closed.body.message).toMatch(/closed/);
-    const list = await http().get(`/api/public/c/${A.cafeToken}/orders`).set("X-Customer-Session", s1).expect(200);
-    expect(list.body.data.orders[0]).toMatchObject({ stage: "served", paid: true, can_add_items: false });
+    // Ordering more is a new, paid order.
+    resetRateLimits(app);
+    const more = await placePaidOrder(A, s1, { items: [{ menu_item_id: A.items.macchiato, quantity: 2 }] });
+    expect(more.id).not.toBe(o1.id);
+    expect(more).toMatchObject({ paid: true, total: 120 });
   });
 });
 
@@ -513,10 +531,14 @@ describe("reaching the cashier and the POS", () => {
     const cursor = before.body.nextCursor;
 
     const s = await startSession(A.cafeToken);
-    const pushed = once<{ order: { id: string; source: string; order_source: string; table_number: number; customer_session_id: string } }>(posA, "new_order");
-    const res = await placeOrder(A, s, { items: [{ menu_item_id: A.items.firfir, quantity: 1 }] }).expect(201);
+    const pushed = once<{ order: { id: string; source: string; order_source: string; table_number: number; customer_session_id: string; meta: Record<string, unknown> } }>(posA, "new_order");
+    const placed = await placePaidOrder(A, s, { items: [{ menu_item_id: A.items.firfir, quantity: 1 }] });
     const { order } = await pushed;
-    expect(order).toMatchObject({ id: res.body.data.order.id, source: "qr", order_source: "qr", table_number: 7 });
+    expect(order).toMatchObject({ id: placed.id, source: "qr", order_source: "qr", table_number: 7 });
+    // The POS prints it on its own: paid, never held for a cashier.
+    expect(order.meta).toMatchObject({ paid_online: true });
+    expect(order.meta).not.toHaveProperty("awaiting_accept");
+    expect(order.meta).not.toHaveProperty("no_auto_print");
 
     const pull = await http().get(`/api/sync/changes?since=${cursor}&limit=1000`).set("X-Device-Token", A.deviceToken).expect(200);
     const created = pull.body.events.find((e: { entityId: string; eventType: string }) => e.entityId === order.id && e.eventType === "ORDER_CREATED");
@@ -530,19 +552,18 @@ describe("reaching the cashier and the POS", () => {
     posB.close();
   });
 
-  it("shows up in the cashier queue and settles exactly as today", async () => {
+  it("is already paid: it stays out of the cashier's payment queue and can't be charged again", async () => {
     const s = await startSession(A.cafeToken);
-    const o = (await placeOrder(A, s, { items: [{ menu_item_id: A.items.firfir, quantity: 2 }] }).expect(201)).body.data.order;
+    const o = await placePaidOrder(A, s, { items: [{ menu_item_id: A.items.firfir, quantity: 2 }] });
     const queue = await http().get("/api/orders/cashier-queue").set("X-Device-Token", A.deviceToken).expect(200);
     const list = queue.body.data?.orders ?? queue.body.data;
-    expect(JSON.stringify(list)).toContain(o.id);
+    expect(JSON.stringify(list)).not.toContain(o.id);
 
-    await http().post("/api/payments").set("X-Device-Token", A.deviceToken).send({ order_id: o.id, amount: 1, payment_method: "cash", processed_by: A.cashierId }).expect(201);
-    const [row] = await db.select().from(orders).where(eq(orders.id, o.id));
-    expect(row).toMatchObject({ status: "done", payment_status: "paid" });
+    // A cashier trying to take money for it anyway records nothing new.
+    await http().post("/api/payments").set("X-Device-Token", A.deviceToken).send({ order_id: o.id, amount: 300, payment_method: "cash", processed_by: A.cashierId });
     const pays = await db.select().from(payments).where(eq(payments.order_id, o.id));
     expect(pays).toHaveLength(1);
-    expect(pays[0].amount).toBe(300); // server total, not the 1 the client sent
+    expect(pays[0]).toMatchObject({ amount: 300, payment_method: "mock", processed_by: null });
   });
 
   it("live-updates only the ordering guest: sent → in the kitchen → served & paid", async () => {
@@ -555,8 +576,9 @@ describe("reaching the cashier and the POS", () => {
     stranger.on("order_updated", (p) => leaked.push(p));
 
     const firstPush = once<{ order: { stage: string } }>(guest, "order_updated");
-    const o = (await placeOrder(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] }).expect(201)).body.data.order;
+    const o = await placePaidOrder(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
     expect((await firstPush).order.stage).toBe("sent");
+    expect(o).toMatchObject({ stage: "sent", paid: true });
 
     const printed = once<{ order: { stage: string } }>(guest, "order_updated");
     await http().post(`/api/orders/${o.id}/printed-ack`).set("X-Device-Token", A.deviceToken).expect(201);
@@ -567,9 +589,9 @@ describe("reaching the cashier and the POS", () => {
     const [{ meta: m2 }] = await db.select({ meta: orders.meta }).from(orders).where(eq(orders.id, o.id));
     expect((m2 as { printed_at: string }).printed_at).toBe((m1 as { printed_at: string }).printed_at);
 
-    const paid = once<{ order: { stage: string; paid: boolean; items: unknown[] } }>(guest, "order_updated");
-    await http().post("/api/payments").set("X-Device-Token", A.deviceToken).send({ order_id: o.id, amount: 35, payment_method: "cash", processed_by: A.cashierId }).expect(201);
-    const final = (await paid).order;
+    const served = once<{ order: { stage: string; paid: boolean; items: unknown[] } }>(guest, "order_updated");
+    await http().put(`/api/orders/${o.id}/status`).set("X-Device-Token", A.deviceToken).send({ status: "done", updated_by: A.waiterId }).expect(200);
+    const final = (await served).order;
     expect(final).toMatchObject({ stage: "served", paid: true });
     expect(JSON.stringify(final)).not.toMatch(/employee|cashier|waiter/);
 
@@ -584,19 +606,36 @@ describe("reaching the cashier and the POS", () => {
     intruder.close();
   });
 
-  it("holds QR orders for acceptance when the owner turns that on", async () => {
+  it("never holds a paid order for a cashier or keeps it from printing, whatever was switched on before", async () => {
     const f = await seedBranch({ businessId: A.businessId });
-    await setBranchSetting(f, QR_SETTING_KEYS.requireCashierAccept, "true");
+    // The retired switches, as an older setup may have left them.
+    await setBranchSetting(f, "qr_require_cashier_accept", "true");
+    await setBranchSetting(f, "qr_auto_print", "false");
+    await setBranchSetting(f, "qr_pay_first", "false");
     const s = await startSession(f.cafeToken);
-    const o = (await placeOrder(f, s, { items: [{ menu_item_id: f.items.tea, quantity: 1 }] }).expect(201)).body.data.order;
-    expect(o.waiting_for_staff).toBe(true);
+    const o = await placePaidOrder(f, s, { items: [{ menu_item_id: f.items.tea, quantity: 1 }] });
+    expect(o).toMatchObject({ waiting_for_staff: false, paid: true });
     const [row] = await db.select({ meta: orders.meta }).from(orders).where(eq(orders.id, o.id));
-    expect(row.meta).toMatchObject({ awaiting_accept: true });
-    const accepted = await http().post(`/api/orders/${o.id}/accept`).set("X-Device-Token", f.deviceToken).expect(201);
-    expect(accepted.body.data.order.meta.awaiting_accept).toBeUndefined();
-    expect(accepted.body.data.order.meta.accepted_at).toBeTruthy();
-    const events = await db.select().from(syncEvents).where(and(eq(syncEvents.entity_id, o.id), eq(syncEvents.event_type, "ORDER_UPDATED")));
-    expect(events.length).toBeGreaterThan(0);
+    expect(row.meta).toMatchObject({ paid_online: true });
+    expect(row.meta).not.toHaveProperty("awaiting_accept");
+    expect(row.meta).not.toHaveProperty("no_auto_print");
+
+    // A checkout started before the change, still carrying the old hold flags,
+    // drops them once it's paid.
+    resetRateLimits(app);
+    const started = await checkout(f, s, { items: [{ menu_item_id: f.items.tea, quantity: 2 }] }).expect(201);
+    const intentId = started.body.data.intent_id;
+    const [intent] = await db.select().from(paymentIntents).where(eq(paymentIntents.id, intentId));
+    const snap = intent.checkout as { extra_meta: Record<string, unknown>; client_order_id: string };
+    await db
+      .update(paymentIntents)
+      .set({ checkout: { ...snap, extra_meta: { ...snap.extra_meta, awaiting_accept: true, no_auto_print: true } } })
+      .where(eq(paymentIntents.id, intentId));
+    await g.pay(intentId).expect(200);
+    const [legacy] = await db.select({ meta: orders.meta }).from(orders).where(eq(orders.id, snap.client_order_id));
+    expect(legacy.meta).toMatchObject({ paid_online: true });
+    expect(legacy.meta).not.toHaveProperty("awaiting_accept");
+    expect(legacy.meta).not.toHaveProperty("no_auto_print");
   });
 });
 

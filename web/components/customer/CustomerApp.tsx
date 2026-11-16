@@ -7,7 +7,7 @@ import { I18nProvider, stageLabelKey, useI18n, type MessageKey } from "@/lib/cus
 import { guestApi, GuestApiError } from "@/lib/customer/api";
 import { readJSON, removeKey, storageKeys, writeJSON } from "@/lib/customer/storage";
 import { useGuestOrders } from "@/lib/customer/use-guest-orders";
-import type { GuestTable, Landing, Menu, MenuChange, MenuItem, OrderLineInput, PaymentOption, PublicInfo } from "@/lib/customer/types";
+import type { GuestTable, Landing, Menu, MenuChange, MenuItem, OrderLineInput, PublicInfo } from "@/lib/customer/types";
 import { addToCart, cartCount, cartTotal, setLineQuantity, type CartLine } from "@/lib/ordering/cart";
 import { LiveRegion, MenuSkeleton, OfflineBanner, WelcomeSkeleton } from "./bits";
 import { CartBar } from "./CartBar";
@@ -26,8 +26,11 @@ const OrdersView = dynamic(() => import("./OrdersView").then((m) => m.OrdersView
  * The guest's whole visit, one screen at a time:
  *   tables  "Which table are you at?"  (step 1)
  *   menu    "What would you like?"     (step 2)
- *   review  "Check your order"         (step 3)
- *   orders  "Thank you!" + progress, Order more / Call a waiter / Ask for the bill
+ *   review  "Check your order" + Pay   (step 3)
+ *   orders  "Thank you!" + progress, Order more / Call a waiter
+ * Guests always pay online before the order goes in: Pay opens the payment
+ * gateway's page (Chapa / EthSwitch), and the order exists only once the
+ * payment has gone through.
  */
 type View = "tables" | "menu" | "review" | "orders";
 
@@ -116,12 +119,12 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
   // The "Try again" toast action re-runs the latest send().
   const retrySend = useRef<() => void>(() => {});
   const [celebrate, setCelebrate] = useState<{ id: string; kind: "sent" | "added" | "paid" } | null>(null);
-  // Pay-first: opening the payment page, confirming on return, or stuck.
+  // Paying: opening the payment page, confirming on return, or stuck.
   const [paying, setPaying] = useState<{ phase: "opening" | "confirming" | "waiting" | "help"; intentId: string } | null>(null);
   const [payNotice, setPayNotice] = useState<string | null>(null);
   const confirmStarted = useRef(false);
-  const [payInstructions, setPayInstructions] = useState<string | null>(null);
-  const [payOptions, setPayOptions] = useState<PaymentOption[]>([]);
+  // The guest's choice of how to pay, when the café offers several.
+  const [providerChoice, setProviderChoice] = useState<string | null>(null);
   const [assistSent, setAssistSent] = useState<"call_waiter" | "request_bill" | null>(null);
   const [assistBusy, setAssistBusy] = useState(false);
   const [announce, setAnnounce] = useState("");
@@ -343,14 +346,10 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
     );
   }, []);
 
-  // More items for an order this guest already sent to the same table go onto
-  // that order (one bill, "ITEMS ADDED" tickets); otherwise it's a new order.
-  // (Not when guests pay first: every paid checkout is its own order.)
-  const payFirst = Boolean(landing?.options.pay_first);
-  const openOrder = useMemo(
-    () => (table && !payFirst ? (orders.find((o) => o.can_add_items && o.table_number === table.number) ?? null) : null),
-    [orders, table, payFirst],
-  );
+  // How guests can pay here. One way → it's used; several → the guest picks.
+  const payOptions = useMemo(() => landing?.options.payment_options ?? [], [landing]);
+  const provider =
+    providerChoice && payOptions.some((o) => o.id === providerChoice) ? providerChoice : (payOptions[0]?.id ?? null);
 
   /**
    * Back from the payment page (or reopened while paying): ask the café
@@ -373,7 +372,6 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
             }
             upsert(st.order);
             setCelebrate({ id: st.order.id, kind: "paid" });
-            setPayInstructions(null);
             setAnnounce(`${t("thanksTitle")} ${t("yourNumber")}: ${st.order.order_number ?? ""}`);
             removeKey(storageKeys.pending(token));
             setLines([]);
@@ -423,7 +421,7 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
   }, [session, restored, token, confirmCheckout]);
 
   const send = useCallback(async () => {
-    if (!landing || !session || !table || lines.length === 0 || sendLock.current) return;
+    if (!landing || !session || !table || lines.length === 0 || !provider || sendLock.current) return;
     sendLock.current = true;
     setSending(true);
 
@@ -433,86 +431,31 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
       ...(l.note ? { note: l.note } : {}),
       ...(landing.options.show_prices ? { seen_price: l.unit_price } : {}),
     }));
-    const note = openOrder ? "" : orderNote.trim();
+    const note = orderNote.trim();
     // Same order to the same place → same idempotency key, even across a
-    // reload, so a retry after a dropped response can never send it twice.
-    const signature = JSON.stringify({ items, note, table: table.id, target: openOrder?.id ?? null });
+    // reload, so a retry after a dropped response can never pay or order twice.
+    const signature = JSON.stringify({ items, note, table: table.id });
     const prior = readJSON<Pending | null>(storageKeys.pending(token), null);
     const pending: Pending = prior && prior.signature === signature ? prior : { id: newId(), signature };
     writeJSON(storageKeys.pending(token), pending);
 
-    if (payFirst) {
-      try {
-        const started = await guestApi.startCheckout(token, session, {
-          client_order_id: pending.id,
-          table_id: table.id,
-          items,
-          ...(note ? { order_note: note } : {}),
-          return_url: `${window.location.origin}/c/${encodeURIComponent(token)}`,
-        });
-        writeJSON(storageKeys.checkout(token), started.intent_id);
-        setPayNotice(null);
-        if (started.checkout_url && started.status !== "succeeded") {
-          setPaying({ phase: "opening", intentId: started.intent_id });
-          window.location.href = started.checkout_url;
-        } else {
-          void confirmCheckout(started.intent_id);
-        }
-      } catch (err) {
-        if (err instanceof GuestApiError && err.code === "menu_changed" && err.changes) {
-          applyChanges(err.changes);
-          setChanges(err.changes);
-          void loadMenu();
-        } else if (err instanceof GuestApiError && err.code === "table_unavailable") {
-          askForTableAgain();
-        } else {
-          toast.error(errorText(err));
-          if (err instanceof GuestApiError && (err.status === 401 || err.status === 403)) void load();
-        }
-      } finally {
-        sendLock.current = false;
-        setSending(false);
-      }
-      return;
-    }
-
-    const placeNew = async (clientOrderId: string) => {
-      const result = await guestApi.placeOrder(token, session, {
-        client_order_id: clientOrderId,
+    try {
+      const started = await guestApi.startCheckout(token, session, {
+        client_order_id: pending.id,
         table_id: table.id,
         items,
         ...(note ? { order_note: note } : {}),
+        return_url: `${window.location.origin}/c/${encodeURIComponent(token)}`,
+        provider,
       });
-      upsert(result.order);
-      setCelebrate({ id: result.order.id, kind: "sent" });
-      // Counter instructions are ours to word (and translate); others come from the provider.
-      const auto = result.payment.auto;
-      setPayInstructions(auto && auto.provider !== "counter" ? auto.instructions : null);
-      setPayOptions(result.payment.options);
-      setAnnounce(`${t("thanksTitle")} ${t("yourNumber")}: ${result.order.order_number ?? ""}`);
-      if (auto?.checkout_url) window.location.href = auto.checkout_url;
-    };
-
-    try {
-      if (openOrder) {
-        try {
-          const { order } = await guestApi.addItems(token, session, openOrder.id, { addition_id: pending.id, items });
-          upsert(order);
-          setCelebrate({ id: order.id, kind: "added" });
-          setPayInstructions(null);
-          setAnnounce(t("addedTitle"));
-        } catch (err) {
-          // That order closed in the meantime (paid or served): send these as a new one.
-          if (err instanceof GuestApiError && err.status === 409 && err.code !== "menu_changed") await placeNew(newId());
-          else throw err;
-        }
+      writeJSON(storageKeys.checkout(token), started.intent_id);
+      setPayNotice(null);
+      if (started.checkout_url && started.status !== "succeeded") {
+        setPaying({ phase: "opening", intentId: started.intent_id });
+        window.location.href = started.checkout_url;
       } else {
-        await placeNew(pending.id);
+        void confirmCheckout(started.intent_id);
       }
-      removeKey(storageKeys.pending(token));
-      setLines([]);
-      setOrderNote("");
-      go("orders", { replace: true });
     } catch (err) {
       if (err instanceof GuestApiError && err.code === "menu_changed" && err.changes) {
         applyChanges(err.changes);
@@ -520,20 +463,17 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
         void loadMenu();
       } else if (err instanceof GuestApiError && err.code === "table_unavailable") {
         askForTableAgain();
-      } else if (err instanceof GuestApiError && err.code === "pay_first") {
-        // The café switched to paying first while this page was open.
-        toast(t("payFirstNote"));
-        void load();
       } else {
         const retry = err instanceof GuestApiError && (err.isNetwork || err.status >= 500);
         toast.error(errorText(err), retry ? { action: { label: t("tryAgain"), onClick: () => retrySend.current() } } : undefined);
-        if (err instanceof GuestApiError && (err.status === 401 || err.status === 403)) void load();
+        // Closed, or the ways to pay changed while the page was open: refresh.
+        if (err instanceof GuestApiError && (err.status === 400 || err.status === 401 || err.status === 403)) void load();
       }
     } finally {
       sendLock.current = false;
       setSending(false);
     }
-  }, [landing, session, table, lines, openOrder, payFirst, orderNote, token, upsert, t, go, applyChanges, loadMenu, askForTableAgain, errorText, load, confirmCheckout]);
+  }, [landing, session, table, lines, provider, orderNote, token, t, applyChanges, loadMenu, askForTableAgain, errorText, load, confirmCheckout]);
 
   useEffect(() => {
     retrySend.current = () => void send();
@@ -557,20 +497,6 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
       }
     },
     [session, table, token, askForTableAgain, errorText],
-  );
-
-  const pay = useCallback(
-    async (order: { id: string }, provider: string) => {
-      if (!session) return;
-      try {
-        const r = await guestApi.startPayment(token, session, order.id, provider);
-        if (r.checkout_url) window.location.href = r.checkout_url;
-        else if (r.instructions) toast(r.instructions);
-      } catch (err) {
-        toast.error(errorText(err));
-      }
-    },
-    [session, token, errorText],
   );
 
   if (phase === "broken") return <BrokenQr />;
@@ -647,14 +573,16 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
           lines={lines}
           total={total}
           orderNote={orderNote}
-          canAddNote={openOrder == null}
+          canAddNote
           onOrderNote={setOrderNote}
           onQty={(key, qty) => setLines((p) => setLineQuantity(p, key, qty))}
           onBack={() => window.history.back()}
           onChangeTable={() => changeTable("review")}
           onSend={() => void send()}
           sending={sending}
-          payFirst={payFirst}
+          payOptions={payOptions}
+          provider={provider}
+          onProvider={setProviderChoice}
           notice={payNotice}
         />
       ) : null}
@@ -665,9 +593,6 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
           table={table}
           orders={orders}
           celebrate={celebrate}
-          payInstructions={payInstructions}
-          payOptions={payOptions}
-          onPay={(o, p) => void pay(o, p)}
           onOrderMore={() => {
             setCelebrate(null);
             go(table ? "menu" : "tables");

@@ -15,6 +15,7 @@ import {
   Users,
   X,
   Building2,
+  QrCode,
 } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -716,6 +717,12 @@ export default function CashierQueuePage() {
             <Link href="/cashier/employees">
               <Users />
               Waiters
+            </Link>
+          </Button>
+          <Button variant="ghost" asChild>
+            <Link href="/cashier/customer-orders">
+              <QrCode />
+              Customer orders
             </Link>
           </Button>
           <Button variant="ghost" asChild>

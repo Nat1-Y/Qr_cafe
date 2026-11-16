@@ -4,7 +4,7 @@ import { BellRingIcon, CheckIcon, ChefHatIcon, ClipboardCheckIcon, InfoIcon, Plu
 import { cn } from "@/lib/utils";
 import { formatETB } from "@/lib/format";
 import { stageLabelKey, useI18n, type MessageKey } from "@/lib/customer/i18n";
-import type { GuestOrder, GuestStage, GuestTable, Landing, PaymentOption } from "@/lib/customer/types";
+import type { GuestOrder, GuestStage, GuestTable, Landing } from "@/lib/customer/types";
 import { BigButton } from "./bits";
 import { GuestHeader } from "./GuestHeader";
 import { GuestNytCard } from "@/components/brand/nyt-promo";
@@ -56,21 +56,14 @@ function Progress({ order }: { order: GuestOrder }) {
   );
 }
 
-function PaidLine({ order, instructions }: { order: GuestOrder; instructions: string | null }) {
+/** Guests pay before ordering, so their orders show as paid. */
+function PaidLine({ order }: { order: GuestOrder }) {
   const { t } = useI18n();
-  if (order.stage === "cancelled") return null;
-  if (order.paid) {
-    return (
-      <p className="flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success">
-        <CheckIcon className="size-4" strokeWidth={3} aria-hidden />
-        {t("paid")}
-      </p>
-    );
-  }
+  if (order.stage === "cancelled" || !order.paid) return null;
   return (
-    <p className="flex items-start gap-2 rounded-xl bg-secondary/70 px-3.5 py-2.5 text-[0.8125rem] text-muted-foreground">
-      <ReceiptTextIcon className="mt-px size-4 shrink-0" aria-hidden />
-      {instructions ?? t("payAtCounter")}
+    <p className="flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success">
+      <CheckIcon className="size-4" strokeWidth={3} aria-hidden />
+      {t("paid")}
     </p>
   );
 }
@@ -108,12 +101,10 @@ function MainOrder({
   order,
   celebrate,
   showPrices,
-  payInstructions,
 }: {
   order: GuestOrder;
   celebrate: "sent" | "added" | "paid" | null;
   showPrices: boolean;
-  payInstructions: string | null;
 }) {
   const { t } = useI18n();
   const cancelled = order.stage === "cancelled";
@@ -164,7 +155,7 @@ function MainOrder({
             </p>
           ) : null}
           <Items order={order} showPrices={showPrices} />
-          <PaidLine order={order} instructions={payInstructions} />
+          <PaidLine order={order} />
         </div>
       </div>
     </article>
@@ -200,9 +191,6 @@ export function OrdersView({
   table,
   orders,
   celebrate,
-  payInstructions,
-  payOptions,
-  onPay,
   onOrderMore,
   onAssist,
   assistSent,
@@ -213,9 +201,6 @@ export function OrdersView({
   orders: GuestOrder[];
   /** The order just sent or added to, to celebrate at the top. */
   celebrate: { id: string; kind: "sent" | "added" | "paid" } | null;
-  payInstructions: string | null;
-  payOptions: PaymentOption[];
-  onPay: (order: GuestOrder, provider: string) => void;
   onOrderMore: () => void;
   onAssist: (type: "call_waiter" | "request_bill") => void;
   assistSent: "call_waiter" | "request_bill" | null;
@@ -239,24 +224,10 @@ export function OrdersView({
             order={main}
             celebrate={celebrate?.id === main.id ? celebrate.kind : null}
             showPrices={landing.options.show_prices}
-            payInstructions={celebrate?.id === main.id ? payInstructions : null}
           />
         ) : null}
 
         {celebrate ? <BillSummary orders={orders} showPrices={landing.options.show_prices} /> : null}
-
-        {payOptions.length > 1 && unpaid.length > 0 ? (
-          <section className="space-y-3 rounded-2xl bg-card p-4 shadow-soft" aria-label={t("howToPay")}>
-            <p className="text-[0.9375rem] font-semibold text-foreground">{t("howToPay")}</p>
-            <div className="grid gap-2">
-              {payOptions.map((p) => (
-                <BigButton key={p.id} variant="secondary" size="lg" onClick={() => onPay(unpaid[0], p.id)}>
-                  {p.name}
-                </BigButton>
-              ))}
-            </div>
-          </section>
-        ) : null}
 
         {earlier.length > 0 ? (
           <section className="space-y-2.5">
@@ -286,7 +257,7 @@ export function OrdersView({
                 <BellRingIcon aria-hidden />
                 {t("callWaiter")}
               </button>
-              {/* Nothing left to pay (e.g. paid online first): no bill to ask for. */}
+              {/* Orders are paid before they're sent: a bill only for older unpaid ones. */}
               {unpaid.length > 0 ? (
                 <button type="button" disabled={assistBusy} onClick={() => onAssist("request_bill")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-secondary px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0">
                   <ReceiptTextIcon aria-hidden />

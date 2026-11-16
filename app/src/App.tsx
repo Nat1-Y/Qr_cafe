@@ -16,6 +16,7 @@ import CashierDashboard from './pages/Dashboards/CashierDashboard';
 
 // Import cashier pages
 import CashierEmployees from './pages/cashier/CashierEmployees';
+import CashierCustomerOrders from './pages/cashier/CashierCustomerOrders';
 import CashierSelectWaiterForOrder from './pages/cashier/CashierSelectWaiterForOrder';
 import CashierCreateOrderAsWaiter from './pages/cashier/CashierCreateOrderAsWaiter';
 import CashierExpenses from './pages/cashier/CashierExpenses';
@@ -112,6 +113,7 @@ const DashboardRouter = () => {
         <Route path="tables" element={<ProtectedRoute allowedRoles={['admin']}><TableManagement /></ProtectedRoute>} />
         <Route path="payments" element={<ProtectedRoute allowedRoles={['admin', 'cashier']}><PaymentManagement /></ProtectedRoute>} />
         <Route path="cashier/employees" element={<ProtectedRoute allowedRoles={['cashier']}><CashierEmployees /></ProtectedRoute>} />
+        <Route path="cashier/customer-orders" element={<ProtectedRoute allowedRoles={['cashier']}><CashierCustomerOrders /></ProtectedRoute>} />
         <Route path="cashier/select-waiter" element={<ProtectedRoute allowedRoles={['cashier']}><CashierSelectWaiterForOrder /></ProtectedRoute>} />
         <Route path="cashier/create-order" element={<ProtectedRoute allowedRoles={['cashier']}><CashierCreateOrderAsWaiter /></ProtectedRoute>} />
         <Route path="cashier/expenses" element={<ProtectedRoute allowedRoles={['cashier']}><CashierExpenses /></ProtectedRoute>} />

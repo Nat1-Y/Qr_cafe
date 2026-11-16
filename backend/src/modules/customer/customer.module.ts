@@ -9,6 +9,7 @@ import { QrSettingsController } from "./qr-settings.controller";
 import { GuestMenuController } from "./guest-menu.controller";
 import { BranchImagesService } from "./branch-images.service";
 import { GuestCheckoutService } from "./guest-checkout.service";
+import { CheckoutReconciler } from "./checkout-reconciler.service";
 import { MockGatewayController } from "./mock-gateway.controller";
 import { CustomerAccessService } from "./customer-access.service";
 import { CustomerSessionService } from "./customer-session.service";
@@ -26,6 +27,7 @@ import { RateLimiter } from "./rate-limiter";
     CustomerAccessService,
     BranchImagesService,
     GuestCheckoutService,
+    CheckoutReconciler,
     CustomerSessionService,
     CustomerMenuService,
     CustomerOrderService,

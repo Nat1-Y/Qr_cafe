@@ -25,8 +25,8 @@ dishes to recommend them (they show first, with a badge). Names and prices stay
 on the Menu page.
 
 Because the code is shared, the table is the guest's own choice: someone holding
-the link could pick any table. If that becomes a problem, turn on "A cashier
-accepts each order first", or make a new code.
+the link could pick any table. Every QR order is paid before it exists, so a
+prank order costs the prankster; if the link spreads anyway, make a new code.
 
 Old per-table cards (`/t/<token>`, from before the café-wide code) still work:
 they open the café's page with that table already picked.
@@ -102,47 +102,62 @@ are refused, except sign-in, enrollment, health and the guest API.
 cd backend && pnpm test     # needs the qr-test-pg container; uses its own qr_e2e database
 ```
 
-## Pay first (mock payment gateway for now)
+## Guests pay online first (Chapa / EthSwitch)
 
-Settings › QR ordering › "How guests pay" › "Online, before ordering". Guests
-then check their order, tap "Pay", pay on the gateway's page and come back to
-their order. **Nothing is ordered until the payment succeeds**: the priced cart
-waits on the payment attempt (`payment_intents.checkout`, migration 0021), and
-the order is created — paid, open for the kitchen, `meta.paid_online` — only
-once the gateway confirms, from its signed webhook or the guest's return
-(whichever comes first; it's created exactly once). Cancelled, failed or
-abandoned payments (30 min) create nothing. With pay-first on, the API refuses
-orders that skip paying. The till prints paid-online orders (new till build
-needed).
+QR ordering is **always pay-first**; there is no "pay at the counter". Guests
+check their order, tap "Pay" (choosing Chapa or EthSwitch when both are on),
+pay on the gateway's page and come back to their order. **Nothing is ordered
+until the payment succeeds**: the priced cart waits on the payment attempt
+(`payment_intents.checkout`), and the order is created — paid, open for the
+kitchen, `meta.paid_online` — exactly once, when the payment is confirmed:
 
-**The gateway is a mock** (`backend/src/modules/payment/providers/mock.provider.ts`):
-guests see a "Test payment" page at `/pay/test/<ref>`, and the mock sends an
-HMAC-signed callback (`x-mock-signature`, secret `MOCK_GATEWAY_SECRET`) just
-like a real gateway. No money moves — never run a real café on it. To plug in a
-real gateway: implement its adapter (see the Chapa/Telebirr TODOs below) and
-point `ONLINE_GATEWAY_ID` in `mock.provider.ts` at it.
+- by the gateway's notice (Chapa webhook / callback, EthSwitch callback),
+- by the guest coming back to the page, or
+- by the background check (`CheckoutReconciler`, every 20 s), so a guest who
+  paid and closed the page still gets their order. A payment confirmed after
+  we gave up on it (30 min) still becomes its order.
 
-## Adding Telebirr, Chapa or CBE Birr later
+Every notice only says *which* payment to look at: the outcome always comes
+from asking the gateway with our own keys, and a gateway reporting less than
+the total never counts. The same basket paid twice makes one order; the extra
+payment is flagged `needs_refund` (`reason: "paid_twice"`). The API refuses
+orders and added items that skip paying (`409 pay_first`).
 
-Everything except the adapter is already wired: the registry, the guest's
-"How would you like to pay?" step (shown automatically once a second provider
-is on), the webhook route, `payment_intents`, and idempotent settlement through
-the cashier's own `PaymentService.create`.
+**Printing:** a paid order goes straight to the printers (header "QR ORDER ·
+Table N" and "PAID ONLINE"). No cashier accepts or confirms anything; the old
+"A cashier accepts each order first" and "Print QR orders automatically"
+settings are gone.
 
-1. Fill in `backend/src/modules/payment/providers/<provider>.provider.ts`. Each
-   file's TODO lists the env vars, the flow (redirect or USSD push) and where to
-   verify webhook signatures.
-2. Set `implemented = true` and make `isEnabled(branchId)` return
-   `env present && isMethodActive(branchId, "<id>")`.
-3. Add the env vars (listed in `backend/.env.example`).
-4. Add an active payment method row named `telebirr` / `chapa` / `cbe_birr` for the branch.
-5. Register the webhook URL `https://<api>/api/public/payments/<id>/webhook` with the provider.
-6. Test it in the provider's sandbox:
-   - a successful payment
-   - a replayed webhook (it must not pay twice; see `test/payments.e2e.spec.ts`)
-   - a cash payment made first (the intent is marked `needs_refund`)
-   - a failed or expired payment
-7. Make the provider switchable in Settings › QR ordering (it shows "Coming soon" today).
+**Cashiers** see these orders on their own **Customer orders** page (web
+cashier header, POS sidebar): what was ordered, for which table, and where it
+stands, with no prices or money. They are kept off the Waiters pages
+(`exclude_source=qr`). The money shows to the owner under Customer payments.
+
+### Setting up the gateways (platform admin)
+
+Dashboard › Platform › **Online payments** (`/dashboard/payment-gateways`):
+
+- **Chapa**: the secret key (`CHASECK_TEST-…` for test payments,
+  `CHASECK-…` for live) and, optionally, the webhook secret hash.
+- **EthSwitch**: the gateway API address, merchant API username and password
+  from EthSwitch, and optionally the callback checksum key. The adapter uses the
+  gateway's e-commerce REST API (`register.do` / `getOrderStatusExtended.do`,
+  amounts in cents, currency 230); confirm the details against EthSwitch's
+  merchant documentation when you get your account.
+- **Payment notices address**: the API's public address (e.g.
+  `https://api.mycafe.et/api`). The page then shows the webhook/callback URL
+  to give Chapa or EthSwitch.
+
+"Test connection" checks the saved keys. Keys are stored encrypted
+(AES-256-GCM, keyed by `SETTINGS_ENCRYPTION_KEY`, else `JWT_SECRET`) and never
+shown again; changing that secret means entering the keys again. Every change
+is in Activity history, without the keys.
+
+Until a gateway is switched on, guests can't order from their phones (the
+guest page says so). Outside production, the **test gateway**
+(`mock.provider.ts`, page `/pay/test/<ref>`) is offered instead, as long as no
+real gateway is on; on a live server it only exists with
+`ALLOW_MOCK_PAYMENTS=true`. No money moves on it.
 
 ## Hands-on checklist: real printers and POS
 
@@ -171,9 +186,9 @@ printers. Run this once in the café before going live.
 9. On the web cashier, the order shows "QR · Table N" and "Waiter: <name> · ordered by QR". The "Not printed yet" badge disappears.
    In the waiter app, signed in as that waiter, the order is under "My tables · QR orders". Repeat with a table that has no waiter: tickets say "Waiter: not assigned" and the screens show "No waiter assigned".
 
-**Adding items**
+**Ordering more**
 
-10. On the phone, press "Order more" and add one coffee with "Extra hot". It joins the same order: only that item prints, as an "ITEMS ADDED" ticket on the barista printer.
+10. On the phone, press "Order more", add one coffee and pay. It is a new order with its own number and prints on its own.
 
 **Guest requests**
 
@@ -182,7 +197,7 @@ printers. Run this once in the café before going live.
 
 **Payment**
 
-13. Take payment at the till. On the phone, the tracker shows "Served · Paid".
+13. Every ticket says "PAID ONLINE"; there is nothing to collect at the till. On the web cashier and the POS, open **Customer orders**: the order is there with its items and status and no prices. It is not on the Waiters page.
 
 **Printer failure**
 
@@ -199,9 +214,6 @@ printers. Run this once in the café before going live.
 
 19. Switch the guest app to አማርኛ, place an order with an Amharic note (e.g. ያለ ስኳር), and check that the note prints legibly.
 
-**Cashier accept**
+**Paying and leaving**
 
-20. Turn on "A cashier accepts each order first". Place an order:
-    - It does **not** print.
-    - On the phone it shows "A member of staff will confirm…".
-    - Press Accept on the web cashier. It prints.
+20. Pay for an order and close the phone's browser before it comes back. Within about 20 seconds the order appears and prints anyway, once.

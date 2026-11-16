@@ -5,7 +5,6 @@ import { API_BASE } from "./api";
 
 export interface QrSettings {
   enabled: boolean;
-  requireCashierAccept: boolean;
   showPrices: boolean;
   allowNotes: boolean;
   welcomeMessage: string;
@@ -13,16 +12,15 @@ export interface QrSettings {
   displayName: string;
   maxItemsPerOrder: number;
   orderingHours: { open: string; close: string } | null;
-  autoPrint: boolean;
-  /** Guests pay online before their order goes to the kitchen. */
-  payFirst: boolean;
 }
 
-export interface ProviderRow {
-  id: string;
-  name: string;
-  available: boolean;
-  enabled: boolean;
+/** How guests can pay here (they always pay online before ordering). */
+export interface QrPayments {
+  /** At least one way to pay is on; without one guests can't order from phones. */
+  ready: boolean;
+  options: Array<{ id: string; name: string }>;
+  /** Only the test gateway: no real money is taken. */
+  test_only: boolean;
 }
 
 export interface SectionRouting {
@@ -45,9 +43,7 @@ export interface QrSettingsResponse {
   /** The guest page's logo, if one was uploaded. */
   logo: { version: string } | null;
   settings: QrSettings;
-  /** False until a real online payment service is connected: "pay first" can't be chosen. */
-  pay_first_available?: boolean;
-  providers: ProviderRow[];
+  payments: QrPayments;
   sections: SectionRouting[];
 }
 

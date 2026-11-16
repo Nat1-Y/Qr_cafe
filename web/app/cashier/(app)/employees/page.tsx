@@ -320,11 +320,13 @@ export default function CashierEmployeesPage() {
           // Active invoices, employee-scoped server-side. No departments passed:
           // the backend returns whole orders (all items, full totals), mirroring
           // the desktop app's un-scoped cashier view.
-          cashierServices.orders.getCashierQueue([], employeeId),
+          // Guests' own (QR) orders live on the Customer orders page, not here.
+          cashierServices.orders.getCashierQueue([], employeeId, "qr"),
           // Full history for stats + timeline (bounded to the cashier's window).
           cashierServices.orders.getAll({
             type: "cafe",
             employee_id: employeeId,
+            exclude_source: "qr",
             ...(historyFloor ? { date_from: historyFloor } : {}),
           }),
         ]);

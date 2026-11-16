@@ -105,9 +105,14 @@ describe("the owner's control of the guest menu", () => {
 
     const s = (await landing(A)).session.token;
     const res = await http()
-      .post(`/api/public/c/${A.cafeToken}/orders`)
+      .post(`/api/public/c/${A.cafeToken}/checkout`)
       .set("X-Customer-Session", s)
-      .send({ client_order_id: randomUUID(), table_id: A.tableId, items: [{ menu_item_id: A.items.macchiato, quantity: 1 }] });
+      .send({
+        client_order_id: randomUUID(),
+        table_id: A.tableId,
+        items: [{ menu_item_id: A.items.macchiato, quantity: 1 }],
+        return_url: `http://localhost:3000/c/${A.cafeToken}`,
+      });
     expect(res.status).toBe(409);
     expect(res.body.changes).toEqual([expect.objectContaining({ menu_item_id: A.items.macchiato, reason: "unavailable" })]);
 

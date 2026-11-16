@@ -31,7 +31,7 @@ const DEVICE_ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
 interface AuditInput {
   action: string;
-  target_type: "business" | "branch" | "user";
+  target_type: "business" | "branch" | "user" | "payment_gateway";
   target_id?: string | null;
   target_label?: string | null;
   business_id?: string | null;
@@ -109,6 +109,16 @@ export class PlatformService {
       target_id: businessId,
       target_label: b?.name ?? null,
       business_id: businessId,
+      metadata,
+    });
+  }
+
+  /** Audit a change to an online payment gateway (never the secret values). */
+  async recordPaymentGatewayChange(gateway: string, metadata: Record<string, unknown>) {
+    await this.recordAudit({
+      action: "payments.gateway",
+      target_type: "payment_gateway",
+      target_label: gateway,
       metadata,
     });
   }

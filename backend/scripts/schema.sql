@@ -101,6 +101,13 @@ CREATE TABLE "platform_audit_logs" (
 	"created_at" timestamp DEFAULT now()
 );
 
+CREATE TABLE "platform_settings" (
+	"key" varchar(64) PRIMARY KEY NOT NULL,
+	"value" jsonb NOT NULL,
+	"updated_by" uuid,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+
 CREATE TABLE "users" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"business_id" uuid,

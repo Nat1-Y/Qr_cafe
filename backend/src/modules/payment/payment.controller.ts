@@ -109,10 +109,9 @@ export class PaymentController {
   @ApiQuery({ name: "limit", required: false })
   @Get("customer")
   async getCustomerPayments(@Query() query: any) {
-    // Every online way of paying (not "pay at the counter"). The test gateway
-    // only shows when it's switched on (or has taken money in this window).
+    // Every online way of paying. The test gateway only shows when it's
+    // offered (or has taken money in this window).
     const methods = (await this.registry.describe(requireBranchId()))
-      .filter((m) => m.id !== "counter")
       .map((m) => ({
         id: m.id,
         name: m.name,

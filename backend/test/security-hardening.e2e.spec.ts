@@ -10,9 +10,8 @@ import { db, pool } from "../src/db/drizzle";
 import { branchDevices, branches, users } from "../src/db/tables";
 import { attemptLimiter } from "../src/common/security/attempt-limiter";
 import { jwtSecret } from "../src/common/config/secrets";
-import { QR_SETTING_KEYS } from "../src/common/qr/qr-settings";
 import { startApp, resetRateLimits } from "./helpers/app";
-import { BranchFixture, seedBranch, setBranchSetting } from "./helpers/fixtures";
+import { BranchFixture, seedBranch } from "./helpers/fixtures";
 
 let app: INestApplication;
 let A: BranchFixture; // the branch under attack / in use
@@ -345,23 +344,35 @@ describe("5. the test payment page can't mark real orders paid", () => {
     }
   };
 
-  it("on a live server the test gateway is gone and pay-first stays off", async () => {
-    await setBranchSetting(A, QR_SETTING_KEYS.payFirst, "true");
+  it("on a live server the test gateway is gone, and with no real gateway guests can't order", async () => {
     await asProduction(async () => {
       const ref = randomUUID();
       await http().get(`/api/public/payments/mock-gateway/${ref}`).expect(404);
       await http().post(`/api/public/payments/mock-gateway/${ref}/complete`).send({ outcome: "success" }).expect(404);
 
-      // Guests are not stuck: with no way to pay online they order as usual.
+      // Guests always pay first: with no way to pay online, ordering from phones is closed.
       const landing = await http().get(`/api/public/c/${A.cafeToken}`).expect(200);
-      expect(landing.body.data.options.pay_first).toBe(false);
+      expect(landing.body.data.options).toMatchObject({ pay_first: true, payment_options: [] });
+      expect(landing.body.data.ordering).toMatchObject({ open: false, reason: "no_payment" });
+      expect(landing.body.data.ordering.message).toMatch(/Paying from your phone isn't available/);
+
+      const s = landing.body.data.session.token;
+      const res = await http()
+        .post(`/api/public/c/${A.cafeToken}/checkout`)
+        .set("X-Customer-Session", s)
+        .send({
+          client_order_id: randomUUID(),
+          table_id: A.tableId,
+          items: [{ menu_item_id: A.items.tea, quantity: 1 }],
+          return_url: `http://localhost:3000/c/${A.cafeToken}`,
+          provider: "mock",
+        });
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe("ordering_closed");
 
       const settings = await http().get("/api/settings/qr").set("X-Device-Token", A.deviceToken).expect(200);
-      expect(settings.body.data.pay_first_available).toBe(false);
-      expect(settings.body.data.settings.payFirst).toBe(false);
-      await http().put("/api/settings/qr").set("X-Device-Token", A.deviceToken).send({ payFirst: true }).expect(400);
+      expect(settings.body.data.payments).toEqual({ ready: false, options: [], test_only: false });
     });
-    await setBranchSetting(A, QR_SETTING_KEYS.payFirst, "false");
   });
 
   it("a webhook signed with the old well-known secret is ignored", async () => {

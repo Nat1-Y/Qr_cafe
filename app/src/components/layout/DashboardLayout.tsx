@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '@/application';
-import { Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Package, Receipt, UserCog, Utensils, Wrench, ArrowLeftRight, MapPin, Printer, RefreshCw, Bike } from "@/components/icons";
+import { Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Package, Receipt, UserCog, Utensils, Wrench, ArrowLeftRight, MapPin, Printer, RefreshCw, Bike, QrCode } from "@/components/icons";
 import { Wordmark } from '@/components/brand/Wordmark';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -49,6 +49,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { name: 'Payment types', href: '/dashboard/settings/payment-methods', icon: CreditCard, roles: ['admin'], group: 'Settings' },
   { name: 'Roles', href: '/dashboard/settings/roles', icon: UserCog, roles: ['admin'], group: 'Settings' },
   { name: 'Waiters', href: '/dashboard/cashier/employees', icon: Users, roles: ['cashier'], group: 'Daily work' },
+  { name: 'Customer orders', href: '/dashboard/cashier/customer-orders', icon: QrCode, roles: ['cashier'], group: 'Daily work' },
   { name: 'New order', href: '/dashboard/cashier/select-waiter', icon: ShoppingBag, roles: ['cashier'], group: 'Daily work' },
   { name: 'Items sold today', href: '/dashboard/cashier/items-sold', icon: Receipt, roles: ['cashier'], group: 'Daily work' },
   { name: 'Expenses', href: '/dashboard/cashier/expenses', icon: DollarSign, roles: ['cashier'], group: 'Money' },

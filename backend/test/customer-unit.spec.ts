@@ -79,7 +79,12 @@ describe("rate limiter", () => {
 describe("QR settings", () => {
   it("defaults: ordering off, prices and notes on, 30 items", () => {
     const s = parseQrSettings({});
-    expect(s).toMatchObject({ enabled: false, showPrices: true, allowNotes: true, maxItemsPerOrder: 30, autoPrint: true });
+    expect(s).toMatchObject({ enabled: false, showPrices: true, allowNotes: true, maxItemsPerOrder: 30 });
+  });
+
+  it("ignores the retired pay-later, cashier-accept and no-print switches", () => {
+    const s = parseQrSettings({ qr_pay_first: "false", qr_require_cashier_accept: "true", qr_auto_print: "false" });
+    for (const gone of ["payFirst", "requireCashierAccept", "autoPrint"]) expect(s).not.toHaveProperty(gone);
   });
 
   it("ordering hours, including a window past midnight", () => {

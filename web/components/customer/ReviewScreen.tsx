@@ -1,19 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircleIcon, LockIcon, MessageSquareTextIcon, PlusIcon, ReceiptTextIcon, SendIcon, ShieldCheckIcon } from "@/components/icons";
+import { AlertCircleIcon, LockIcon, MessageSquareTextIcon, PlusIcon, ShieldCheckIcon } from "@/components/icons";
 import { Textarea } from "@/components/ui/textarea";
 import { formatETB } from "@/lib/format";
 import { useI18n } from "@/lib/customer/i18n";
 import type { CartLine } from "@/lib/ordering/cart";
-import type { GuestTable, Landing } from "@/lib/customer/types";
+import type { GuestTable, Landing, PaymentOption } from "@/lib/customer/types";
+import { cn } from "@/lib/utils";
 import { BigButton, QuantityControl } from "./bits";
 import { GuestHeader } from "./GuestHeader";
 
 /**
  * Step 3: one calm page that says exactly what will happen — these items, to
- * this table — and one "Send my order" button. Nothing is sent until the guest
- * presses it.
+ * this table — and one "Pay" button. Guests always pay before the order goes
+ * in: nothing reaches the kitchen until the payment has gone through. When
+ * the café takes more than one way of paying (Chapa, EthSwitch), the guest
+ * picks one here.
  */
 export function ReviewScreen({
   landing,
@@ -28,7 +31,9 @@ export function ReviewScreen({
   onChangeTable,
   onSend,
   sending,
-  payFirst = false,
+  payOptions,
+  provider,
+  onProvider,
   notice = null,
 }: {
   landing: Landing;
@@ -44,8 +49,10 @@ export function ReviewScreen({
   onChangeTable: () => void;
   onSend: () => void;
   sending: boolean;
-  /** Guests pay online before the order goes in. */
-  payFirst?: boolean;
+  /** The ways to pay; a choice is shown when there are several. */
+  payOptions: PaymentOption[];
+  provider: string | null;
+  onProvider: (id: string) => void;
   /** e.g. "Payment cancelled. Nothing was ordered." */
   notice?: string | null;
 }) {
@@ -150,10 +157,45 @@ export function ReviewScreen({
                 <p className="text-sm text-body">{t("pricesHidden")}</p>
               )}
               <p className="flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
-                {payFirst ? <ShieldCheckIcon className="size-4 shrink-0" aria-hidden /> : <ReceiptTextIcon className="size-4 shrink-0" aria-hidden />}
-                {payFirst ? t("payFirstNote") : t("payLater")}
+                <ShieldCheckIcon className="size-4 shrink-0" aria-hidden />
+                {t("payFirstNote")}
               </p>
             </section>
+
+            {payOptions.length > 1 ? (
+              <section className="space-y-2.5" aria-labelledby="pay-with">
+                <h2 id="pay-with" className="text-[0.9375rem] font-semibold text-foreground">
+                  {t("howToPay")}
+                </h2>
+                <div role="radiogroup" aria-labelledby="pay-with" className="grid gap-2">
+                  {payOptions.map((o) => {
+                    const on = provider === o.id;
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => onProvider(o.id)}
+                        className={cn(
+                          "flex min-h-14 items-center gap-3 rounded-2xl border bg-card px-4 text-left text-[0.9375rem] font-medium text-foreground shadow-soft transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
+                          on ? "border-primary ring-1 ring-primary" : "border-transparent hover:bg-muted",
+                        )}>
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "flex size-5 shrink-0 items-center justify-center rounded-full border-2",
+                            on ? "border-primary" : "border-muted-foreground/40",
+                          )}>
+                          {on ? <span className="size-2.5 rounded-full bg-primary" /> : null}
+                        </span>
+                        {o.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null}
           </>
         )}
       </main>
@@ -161,28 +203,23 @@ export function ReviewScreen({
       {lines.length > 0 ? (
         <div className="glass fixed inset-x-0 bottom-0 z-40">
           <div className="mx-auto max-w-lg px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-            <BigButton onClick={onSend} disabled={sending} aria-busy={sending}>
+            <BigButton onClick={onSend} disabled={sending || !provider} aria-busy={sending}>
               {sending ? (
                 <span aria-hidden className="size-[1.125rem] animate-spin rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground" />
-              ) : payFirst ? (
-                <LockIcon aria-hidden />
               ) : (
-                <SendIcon aria-hidden />
+                <LockIcon aria-hidden />
               )}
               {sending
                 ? t("sending")
-                : payFirst
-                  ? landing.options.show_prices
-                    ? t("payNow", { amount: formatETB(total) })
-                    : t("payNow", { amount: "" }).trim()
-                  : t("sendOrder")}
+                : landing.options.show_prices
+                  ? t("payNow", { amount: formatETB(total) })
+                  : t("payNow", { amount: "" }).trim()}
             </BigButton>
-            {payFirst ? (
-              <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                <ShieldCheckIcon className="size-3.5" aria-hidden />
-                {t("securedOnline")}
-              </p>
-            ) : null}
+            <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+              <ShieldCheckIcon className="size-3.5" aria-hidden />
+              {t("securedOnline")}
+              {provider ? <span>· {payOptions.find((o) => o.id === provider)?.name}</span> : null}
+            </p>
           </div>
         </div>
       ) : null}

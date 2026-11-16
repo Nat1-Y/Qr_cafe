@@ -16,7 +16,6 @@ import {
 import { runWithTenant } from "../../common/tenant/tenant-context";
 import { DEFAULT_BUSINESS_TIMEZONE } from "../../common/time/branch-timezone";
 import { isUuid } from "./customer.validation";
-import { onlinePaymentsReady } from "../payment/providers/mock.provider";
 
 /** The café a guest scanned: everything a guest request needs about it. */
 export interface CafeAccess {
@@ -46,7 +45,12 @@ export interface GuestTable {
   label: string | null;
 }
 
-export type ClosedReason = "not_available" | "closed_now";
+/**
+ * not_available: QR ordering is off or there's no table to pick;
+ * no_payment: no way to pay online is switched on (guests must pay first);
+ * closed_now: outside the café's ordering hours.
+ */
+export type ClosedReason = "not_available" | "no_payment" | "closed_now";
 
 export interface OrderingState {
   open: boolean;
@@ -217,16 +221,23 @@ export class CustomerAccessService {
       );
     const map: Record<string, string> = {};
     for (const r of rows) map[r.key] = r.value;
-    const settings = parseQrSettings(map);
-    // "Pay first" needs a way to pay online. Without one it is off, whatever
-    // was saved, so guests can still order (and pay at the counter).
-    if (settings.payFirst && !onlinePaymentsReady()) settings.payFirst = false;
-    return settings;
+    return parseQrSettings(map);
   }
 
-  /** Open when the owner turned ordering on, there's a table to pick, and it's within hours. */
-  orderingState(cafe: CafeAccess, settings: QrSettings, tableCount: number, now = new Date()): OrderingState {
+  /**
+   * Open when the owner turned ordering on, there's a table to pick, guests
+   * have a way to pay online (they always pay before ordering), and it's
+   * within hours.
+   */
+  orderingState(
+    cafe: CafeAccess,
+    settings: QrSettings,
+    tableCount: number,
+    canPay: boolean,
+    now = new Date(),
+  ): OrderingState {
     if (!settings.enabled || tableCount === 0) return { open: false, reason: "not_available" };
+    if (!canPay) return { open: false, reason: "no_payment" };
     if (!isWithinOrderingHours(settings.orderingHours, minutesNowIn(cafe.timezone, now))) {
       return { open: false, reason: "closed_now" };
     }

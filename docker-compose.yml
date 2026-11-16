@@ -32,6 +32,9 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-qr_cafe}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      # Encrypts the payment gateway keys saved from the platform admin page
+      # (optional; defaults to JWT_SECRET)
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
       BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
       # Browser origin(s) allowed to call the guest QR API
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}

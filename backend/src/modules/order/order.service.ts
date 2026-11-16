@@ -51,6 +51,7 @@ import {
 import {
   parseDateBoundInZone,
   resolveBranchTimezone,
+  todayInZone,
 } from "../../common/time/branch-timezone";
 import {
   HISTORY_LOOKBACK_SETTING_KEY,
@@ -1784,6 +1785,12 @@ export class OrderService {
     if (filters.exclude_organization) {
       conditions.push(sql`${orders.organization_id} is null`);
     }
+    // Opt-in, used by the cashier's Waiters pages: guests' own (QR) orders
+    // live on the separate Customer orders page, never mixed in with a
+    // waiter's orders and takings.
+    if (filters.exclude_source) {
+      conditions.push(sql`${orders.source} <> ${String(filters.exclude_source)}`);
+    }
 
     const search = String(filters.search ?? "").trim().toLowerCase();
     if (search) {
@@ -2488,7 +2495,7 @@ export class OrderService {
    * lists are trimmed to those departments so other departments' lines and
    * totals never leak to a scoped cashier.
    */
-  async getCashierQueue(filters: { departments?: string[]; employee_id?: string }) {
+  async getCashierQueue(filters: { departments?: string[]; employee_id?: string; exclude_source?: string }) {
     const branchId = requireBranchId();
     const wanted = (filters.departments ?? [])
       .map((d) => String(d || "").trim().toLowerCase())
@@ -2509,6 +2516,9 @@ export class OrderService {
     ] as any[];
     if (filters.employee_id) {
       conditions.push(eq(orders.employee_id, filters.employee_id));
+    }
+    if (filters.exclude_source) {
+      conditions.push(sql`${orders.source} <> ${filters.exclude_source}`);
     }
 
     const rows = await db
@@ -2583,6 +2593,84 @@ export class OrderService {
     }
 
     return result;
+  }
+
+  /**
+   * The cashier's Customer orders page: orders guests placed (and paid for)
+   * from their phones, for one day in the branch's time zone. Deliberately
+   * money-free — no prices, totals, payments or takings — and kept apart
+   * from the Waiters pages: what was ordered, for which table, and where it
+   * stands (sent → printed for the kitchen → served).
+   *   view: "active" (not served yet), "served", "cancelled" or "all".
+   */
+  async listCustomerOrders(filters: { view?: string; date?: string }) {
+    const branchId = requireBranchId();
+    const timeZone = await resolveBranchTimezone(branchId);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(filters.date ?? "")) ? String(filters.date) : todayInZone(timeZone);
+    const from = parseDateBoundInZone(day, timeZone, false);
+    const to = parseDateBoundInZone(day, timeZone, true);
+
+    const rows = await db
+      .select({ order: orders, employee: users })
+      .from(orders)
+      .leftJoin(users, eq(orders.employee_id, users.id))
+      .where(
+        and(
+          eq(orders.branch_id, branchId),
+          eq(orders.source, "qr"),
+          gte(orders.created_at, from),
+          lte(orders.created_at, to),
+        ),
+      )
+      .orderBy(desc(orders.created_at))
+      .limit(500);
+    const itemsByOrder = await this.loadItemsForOrders(rows.map((r) => r.order.id));
+
+    const all = rows.map(({ order, employee }) => {
+      const meta = (order.meta ?? {}) as Record<string, unknown>;
+      const status = normalizeOrderStatus(order.status);
+      const printedAt = typeof meta.printed_at === "string" ? meta.printed_at : null;
+      const items = (itemsByOrder.get(order.id) ?? []).map((it: any) => ({
+        name: String(it.menu_item_name ?? it.name ?? "Item"),
+        quantity: Number(it.quantity ?? 0),
+        note: (it.note ?? it.notes ?? null) as string | null,
+      }));
+      return {
+        id: order.id,
+        order_number: order.order_number ?? null,
+        table_number: order.table_number ?? null,
+        table_label: typeof meta.qr_table_label === "string" ? meta.qr_table_label : null,
+        waiter_name: this.formatEmployeeName(employee),
+        customer_name: typeof meta.customer_name === "string" ? meta.customer_name : null,
+        status,
+        // Where it stands, the same words the guest sees.
+        stage: status === "cancelled" ? "cancelled" : status === "done" ? "served" : printedAt ? "in_kitchen" : "sent",
+        printed: Boolean(printedAt),
+        printed_at: printedAt,
+        note: order.notes ?? null,
+        created_at: order.created_at,
+        updated_at: order.updated_at,
+        item_count: items.reduce((n, it) => n + it.quantity, 0),
+        items,
+      };
+    });
+
+    const counts = {
+      active: all.filter((o) => o.status === "pending").length,
+      served: all.filter((o) => o.status === "done").length,
+      cancelled: all.filter((o) => o.status === "cancelled").length,
+      all: all.length,
+    };
+    const view = String(filters.view ?? "active");
+    const list =
+      view === "all"
+        ? all
+        : view === "served"
+          ? all.filter((o) => o.status === "done")
+          : view === "cancelled"
+            ? all.filter((o) => o.status === "cancelled")
+            : all.filter((o) => o.status === "pending");
+    return { date: day, counts, orders: list };
   }
 
   /**

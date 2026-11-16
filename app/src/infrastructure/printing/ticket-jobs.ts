@@ -68,21 +68,25 @@ export function isQrOrder(order: { source?: unknown } | null | undefined): boole
 }
 
 /**
- * Header lines for a QR order's ticket: a loud "QR ORDER · Table 7" and the
- * waiter assigned to that table (who brings the order over). Replaces the
- * usual Table/Waiter lines.
+ * Header lines for a QR order's ticket: a loud "QR ORDER · Table 7", "PAID
+ * ONLINE" (guests pay on their phone before the order exists, so the kitchen
+ * and the waiter know nothing is owed), and the waiter assigned to that table
+ * (who brings the order over). Replaces the usual Table/Waiter lines.
  */
 export function qrTicketHeader(
   order: { table_number?: unknown; meta?: unknown; employee_name?: unknown },
   waiterName?: string | null,
 ): ReceiptBlock[] {
-  const meta = (order.meta ?? {}) as { qr_table_label?: unknown };
+  const meta = (order.meta ?? {}) as { qr_table_label?: unknown; paid_online?: unknown };
   const table = order.table_number != null ? ` · Table ${String(order.table_number)}` : "";
   const blocks: ReceiptBlock[] = [
     { kind: "text", text: `QR ORDER${table}`, align: "center", bold: true, large: true },
   ];
   if (typeof meta.qr_table_label === "string" && meta.qr_table_label.trim()) {
     blocks.push({ kind: "text", text: meta.qr_table_label.trim(), align: "center", bold: true });
+  }
+  if (meta.paid_online === true) {
+    blocks.push({ kind: "text", text: "PAID ONLINE", align: "center", bold: true, large: true });
   }
   const waiter =
     (typeof order.employee_name === "string" && order.employee_name.trim()) ||

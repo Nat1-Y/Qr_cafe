@@ -86,6 +86,7 @@ const platformNav: NavGroup[] = [
       { title: "Businesses", href: "/dashboard/businesses", icon: ShoppingBagIcon },
       { title: "Users", href: "/dashboard/users", icon: UsersIcon },
       { title: "Devices", href: "/dashboard/devices", icon: MonitorSmartphoneIcon },
+      { title: "Online payments", href: "/dashboard/payment-gateways", icon: WalletCardsIcon },
       { title: "Activity history", href: "/dashboard/audit", icon: ScrollTextIcon }
     ]
   }

@@ -1,7 +1,8 @@
 // Shapes returned by the guest QR API (backend/src/modules/customer). Kept in
 // one place so the screens never reach into raw JSON.
 
-export type ClosedReason = "not_available" | "closed_now";
+/** not_available: QR ordering is off; no_payment: no way to pay online; closed_now: outside hours. */
+export type ClosedReason = "not_available" | "no_payment" | "closed_now";
 
 /** A table the guest can pick. */
 export interface GuestTable {
@@ -32,8 +33,10 @@ export interface Landing {
     show_prices: boolean;
     allow_notes: boolean;
     max_items: number;
-    /** Guests pay online before their order goes to the kitchen. */
+    /** Guests always pay online before their order goes to the kitchen. */
     pay_first?: boolean;
+    /** How guests can pay (Chapa, EthSwitch…). Several → the guest chooses. */
+    payment_options?: PaymentOption[];
   };
   session: { token: string; expires_at: string };
 }
@@ -95,26 +98,13 @@ export interface PaymentOption {
   name: string;
 }
 
-export interface CheckoutStart {
-  provider: string;
-  status: string;
-  intent_id: string | null;
-  checkout_url: string | null;
-  instructions: string | null;
-}
-
-export interface PlaceOrderResult {
-  order: GuestOrder;
-  replay: boolean;
-  payment: { options: PaymentOption[]; auto: CheckoutStart | null };
-}
-
-/** A pay-first checkout: where to pay (until it's paid). */
+/** A checkout (guests pay before ordering): where to pay, until it's paid. */
 export interface CheckoutStarted {
   intent_id: string;
   status: PaymentStatus;
   checkout_url: string | null;
   total: number;
+  provider: string;
 }
 
 export type PaymentStatus = "created" | "pending" | "succeeded" | "failed" | "cancelled" | "expired";

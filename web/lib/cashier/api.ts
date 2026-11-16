@@ -103,11 +103,16 @@ export const cashierServices = {
     // Active orders awaiting payment, with per-department dues. `departments`
     // narrows the queue to a department-attached cashier's share; `employeeId`
     // narrows it to one waiter (used by the employees page).
-    getCashierQueue: (departments?: string[], employeeId?: string) =>
+    // `excludeSource: "qr"` leaves guests' own orders out (the Waiters page).
+    getCashierQueue: (departments?: string[], employeeId?: string, excludeSource?: string) =>
       cashierApi.get("/orders/cashier-queue", {
         departments: (departments ?? []).join(","),
         employee_id: employeeId || "",
+        exclude_source: excludeSource || "",
       }),
+    // Customer orders: guests' own (QR) orders for one day — no prices or money.
+    getCustomerOrders: (view: string, date?: string) =>
+      cashierApi.get("/orders/customer-orders", { view, date }),
     getById: (id: string) => cashierApi.get(`/orders/${id}`),
     // All orders (optionally filtered by employee/type) — feeds the employees
     // page timeline + per-employee stats.

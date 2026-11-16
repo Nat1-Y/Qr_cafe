@@ -56,6 +56,10 @@ const computeRangeBounds = (
 const FULL_REFRESH_EVERY_TICKS = 6;
 const AUTO_REFRESH_MS = 5000;
 
+/** Drop guests' own (QR) orders: they belong on the Customer orders page. */
+const withoutCustomerOrders = (list: unknown): any[] =>
+  (Array.isArray(list) ? list : []).filter((o: any) => o?.source !== "qr");
+
 export const useCashierEmployeesData = () => {
   const { user } = useAuth() as any;
   const [loading, setLoading] = useState(true);
@@ -195,6 +199,9 @@ export const useCashierEmployeesData = () => {
     setEmployees(normalized);
   };
 
+  // Guests' own (QR) orders are attributed to their table's waiter, but they
+  // live on the separate Customer orders page — never mixed into a waiter's
+  // orders, payments or totals here.
   // Cheap refresh: re-read only the local pending-payment queue. The local DB
   // is kept current by the background orders_pull sync task + realtime socket,
   // so this needs no backend round-trip and no full-history re-persist.
@@ -204,7 +211,7 @@ export const useCashierEmployeesData = () => {
     });
     const raw =
       (resp as any)?.data?.data?.orders ?? (resp as any)?.data?.orders ?? [];
-    setOrdersForPayment(Array.isArray(raw) ? raw : []);
+    setOrdersForPayment(withoutCustomerOrders(raw));
   }, []);
 
   const fetchEmployeeData = useCallback(async (employeeId: string) => {
@@ -238,9 +245,7 @@ export const useCashierEmployeesData = () => {
           (ordersForPaymentResp.value as any)?.data?.orders ??
           [])
         : [];
-    setOrdersForPayment(
-      Array.isArray(ordersForPaymentRaw) ? ordersForPaymentRaw : [],
-    );
+    setOrdersForPayment(withoutCustomerOrders(ordersForPaymentRaw));
 
     const allOrdersRaw =
       allOrdersResp?.status === "fulfilled"
@@ -249,7 +254,7 @@ export const useCashierEmployeesData = () => {
           (allOrdersResp.value as any)?.data?.data ??
           [])
         : [];
-    setEmployeeOrders(Array.isArray(allOrdersRaw) ? allOrdersRaw : []);
+    setEmployeeOrders(withoutCustomerOrders(allOrdersRaw));
   }, []);
 
   // Keep interval-facing refs current without forcing the interval to resubscribe.

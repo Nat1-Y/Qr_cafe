@@ -52,11 +52,6 @@ export interface GuestOrderInput {
   customer_phone: string | null;
 }
 
-export interface GuestAddItemsInput {
-  addition_id: string;
-  items: GuestLine[];
-}
-
 function parseLines(raw: unknown, opts: { allowNotes: boolean; maxItems: number }): GuestLine[] {
   if (!Array.isArray(raw) || raw.length === 0) {
     throw new BadRequestException("Add at least one item.");
@@ -107,17 +102,6 @@ export function parseGuestOrder(
     customer_name: name || null,
     customer_phone: phoneRaw,
   };
-}
-
-export function parseGuestAddItems(
-  body: unknown,
-  opts: { allowNotes: boolean; maxItems: number },
-): GuestAddItemsInput {
-  const b = (body ?? {}) as Record<string, unknown>;
-  if (!isUuid(b.addition_id)) {
-    throw new BadRequestException("Something went wrong adding items. Please try again.");
-  }
-  return { addition_id: b.addition_id.toLowerCase(), items: parseLines(b.items, opts) };
 }
 
 export type AssistType = "call_waiter" | "request_bill";

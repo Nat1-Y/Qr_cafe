@@ -14,6 +14,9 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { PlatformService } from "./platform.service";
 import { PlatformGuard } from "./platform.guard";
 import { BrandingService } from "../branding/branding.service";
+import { GatewayConfigService, GATEWAY_DEFS, GATEWAY_IDS } from "../payment/providers/gateway-config.service";
+import { PaymentProviderRegistry } from "../payment/providers/payment-provider.registry";
+import { getTenant } from "../../common/tenant/tenant-context";
 
 @ApiTags("platform")
 @ApiBearerAuth()
@@ -23,7 +26,50 @@ export class PlatformController {
   constructor(
     private readonly platform: PlatformService,
     private readonly branding: BrandingService,
+    private readonly gateways: GatewayConfigService,
+    private readonly registry: PaymentProviderRegistry,
   ) {}
+
+  @ApiOperation({ summary: "Online payment gateways guests pay through (secrets masked)" })
+  @Get("payment-gateways")
+  async listPaymentGateways() {
+    return { status: "success", data: await this.gateways.describe() };
+  }
+
+  @ApiOperation({ summary: "Set up or switch a payment gateway on/off (Chapa, EthSwitch)" })
+  @Put("payment-gateways/:id")
+  async updatePaymentGateway(@Param("id") id: string, @Body() body: any) {
+    const actor = getTenant()?.userId ?? null;
+    const saved = await this.gateways.update(id, { enabled: body?.enabled, fields: body?.fields }, actor);
+    // Which settings changed — never their values.
+    const changed = body?.fields && typeof body.fields === "object" ? Object.keys(body.fields) : [];
+    await this.platform.recordPaymentGatewayChange(GATEWAY_DEFS[saved.id].name, {
+      enabled: saved.enabled,
+      changed_fields: changed,
+    });
+    return { status: "success", data: await this.gateways.describe() };
+  }
+
+  @ApiOperation({ summary: "Check a payment gateway's saved keys work" })
+  @Post("payment-gateways/:id/test")
+  async testPaymentGateway(@Param("id") id: string) {
+    if (!(GATEWAY_IDS as string[]).includes(id)) {
+      return { status: "success", data: { ok: false, message: "Unknown payment gateway." } };
+    }
+    const provider = this.registry.get(id);
+    const result = provider?.testConnection
+      ? await provider.testConnection()
+      : { ok: false, message: "This gateway can't be tested." };
+    return { status: "success", data: result };
+  }
+
+  @ApiOperation({ summary: "The API's public address, used for gateway payment notices" })
+  @Put("payment-gateways-settings")
+  async updatePaymentSettings(@Body() body: any) {
+    const url = await this.gateways.setPublicApiUrl(body?.public_api_url ?? null, getTenant()?.userId ?? null);
+    await this.platform.recordPaymentGatewayChange("Payment notices address", { public_api_url: url });
+    return { status: "success", data: await this.gateways.describe() };
+  }
 
   @ApiOperation({ summary: "Platform-wide counts" })
   @Get("overview")

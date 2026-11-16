@@ -4,11 +4,10 @@ import type { INestApplication } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { db, pool } from "../src/db/drizzle";
 import { orders, payments, paymentIntents } from "../src/db/tables";
-import { QR_SETTING_KEYS } from "../src/common/qr/qr-settings";
 import { OrderService } from "../src/modules/order/order.service";
 import { mockGateway, signMockWebhook } from "../src/modules/payment/providers/mock.provider";
 import { startApp, resetRateLimits } from "./helpers/app";
-import { BranchFixture, seedBranch, setBranchSetting } from "./helpers/fixtures";
+import { BranchFixture, seedBranch } from "./helpers/fixtures";
 
 let app: INestApplication;
 let A: BranchFixture;
@@ -50,30 +49,48 @@ afterAll(async () => {
 beforeEach(() => resetRateLimits(app));
 afterEach(() => jest.restoreAllMocks());
 
-describe("pay-first switched off (the default)", () => {
-  it("keeps the old flow: order now, pay later; no online checkout", async () => {
+describe("guests always pay first", () => {
+  it("tells the guest app how to pay, and refuses every way of ordering that skips paying", async () => {
     const s = await session(A);
-    expect((await http().get(`/api/public/c/${A.cafeToken}`).expect(200)).body.data.options.pay_first).toBe(false);
-    const res = await checkout(A, s);
-    expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/isn't available/);
-  });
-});
+    const landing = (await http().get(`/api/public/c/${A.cafeToken}`).expect(200)).body.data;
+    expect(landing.options).toMatchObject({ pay_first: true, payment_options: [{ id: "mock", name: "Online payment (test)" }] });
+    expect(landing.ordering).toMatchObject({ open: true, reason: null });
 
-describe("pay-first switched on", () => {
-  beforeAll(async () => {
-    await setBranchSetting(A, QR_SETTING_KEYS.payFirst, "true");
-  });
-
-  it("tells the guest app, and refuses orders that skip paying", async () => {
-    const s = await session(A);
-    expect((await http().get(`/api/public/c/${A.cafeToken}`).expect(200)).body.data.options.pay_first).toBe(true);
     const direct = await http()
       .post(`/api/public/c/${A.cafeToken}/orders`)
       .set("X-Customer-Session", s)
       .send({ client_order_id: randomUUID(), table_id: A.tableId, items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
     expect(direct.status).toBe(409);
     expect(direct.body.code).toBe("pay_first");
+
+    // Adding unpaid items to a sent order is refused too.
+    const add = await http()
+      .post(`/api/public/c/${A.cafeToken}/orders/${randomUUID()}/items`)
+      .set("X-Customer-Session", s)
+      .send({ addition_id: randomUUID(), items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    expect(add.status).toBe(409);
+    expect(add.body.code).toBe("pay_first");
+
+    // The old "pay for an existing order" route is gone.
+    const legacy = await http()
+      .post(`/api/public/c/${A.cafeToken}/orders/${randomUUID()}/pay`)
+      .set("X-Customer-Session", s)
+      .send({ provider: "counter" });
+    expect(legacy.status).toBe(404);
+    expect(await db.select().from(orders).where(eq(orders.branch_id, A.branchId))).toHaveLength(0);
+
+    // "How would you like to pay?" lists only online ways — never the counter.
+    const opts = await http().get(`/api/public/c/${A.cafeToken}/payment-options`).expect(200);
+    expect(opts.body.data.options).toEqual([{ id: "mock", name: "Online payment (test)" }]);
+  });
+
+  it("refuses a provider that isn't offered here", async () => {
+    const s = await session(A);
+    for (const provider of ["counter", "chapa", "telebirr"]) {
+      const res = await checkout(A, s, { provider });
+      expect(res.status).toBe(400);
+    }
+    expect(await db.select().from(paymentIntents).where(eq(paymentIntents.branch_id, A.branchId))).toHaveLength(0);
   });
 
   it("orders nothing until the guest has paid; then exactly one paid order goes to the kitchen", async () => {
@@ -103,6 +120,10 @@ describe("pay-first switched on", () => {
     const [order] = await db.select().from(orders).where(eq(orders.id, clientOrderId));
     expect(order).toMatchObject({ source: "qr", status: "pending", payment_status: "paid", table_number: 7, total_amount: 270, waiter_id: A.waiterId });
     expect(order.meta).toMatchObject({ paid_online: true, payment_intent_id: intent_id, qr_table_label: "Terrace 7" });
+    // Paid already: never held for a cashier to accept, and always printed.
+    expect(order.meta).toMatchObject({ payment_provider: "mock" });
+    expect(order.meta).not.toHaveProperty("awaiting_accept");
+    expect(order.meta).not.toHaveProperty("no_auto_print");
     const pays = await db.select().from(payments).where(eq(payments.order_id, clientOrderId));
     expect(pays).toHaveLength(1);
     expect(pays[0]).toMatchObject({ status: "paid", payment_method: "mock", amount: 270 });

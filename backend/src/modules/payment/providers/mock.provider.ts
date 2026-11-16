@@ -1,12 +1,9 @@
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { isProduction } from "../../../common/config/secrets";
-import { and, eq } from "drizzle-orm";
-import { db } from "../../../db/drizzle";
-import { systemSettings } from "../../../db/tables/system-settings.table";
-import { QR_SETTING_KEYS } from "../../../common/qr/qr-settings";
 import type {
   CreateIntentInput,
   CreateIntentResult,
+  IntentRef,
   PaymentIntentStatus,
   PaymentProvider,
   RawRequest,
@@ -14,9 +11,8 @@ import type {
 } from "./payment-provider";
 
 /**
- * A mock online payment gateway, standing in until a real one (Chapa,
- * Telebirr, …) is plugged in. It runs a real gateway's flow end to end, so
- * swapping it out changes one adapter and nothing else:
+ * A mock online payment gateway for development and tests. It runs a real
+ * gateway's flow end to end:
  *   1. createIntent → a hosted checkout page: the web app's /pay/test/<ref>;
  *   2. the guest pays, cancels or fails there (MockGateway remembers which);
  *   3. "the gateway" calls our webhook with an HMAC-SHA256-signed body
@@ -24,27 +20,15 @@ import type {
  *   4. we verify the signature, then ask the gateway (getStatus) how the
  *      payment really ended before trusting it.
  * No money moves, and anyone can press "paid" on its checkout page. So it
- * only exists outside production: on a live server it is switched off — no
- * checkout, no webhook, no "complete" call — unless ALLOW_MOCK_PAYMENTS=true
- * is set on purpose (a demo server). Never run a real café on it.
+ * only exists outside production — on a live server it is switched off (no
+ * checkout, no webhook, no "complete" call) unless ALLOW_MOCK_PAYMENTS=true
+ * is set on purpose (a demo server) — and it is only offered while no real
+ * gateway (Chapa, EthSwitch) is switched on. Never run a real café on it.
  */
-
-/** The online gateway pay-first checkouts use. Change when a real one is built. */
-export const ONLINE_GATEWAY_ID = "mock" as const;
 
 /** May the test gateway be used on this server at all? */
 export function mockPaymentsAllowed(): boolean {
   return !isProduction() || process.env.ALLOW_MOCK_PAYMENTS === "true";
-}
-
-/**
- * Is there a way for guests to pay online before ordering? Today the only
- * online gateway is the test one, so on a live server the answer is no and
- * "pay first" stays off (guests order and pay at the counter) until a real
- * gateway is built and ONLINE_GATEWAY_ID points at it.
- */
-export function onlinePaymentsReady(): boolean {
-  return mockPaymentsAllowed();
 }
 
 // The webhook is signed and checked inside this one process, so when no
@@ -84,16 +68,6 @@ export class MockGateway {
 
 export const mockGateway = new MockGateway();
 
-/** On when the owner chose "guests pay online before ordering". */
-async function payFirstOn(branchId: string): Promise<boolean> {
-  const [row] = await db
-    .select({ value: systemSettings.value })
-    .from(systemSettings)
-    .where(and(eq(systemSettings.branch_id, branchId), eq(systemSettings.key, QR_SETTING_KEYS.payFirst)))
-    .limit(1);
-  return row?.value === "true";
-}
-
 export class MockGatewayProvider implements PaymentProvider {
   readonly id = "mock" as const;
   readonly displayName = "Online payment (test)";
@@ -102,8 +76,9 @@ export class MockGatewayProvider implements PaymentProvider {
 
   constructor(private readonly gateway: MockGateway = mockGateway) {}
 
-  async isEnabled(branchId: string): Promise<boolean> {
-    return mockPaymentsAllowed() && (await payFirstOn(branchId));
+  /** Allowed on this server; the registry offers it only while no real gateway is on. */
+  async isEnabled(): Promise<boolean> {
+    return mockPaymentsAllowed();
   }
 
   async createIntent(input: CreateIntentInput): Promise<CreateIntentResult> {
@@ -111,7 +86,7 @@ export class MockGatewayProvider implements PaymentProvider {
     return { status: "pending", providerRef: input.intentId, checkoutUrl: `/pay/test/${input.intentId}` };
   }
 
-  async getStatus(intent: { id: string; providerRef: string | null }): Promise<PaymentIntentStatus> {
+  async getStatus(intent: IntentRef): Promise<PaymentIntentStatus> {
     return this.gateway.verify(intent.providerRef ?? intent.id);
   }
 
@@ -131,9 +106,7 @@ export class MockGatewayProvider implements PaymentProvider {
     }
     const ref = String(body.reference ?? "");
     if (!ref) return null;
-    // Never trust the body alone: ask the gateway how the payment really ended.
-    const status = await this.getStatus({ id: ref, providerRef: ref });
-    if (status === "pending") return null;
-    return { ref, by: "intent_id", status, raw: { webhook: body } };
+    // The caller asks the gateway (getStatus) how the payment really ended.
+    return { ref, by: "intent_id", raw: { webhook: body } };
   }
 }

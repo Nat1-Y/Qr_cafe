@@ -76,6 +76,20 @@ export class OrderController {
     return { status: "success", data: { order } };
   }
 
+  @ApiOperation({
+    summary: "Customer orders: guests' own (QR) orders for one day, with no prices or money",
+  })
+  @ApiQuery({ name: "view", required: false, description: "active (default) | served | cancelled | all" })
+  @ApiQuery({ name: "date", required: false, description: "YYYY-MM-DD in the branch's time zone (default today)" })
+  @Get("customer-orders")
+  async listCustomerOrders(@Query() query: any) {
+    const data = await this.orderService.listCustomerOrders({
+      view: typeof query.view === "string" ? query.view : undefined,
+      date: typeof query.date === "string" ? query.date : undefined,
+    });
+    return { status: "success", data };
+  }
+
   @ApiOperation({ summary: "Accept a QR order that waits for a cashier (prints on accept)" })
   @Post(":id/accept")
   async acceptQrOrder(@Param("id") id: string) {
@@ -147,6 +161,7 @@ export class OrderController {
       "sort_dir",
       "exclude_delivery",
       "exclude_organization",
+      "exclude_source",
     ].forEach((k) => {
       if (query[k]) filters[k] = query[k];
     });
@@ -515,6 +530,7 @@ export class OrderController {
     const orders = await this.orderService.getCashierQueue({
       departments,
       employee_id: query.employee_id || undefined,
+      exclude_source: typeof query.exclude_source === "string" && query.exclude_source ? query.exclude_source : undefined,
     });
     return { status: "success", data: { orders, count: orders.length } };
   }

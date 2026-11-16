@@ -1,4 +1,3 @@
-import { randomUUID } from "crypto";
 import request from "supertest";
 import type { INestApplication } from "@nestjs/common";
 import { eq } from "drizzle-orm";
@@ -7,6 +6,7 @@ import { db, pool } from "../src/db/drizzle";
 import { diningTables } from "../src/db/tables";
 import { startApp, resetRateLimits } from "./helpers/app";
 import { BranchFixture, seedBranch, setBranchSetting } from "./helpers/fixtures";
+import { guest } from "./helpers/guest";
 
 let app: INestApplication;
 let url: string;
@@ -75,10 +75,12 @@ describe("owner QR controls", () => {
 describe("QR settings", () => {
   it("reads defaults, saves changes and validates", async () => {
     const get = await http().get("/api/settings/qr").set("X-Device-Token", A.deviceToken).expect(200);
-    expect(get.body.data.settings).toMatchObject({ enabled: true, showPrices: true, maxItemsPerOrder: 30, autoPrint: true });
-    expect(get.body.data.providers.map((p: { id: string; enabled: boolean }) => [p.id, p.enabled])).toEqual(
-      expect.arrayContaining([["counter", true], ["telebirr", false], ["chapa", false], ["cbe_birr", false]]),
-    );
+    expect(get.body.data.settings).toMatchObject({ enabled: true, showPrices: true, maxItemsPerOrder: 30 });
+    // Retired: guests always pay first, and paid orders never wait for a cashier and always print.
+    for (const gone of ["payFirst", "requireCashierAccept", "autoPrint"]) expect(get.body.data.settings).not.toHaveProperty(gone);
+    expect(get.body.data).not.toHaveProperty("pay_first_available");
+    // How guests pay here: only the test gateway (nothing real is set up in tests).
+    expect(get.body.data.payments).toEqual({ ready: true, options: [{ id: "mock", name: "Online payment (test)" }], test_only: true });
 
     const put = await http()
       .put("/api/settings/qr")
@@ -95,6 +97,14 @@ describe("QR settings", () => {
     await http().put("/api/settings/qr").set("X-Device-Token", A.deviceToken).send({ orderingHours: { open: "7am", close: "x" } }).expect(400);
     await http().put("/api/settings/qr").set("X-Device-Token", A.deviceToken).send({ enabled: "yes" }).expect(400);
     await http().put("/api/settings/qr").set("X-Device-Token", A.deviceToken).send({ orderingHours: null, allowNotes: true }).expect(200);
+
+    // The retired switches are ignored: nothing can turn pay-later, cashier-accept or no-print back on.
+    const retired = await http()
+      .put("/api/settings/qr")
+      .set("X-Device-Token", A.deviceToken)
+      .send({ payFirst: false, requireCashierAccept: true, autoPrint: false })
+      .expect(200);
+    for (const gone of ["payFirst", "requireCashierAccept", "autoPrint"]) expect(retired.body.data.settings).not.toHaveProperty(gone);
   });
 
   it("warns about sections with no printer", async () => {
@@ -126,25 +136,18 @@ describe("waiters assigned to tables", () => {
     expect(row).toMatchObject({ assigned_waiter_id: A.waiterId, assigned_waiter_name: "Waiter W" });
 
     // Order from it: attributed to the waiter, visible in the cashier queue with their name.
-    const s = (await http().get(`/api/public/c/${A.cafeToken}`).expect(200)).body.data.session.token;
-    const placed = await http()
-      .post(`/api/public/c/${A.cafeToken}/orders`)
-      .set("X-Customer-Session", s)
-      .send({ client_order_id: randomUUID(), table_id: t8.id, items: [{ menu_item_id: A.items.tea, quantity: 1 }] })
-      .expect(201);
-    const order = await http().get(`/api/orders/${placed.body.data.order.id}`).set("X-Device-Token", A.deviceToken).expect(200);
+    const g = guest(app);
+    const s = await g.startSession(A);
+    const placed = await g.placePaidOrder(A, s, { table_id: t8.id, items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    const order = await http().get(`/api/orders/${placed.order.id}`).set("X-Device-Token", A.deviceToken).expect(200);
     const o = order.body.data?.order ?? order.body.data;
     expect(o).toMatchObject({ source: "qr", waiter_id: A.waiterId, employee_name: "Waiter W" });
 
     // Unassign: the next QR order has no waiter.
     await http().put(`/api/tables/${t8.id}`).set("X-Device-Token", A.deviceToken).send({ assigned_waiter_id: "" }).expect(200);
     resetRateLimits(app);
-    const placed2 = await http()
-      .post(`/api/public/c/${A.cafeToken}/orders`)
-      .set("X-Customer-Session", s)
-      .send({ client_order_id: randomUUID(), table_id: t8.id, items: [{ menu_item_id: A.items.tea, quantity: 1 }] })
-      .expect(201);
-    const o2 = (await http().get(`/api/orders/${placed2.body.data.order.id}`).set("X-Device-Token", A.deviceToken).expect(200)).body.data;
+    const placed2 = await g.placePaidOrder(A, s, { table_id: t8.id, items: [{ menu_item_id: A.items.tea, quantity: 1 }] });
+    const o2 = (await http().get(`/api/orders/${placed2.order.id}`).set("X-Device-Token", A.deviceToken).expect(200)).body.data;
     expect((o2.order ?? o2).waiter_id).toBeNull();
   });
 });

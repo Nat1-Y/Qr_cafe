@@ -1,16 +1,22 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import { db } from "../../../db/drizzle";
 import { paymentIntents } from "../../../db/tables/payment-intents.table";
 import { orders } from "../../../db/tables/orders.table";
 import { runWithTenant } from "../../../common/tenant/tenant-context";
 import { PaymentService, guestPaymentMeta } from "../payment.service";
-import { PaymentProviderRegistry, ProviderOption } from "./payment-provider.registry";
+import { PaymentProviderRegistry } from "./payment-provider.registry";
 import {
+  GatewayError,
   PaymentIntentStatus,
   RawRequest,
   TERMINAL_INTENT_STATUS,
-  birrToCents,
 } from "./payment-provider";
 
 export interface CheckoutStart {
@@ -21,12 +27,7 @@ export interface CheckoutStart {
   instructions: string | null;
 }
 
-/** What the guest's confirmation screen needs about paying. */
-export interface CheckoutOptions {
-  options: ProviderOption[];
-  /** Set when there's exactly one option — the pay step is skipped. */
-  auto: CheckoutStart | null;
-}
+type IntentRow = typeof paymentIntents.$inferSelect;
 
 @Injectable()
 export class PaymentIntentsService {
@@ -36,91 +37,6 @@ export class PaymentIntentsService {
     private readonly registry: PaymentProviderRegistry,
     private readonly payments: PaymentService,
   ) {}
-
-  /** Runs in the order's branch context. */
-  async checkoutOptions(
-    branchId: string,
-    order: { id: string; order_number: number | null; total: number; paid: boolean },
-    returnUrl = "",
-  ): Promise<CheckoutOptions> {
-    const options = await this.registry.enabledOptions(branchId);
-    if (order.paid || options.length !== 1) return { options, auto: null };
-    const auto = await this.start(branchId, options[0].id, order, returnUrl);
-    return { options, auto };
-  }
-
-  /** Begin paying an order with one provider. Counter: instructions only, no row. */
-  async start(
-    branchId: string,
-    providerId: string,
-    order: { id: string; order_number: number | null; total: number },
-    returnUrl: string,
-    customer?: { name?: string | null; phone?: string | null },
-  ): Promise<CheckoutStart> {
-    const provider = this.registry.get(providerId);
-    if (!provider || !provider.implemented || !(await provider.isEnabled(branchId))) {
-      throw new BadRequestException("That way of paying isn't available here.");
-    }
-    const amountCents = birrToCents(order.total);
-    if (!provider.external) {
-      const r = await provider.createIntent({
-        intentId: "",
-        orderId: order.id,
-        orderNumber: order.order_number,
-        amountCents,
-        currency: "ETB",
-        customer,
-        returnUrl,
-      });
-      return { provider: provider.id, status: r.status, intent_id: null, checkout_url: null, instructions: r.instructions ?? null };
-    }
-
-    const [orderRow] = await db
-      .select({ business_id: orders.business_id })
-      .from(orders)
-      .where(and(eq(orders.id, order.id), eq(orders.branch_id, branchId)))
-      .limit(1);
-    if (!orderRow) throw new NotFoundException("We couldn't find that order.");
-
-    const [intent] = await db
-      .insert(paymentIntents)
-      .values({
-        business_id: orderRow.business_id,
-        branch_id: branchId,
-        order_id: order.id,
-        provider: provider.id,
-        amount_cents: amountCents,
-        currency: "ETB",
-        status: "created",
-      })
-      .returning();
-    const r = await provider.createIntent({
-      intentId: intent.id,
-      orderId: order.id,
-      orderNumber: order.order_number,
-      amountCents,
-      currency: "ETB",
-      customer,
-      returnUrl,
-    });
-    await db
-      .update(paymentIntents)
-      .set({
-        status: r.status,
-        provider_ref: r.providerRef ?? null,
-        checkout_url: r.checkoutUrl ?? null,
-        raw: (r.raw ?? null) as object | null,
-        updated_at: new Date(),
-      })
-      .where(eq(paymentIntents.id, intent.id));
-    return {
-      provider: provider.id,
-      status: r.status,
-      intent_id: intent.id,
-      checkout_url: r.checkoutUrl ?? null,
-      instructions: r.instructions ?? null,
-    };
-  }
 
   /**
    * A guest's pay-first checkout: there's no order yet, only the priced cart
@@ -136,10 +52,12 @@ export class PaymentIntentsService {
     checkout: Record<string, unknown>;
     /** Where the provider sends the guest back; `checkout=<intent id>` is added. */
     returnUrl: string;
+    customer?: { name?: string | null; phone?: string | null };
   }): Promise<CheckoutStart> {
     const provider = this.registry.get(input.providerId);
-    if (!provider || !provider.implemented || !provider.external || !(await provider.isEnabled(input.branchId))) {
-      throw new BadRequestException("Paying online isn't available here right now.");
+    const offered = (await this.registry.enabledOptions(input.branchId)).some((o) => o.id === input.providerId);
+    if (!provider || !provider.implemented || !provider.external || !offered) {
+      throw new BadRequestException("That way of paying isn't available here right now.");
     }
     const [intent] = await db
       .insert(paymentIntents)
@@ -152,19 +70,42 @@ export class PaymentIntentsService {
         amount_cents: input.amountCents,
         currency: "ETB",
         status: "created",
+        checkout: input.checkout,
       })
       .returning();
     const url = new URL(input.returnUrl);
     url.searchParams.set("checkout", intent.id);
     const returnUrl = url.toString();
-    const r = await provider.createIntent({
-      intentId: intent.id,
-      orderId: "",
-      orderNumber: null,
-      amountCents: input.amountCents,
-      currency: "ETB",
-      returnUrl,
-    });
+
+    let r;
+    try {
+      r = await provider.createIntent({
+        intentId: intent.id,
+        orderId: "",
+        orderNumber: null,
+        amountCents: input.amountCents,
+        currency: "ETB",
+        customer: input.customer,
+        returnUrl,
+      });
+    } catch (err) {
+      // The gateway refused or couldn't be reached: nothing was charged.
+      // Close this attempt so it's never mistaken for an open payment.
+      const detail = err instanceof GatewayError ? err.detail : (err as Error)?.message;
+      this.logger.error(`Couldn't start ${provider.id} payment ${intent.id}: ${JSON.stringify(detail ?? null).slice(0, 500)}`);
+      await db
+        .update(paymentIntents)
+        .set({
+          status: "failed",
+          checkout: { ...input.checkout, return_url: returnUrl },
+          raw: { start_failed: true, error: String((err as Error)?.message ?? err) },
+          updated_at: new Date(),
+        })
+        .where(eq(paymentIntents.id, intent.id));
+      throw new ServiceUnavailableException(
+        err instanceof GatewayError ? err.message : "We couldn't open the payment page. Please try again in a moment.",
+      );
+    }
     await db
       .update(paymentIntents)
       .set({
@@ -186,8 +127,43 @@ export class PaymentIntentsService {
   }
 
   /**
-   * Provider webhook. The adapter verifies the signature; anything it can't
-   * verify is dropped. Returns whether an intent changed — a replay never does.
+   * Ask the gateway how this payment stands. Never throws: a gateway that
+   * can't be reached leaves the status as it was (we ask again later).
+   */
+  async verify(intent: IntentRow): Promise<PaymentIntentStatus> {
+    const current = intent.status as PaymentIntentStatus;
+    const provider = this.registry.get(intent.provider);
+    if (!provider) return current;
+    try {
+      return await provider.getStatus({
+        id: intent.id,
+        providerRef: intent.provider_ref,
+        amountCents: intent.amount_cents,
+        currency: intent.currency,
+      });
+    } catch (err) {
+      this.logger.warn(`Couldn't check ${intent.provider} payment ${intent.id}: ${(err as Error)?.message}`);
+      return current;
+    }
+  }
+
+  /**
+   * Ask the gateway, and record what it says when the payment has ended.
+   * Returns the intent's status afterwards.
+   */
+  async refresh(intent: IntentRow): Promise<PaymentIntentStatus> {
+    const verified = await this.verify(intent);
+    if (verified !== intent.status && (TERMINAL_INTENT_STATUS.has(verified) || verified === "pending")) {
+      await this.applyStatus(intent.id, verified);
+    }
+    const [fresh] = await db.select({ status: paymentIntents.status }).from(paymentIntents).where(eq(paymentIntents.id, intent.id));
+    return (fresh?.status ?? intent.status) as PaymentIntentStatus;
+  }
+
+  /**
+   * A gateway's webhook or callback. The adapter authenticates it and says
+   * which payment it is about; the outcome always comes from asking the
+   * gateway itself, so a forged or replayed notice can't mark anything paid.
    */
   async handleWebhook(
     providerId: string,
@@ -199,7 +175,7 @@ export class PaymentIntentsService {
     if (!result) return { accepted: false, changed: false };
 
     const [intent] = await db
-      .select({ id: paymentIntents.id })
+      .select()
       .from(paymentIntents)
       .where(
         and(
@@ -211,17 +187,20 @@ export class PaymentIntentsService {
       )
       .limit(1);
     if (!intent) return { accepted: false, changed: false };
-    const changed = await this.applyStatus(intent.id, result.status, result.raw);
-    return { accepted: true, changed, intentId: intent.id };
+    const before = intent.status;
+    const after = await this.refresh(intent);
+    return { accepted: true, changed: after !== before, intentId: intent.id };
   }
 
   /**
-   * Move an intent to a new status, at most once into a terminal state. On
-   * `succeeded` the money is recorded through PaymentService.create — the
-   * cashier's own settle path — so the payments row, payment_status, reports,
-   * Z-report and sync all behave exactly like a till payment. Idempotent:
+   * Move an intent to a new status, at most once into a terminal state — or
+   * from "expired" (our own timeout) to "succeeded", when the gateway says the
+   * guest paid after all. On `succeeded` for an existing order the money is
+   * recorded through PaymentService.create — the cashier's own settle path —
+   * so the payments row, payment_status, reports, Z-report and sync all behave
+   * exactly like a till payment. Idempotent:
    *   - the intent row is locked and a terminal status is never left, so a
-   *     replayed webhook is a no-op;
+   *     replayed notice is a no-op;
    *   - PaymentService.create itself refuses a second full payment for an
    *     order, so even a crash between the two writes can't double-pay.
    */
@@ -233,10 +212,11 @@ export class PaymentIntentsService {
         .where(eq(paymentIntents.id, intentId))
         .for("update");
       if (!intent) return false;
-      if (TERMINAL_INTENT_STATUS.has(intent.status as PaymentIntentStatus)) return false;
+      const lateSuccess = intent.status === "expired" && status === "succeeded";
+      if (TERMINAL_INTENT_STATUS.has(intent.status as PaymentIntentStatus) && !lateSuccess) return false;
       if (intent.status === status) return false;
 
-      let extraRaw: Record<string, unknown> = {};
+      let extraRaw: Record<string, unknown> = lateSuccess ? { paid_after_expiry: true } : {};
       // A pay-first checkout has no order yet: GuestCheckoutService creates
       // it (and records the payment) once the intent has succeeded.
       if (status === "succeeded" && intent.order_id) {
@@ -253,7 +233,7 @@ export class PaymentIntentsService {
           // Paid at the till before the provider confirmed: the ledger keeps
           // one payment (PaymentService.create no-ops), but the guest was
           // charged twice — flag it so the owner can refund.
-          extraRaw = { needs_refund: true, reason: "order_already_paid" };
+          extraRaw = { ...extraRaw, needs_refund: true, reason: "order_already_paid" };
           this.logger.warn(`Intent ${intentId} succeeded on an already-paid order ${intent.order_id}; flagged for refund.`);
         }
         await runWithTenant(
@@ -285,7 +265,8 @@ export class PaymentIntentsService {
         .set({
           status,
           raw: {
-            ...((raw ?? intent.raw ?? {}) as Record<string, unknown>),
+            ...((intent.raw ?? {}) as Record<string, unknown>),
+            ...((raw ?? {}) as Record<string, unknown>),
             ...extraRaw,
           },
           updated_at: new Date(),

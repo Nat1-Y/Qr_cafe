@@ -20,7 +20,6 @@ import {
 import { BranchImagesService } from "./branch-images.service";
 import { CustomerAccessService } from "./customer-access.service";
 import { PaymentProviderRegistry } from "../payment/providers/payment-provider.registry";
-import { onlinePaymentsReady } from "../payment/providers/mock.provider";
 import { OrdersGateway } from "../order/orders.gateway";
 import { cleanText } from "./customer.validation";
 import { publicAllowedOrigins } from "../../common/tenant/public-path";
@@ -77,9 +76,9 @@ export class QrSettingsController {
         guest_base_url:
           (process.env.GUEST_BASE_URL || publicAllowedOrigins()[0] || "").replace(/\/+$/, "") || null,
         settings: await this.access.settings(branchId),
-        // False until a real online gateway exists: "pay first" can't be turned on.
-        pay_first_available: onlinePaymentsReady(),
-        providers: await this.providers.describe(branchId),
+        // Guests always pay online before ordering. These are the ways they
+        // can pay here (set up by the platform admin); none = no QR orders.
+        payments: await this.payments(branchId),
         sections: await this.sections(branchId),
       },
     };
@@ -95,16 +94,8 @@ export class QrSettingsController {
       writes.push([QR_SETTING_KEYS[k], v ? "true" : "false"]);
     };
     bool("enabled", body.enabled);
-    bool("requireCashierAccept", body.requireCashierAccept);
     bool("showPrices", body.showPrices);
     bool("allowNotes", body.allowNotes);
-    bool("autoPrint", body.autoPrint);
-    if (body.payFirst === true && !onlinePaymentsReady()) {
-      throw new BadRequestException(
-        "Paying online is not ready yet. Guests can order now and pay at the counter.",
-      );
-    }
-    bool("payFirst", body.payFirst);
     if (body.displayName !== undefined) {
       const name = cleanText(body.displayName);
       if (name.length > QR_DISPLAY_NAME_MAX) {
@@ -193,6 +184,16 @@ export class QrSettingsController {
     if (!section) throw new BadRequestException("Choose a section.");
     this.gateway.notifyTestTicket(requireBranchId(), { section });
     return { status: "success", data: { sent: true } };
+  }
+
+  private async payments(branchId: string) {
+    const options = await this.providers.enabledOptions(branchId);
+    return {
+      ready: options.length > 0,
+      options,
+      // Only the test gateway: no real money is taken.
+      test_only: options.length > 0 && options.every((o) => o.id === "mock"),
+    };
   }
 
   private async logoInfo(branchId: string): Promise<{ version: string } | null> {
