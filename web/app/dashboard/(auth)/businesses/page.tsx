@@ -34,7 +34,7 @@ const columns: Column<Business>[] = [
     searchValue: (b) => `${b.name} ${b.slug}`,
     render: (b) => (
       <Link href={`/dashboard/businesses/${b.id}`} className="group inline-flex items-center gap-3 font-medium">
-        <BrandBadge src={businessLogoSrc(b.id, b.brand)} name={b.name} className="size-8 text-xs" />
+        <BrandBadge src={businessLogoSrc(b.id, b.brand)} name={b.name} className="size-11 text-sm" />
         <span className="group-hover:underline">{b.name}</span>
       </Link>
     ),

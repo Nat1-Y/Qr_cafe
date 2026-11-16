@@ -3,7 +3,6 @@
 import { BarChart3Icon, BellIcon, ClipboardListIcon, HomeIcon, SoupIcon } from "@/components/icons";
 
 import { BrandBadge } from "@/components/brand/brand-badge";
-import { PLATFORM } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 /**
@@ -27,11 +26,8 @@ export function BrandPreview({ name, logoSrc }: { name: string; logoSrc: string 
           <div className="flex h-[17.5rem] text-[11px]">
             <div className="flex w-[34%] flex-col gap-1 border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground">
               <div className="mb-3 flex items-center gap-2">
-                <BrandBadge src={logoSrc} name={shown} className="size-7 text-[10px]" />
-                <div className="min-w-0 leading-tight">
-                  <p className="truncate text-[11.5px] font-semibold text-foreground">{shown}</p>
-                  <p className="truncate text-[9px] text-sidebar-muted">{PLATFORM.product}</p>
-                </div>
+                <BrandBadge src={logoSrc} name={shown} className="size-9 text-xs" />
+                <p className="min-w-0 truncate text-[11.5px] leading-tight font-semibold text-foreground">{shown}</p>
               </div>
               {[
                 { icon: HomeIcon, label: "Home", active: true },
@@ -97,7 +93,7 @@ export function BrandPreview({ name, logoSrc }: { name: string; logoSrc: string 
         {/* ---------- Guest phone (always light, like the real guest page) ---------- */}
         <div aria-hidden className="absolute right-5 bottom-0 w-[9.5rem] rounded-[1.6rem] bg-[#0f1115] p-[5px] shadow-[0_20px_40px_-18px_rgb(15_23_42/0.55)]">
           <div className="overflow-hidden rounded-[1.3rem] bg-background px-3 pt-4 pb-3 text-center text-[9px]">
-            <BrandBadge src={logoSrc} name={shown} className="mx-auto size-9 text-xs" />
+            <BrandBadge src={logoSrc} name={shown} className="mx-auto size-12 text-sm" />
             <p className="mt-2 truncate text-[11.5px] font-bold text-primary">{shown}</p>
             <p className="mt-0.5 text-muted-foreground">Which table are you at?</p>
             <div className="mt-2.5 grid grid-cols-3 gap-1">

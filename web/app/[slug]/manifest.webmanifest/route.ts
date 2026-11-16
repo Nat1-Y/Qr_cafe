@@ -21,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     id: `/${brand.slug}`,
     name: brand.name,
     short_name: shortName(brand.name),
-    description: `${brand.name} on QR Café`,
+    description: `${brand.name}: menu, orders and till.`,
     start_url: `/${brand.slug}`,
     scope: "/",
     display: "standalone",

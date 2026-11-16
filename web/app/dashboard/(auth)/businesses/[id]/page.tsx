@@ -279,7 +279,7 @@ export default function BusinessDetailPage() {
               <ArrowLeftIcon />
             </Link>
           </Button>
-          <BrandBadge src={businessLogoSrc(biz.id, biz.brand)} name={biz.name} className="size-11 text-base" />
+          <BrandBadge src={businessLogoSrc(biz.id, biz.brand)} name={biz.name} className="size-16 text-xl" />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{biz.name}</h1>
           </div>

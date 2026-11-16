@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand } = page;
   return {
     title: { absolute: `Sign in · ${brand.name}` },
-    description: `Sign in to ${brand.name} on QR Café.`,
+    description: `Sign in to ${brand.name}.`,
     robots: { index: false, follow: false },
     // Saved to a phone's home screen, it opens this page with the business's name and logo.
     manifest: `/${brand.slug}/manifest.webmanifest`,

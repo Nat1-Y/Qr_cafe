@@ -15,7 +15,7 @@ export function PlatformMark({ className }: { className?: string }) {
 
 /**
  * Logo + name at the top of the sidebar and sign-in pages. Shows the signed-in
- * business (its logo or initials, its name); otherwise the platform: the NYT
+ * business (a big logo or its initials, and just its name); otherwise the platform: the NYT
  * mark with "QR Café" and the company name.
  */
 export function Wordmark({
@@ -36,12 +36,21 @@ export function Wordmark({
 
   if (tenant && !forcePlatform) {
     return (
-      <div className={cn("flex min-w-0 items-center", lg ? "gap-3.5" : "gap-2.5", className)}>
-        <BrandBadge src={tenant.logoSrc} name={tenant.name} className={lg ? "size-12 text-lg" : "size-9 text-sm"} />
-        <div className={cn("min-w-0 leading-none", textClassName)}>
-          <p className={cn("truncate font-semibold tracking-tight text-foreground", lg ? "text-xl" : "text-[15px]")}>{tenant.name}</p>
-          <p className={cn("mt-1 truncate text-muted-foreground", lg ? "text-xs" : "text-[11px]")}>{PLATFORM.product}</p>
-        </div>
+      <div className={cn("flex min-w-0 items-center", lg ? "gap-4" : "gap-3", className)}>
+        <BrandBadge
+          src={tenant.logoSrc}
+          name={tenant.name}
+          // In the folded sidebar the badge shrinks a little so it still fits the icon rail.
+          className={lg ? "size-20 text-2xl" : "size-12 text-base group-data-[collapsible=icon]:size-10"}
+        />
+        <p
+          className={cn(
+            "min-w-0 truncate leading-tight font-semibold tracking-tight text-foreground",
+            lg ? "text-2xl" : "text-base",
+            textClassName,
+          )}>
+          {tenant.name}
+        </p>
       </div>
     );
   }
