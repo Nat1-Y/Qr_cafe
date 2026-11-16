@@ -24,7 +24,6 @@ import {
   CoffeeIcon,
   UtensilsCrossedIcon,
   SmartphoneIcon,
-  BikeIcon,
   BoxesIcon,
   WarehouseIcon,
   ArrowLeftRightIcon,
@@ -40,7 +39,6 @@ import {
   ArmchairIcon,
   ScrollTextIcon,
   SlidersHorizontalIcon,
-  ContactIcon,
   SettingsIcon,
   type IconType,
 } from "@/components/icons";
@@ -104,7 +102,6 @@ const ownerNav: NavGroup[] = [
     title: "Daily work",
     items: [
       { title: "Orders", href: "/dashboard/orders", icon: ReceiptTextIcon, resource: "orders" },
-      { title: "Deliveries", href: "/dashboard/deliveries", icon: BikeIcon, resource: "deliveries" },
       { title: "Payments", href: "/dashboard/payments", icon: CreditCardIcon, resource: "payments" },
       { title: "Customer payments", href: "/dashboard/payments/customer", icon: SmartphoneIcon, resource: "payments" },
       { title: "Items sold", href: "/dashboard/payments/items", icon: CoffeeIcon, resource: "items_sold" },
@@ -144,8 +141,6 @@ const ownerNav: NavGroup[] = [
       { title: "All settings", href: "/dashboard/settings", icon: SettingsIcon, resource: "settings" },
       { title: "Order rules", href: "/dashboard/settings/preferences", icon: SlidersHorizontalIcon, resource: "settings" },
       { title: "Payment types", href: "/dashboard/settings/payment-methods", icon: WalletCardsIcon, resource: "payment_methods" },
-      { title: "Delivery services", href: "/dashboard/settings/delivery-methods", icon: BikeIcon, resource: "delivery_methods" },
-      { title: "Drivers", href: "/dashboard/settings/couriers", icon: ContactIcon, resource: "couriers" },
       { title: "Roles", href: "/dashboard/settings/roles", icon: ShieldIcon, resource: "roles" },
       { title: "Devices", href: "/dashboard/settings/devices", icon: MonitorSmartphoneIcon, resource: "devices" }
     ]

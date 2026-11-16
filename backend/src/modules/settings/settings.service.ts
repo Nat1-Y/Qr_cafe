@@ -2,8 +2,6 @@ import { Injectable } from "@nestjs/common";
 import { db } from "../../db/drizzle";
 import {
   paymentMethods,
-  deliveryMethods,
-  couriers,
   roles,
   users,
   orders,
@@ -27,11 +25,6 @@ import {
   cleanItemIdList,
   parseItemIdList,
 } from "../../common/inventory/waiter-visibility";
-import {
-  DELIVERY_ALLOWED_WAITERS_SETTING_KEY,
-  cleanWaiterIdList,
-  parseWaiterIdList,
-} from "../../common/delivery/delivery-settings";
 import {
   ORGANIZATION_ORDER_ALLOWED_USERS_SETTING_KEY,
   cleanOrgOrderUserIdList,
@@ -130,151 +123,9 @@ export class SettingsService {
     return deleted;
   }
 
-  // ── Delivery Methods ────────────────────────────────────────────────────────
-
-  async getAllDeliveryMethods(): Promise<any[]> {
-    return db
-      .select()
-      .from(deliveryMethods)
-      .where(
-        and(
-          eq(deliveryMethods.branch_id, requireBranchId()),
-          eq(deliveryMethods.is_active, true),
-        ),
-      )
-      .orderBy(deliveryMethods.display_name);
-  }
-
-  async createDeliveryMethod(data: any): Promise<any> {
-    const [created] = await db
-      .insert(deliveryMethods)
-      .values({
-        ...tenantInsert(),
-        ...(data.id ? { id: data.id } : {}),
-        name: data.name,
-        display_name: data.display_name,
-        icon: data.icon || null,
-        description: data.description || null,
-        is_active: data.is_active !== false,
-      })
-      .returning();
-    if (created) {
-      await emitCreated(db, "delivery_method", "DELIVERY_METHOD_CREATED", created as any);
-    }
-    return created;
-  }
-
-  async updateDeliveryMethod(id: string, data: any): Promise<any> {
-    const [updated] = await db
-      .update(deliveryMethods)
-      .set({
-        name: data.name,
-        display_name: data.display_name,
-        icon: data.icon,
-        description: data.description,
-        is_active: data.is_active,
-        updated_at: new Date(),
-      })
-      .where(and(eq(deliveryMethods.id, id), eq(deliveryMethods.branch_id, requireBranchId())))
-      .returning();
-    if (!updated) throw new Error("We couldn't find that delivery service.");
-    await emitUpdated(db, "delivery_method", "DELIVERY_METHOD_UPDATED", updated as any);
-    return updated;
-  }
-
-  async deleteDeliveryMethod(id: string): Promise<any> {
-    const [deleted] = await db
-      .update(deliveryMethods)
-      .set({ is_active: false, updated_at: new Date() })
-      .where(and(eq(deliveryMethods.id, id), eq(deliveryMethods.branch_id, requireBranchId())))
-      .returning();
-    if (!deleted) throw new Error("We couldn't find that delivery service.");
-    await emitUpdated(db, "delivery_method", "DELIVERY_METHOD_DEACTIVATED", deleted as any);
-    return deleted;
-  }
-
-  // ── Couriers ────────────────────────────────────────────────────────────────
-  // Preconfigured courier profiles (name/phone) an owner sets up so a cashier
-  // can pick one from a dropdown on the delivery management dialog instead of
-  // typing courier details by hand every time. Selecting a profile there just
-  // copies name/phone onto the order — nothing references this table by
-  // foreign key, so disabling/renaming a profile never rewrites history.
-
-  async getAllCouriers(): Promise<any[]> {
-    return db
-      .select()
-      .from(couriers)
-      .where(
-        and(
-          eq(couriers.branch_id, requireBranchId()),
-          eq(couriers.is_active, true),
-        ),
-      )
-      .orderBy(couriers.name);
-  }
-
-  async createCourier(data: any): Promise<any> {
-    const [created] = await db
-      .insert(couriers)
-      .values({
-        ...tenantInsert(),
-        ...(data.id ? { id: data.id } : {}),
-        name: data.name,
-        phone: data.phone || null,
-        notes: data.notes || null,
-        is_active: data.is_active !== false,
-      })
-      .returning();
-    if (created) {
-      await emitCreated(db, "courier", "COURIER_CREATED", created as any);
-    }
-    return created;
-  }
-
-  async updateCourier(id: string, data: any): Promise<any> {
-    const setFields: any = { updated_at: new Date() };
-    if (data.name !== undefined) setFields.name = data.name;
-    if (data.phone !== undefined) setFields.phone = data.phone || null;
-    if (data.notes !== undefined) setFields.notes = data.notes || null;
-    if (data.is_active !== undefined) setFields.is_active = data.is_active;
-
-    const [updated] = await db
-      .update(couriers)
-      .set(setFields)
-      .where(and(eq(couriers.id, id), eq(couriers.branch_id, requireBranchId())))
-      .returning();
-    if (!updated) throw new Error("We couldn't find that driver.");
-    await emitUpdated(db, "courier", "COURIER_UPDATED", updated as any);
-    return updated;
-  }
-
-  async deleteCourier(id: string): Promise<any> {
-    const [deleted] = await db
-      .update(couriers)
-      .set({ is_active: false, updated_at: new Date() })
-      .where(and(eq(couriers.id, id), eq(couriers.branch_id, requireBranchId())))
-      .returning();
-    if (!deleted) throw new Error("We couldn't find that driver.");
-    await emitUpdated(db, "courier", "COURIER_DEACTIVATED", deleted as any);
-    return deleted;
-  }
-
-  // Per-branch list of waiter user ids the owner has allowed to place delivery
-  // orders. Mirrors getWaiterVisibleInventoryItemIds below.
-  async getDeliveryAllowedWaiterIds(): Promise<{ waiter_ids: string[] }> {
-    const raw = await this.getSystemSetting(DELIVERY_ALLOWED_WAITERS_SETTING_KEY);
-    return { waiter_ids: parseWaiterIdList(raw) };
-  }
-
-  async updateDeliveryAllowedWaiterIds(waiter_ids: unknown): Promise<{ waiter_ids: string[] }> {
-    const clean = cleanWaiterIdList(waiter_ids);
-    await this.setSystemSetting(DELIVERY_ALLOWED_WAITERS_SETTING_KEY, JSON.stringify(clean));
-    return { waiter_ids: clean };
-  }
-
   // Per-branch list of waiter/cashier user ids the owner has allowed to attach
-  // an order to an organization while placing it. Same shape as the delivery
-  // allow-list above; see organization-settings.ts for why it isn't role-scoped.
+  // an order to an organization while placing it. See organization-settings.ts
+  // for why it isn't role-scoped.
   async getOrganizationOrderAllowedUserIds(): Promise<{ user_ids: string[] }> {
     const raw = await this.getSystemSetting(ORGANIZATION_ORDER_ALLOWED_USERS_SETTING_KEY);
     return { user_ids: parseOrgOrderUserIdList(raw) };

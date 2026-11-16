@@ -8,7 +8,6 @@ interface MobileCartDialogProps {
   onOpenChange: (open: boolean) => void;
   orderItems: any[];
   selectedTable: string;
-  selectedDeliveryMethodName?: string | null;
   creatingOrder: boolean;
   onUpdateQuantity: (id: any, change: number) => void;
   onRemoveFromOrder: (id: any) => void;
@@ -27,7 +26,6 @@ export const MobileCartDialog: React.FC<MobileCartDialogProps> = ({
   onOpenChange,
   orderItems,
   selectedTable,
-  selectedDeliveryMethodName,
   creatingOrder,
   onUpdateQuantity,
   onRemoveFromOrder,
@@ -69,7 +67,6 @@ export const MobileCartDialog: React.FC<MobileCartDialogProps> = ({
             isMobile
             orderItems={orderItems}
             selectedTable={selectedTable}
-            selectedDeliveryMethodName={selectedDeliveryMethodName}
             creatingOrder={creatingOrder}
             onUpdateQuantity={onUpdateQuantity}
             onRemoveFromOrder={onRemoveFromOrder}

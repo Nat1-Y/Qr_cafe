@@ -159,38 +159,6 @@ export const waiterServices = {
         return { show_menu_inventory_availability: false };
       }
     },
-    // Owner-configured delivery channels this branch works with. Empty (and
-    // the dropdown hidden) if the call fails or none are configured.
-    getDeliveryMethods: async (): Promise<
-      Array<{ id: string; display_name: string; icon?: string | null }>
-    > => {
-      try {
-        const res = await waiterApi.get<any>("/settings/delivery-methods");
-        const body = res.data ?? {};
-        const methods = body?.data?.delivery_methods ?? body?.delivery_methods ?? [];
-        return Array.isArray(methods) ? methods : [];
-      } catch (err) {
-        // Fails closed (dropdown just stays hidden) but logs so a permission
-        // misconfiguration ("delivery_methods" denied for this role) shows up
-        // in devtools instead of looking identical to "nothing configured".
-        console.error("Failed to fetch delivery methods:", err);
-        return [];
-      }
-    },
-    // Waiter ids the owner has allowed to place delivery orders. This waiter's
-    // own screen only shows the delivery dropdown when their id is in here —
-    // the backend re-checks this on submit regardless.
-    getDeliveryAllowedWaiterIds: async (): Promise<string[]> => {
-      try {
-        const res = await waiterApi.get<any>("/settings/system/delivery-allowed-waiters");
-        const body = res.data ?? {};
-        const ids = body?.data?.waiter_ids ?? body?.waiter_ids ?? [];
-        return Array.isArray(ids) ? ids.map(String) : [];
-      } catch (err) {
-        console.error("Failed to fetch delivery-allowed waiter ids:", err);
-        return [];
-      }
-    },
   },
   inventory: {
     // Per-menu-item availability derived from recipes + current stock. Only items

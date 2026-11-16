@@ -38,13 +38,13 @@ export class OrderRequestDto {
 
   @ApiPropertyOptional({
     description:
-      "Owner-configured delivery method this order was placed through. Set instead of table_number.",
+      "No longer used: deliveries were removed. Older tills may still send it; the order is then saved as a takeaway.",
   })
   delivery_method_id?: string;
 
   @ApiPropertyOptional({
     description:
-      "Explicit Take Away choice — no table by design, same as a delivery order. Exempts the order from the force_table_selection setting even without table_number set.",
+      "Explicit Take Away choice — no table by design. Exempts the order from the force_table_selection setting even without table_number set.",
   })
   is_takeaway?: boolean;
 

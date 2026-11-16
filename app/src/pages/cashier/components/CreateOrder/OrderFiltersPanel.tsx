@@ -16,9 +16,6 @@ interface OrderFiltersPanelProps {
   allTables: any[];
   selectedTable: string;
   onSelectTable: (table: string) => void;
-  deliveryMethods?: Array<{ id: string; display_name: string; icon?: string | null }>;
-  selectedDeliveryMethodId?: string;
-  onSelectDeliveryMethod?: (id: string) => void;
   selectedMainCategory: string;
   onSelectMainCategory: (cat: string) => void;
   mainCategories: { id: string; label: string; count: number }[];
@@ -38,9 +35,6 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
   allTables,
   selectedTable,
   onSelectTable,
-  deliveryMethods = [],
-  selectedDeliveryMethodId = '',
-  onSelectDeliveryMethod,
   selectedMainCategory,
   onSelectMainCategory,
   mainCategories,
@@ -225,23 +219,6 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
               Clear table
             </button>
           ) : null}
-
-          {/* Delivery method — owner-configured; picking one stands in
-              for a table. The cashier is never restricted (unlike the
-              waiter's own web portal). */}
-          {deliveryMethods.length > 0 && (
-            <select
-              value={selectedDeliveryMethodId}
-              onChange={(e) => onSelectDeliveryMethod?.(e.target.value)}
-              aria-label="Delivery service"
-              className={cn(pill, 'appearance-none pr-4', selectedDeliveryMethodId && pillOn)}
-            >
-              <option value="">Delivery</option>
-              {deliveryMethods.map((m) => (
-                <option key={m.id} value={m.id}>{m.display_name}</option>
-              ))}
-            </select>
-          )}
 
           <DropdownMenu open={mainCategoryMenuOpen} onOpenChange={setMainCategoryMenuOpen}>
             <DropdownMenuTrigger asChild>

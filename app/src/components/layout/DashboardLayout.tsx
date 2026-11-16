@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '@/application';
-import { Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Package, Receipt, UserCog, Utensils, Wrench, ArrowLeftRight, MapPin, Printer, RefreshCw, Bike, QrCode } from "@/components/icons";
+import { Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Package, Receipt, UserCog, Utensils, Wrench, ArrowLeftRight, MapPin, Printer, RefreshCw, QrCode } from "@/components/icons";
 import { Wordmark } from '@/components/brand/Wordmark';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -34,7 +34,6 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['admin', 'cashier'], group: 'Main' },
   { name: 'Profile', href: '/dashboard/profile', icon: User, roles: ['admin', 'cashier'], group: 'Main' },
   { name: 'Orders', href: '/dashboard/orders', icon: ClipboardList, roles: ['admin', 'cashier'], group: 'Daily work' },
-  { name: 'Delivery orders', href: '/dashboard/deliveries', icon: Bike, roles: ['admin', 'cashier'], group: 'Daily work' },
   { name: 'Menu', href: '/dashboard/menu', icon: Utensils, roles: ['admin'], group: 'Daily work' },
   { name: 'Tables', href: '/dashboard/tables', icon: Coffee, roles: ['admin'], group: 'Daily work' },
   { name: 'Stock', href: '/dashboard/inventory', icon: Package, roles: ['admin'], group: 'Stock' },

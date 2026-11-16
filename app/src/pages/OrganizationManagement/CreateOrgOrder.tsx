@@ -349,7 +349,7 @@ export const CreateOrgOrder: React.FC = () => {
                   id="org-customer-notes"
                   value={customerNotes}
                   onChange={(e) => setCustomerNotes(e.target.value)}
-                  placeholder="Their department, delivery notes, etc."
+                  placeholder="Their department or other notes"
                   rows={2}
                 />
               </div>

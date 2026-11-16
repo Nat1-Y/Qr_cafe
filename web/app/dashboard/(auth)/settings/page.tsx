@@ -73,7 +73,7 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        description="How this business runs: payments, delivery, roles and devices."
+        description="How this business runs: payments, roles and devices."
       />
 
       <Card className="gap-0 overflow-hidden py-0">

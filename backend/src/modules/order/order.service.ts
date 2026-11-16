@@ -25,9 +25,6 @@ import { order_item_additions } from "../../db/tables/order-item-additions.table
 import { orders } from "../../db/tables/orders.table";
 import { payments } from "../../db/tables/payments.table";
 import { systemSettings } from "../../db/tables/system-settings.table";
-import { deliveryMethods } from "../../db/tables/delivery_methods.table";
-import { deliveryOrderDetails } from "../../db/tables/delivery-order-details.table";
-import { deliveryPayments } from "../../db/tables/delivery-payments.table";
 import { organizations } from "../../db/tables/organizations.table";
 import { org_credit_transactions } from "../../db/tables/org-credit-transactions.table";
 import { users } from "../../db/tables/users.table";
@@ -40,10 +37,6 @@ import {
   requireBusinessId,
   tenantInsert,
 } from "../../common/tenant/tenant-context";
-import {
-  DELIVERY_ALLOWED_WAITERS_SETTING_KEY,
-  parseWaiterIdList,
-} from "../../common/delivery/delivery-settings";
 import {
   ORGANIZATION_ORDER_ALLOWED_USERS_SETTING_KEY,
   parseOrgOrderUserIdList,
@@ -292,52 +285,9 @@ export class OrderService {
   }
 
   /**
-   * Validates a delivery_method_id belongs to the current branch and is
-   * active. Throws BadRequestException otherwise — a stale/disabled/foreign
-   * method id must never silently attach to an order.
-   */
-  private async resolveDeliveryMethod(deliveryMethodId: string) {
-    const [method] = await db
-      .select()
-      .from(deliveryMethods)
-      .where(
-        and(
-          eq(deliveryMethods.id, deliveryMethodId),
-          eq(deliveryMethods.branch_id, requireBranchId()),
-          eq(deliveryMethods.is_active, true),
-        ),
-      )
-      .limit(1);
-    if (!method) {
-      throw new BadRequestException(
-        "This delivery service is not used at this branch.",
-      );
-    }
-    return method;
-  }
-
-  /**
-   * Owner-configured allow-list restricting which waiters may place delivery
-   * orders. Only enforced for the waiter's own self-service session (JWT role
-   * `cafe_waiter`) — a cashier or owner placing an order on a waiter's behalf
-   * from the back office is never blocked by this.
-   */
-  private async assertWaiterAllowedForDelivery(): Promise<void> {
-    const tenant = getTenant();
-    if (tenant?.role !== "cafe_waiter") return;
-    const raw = await this.getSetting(DELIVERY_ALLOWED_WAITERS_SETTING_KEY);
-    const allowed = parseWaiterIdList(raw);
-    if (!tenant.userId || !allowed.includes(tenant.userId)) {
-      throw new ForbiddenException(
-        "You can't take delivery orders.",
-      );
-    }
-  }
-
-  /**
    * Owner-configured allow-list restricting which waiters/cashiers may attach
-   * an order to an organization while placing it. Unlike
-   * assertWaiterAllowedForDelivery, this isn't gated on tenant.role from a JWT
+   * an order to an organization while placing it. This isn't gated on
+   * tenant.role from a JWT
    * — the desktop POS carries no back-office JWT at all (tenant.role is always
    * null there per tenant-context.ts), so a check keyed off it would silently
    * never apply to the app's own order screens. Instead this resolves the
@@ -417,12 +367,12 @@ export class OrderService {
       org_customer_phone,
       org_customer_notes,
       is_price_override,
-      delivery_method_id,
-      is_takeaway,
     } = orderData;
-    // A delivery order overrides whatever `type`/table came in — it's never a
-    // dine-in "cafe" order and never carries a table number.
-    const type = delivery_method_id ? "delivery" : orderData.type;
+    // Deliveries were removed. An older till may still send a
+    // delivery_method_id; such an order is saved as a plain takeaway.
+    const legacyDelivery = Boolean(orderData.delivery_method_id);
+    const is_takeaway = Boolean(orderData.is_takeaway) || legacyDelivery;
+    const type = orderData.type === "delivery" ? "cafe" : orderData.type;
 
     // The waiter the order belongs to (defaults to the employee on the order).
     const finalWaiterId = waiter_id || employee_id;
@@ -432,8 +382,7 @@ export class OrderService {
       cashier_id ||
       (created_by_id && created_by_id !== finalWaiterId ? created_by_id : null);
 
-    // Delivery orders are never tied to a physical table.
-    const safeTableNumber = delivery_method_id
+    const safeTableNumber = legacyDelivery
       ? null
       : this.normalizeTableNumber(table_number);
     const safeOrganizationId = this.normalizeOrganizationId(organization_id);
@@ -452,13 +401,6 @@ export class OrderService {
       }
     }
 
-    // Validate the delivery method + waiter allow-list before touching the DB.
-    const deliveryMethod = delivery_method_id
-      ? await this.resolveDeliveryMethod(delivery_method_id)
-      : null;
-    if (deliveryMethod) {
-      await this.assertWaiterAllowedForDelivery();
-    }
     if (safeOrganizationId) {
       await this.assertUserAllowedForOrganizationOrder(
         finalCashierId || finalWaiterId || employee_id,
@@ -483,7 +425,6 @@ export class OrderService {
           organization_id: safeOrganizationId,
           is_price_override: Boolean(is_price_override),
           type,
-          delivery_method_id: deliveryMethod?.id ?? null,
           total_amount,
           status: "pending",
           notes,
@@ -499,16 +440,6 @@ export class OrderService {
           },
         })
         .returning();
-
-      if (deliveryMethod) {
-        await tx.insert(deliveryOrderDetails).values({
-          ...tenantInsert(),
-          order_id: order.id,
-          delivery_method_id: deliveryMethod.id,
-          delivery_method_name: deliveryMethod.display_name,
-          status: "pending",
-        });
-      }
 
       if (items && items.length > 0) {
         await tx
@@ -578,9 +509,11 @@ export class OrderService {
       org_customer_phone,
       org_customer_notes,
       is_price_override,
-      delivery_method_id,
     } = orderData;
-    const type = delivery_method_id ? "delivery" : orderData.type;
+    // Deliveries were removed. An offline order queued by an older till as a
+    // delivery is saved as a plain takeaway (no table).
+    const legacyDelivery = Boolean(orderData.delivery_method_id);
+    const type = orderData.type === "delivery" ? "cafe" : orderData.type;
 
     const finalEmployeeId = this.validateUserId(
       employee_id,
@@ -609,7 +542,7 @@ export class OrderService {
     const finalCashierId = incomingCashierId
       ? this.validateUserId(incomingCashierId, validUserIds)
       : null;
-    const safeTableNumber = delivery_method_id
+    const safeTableNumber = legacyDelivery
       ? null
       : this.normalizeTableNumber(table_number);
     const safeOrganizationId = this.normalizeOrganizationId(organization_id);
@@ -728,14 +661,7 @@ export class OrderService {
             order_number: await this.nextOrderNumber(tx, requireBranchId()),
             client_numbered: false,
           };
-    // Same validation as the online create() path — a stale/disabled/foreign
-    // method id, or a waiter outside the allow-list, must never persist.
-    const deliveryMethod = delivery_method_id
-      ? await this.resolveDeliveryMethod(delivery_method_id)
-      : null;
-    if (deliveryMethod) {
-      await this.assertWaiterAllowedForDelivery();
-    }
+    // Same validation as the online create() path.
     if (safeOrganizationId) {
       await this.assertUserAllowedForOrganizationOrder(
         finalCashierId || finalWaiterId || finalEmployeeId,
@@ -757,18 +683,13 @@ export class OrderService {
         organization_id: safeOrganizationId,
         is_price_override: Boolean(is_price_override),
         type: type || "cafe",
-        delivery_method_id: deliveryMethod?.id ?? null,
         total_amount,
         status: normalizeOrderStatus(status),
-        // Delivery orders are paid through delivery_payments, never the normal
-        // payments table — leave the payment axis untouched (null) for them.
-        payment_status: deliveryMethod
-          ? null
-          : payment_status
-            ? normalizePaymentStatus(payment_status)
-            : String(status || "").toLowerCase() === "paid"
-              ? "paid"
-              : "pending",
+        payment_status: payment_status
+          ? normalizePaymentStatus(payment_status)
+          : String(status || "").toLowerCase() === "paid"
+            ? "paid"
+            : "pending",
         notes,
         source: staffOrderSource(finalCashierId),
         created_at: created_at ? new Date(created_at) : new Date(),
@@ -784,16 +705,6 @@ export class OrderService {
         },
       })
       .returning();
-
-    if (deliveryMethod) {
-      await tx.insert(deliveryOrderDetails).values({
-        ...tenantInsert(),
-        order_id: createdOrder.id,
-        delivery_method_id: deliveryMethod.id,
-        delivery_method_name: deliveryMethod.display_name,
-        status: "pending",
-      });
-    }
 
     if (items && items.length > 0) {
       // First: filter out items with non-UUID menu_item_ids
@@ -1770,8 +1681,8 @@ export class OrderService {
       conditions.push(sql`${orders.payment_status} = 'paid'`);
     else if (filters.paid === "unpaid")
       conditions.push(sql`coalesce(${orders.payment_status}, '') <> 'paid'`);
-    // Opt-in, used by the dashboard Orders page: delivery orders are tracked
-    // on their own Deliveries board (own status, own payments ledger) and
+    // Opt-in, used by the dashboard Orders page: old delivery orders (from
+    // before deliveries were removed) kept their own payments ledger and
     // never belong in the normal Orders list. Other callers of this method
     // (Reports, home stats, Items Sold, …) don't pass this and keep seeing
     // the full order history, delivery included.
@@ -1985,258 +1896,6 @@ export class OrderService {
 
       return { order_id: orderId, order: updatedOrder };
     });
-  }
-
-  /**
-   * Orders placed through a configured delivery method, for the dedicated
-   * Deliveries tracking board — separate from the dine-in/take-away Orders
-   * list. Branch-scoped like every other list here; optionally narrowed to a
-   * single delivery status (pending/delivered/cancelled).
-   */
-  async listDeliveries(filters: { status?: string } = {}) {
-    const conditions = [
-      eq(orders.branch_id, requireBranchId()),
-      sql`${orders.delivery_method_id} is not null`,
-    ] as any[];
-    if (filters.status) {
-      conditions.push(eq(deliveryOrderDetails.status, filters.status));
-    }
-
-    const rows = await db
-      .select({
-        order: orders,
-        employee: users,
-        cashier: cashierUsers,
-        detail: deliveryOrderDetails,
-        method: deliveryMethods,
-      })
-      .from(orders)
-      .innerJoin(
-        deliveryOrderDetails,
-        eq(deliveryOrderDetails.order_id, orders.id),
-      )
-      .leftJoin(deliveryMethods, eq(orders.delivery_method_id, deliveryMethods.id))
-      .leftJoin(users, eq(orders.employee_id, users.id))
-      .leftJoin(cashierUsers, eq(orders.cashier_id, cashierUsers.id))
-      .where(and(...conditions))
-      .orderBy(desc(orders.created_at));
-
-    const orderIds = rows.map((r) => r.order.id);
-    const itemsByOrder = await this.loadItemsForOrders(orderIds);
-    const paymentsByOrder = await this.loadDeliveryPaymentsForOrders(orderIds);
-
-    return rows.map((row) => {
-      const orderPayments = paymentsByOrder.get(row.order.id) ?? [];
-      const paidCents = orderPayments
-        .filter((p) => p.status === "paid")
-        .reduce((sum, p) => sum + (p.amount_cents ?? 0), 0);
-      return {
-        ...this.toOrderResponse(
-          row.order,
-          row.employee,
-          itemsByOrder.get(row.order.id) ?? [],
-          row.cashier,
-        ),
-        delivery: {
-          id: row.detail.id,
-          method_id: row.method?.id ?? row.detail.delivery_method_id,
-          method_name: row.method?.display_name ?? row.detail.delivery_method_name,
-          method_icon: row.method?.icon ?? null,
-          courier_name: row.detail.courier_name,
-          courier_phone: row.detail.courier_phone,
-          address: row.detail.address,
-          fee_cents: row.detail.fee_cents,
-          status: row.detail.status,
-          notes: row.detail.notes,
-          delivered_at: row.detail.delivered_at,
-        },
-        delivery_payments: orderPayments,
-        delivery_payment_summary: {
-          paid_cents: paidCents,
-          // "paid" once collected money covers the order total; orders without
-          // a total yet (still being built) never resolve as paid.
-          is_paid:
-            row.order.total_cents != null
-              ? paidCents >= row.order.total_cents
-              : paidCents > 0,
-        },
-      };
-    });
-  }
-
-  private async loadDeliveryPaymentsForOrders(
-    orderIds: string[],
-  ): Promise<Map<string, any[]>> {
-    const byOrder = new Map<string, any[]>();
-    if (orderIds.length === 0) return byOrder;
-    const rows = await db
-      .select({ payment: deliveryPayments, processedBy: users })
-      .from(deliveryPayments)
-      .leftJoin(users, eq(deliveryPayments.processed_by, users.id))
-      .where(inArray(deliveryPayments.order_id, orderIds))
-      .orderBy(desc(deliveryPayments.created_at));
-    for (const row of rows) {
-      const mapped = {
-        ...row.payment,
-        processed_by_name: this.formatEmployeeName(row.processedBy),
-      };
-      const list = byOrder.get(row.payment.order_id);
-      if (list) list.push(mapped);
-      else byOrder.set(row.payment.order_id, [mapped]);
-    }
-    return byOrder;
-  }
-
-  /**
-   * Record a delivery payment entry (e.g. cash the courier handed over, or a
-   * platform's remittance). Never touches the shared `payments` table.
-   */
-  async addDeliveryPayment(orderId: string, data: any) {
-    const branchId = requireBranchId();
-
-    const status = data.status ? String(data.status) : "paid";
-    if (!["pending", "paid", "cancelled"].includes(status)) {
-      throw new BadRequestException("Choose a delivery payment status.");
-    }
-
-    // Two clients can both load the order as "still owing" before either
-    // one's payment lands — e.g. the owner confirms from the web dashboard
-    // while a POS client is showing a stale delivery list — and each submit
-    // a full payment, double-booking the order. Lock the order row and
-    // re-check the collected total under lock, same pattern as the payment
-    // reconciliation job above, so only one of the two ever succeeds.
-    const created = await db.transaction(async (tx: any) => {
-      const [order] = await tx
-        .select({
-          id: orders.id,
-          delivery_method_id: orders.delivery_method_id,
-          total_amount: orders.total_amount,
-        })
-        .from(orders)
-        .where(and(eq(orders.id, orderId), eq(orders.branch_id, branchId)))
-        .for("update");
-      if (!order) throw new NotFoundException("We couldn't find that order.");
-      if (!order.delivery_method_id) {
-        throw new BadRequestException("This order has no delivery service.");
-      }
-
-      if (status === "paid") {
-        const [{ paidCents }] = await tx
-          .select({
-            paidCents: sql<number>`coalesce(sum(${deliveryPayments.amount_cents}), 0)`,
-          })
-          .from(deliveryPayments)
-          .where(
-            and(
-              eq(deliveryPayments.order_id, orderId),
-              eq(deliveryPayments.status, "paid"),
-            ),
-          );
-
-        const totalCents = Math.round(Number(order.total_amount ?? 0) * 100);
-        if (totalCents > 0 && Number(paidCents) >= totalCents) {
-          throw new BadRequestException("This order is already fully paid.");
-        }
-      }
-
-      const [row] = await tx
-        .insert(deliveryPayments)
-        .values({
-          ...tenantInsert(),
-          order_id: orderId,
-          delivery_method_id: order.delivery_method_id,
-          amount_cents: Math.round(Number(data.amount_cents) || 0),
-          status,
-          method: data.method || null,
-          processed_by: data.processed_by || null,
-          notes: data.notes || null,
-          paid_at: status === "paid" ? new Date() : null,
-        })
-        .returning();
-      return row;
-    });
-
-    await emitCreated(db, "delivery_payment", "DELIVERY_PAYMENT_CREATED", created as any);
-    return created;
-  }
-
-  async updateDeliveryPayment(orderId: string, paymentId: string, data: any) {
-    const branchId = requireBranchId();
-    const setFields: any = { updated_at: new Date() };
-    if (data.amount_cents !== undefined) {
-      setFields.amount_cents = Math.round(Number(data.amount_cents) || 0);
-    }
-    if (data.method !== undefined) setFields.method = data.method || null;
-    if (data.notes !== undefined) setFields.notes = data.notes || null;
-    if (data.status !== undefined) {
-      const status = String(data.status);
-      if (!["pending", "paid", "cancelled"].includes(status)) {
-        throw new BadRequestException("Choose a delivery payment status.");
-      }
-      setFields.status = status;
-      setFields.paid_at = status === "paid" ? new Date() : null;
-    }
-
-    const [updated] = await db
-      .update(deliveryPayments)
-      .set(setFields)
-      .where(
-        and(
-          eq(deliveryPayments.id, paymentId),
-          eq(deliveryPayments.order_id, orderId),
-          eq(deliveryPayments.branch_id, branchId),
-        ),
-      )
-      .returning();
-    if (!updated) throw new NotFoundException("We couldn't find that delivery payment.");
-    await emitUpdated(db, "delivery_payment", "DELIVERY_PAYMENT_UPDATED", updated as any);
-    return updated;
-  }
-
-  /**
-   * Update the delivery-specific fields for an order (courier, address, fee,
-   * notes, and the delivery's own pending/delivered/cancelled progress).
-   * Independent of orders.status — completing a delivery never touches the
-   * kitchen/payment status, and vice versa.
-   */
-  async updateDeliveryDetails(orderId: string, data: any) {
-    const branchId = requireBranchId();
-    const [existing] = await db
-      .select({ id: deliveryOrderDetails.id })
-      .from(deliveryOrderDetails)
-      .where(
-        and(
-          eq(deliveryOrderDetails.order_id, orderId),
-          eq(deliveryOrderDetails.branch_id, branchId),
-        ),
-      )
-      .limit(1);
-    if (!existing) {
-      throw new NotFoundException("This order is not a delivery.");
-    }
-
-    const setFields: any = { updated_at: new Date() };
-    if (data.courier_name !== undefined) setFields.courier_name = data.courier_name || null;
-    if (data.courier_phone !== undefined) setFields.courier_phone = data.courier_phone || null;
-    if (data.address !== undefined) setFields.address = data.address || null;
-    if (data.fee_cents !== undefined) setFields.fee_cents = Number(data.fee_cents) || 0;
-    if (data.notes !== undefined) setFields.notes = data.notes || null;
-    if (data.status !== undefined) {
-      const status = String(data.status);
-      if (!["pending", "delivered", "cancelled"].includes(status)) {
-        throw new BadRequestException("Choose a delivery status.");
-      }
-      setFields.status = status;
-      setFields.delivered_at = status === "delivered" ? new Date() : null;
-    }
-
-    const [updated] = await db
-      .update(deliveryOrderDetails)
-      .set(setFields)
-      .where(eq(deliveryOrderDetails.id, existing.id))
-      .returning();
-    await emitUpdated(db, "delivery_order", "DELIVERY_ORDER_UPDATED", updated as any);
-    return updated;
   }
 
   /**
@@ -2505,8 +2164,8 @@ export class OrderService {
       eq(orders.branch_id, branchId),
       sql`coalesce(${orders.payment_status}, '') <> 'paid'`,
       sql`coalesce(${orders.status}, '') <> 'cancelled'`,
-      // Delivery orders are paid through delivery_payments and tracked on the
-      // Deliveries board, not the cashier's normal payment queue.
+      // Old delivery orders (from before deliveries were removed) were paid
+      // through their own ledger, never the cashier's normal payment queue.
       sql`${orders.delivery_method_id} is null`,
       // Organization orders are never collected as cash — only the owner can
       // confirm one (see confirmOrganizationOrderPayment), which posts the

@@ -102,8 +102,8 @@ export default function OrdersPage() {
     const params: Record<string, any> = {
       page: page + 1,
       limit: PAGE_SIZE,
-      // Delivery orders live on their own Deliveries board (own status, own
-      // payments ledger) — never mix them into the normal Orders list.
+      // Old delivery orders (from before deliveries were removed) kept their
+      // own payments ledger — never mix them into the normal Orders list.
       exclude_delivery: "1",
       // Same reasoning for organization orders: they settle on that
       // organization's own credit ledger (see /dashboard/customers) and

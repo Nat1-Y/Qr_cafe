@@ -236,20 +236,6 @@ export const Orders = {
     apiFetch(`/orders/${id}/organization-payment/confirm`, j({ confirmed_by })),
 };
 
-// Orders placed through a configured delivery method — its own tracking
-// board, separate from the normal Orders/Payments flow (delivery orders
-// never touch the shared payments table; see delivery_payments below).
-export const Deliveries = {
-  list: (params?: Record<string, any>) =>
-    apiFetch(`/orders/deliveries${qs(params)}`).then((d) => d.data.orders ?? []),
-  updateDetails: (orderId: string, b: any) =>
-    apiFetch(`/orders/${orderId}/delivery`, put(b)),
-  addPayment: (orderId: string, b: any) =>
-    apiFetch(`/orders/${orderId}/delivery-payments`, j(b)),
-  updatePayment: (orderId: string, paymentId: string, b: any) =>
-    apiFetch(`/orders/${orderId}/delivery-payments/${paymentId}`, put(b)),
-};
-
 export const Payments = {
   history: () => apiFetch("/payments/history").then((d) => d.data.payments ?? []),
   // Paginated + date-windowed history with server-computed stats.
@@ -299,29 +285,6 @@ export const Settings = {
     apiFetch(`/settings/payment-methods/${id}`, put(b)),
   removePaymentMethod: (id: string) =>
     apiFetch(`/settings/payment-methods/${id}`, del),
-  deliveryMethods: () =>
-    apiFetch("/settings/delivery-methods").then((d) => d.data.delivery_methods ?? []),
-  createDeliveryMethod: (b: any) => apiFetch("/settings/delivery-methods", j(b)),
-  updateDeliveryMethod: (id: string, b: any) =>
-    apiFetch(`/settings/delivery-methods/${id}`, put(b)),
-  removeDeliveryMethod: (id: string) =>
-    apiFetch(`/settings/delivery-methods/${id}`, del),
-  // Preconfigured courier profiles — pick one from the delivery management
-  // dialog's dropdown instead of typing courier name/phone by hand.
-  couriers: () => apiFetch("/settings/couriers").then((d) => d.data.couriers ?? []),
-  createCourier: (b: any) => apiFetch("/settings/couriers", j(b)),
-  updateCourier: (id: string, b: any) => apiFetch(`/settings/couriers/${id}`, put(b)),
-  removeCourier: (id: string) => apiFetch(`/settings/couriers/${id}`, del),
-  // Waiter ids the owner has allowed to place delivery orders from their own
-  // self-service session (cashiers/back-office are never restricted).
-  deliveryAllowedWaiters: () =>
-    apiFetch("/settings/system/delivery-allowed-waiters").then(
-      (d) => d.data?.waiter_ids ?? [],
-    ),
-  updateDeliveryAllowedWaiters: (waiter_ids: string[]) =>
-    apiFetch("/settings/system/delivery-allowed-waiters", put({ waiter_ids })).then(
-      (d) => d.data?.waiter_ids ?? [],
-    ),
   // Waiter/cashier ids the owner has allowed to attach an order to an
   // organization while placing it. Distinct from allow_cashier_manage_org_orders
   // above (which is a branch-wide, cashier-only toggle for the standalone

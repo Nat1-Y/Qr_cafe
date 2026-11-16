@@ -4,7 +4,6 @@ import toast from 'react-hot-toast';
 import api from '@/application';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { ArrowLeftIcon } from "@/components/icons";
-import { Bike } from "@/components/icons";
 
 import PageHeader from '@/components/layout/PageHeader';
 import EmptyState from '@/components/common/EmptyState';
@@ -12,17 +11,12 @@ import StatusBadge from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { SearchInput } from '@/components/ui/input';
 export const SESSION_KEY = 'cashier_order_waiter_v1';
-// A delivery order has no waiter to attribute — set when the cashier picks
-// "Start Delivery Order" here, read by useCashierCreateOrder as a fallback
-// so the mode survives a refresh the same way a picked waiter does.
-export const DELIVERY_MODE_KEY = 'cashier_order_delivery_mode_v1';
 
 const CashierSelectWaiterForOrder = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<any[]>([]);
   const [search, setSearch] = useState('');
-  const [deliveryMethods, setDeliveryMethods] = useState<any[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,17 +41,6 @@ const CashierSelectWaiterForOrder = () => {
     };
 
     fetchWaiters();
-
-    // Only offer the delivery shortcut once the owner has actually
-    // configured at least one delivery method.
-    api.settings
-      .getDeliveryMethods()
-      .then((list: any[]) => {
-        if (!cancelled) setDeliveryMethods(Array.isArray(list) ? list : []);
-      })
-      .catch(() => {
-        if (!cancelled) setDeliveryMethods([]);
-      });
 
     return () => {
       cancelled = true;
@@ -103,26 +86,11 @@ const CashierSelectWaiterForOrder = () => {
 
     try {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(payload));
-      // A real waiter was picked — clear any leftover delivery-mode flag so
-      // it can't leak into this (or a later) order.
-      sessionStorage.removeItem(DELIVERY_MODE_KEY);
     } catch {
       // ignore
     }
 
     navigate('/dashboard/cashier/create-order', { state: { waiter: payload } });
-  };
-
-  const handleStartDelivery = () => {
-    try {
-      // No waiter is attributed to a delivery order — drop any waiter left
-      // over from a previous order so it can't leak into this one.
-      sessionStorage.removeItem(SESSION_KEY);
-      sessionStorage.setItem(DELIVERY_MODE_KEY, '1');
-    } catch {
-      // ignore
-    }
-    navigate('/dashboard/cashier/create-order', { state: { deliveryMode: true } });
   };
 
   if (loading) return <LoadingSpinner text="Loading waiters…" />;
@@ -132,7 +100,7 @@ const CashierSelectWaiterForOrder = () => {
       <PageHeader
         eyebrow="New order"
         title="Who is it for?"
-        description="Pick the waiter serving this table, or start a delivery."
+        description="Pick the waiter serving this table."
         actions={
           <>
             <SearchInput
@@ -148,20 +116,6 @@ const CashierSelectWaiterForOrder = () => {
           </>
         }
       />
-
-      {deliveryMethods.length > 0 && (
-        <button
-          type="button"
-          onClick={handleStartDelivery}
-          className="flex w-full items-center gap-4 rounded-card bg-card shadow-soft p-4 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring"
-        >
-          <Bike className="h-5 w-5 shrink-0 text-primary" />
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold text-foreground">Delivery order</p>
-            <p className="text-sm text-muted-foreground">No waiter needed. Pick the delivery service on the next screen.</p>
-          </div>
-        </button>
-      )}
 
       {waiters.length === 0 ? (
         <EmptyState

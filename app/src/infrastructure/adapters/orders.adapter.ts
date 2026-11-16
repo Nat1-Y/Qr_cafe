@@ -804,9 +804,8 @@ export const normalizeOrderPayload = (
   table_number: order.table_number || "",
   order_type_label: order.order_type_label || "",
   type: order.type || "cafe",
-  // Owner-configured delivery channel this order was placed through, if any.
-  // The backend re-validates it (and the waiter allow-list) on sync — see
-  // OrderService.resolveDeliveryMethod / assertWaiterAllowedForDelivery.
+  // Only set on old offline delivery orders from before deliveries were
+  // removed; the backend now saves such an order as a plain takeaway.
   delivery_method_id: order.delivery_method_id ?? undefined,
   status: order.status,
   payment_status: order.payment_status,
@@ -2779,41 +2778,11 @@ const ordersAdapterImpl = {
     throw new Error("No internet. Connect to see the end of day report.");
   },
 
-  // ── Deliveries ─────────────────────────────────────────────────────────────
-  // Delivery orders/payments have no local mirror (delivery_payments is a
-  // backend-only ledger, deliberately separate from the synced payments
-  // table — see backend order.service.ts). This board is online-only, same
-  // as the Z-report above.
-  getDeliveries: async (params?: any) => {
-    if (isOnline()) {
-      return api.get("/orders/deliveries", { params });
-    }
-    throw new Error("No internet. Connect to see deliveries.");
-  },
-  updateDeliveryDetails: async (orderId: string, data: any) => {
-    if (isOnline()) {
-      return api.put(`/orders/${orderId}/delivery`, data);
-    }
-    throw new Error("No internet. Connect to see deliveries.");
-  },
-  addDeliveryPayment: async (orderId: string, data: any) => {
-    if (isOnline()) {
-      return api.post(`/orders/${orderId}/delivery-payments`, data);
-    }
-    throw new Error("No internet. Connect to see deliveries.");
-  },
-  updateDeliveryPayment: async (orderId: string, paymentId: string, data: any) => {
-    if (isOnline()) {
-      return api.put(`/orders/${orderId}/delivery-payments/${paymentId}`, data);
-    }
-    throw new Error("No internet. Connect to see deliveries.");
-  },
-
   // ── Organization order settlement ───────────────────────────────────────────
   // Owner-only — the backend independently re-checks the confirming user's
   // real role (see order.service.ts's confirmOrganizationOrderPayment). Never
   // touches the local payments mirror: settlement lives entirely on the
-  // organization's own credit ledger, online-only same as Deliveries above.
+  // organization's own credit ledger, online-only same as the Z-report above.
   confirmOrganizationPayment: async (orderId: string, confirmedBy: string) => {
     if (isOnline()) {
       return api.post(`/orders/${orderId}/organization-payment/confirm`, {

@@ -27,7 +27,7 @@ const togglePart = (note: string | undefined, part: string): string => {
 
 interface WaiterCartSidebarProps {
   orderItems: any[];
-  /** "Table 4", "Takeaway", a delivery name, or null. */
+  /** "Table 4", "Takeaway", or null. */
   tableLabel: string | null;
   onOpenTablePicker: () => void;
   creatingOrder: boolean;

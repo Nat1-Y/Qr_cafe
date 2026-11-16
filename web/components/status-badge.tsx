@@ -6,7 +6,6 @@ import { displayStatus, humanize } from "@/lib/format";
 export type StatusKind =
   | "order"
   | "payment"
-  | "delivery"
   | "transfer"
   | "stock"
   | "table"
@@ -41,13 +40,6 @@ function resolve(kind: StatusKind, raw: string): Resolved {
         ? { tone: "destructive", label: "Not paid yet", icon: ClockIcon }
         : { tone: "warning", label: "Waiting", icon: ClockIcon };
     }
-    case "delivery":
-      if (s === "delivered" || s === "completed") return { tone: "success", label: "Delivered", icon: CheckIcon };
-      if (["out", "out_for_delivery", "dispatched", "in_transit", "on_the_way", "picked_up"].includes(s))
-        return { tone: "info", label: "Out for delivery", icon: ClockIcon };
-      if (["cancelled", "canceled", "failed", "returned"].includes(s))
-        return { tone: "destructive", label: humanize(s), icon: XIcon };
-      return { tone: "warning", label: humanize(s || "pending"), icon: ClockIcon };
     case "transfer":
       if (s === "received" || s === "completed") return { tone: "success", label: "Received", icon: CheckIcon };
       if (s === "approved" || s === "in_transit") return { tone: "info", label: humanize(s), icon: ClockIcon };

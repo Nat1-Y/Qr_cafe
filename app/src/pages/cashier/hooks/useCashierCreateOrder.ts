@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "@/application";
-import { SESSION_KEY, DELIVERY_MODE_KEY } from "../CashierSelectWaiterForOrder";
+import { SESSION_KEY } from "../CashierSelectWaiterForOrder";
 import { syncEngine } from "@/infrastructure/sync/sync-engine";
 import { useSyncRefetch } from "@/hooks/useSyncRefetch";
 import { useAuth } from "@/context/AuthContext";
@@ -35,11 +35,6 @@ export const useCashierCreateOrder = () => {
   const [notes, setNotes] = useState("");
   const [allTables, setAllTables] = useState<any[]>([]);
   const [forceTableSelection, setForceTableSelection] = useState(false);
-  // Owner-configured delivery channels (web dashboard only) — the cashier is
-  // never restricted by the waiter allow-list, that only gates the waiter's
-  // own self-service web portal.
-  const [deliveryMethods, setDeliveryMethods] = useState<any[]>([]);
-  const [selectedDeliveryMethodId, setSelectedDeliveryMethodIdRaw] = useState("");
 
   const submitLockRef = useRef(false);
   // Stable idempotency key for this whole "add items" screen visit — generated
@@ -148,18 +143,6 @@ export const useCashierCreateOrder = () => {
     }
   }, [location?.state?.waiter]);
 
-  // A delivery order has no waiter — set by the "Start Delivery Order" card
-  // on the select-waiter screen. Falls back to the sessionStorage flag on
-  // refresh, same as `waiter` above falls back to SESSION_KEY.
-  const deliveryMode = useMemo(() => {
-    if (location?.state?.deliveryMode) return true;
-    try {
-      return sessionStorage.getItem(DELIVERY_MODE_KEY) === "1";
-    } catch {
-      return false;
-    }
-  }, [location?.state?.deliveryMode]);
-
   // When set, this screen adds items to an already-created order instead of
   // creating a new one — the order's waiter is always passed alongside it
   // (OrdersForPaymentPanel derives it from the order itself), so the
@@ -170,11 +153,11 @@ export const useCashierCreateOrder = () => {
   const isAddMode = !!existingOrder;
 
   useEffect(() => {
-    if (!waiter?.id && !deliveryMode) {
+    if (!waiter?.id) {
       toast.error("Pick a waiter first.");
       navigate("/dashboard/cashier/select-waiter", { replace: true });
     }
-  }, [navigate, waiter?.id, deliveryMode]);
+  }, [navigate, waiter?.id]);
 
   useEffect(() => {
     const normalizeMenuItems = (rawItems: any[]) => {
@@ -202,12 +185,11 @@ export const useCashierCreateOrder = () => {
     const fetchData = async () => {
       try {
         if (!hasLoadedRef.current) setLoading(true);
-        const [menuResult, tablesResult, settingsResult, deliveryMethodsResult] =
+        const [menuResult, tablesResult, settingsResult] =
           await Promise.allSettled([
             api.menu.getCafeMenu(),
             api.tables.getAll(),
             api.settings.getTableSelectionSettings(),
-            api.settings.getDeliveryMethods(),
           ]);
 
         if (cancelled) return;
@@ -264,12 +246,6 @@ export const useCashierCreateOrder = () => {
         if (settingsResult.status === "fulfilled") {
           setForceTableSelection(
             Boolean((settingsResult.value as any)?.force_table_selection),
-          );
-        }
-
-        if (deliveryMethodsResult.status === "fulfilled") {
-          setDeliveryMethods(
-            Array.isArray(deliveryMethodsResult.value) ? deliveryMethodsResult.value : [],
           );
         }
       } catch (error) {
@@ -467,7 +443,7 @@ export const useCashierCreateOrder = () => {
     try {
       setCreatingOrder(true);
 
-      if (!waiter?.id && !deliveryMode) {
+      if (!waiter?.id) {
         toast.error("Pick a waiter first.");
         return;
       }
@@ -509,11 +485,6 @@ export const useCashierCreateOrder = () => {
       }
 
       const orderData: any = {
-        // No waiter is attributed to a delivery order — the cashier who placed
-        // it is recorded as cashier_id instead (see order.service.ts: without
-        // an explicit waiter_id/employee_id, finalWaiterId would otherwise
-        // silently fall back to the creator and mislabel the cashier as a
-        // waiter).
         employee_id: waiter?.id || undefined,
         waiter_id: waiter?.id || undefined,
         cashier_id: waiter?.id ? undefined : user?.id,
@@ -538,19 +509,10 @@ export const useCashierCreateOrder = () => {
         notes: notes.trim() || undefined,
       };
 
-      const selectedDeliveryMethod = selectedDeliveryMethodId
-        ? deliveryMethods.find((m) => m.id === selectedDeliveryMethodId)
-        : null;
-
-      if (deliveryMode && !selectedDeliveryMethod) {
-        toast.error("Pick a delivery service.");
-        return;
-      }
-
-      // A delivery order or an explicit Take Away both carry no table by
-      // design — force_table_selection only blocks placing an order with no
-      // choice made at all, same as the backend.
-      if (forceTableSelection && !selectedTable && !selectedDeliveryMethod) {
+      // An explicit Take Away carries no table by design —
+      // force_table_selection only blocks placing an order with no choice
+      // made at all, same as the backend.
+      if (forceTableSelection && !selectedTable) {
         toast.error("Pick a table first.");
         return;
       }
@@ -558,24 +520,18 @@ export const useCashierCreateOrder = () => {
       // When enforcement is off, no selection defaults to Take Away.
       const effectiveTable = selectedTable || "takeaway";
 
-      if (selectedDeliveryMethod) {
-        orderData.delivery_method_id = selectedDeliveryMethod.id;
-        orderData.order_type_label = selectedDeliveryMethod.display_name;
+      orderData.order_type_label =
+        effectiveTable === "takeaway" ? "Take Away" : `Table ${effectiveTable}`;
+      if (effectiveTable === "takeaway") {
+        orderData.is_takeaway = true;
       } else {
-        orderData.order_type_label =
-          effectiveTable === "takeaway" ? "Take Away" : `Table ${effectiveTable}`;
-        if (effectiveTable === "takeaway") {
-          orderData.is_takeaway = true;
-        } else {
-          orderData.table_number = parseInt(effectiveTable, 10);
-        }
+        orderData.table_number = parseInt(effectiveTable, 10);
       }
 
       await api.orders.createCafe(orderData);
       toast.success("Order sent");
 
       setSelectedTable("");
-      setSelectedDeliveryMethodIdRaw("");
       setOrderItems([]);
       setNotes("");
       navigate("/dashboard");
@@ -608,34 +564,14 @@ export const useCashierCreateOrder = () => {
     orderItems,
     notes,
     selectedTable,
-    selectedDeliveryMethodId,
-    deliveryMethods,
     waiter?.id,
-    deliveryMode,
     user?.id,
     forceTableSelection,
     isAddMode,
     existingOrder?.id,
   ]);
 
-  // Table and delivery selection are mutually exclusive — picking one clears
-  // the other, mirroring the backend which only honors delivery_method_id
-  // when set and drops table_number.
-  const selectTable = useCallback((table: string) => {
-    setSelectedTable(table);
-    setSelectedDeliveryMethodIdRaw("");
-  }, []);
-  const selectDeliveryMethod = useCallback((id: string) => {
-    setSelectedDeliveryMethodIdRaw(id);
-    if (id) setSelectedTable("");
-  }, []);
-
-  const waiterName = deliveryMode
-    ? "Delivery"
-    : waiter?.full_name || waiter?.name || waiter?.username;
-
-  const selectedDeliveryMethodName =
-    deliveryMethods.find((m) => m.id === selectedDeliveryMethodId)?.display_name ?? null;
+  const waiterName = waiter?.full_name || waiter?.name || waiter?.username;
 
   const mappedMainCategories = useMemo(() => {
     return getMainCategories().map((c) => ({
@@ -681,11 +617,7 @@ export const useCashierCreateOrder = () => {
     setSelectedMainCategory,
     creatingOrder,
     selectedTable,
-    setSelectedTable: selectTable,
-    deliveryMethods,
-    selectedDeliveryMethodId,
-    setSelectedDeliveryMethodId: selectDeliveryMethod,
-    selectedDeliveryMethodName,
+    setSelectedTable,
     orderItems,
     notes,
     setNotes,
@@ -693,7 +625,6 @@ export const useCashierCreateOrder = () => {
     isOnline,
     waiter,
     waiterName,
-    deliveryMode,
     isAddMode,
     existingOrder,
     mappedMainCategories,

@@ -34,7 +34,6 @@ import {
   PrintCopiesRequestDto,
   UserSettingsResponseDto,
 } from "./dto/role.dto";
-import { CourierRequestDto } from "./dto/courier.dto";
 
 @ApiTags("settings")
 @RequirePermission("settings")
@@ -43,9 +42,9 @@ export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
   // ── Payment Methods ────────────────────────────────────────────────────────
-  // Same "own resource, not the class-level settings gate" fix as Delivery
-  // Methods below — payment_methods was defined as an independent resource in
-  // Roles & Permissions but was never actually enforced on these routes.
+  // Own "payment_methods" resource, not the class-level settings gate —
+  // payment_methods was defined as an independent resource in Roles &
+  // Permissions but was never actually enforced on these routes.
 
   @ApiOperation({ summary: "Get all active payment methods" })
   @ApiOkResponse({ type: PaymentMethodsResponseDto })
@@ -110,168 +109,6 @@ export class SettingsController {
     }
     const method = await this.settingsService.deletePaymentMethod(id);
     return { status: "success", data: { payment_method: method } };
-  }
-
-  // ── Delivery Methods ────────────────────────────────────────────────────────
-  // Gated by its own "delivery_methods" resource (not the class-level
-  // "settings" one) so the dedicated toggle in Roles & Permissions actually
-  // controls access — previously these fell through to "settings", so an
-  // owner restricting the (much broader) Settings resource for a role would
-  // silently 403 the waiter portal's delivery option even with
-  // "Delivery Methods" granted. See web/lib/permissions.ts's delivery_methods
-  // row, which already pointed at this page.
-
-  @ApiOperation({ summary: "Get all active delivery methods" })
-  @RequirePermission("delivery_methods")
-  @Get("delivery-methods")
-  async getDeliveryMethods(@Headers("x-app-client") appClient: string) {
-    if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("You can't do this.");
-    }
-    const methods = await this.settingsService.getAllDeliveryMethods();
-    return {
-      status: "success",
-      data: { delivery_methods: methods, count: methods.length },
-    };
-  }
-
-  @ApiOperation({ summary: "Create a new delivery method (owner)" })
-  @RequirePermission("delivery_methods")
-  @Post("delivery-methods")
-  async createDeliveryMethod(
-    @Headers("x-app-client") appClient: string,
-    @Body() body: PaymentMethodRequestDto,
-  ) {
-    if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("You can't do this.");
-    }
-    const method = await this.settingsService.createDeliveryMethod(body);
-    return { status: "success", data: { delivery_method: method } };
-  }
-
-  @ApiOperation({ summary: "Update a delivery method (owner)" })
-  @ApiParam({ name: "id" })
-  @RequirePermission("delivery_methods")
-  @Put("delivery-methods/:id")
-  async updateDeliveryMethod(
-    @Headers("x-app-client") appClient: string,
-    @Param("id") id: string,
-    @Body() body: PaymentMethodRequestDto,
-  ) {
-    if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("You can't do this.");
-    }
-    const method = await this.settingsService.updateDeliveryMethod(id, body);
-    return { status: "success", data: { delivery_method: method } };
-  }
-
-  @ApiOperation({ summary: "Soft-delete (disable) a delivery method (owner)" })
-  @ApiParam({ name: "id" })
-  @RequirePermission("delivery_methods")
-  @Delete("delivery-methods/:id")
-  async deleteDeliveryMethod(
-    @Headers("x-app-client") appClient: string,
-    @Param("id") id: string,
-  ) {
-    if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("You can't do this.");
-    }
-    const method = await this.settingsService.deleteDeliveryMethod(id);
-    return { status: "success", data: { delivery_method: method } };
-  }
-
-  // ── Couriers ─────────────────────────────────────────────────────────────────
-  // Preconfigured courier profiles an owner sets up so a cashier can pick one
-  // from a dropdown on the delivery management dialog, instead of always
-  // typing courier name/phone by hand. Manual entry there stays available —
-  // this list is just a convenience shortcut. Own "couriers" resource, same
-  // reasoning as Delivery/Payment Methods above.
-
-  @ApiOperation({ summary: "Get all active courier profiles" })
-  @RequirePermission("couriers")
-  @Get("couriers")
-  async getCouriers(@Headers("x-app-client") appClient: string) {
-    if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("You can't do this.");
-    }
-    const list = await this.settingsService.getAllCouriers();
-    return { status: "success", data: { couriers: list, count: list.length } };
-  }
-
-  @ApiOperation({ summary: "Create a new courier profile (admin)" })
-  @RequirePermission("couriers")
-  @Post("couriers")
-  async createCourier(
-    @Headers("x-app-client") appClient: string,
-    @Body() body: CourierRequestDto,
-  ) {
-    if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("You can't do this.");
-    }
-    const courier = await this.settingsService.createCourier(body);
-    return { status: "success", data: { courier } };
-  }
-
-  @ApiOperation({ summary: "Update a courier profile (admin)" })
-  @ApiParam({ name: "id" })
-  @RequirePermission("couriers")
-  @Put("couriers/:id")
-  async updateCourier(
-    @Headers("x-app-client") appClient: string,
-    @Param("id") id: string,
-    @Body() body: CourierRequestDto,
-  ) {
-    if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("You can't do this.");
-    }
-    const courier = await this.settingsService.updateCourier(id, body);
-    return { status: "success", data: { courier } };
-  }
-
-  @ApiOperation({ summary: "Soft-delete (disable) a courier profile (admin)" })
-  @ApiParam({ name: "id" })
-  @RequirePermission("couriers")
-  @Delete("couriers/:id")
-  async deleteCourier(
-    @Headers("x-app-client") appClient: string,
-    @Param("id") id: string,
-  ) {
-    if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("You can't do this.");
-    }
-    const courier = await this.settingsService.deleteCourier(id);
-    return { status: "success", data: { courier } };
-  }
-
-  @ApiOperation({
-    summary: "Get the waiter ids allowed to place delivery orders",
-  })
-  @RequirePermission("delivery_methods")
-  @Get("system/delivery-allowed-waiters")
-  async getDeliveryAllowedWaiters(@Headers("x-app-client") appClient: string) {
-    if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("You can't do this.");
-    }
-    const data = await this.settingsService.getDeliveryAllowedWaiterIds();
-    return { status: "success", data };
-  }
-
-  @ApiOperation({
-    summary: "Set the waiter ids allowed to place delivery orders (owner)",
-  })
-  @RequirePermission("delivery_methods")
-  @Put("system/delivery-allowed-waiters")
-  async updateDeliveryAllowedWaiters(
-    @Headers("x-app-client") appClient: string,
-    @Body() body: { waiter_ids?: string[] },
-  ) {
-    if (appClient !== "tauri-pos-app") {
-      throw new ForbiddenException("You can't do this.");
-    }
-    const data = await this.settingsService.updateDeliveryAllowedWaiterIds(
-      body?.waiter_ids ?? [],
-    );
-    return { status: "success", data };
   }
 
   // ── Organization order access ─────────────────────────────────────────────

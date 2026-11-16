@@ -9,7 +9,7 @@ interface WaiterHeaderProps {
   onLogout: () => void;
   onNavigateToHistory: () => void;
   onNavigateToDashboard: () => void;
-  /** "Table 4", "Takeaway", a delivery name, or null when nothing is picked. */
+  /** "Table 4", "Takeaway", or null when nothing is picked. */
   tableLabel: string | null;
   /** Nothing picked yet and the business needs a table: make the pill call out. */
   tableNeeded?: boolean;

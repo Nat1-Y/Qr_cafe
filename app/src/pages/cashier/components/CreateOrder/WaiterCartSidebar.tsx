@@ -30,7 +30,6 @@ const togglePart = (note: string | undefined, part: string): string => {
 interface WaiterCartSidebarProps {
   orderItems: any[];
   selectedTable: string;
-  selectedDeliveryMethodName?: string | null;
   creatingOrder: boolean;
   onUpdateQuantity: (id: any, change: number) => void;
   onRemoveFromOrder: (id: any) => void;
@@ -49,7 +48,6 @@ interface WaiterCartSidebarProps {
 export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
   orderItems,
   selectedTable,
-  selectedDeliveryMethodName,
   creatingOrder,
   onUpdateQuantity,
   onRemoveFromOrder,
@@ -63,19 +61,17 @@ export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
   isMobile = false,
 }) => {
   const totalItems = orderItems.reduce((sum, item) => sum + item.quantity, 0);
-  // A delivery order or an explicit Take Away both carry no table by design —
-  // force_table_selection only blocks placing an order with no choice made
-  // at all, same as the backend.
-  const tableRequirementUnmet =
-    forceTableSelection && !selectedTable && !selectedDeliveryMethodName;
+  // An explicit Take Away carries no table by design — force_table_selection
+  // only blocks placing an order with no choice made at all, same as the
+  // backend.
+  const tableRequirementUnmet = forceTableSelection && !selectedTable;
 
-  const tableLabel = selectedDeliveryMethodName
-    ? selectedDeliveryMethodName
-    : selectedTable === 'takeaway'
+  const tableLabel =
+    selectedTable === 'takeaway'
       ? 'Takeaway'
       : selectedTable
-      ? `Table ${selectedTable}`
-      : null;
+        ? `Table ${selectedTable}`
+        : null;
 
   return (
     <div

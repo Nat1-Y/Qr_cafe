@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
-import { Menu, Tables, Orders, Organizations, Users, Settings } from "@/lib/resources";
+import { Menu, Tables, Orders, Organizations, Users } from "@/lib/resources";
 import { getUser } from "@/lib/auth";
 import { formatETB } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
@@ -39,8 +39,6 @@ export default function NewOrderPage() {
   const [loading, setLoading] = useState(true);
   const [cart, setCart] = useState<Record<string, Line>>({});
   const [tableNumber, setTableNumber] = useState("");
-  const [deliveryMethods, setDeliveryMethods] = useState<any[]>([]);
-  const [deliveryMethodId, setDeliveryMethodId] = useState("");
   const [notes, setNotes] = useState("");
   const [placing, setPlacing] = useState(false);
   // Synchronous lock so a double-click can't fire two order creations before
@@ -59,14 +57,12 @@ export default function NewOrderPage() {
       Tables.list().catch(() => []),
       Menu.categories().catch(() => []),
       Users.waiters().catch(() => []),
-      Settings.deliveryMethods().catch(() => []),
     ])
-      .then(([m, t, c, w, dm]) => {
+      .then(([m, t, c, w]) => {
         setItems(m.filter((i: any) => i.is_available !== false));
         setTables(t);
         setCategories(c);
         setWaiters(w);
-        setDeliveryMethods(dm);
       })
       .catch((e) => toast.error(friendlyError(e)))
       .finally(() => setLoading(false));
@@ -142,10 +138,7 @@ export default function NewOrderPage() {
         org_customer_name: orgId ? orgCustomerName.trim() || undefined : undefined,
         org_customer_phone: orgId ? orgCustomerPhone.trim() || undefined : undefined,
         org_customer_notes: orgId ? orgCustomerNotes.trim() || undefined : undefined,
-        // A delivery order carries no table — the backend forces this too, but
-        // keep the payload consistent with what's on screen.
-        table_number: deliveryMethodId ? null : tableNumber ? Number(tableNumber) : null,
-        delivery_method_id: deliveryMethodId || undefined,
+        table_number: tableNumber ? Number(tableNumber) : null,
         notes: notes || null,
         total_amount: total,
         items: lines.map((l) => ({
@@ -303,7 +296,6 @@ export default function NewOrderPage() {
               <select
                 className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                 value={tableNumber}
-                disabled={!!deliveryMethodId}
                 onChange={(e) => setTableNumber(e.target.value)}>
                 <option value="">No table</option>
                 {tables.map((t) => (
@@ -311,28 +303,6 @@ export default function NewOrderPage() {
                 ))}
               </select>
             </div>
-            {deliveryMethods.length > 0 && (
-              <div className="space-y-2">
-                <Label>Delivery (optional)</Label>
-                <select
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
-                  value={deliveryMethodId}
-                  onChange={(e) => {
-                    setDeliveryMethodId(e.target.value);
-                    if (e.target.value) setTableNumber("");
-                  }}>
-                  <option value="">Not a delivery order</option>
-                  {deliveryMethods.map((m) => (
-                    <option key={m.id} value={m.id}>{m.display_name}</option>
-                  ))}
-                </select>
-                {deliveryMethodId && (
-                  <p className="text-muted-foreground text-xs">
-                    Shown on the Deliveries page. No table needed.
-                  </p>
-                )}
-              </div>
-            )}
             {orgId && (
               <div className="space-y-3">
                 <div className="space-y-2">
@@ -357,7 +327,7 @@ export default function NewOrderPage() {
                   <Textarea
                     value={orgCustomerNotes}
                     onChange={(e) => setOrgCustomerNotes(e.target.value)}
-                    placeholder="Their department, delivery notes, etc."
+                    placeholder="Their department or other notes"
                     rows={2}
                   />
                 </div>

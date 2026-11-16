@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 
 interface CreateOrderHeaderProps {
   waiterName: string;
-  deliveryMode?: boolean;
   isOnline: boolean;
   onNavigateToWaiters: () => void;
   onNavigateToDashboard: () => void;
@@ -14,14 +13,13 @@ interface CreateOrderHeaderProps {
 /** Slim header row for the order screen: back, who it's for, home. */
 const CreateOrderHeader: React.FC<CreateOrderHeaderProps> = ({
   waiterName,
-  deliveryMode = false,
   isOnline,
   onNavigateToWaiters,
   onNavigateToDashboard
 }) => {
   return (
     <header className="flex shrink-0 items-center gap-3 bg-background px-4 py-3 sm:px-6">
-      <Button variant="ghost" size="icon" className="h-12 w-12" onClick={onNavigateToWaiters} aria-label={deliveryMode ? 'Change order type' : 'Change waiter'}>
+      <Button variant="ghost" size="icon" className="h-12 w-12" onClick={onNavigateToWaiters} aria-label="Change waiter">
         <ArrowLeftIcon />
       </Button>
 
@@ -29,7 +27,7 @@ const CreateOrderHeader: React.FC<CreateOrderHeaderProps> = ({
         <h1 className="text-section text-foreground">New order</h1>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted-foreground">
           <span className="truncate">
-            {deliveryMode ? 'Order type' : 'Waiter'}: <span className="font-medium text-foreground">{waiterName}</span>
+            Waiter: <span className="font-medium text-foreground">{waiterName}</span>
           </span>
           <BranchBadge />
           {!isOnline && (

@@ -42,13 +42,6 @@ export const RESOURCES = [
   "expenses",
   "settings",
   "payment_methods",
-  "delivery_methods",
-  // Preconfigured courier profiles (name/phone) an owner sets up so a cashier
-  // can pick one instead of typing courier details by hand every time.
-  "couriers",
-  // Delivery tracking board — separate from `orders` so an owner can grant
-  // access to the delivery pipeline without granting general order access.
-  "deliveries",
   "roles",
   "devices",
 ] as const;

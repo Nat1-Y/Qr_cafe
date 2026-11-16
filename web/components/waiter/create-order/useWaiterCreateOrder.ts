@@ -55,15 +55,6 @@ export const useWaiterCreateOrder = () => {
   const [notes, setNotes] = useState("");
   const [allTables, setAllTables] = useState<any[]>([]);
   const [forceTableSelection, setForceTableSelection] = useState(false);
-  // Owner-configured delivery channels, and whether this waiter is on the
-  // owner's allow-list to place orders through them. The dropdown only
-  // renders when both are true; the backend re-checks the allow-list
-  // regardless of what the client shows.
-  const [deliveryMethods, setDeliveryMethods] = useState<
-    Array<{ id: string; display_name: string; icon?: string | null }>
-  >([]);
-  const [canPlaceDelivery, setCanPlaceDelivery] = useState(false);
-  const [selectedDeliveryMethodId, setSelectedDeliveryMethodId] = useState("");
   const [showAvailability, setShowAvailability] = useState(false);
   const [availabilityByItem, setAvailabilityByItem] = useState<
     Record<string, { status: "out" | "low" | "in_stock"; makeable: number }>
@@ -87,15 +78,11 @@ export const useWaiterCreateOrder = () => {
         tablesResult,
         settingsResult,
         menuAvailSettingResult,
-        deliveryMethodsResult,
-        deliveryAllowedResult,
       ] = await Promise.allSettled([
         api.menu.getCafeMenu(),
         api.tables.getAll(),
         api.settings.getTableSelectionSettings(),
         api.settings.getMenuAvailabilitySettings(),
-        api.settings.getDeliveryMethods(),
-        api.settings.getDeliveryAllowedWaiterIds(),
       ]);
 
       let resolvedMenuItems: any[] = [];
@@ -145,16 +132,6 @@ export const useWaiterCreateOrder = () => {
           Boolean((settingsResult.value as any)?.force_table_selection),
         );
       }
-
-      const allowedWaiterIds =
-        deliveryAllowedResult.status === "fulfilled" ? deliveryAllowedResult.value : [];
-      const isAllowed = !!user?.id && allowedWaiterIds.includes(String(user.id));
-      setCanPlaceDelivery(isAllowed);
-      setDeliveryMethods(
-        isAllowed && deliveryMethodsResult.status === "fulfilled"
-          ? deliveryMethodsResult.value
-          : [],
-      );
 
       // Inventory-derived stock hints are gated by an owner toggle. Only fetch
       // (and only badge) when it's on; otherwise leave the map empty.
@@ -499,14 +476,10 @@ export const useWaiterCreateOrder = () => {
         return;
       }
 
-      const selectedDeliveryMethod = selectedDeliveryMethodId
-        ? deliveryMethods.find((m) => m.id === selectedDeliveryMethodId)
-        : null;
-
-      // A delivery order or an explicit Take Away both carry no table by
-      // design — force_table_selection only blocks placing an order with no
-      // choice made at all, same as the backend.
-      if (forceTableSelection && !selectedTable && !selectedDeliveryMethod) {
+      // An explicit Take Away carries no table by design —
+      // force_table_selection only blocks placing an order with no choice
+      // made at all, same as the backend.
+      if (forceTableSelection && !selectedTable) {
         toast.error("Pick a table first.");
         return;
       }
@@ -519,19 +492,14 @@ export const useWaiterCreateOrder = () => {
         waiter_id: user!.id,
         created_by_id: user!.id,
         type: "cafe",
-        order_type_label: selectedDeliveryMethod
-          ? selectedDeliveryMethod.display_name
-          : effectiveTable === "takeaway"
-            ? "Take Away"
-            : `Table ${effectiveTable}`,
+        order_type_label:
+          effectiveTable === "takeaway" ? "Take Away" : `Table ${effectiveTable}`,
         items: buildWaiterOrderLines(orderItems),
         total_amount: parseFloat(calculateTotal()),
         notes: notes.trim() || undefined,
       };
 
-      if (selectedDeliveryMethod) {
-        orderData.delivery_method_id = selectedDeliveryMethod.id;
-      } else if (effectiveTable === "takeaway") {
+      if (effectiveTable === "takeaway") {
         orderData.is_takeaway = true;
       } else {
         orderData.table_number = parseInt(effectiveTable, 10);
@@ -541,7 +509,6 @@ export const useWaiterCreateOrder = () => {
       toast.success("Order sent");
 
       setSelectedTable("");
-      setSelectedDeliveryMethodId("");
       setOrderItems([]);
       setNotes("");
 
@@ -576,8 +543,6 @@ export const useWaiterCreateOrder = () => {
     orderItems,
     notes,
     selectedTable,
-    selectedDeliveryMethodId,
-    deliveryMethods,
     user,
     calculateTotal,
     logout,
@@ -644,21 +609,6 @@ export const useWaiterCreateOrder = () => {
     [menuItems, availabilityByItem],
   );
 
-  // Table and delivery selection are mutually exclusive — picking one clears
-  // the other, same as the backend only ever honors delivery_method_id when
-  // it's set and drops table_number.
-  const selectTable = useCallback((table: string) => {
-    setSelectedTable(table);
-    setSelectedDeliveryMethodId("");
-  }, []);
-  const selectDeliveryMethod = useCallback((id: string) => {
-    setSelectedDeliveryMethodId(id);
-    if (id) setSelectedTable("");
-  }, []);
-
-  const selectedDeliveryMethodName =
-    deliveryMethods.find((m) => m.id === selectedDeliveryMethodId)?.display_name ?? null;
-
   return {
     loading,
     isAddMode,
@@ -673,12 +623,7 @@ export const useWaiterCreateOrder = () => {
     setSelectedMainCategory,
     creatingOrder,
     selectedTable,
-    setSelectedTable: selectTable,
-    deliveryMethods,
-    canPlaceDelivery,
-    selectedDeliveryMethodId,
-    setSelectedDeliveryMethodId: selectDeliveryMethod,
-    selectedDeliveryMethodName,
+    setSelectedTable,
     orderItems,
     notes,
     setNotes,

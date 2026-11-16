@@ -2,7 +2,7 @@
 "use client";
 
 import React from "react";
-import { ShoppingBagIcon, TruckIcon } from "@/components/icons";
+import { ShoppingBagIcon } from "@/components/icons";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
@@ -11,10 +11,8 @@ interface TablePickerDialogProps {
   onOpenChange: (open: boolean) => void;
   allTables: any[];
   selectedTable: string;
-  deliveryMethods: Array<{ id: string; display_name: string }>;
-  selectedDeliveryMethodId: string;
-  /** "takeaway", a table number, or "" plus a delivery id. */
-  onPick: (pick: { table: string; deliveryId: string }) => void;
+  /** "takeaway" or a table number. */
+  onPick: (table: string) => void;
 }
 
 const TILE =
@@ -28,16 +26,14 @@ export default function TablePickerDialog({
   onOpenChange,
   allTables,
   selectedTable,
-  deliveryMethods,
-  selectedDeliveryMethodId,
   onPick,
 }: TablePickerDialogProps) {
-  const pick = (table: string, deliveryId = "") => {
-    onPick({ table, deliveryId });
+  const pick = (table: string) => {
+    onPick(table);
     onOpenChange(false);
   };
 
-  const takeawayOn = selectedTable === "takeaway" && !selectedDeliveryMethodId;
+  const takeawayOn = selectedTable === "takeaway";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -53,23 +49,13 @@ export default function TablePickerDialog({
               <ShoppingBagIcon className="size-5" />
               Takeaway
             </button>
-            {deliveryMethods.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => pick("", m.id)}
-                className={cn(TILE, "h-14 gap-2 px-5 text-base", selectedDeliveryMethodId === m.id ? ON : OFF)}>
-                <TruckIcon className="size-5" />
-                {m.display_name}
-              </button>
-            ))}
           </div>
 
           {allTables?.length > 0 ? (
             <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-5">
               {allTables.map((t) => {
                 const value = String(t.number);
-                const on = selectedTable === value && !selectedDeliveryMethodId;
+                const on = selectedTable === value;
                 return (
                   <button key={value} type="button" onClick={() => pick(value)} className={cn(TILE, "aspect-square", on ? ON : OFF)}>
                     {value}

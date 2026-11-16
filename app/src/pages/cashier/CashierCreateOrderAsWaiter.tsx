@@ -33,17 +33,12 @@ const CashierCreateOrderAsWaiter = () => {
     creatingOrder,
     selectedTable,
     setSelectedTable,
-    deliveryMethods,
-    selectedDeliveryMethodId,
-    setSelectedDeliveryMethodId,
-    selectedDeliveryMethodName,
     orderItems,
     notes,
     setNotes,
     allTables,
     isOnline,
     waiterName,
-    deliveryMode,
     mappedMainCategories,
     mappedSubCategories,
     mainFilteredCount,
@@ -68,7 +63,6 @@ const CashierCreateOrderAsWaiter = () => {
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       <CreateOrderHeader
         waiterName={waiterName}
-        deliveryMode={deliveryMode}
         isOnline={isOnline}
         onNavigateToWaiters={() => navigate('/dashboard/cashier/select-waiter')}
         onNavigateToDashboard={() => navigate('/dashboard')}
@@ -90,9 +84,6 @@ const CashierCreateOrderAsWaiter = () => {
             allTables={allTables}
             selectedTable={selectedTable}
             onSelectTable={setSelectedTable}
-            deliveryMethods={deliveryMethods}
-            selectedDeliveryMethodId={selectedDeliveryMethodId}
-            onSelectDeliveryMethod={setSelectedDeliveryMethodId}
             selectedMainCategory={selectedMainCategory}
             onSelectMainCategory={(cat) => {
               setSelectedMainCategory(cat);
@@ -142,7 +133,6 @@ const CashierCreateOrderAsWaiter = () => {
           <WaiterCartSidebar
             orderItems={orderItems}
             selectedTable={selectedTable}
-            selectedDeliveryMethodName={selectedDeliveryMethodName}
             creatingOrder={creatingOrder}
             onUpdateQuantity={updateQuantity}
             onRemoveFromOrder={removeFromOrder}
@@ -163,7 +153,6 @@ const CashierCreateOrderAsWaiter = () => {
         onOpenChange={setIsMobileSummaryOpen}
         orderItems={orderItems}
         selectedTable={selectedTable}
-        selectedDeliveryMethodName={selectedDeliveryMethodName}
         creatingOrder={creatingOrder}
         onUpdateQuantity={updateQuantity}
         onRemoveFromOrder={removeFromOrder}

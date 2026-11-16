@@ -33,7 +33,6 @@ import BulkMenuImport from './pages/MenuManagement/bulk-import/index';
 import Profile from './pages/Profile/index';
 import PaymentManagement from './pages/PaymentManagement/index';
 import OrderManagement from './pages/OrderManagement/index';
-import DeliveryManagement from './pages/DeliveryManagement/index';
 import InventoryManagement from './pages/InventoryManagement/index';
 import StockTransferManagement from './pages/StockTransferManagement/index';
 import StockLocationManagement from './pages/StockLocationManagement/index';
@@ -99,7 +98,6 @@ const DashboardRouter = () => {
         <Route path="profile" element={<Profile />} />
 
         <Route path="orders" element={<ProtectedRoute allowedRoles={['admin', 'cashier']}><OrderManagement /></ProtectedRoute>} />
-        <Route path="deliveries" element={<ProtectedRoute allowedRoles={['admin', 'cashier']}><DeliveryManagement /></ProtectedRoute>} />
         <Route path="users" element={<ProtectedRoute allowedRoles={['admin']}><UserManagement /></ProtectedRoute>} />
         <Route path="employees" element={<ProtectedRoute allowedRoles={['admin']}><EmployeeManagement /></ProtectedRoute>} />
         <Route path="menu" element={<ProtectedRoute allowedRoles={['admin']}><MenuManagement /></ProtectedRoute>} />

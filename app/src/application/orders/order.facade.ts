@@ -57,14 +57,6 @@ export class OrderFacade {
     this.adapter.testPrintNative(printerName);
   getZReport = (params?: unknown) => this.adapter.getZReport(params);
 
-  getDeliveries = (params?: unknown) => this.adapter.getDeliveries(params);
-  updateDeliveryDetails = (orderId: string, data: unknown) =>
-    this.adapter.updateDeliveryDetails(orderId, data);
-  addDeliveryPayment = (orderId: string, data: unknown) =>
-    this.adapter.addDeliveryPayment(orderId, data);
-  updateDeliveryPayment = (orderId: string, paymentId: string, data: unknown) =>
-    this.adapter.updateDeliveryPayment(orderId, paymentId, data);
-
   confirmOrganizationPayment = (orderId: string, confirmedBy: string) =>
     this.adapter.confirmOrganizationPayment(orderId, confirmedBy);
 

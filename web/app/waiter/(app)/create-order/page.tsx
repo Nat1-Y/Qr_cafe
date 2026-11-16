@@ -32,10 +32,6 @@ export default function CreateOrderPage() {
     creatingOrder,
     selectedTable,
     setSelectedTable,
-    deliveryMethods,
-    selectedDeliveryMethodId,
-    setSelectedDeliveryMethodId,
-    selectedDeliveryMethodName,
     orderItems,
     notes,
     setNotes,
@@ -74,18 +70,15 @@ export default function CreateOrderPage() {
     ? existingOrder
       ? `${formatOrderNumber(existingOrder)}${existingOrder?.table_number ? ` · Table ${existingOrder.table_number}` : ""}`
       : "Add to order"
-    : selectedDeliveryMethodName
-      ? selectedDeliveryMethodName
-      : selectedTable === "takeaway"
-        ? "Takeaway"
-        : selectedTable
-          ? `Table ${selectedTable}`
-          : null;
+    : selectedTable === "takeaway"
+      ? "Takeaway"
+      : selectedTable
+        ? `Table ${selectedTable}`
+        : null;
 
-  // A delivery order or Takeaway carry no table by design; the business's
-  // "needs a table" rule only blocks an order with no choice at all.
-  const tableRequirementUnmet =
-    !isAddMode && forceTableSelection && !selectedTable && !selectedDeliveryMethodName;
+  // Takeaway carries no table by design; the business's "needs a table"
+  // rule only blocks an order with no choice at all.
+  const tableRequirementUnmet = !isAddMode && forceTableSelection && !selectedTable;
 
   const openTablePicker = () => {
     if (!isAddMode) setTablePickerOpen(true);
@@ -183,12 +176,7 @@ export default function CreateOrderPage() {
         onOpenChange={setTablePickerOpen}
         allTables={allTables}
         selectedTable={selectedTable}
-        deliveryMethods={deliveryMethods}
-        selectedDeliveryMethodId={selectedDeliveryMethodId}
-        onPick={({ table, deliveryId }) => {
-          setSelectedTable(table);
-          setSelectedDeliveryMethodId(deliveryId);
-        }}
+        onPick={setSelectedTable}
       />
     </div>
   );

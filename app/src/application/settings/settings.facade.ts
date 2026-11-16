@@ -9,8 +9,6 @@ export class SettingsFacade {
   ) {}
 
   getPaymentMethods = () => this.adapter.getPaymentMethods();
-  getDeliveryMethods = () => this.adapter.getDeliveryMethods();
-  getCouriers = () => this.adapter.getCouriers();
   getRoles = () => this.adapter.getRoles();
   getRole = (id: number | string) => this.adapter.getRole(id);
   getCurrentUserSettings = () => this.adapter.getCurrentUserSettings();

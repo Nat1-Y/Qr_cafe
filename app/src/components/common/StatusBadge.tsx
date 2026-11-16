@@ -6,7 +6,6 @@ import { humanize } from '@/lib/format';
 export type StatusKind =
   | 'order'
   | 'payment'
-  | 'delivery'
   | 'transfer'
   | 'stock'
   | 'table'
@@ -42,13 +41,6 @@ function resolve(kind: StatusKind, raw: string): Resolved {
       if (d === 'deleted') return { tone: 'destructive', label: 'Cancelled', icon: X };
       return { tone: 'warning', label: kind === 'payment' ? 'Not paid yet' : 'Waiting', icon: Clock };
     }
-    case 'delivery':
-      if (s === 'delivered' || s === 'completed') return { tone: 'success', label: 'Delivered', icon: Check };
-      if (['out', 'out_for_delivery', 'dispatched', 'in_transit', 'on_the_way', 'picked_up'].includes(s))
-        return { tone: 'info', label: 'Out for delivery', icon: Clock };
-      if (['cancelled', 'canceled', 'failed', 'returned'].includes(s))
-        return { tone: 'destructive', label: humanize(s), icon: X };
-      return { tone: 'warning', label: humanize(s || 'pending'), icon: Clock };
     case 'transfer':
       if (s === 'received' || s === 'completed') return { tone: 'success', label: 'Received', icon: Check };
       if (s === 'approved' || s === 'in_transit') return { tone: 'info', label: humanize(s), icon: Clock };

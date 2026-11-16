@@ -42,8 +42,8 @@ export const useOrderData = (showCreateModal: boolean, user: any) => {
   // the role's lookback window.
   const buildOrderParams = () => {
     const params: any = {
-      // Delivery orders live on their own Deliveries page (own status, own
-      // payments ledger) — never mix them into the normal Orders list.
+      // Old delivery orders (from before deliveries were removed) kept their
+      // own payments ledger — never mix them into the normal Orders list.
       exclude_delivery: "1",
       // Same reasoning: organization orders live on their own Orders tab
       // under Organizations (own confirm flow, own credit ledger).

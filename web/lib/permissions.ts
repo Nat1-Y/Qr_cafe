@@ -47,9 +47,6 @@ export type ResourceId =
   | "expenses"
   | "settings"
   | "payment_methods"
-  | "delivery_methods"
-  | "couriers"
-  | "deliveries"
   | "roles"
   | "devices";
 
@@ -78,9 +75,6 @@ export const RESOURCES: { id: ResourceId; label: string; routes: string[] }[] = 
   { id: "reports", label: "Reports", routes: ["/dashboard/reports"] },
   { id: "expenses", label: "Expenses", routes: ["/dashboard/expenses"] },
   { id: "payment_methods", label: "Payment types", routes: ["/dashboard/settings/payment-methods"] },
-  { id: "delivery_methods", label: "Delivery services", routes: ["/dashboard/settings/delivery-methods"] },
-  { id: "couriers", label: "Drivers", routes: ["/dashboard/settings/couriers"] },
-  { id: "deliveries", label: "Deliveries", routes: ["/dashboard/deliveries"] },
   { id: "roles", label: "Roles", routes: ["/dashboard/settings/roles"] },
   { id: "devices", label: "Devices", routes: ["/dashboard/settings/devices"] },
   { id: "settings", label: "Settings", routes: ["/dashboard/settings"] },
