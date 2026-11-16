@@ -3,10 +3,10 @@ import { DeleteIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 const KEY =
-  "flex size-16 items-center justify-center rounded-full bg-card text-2xl font-normal text-foreground shadow-soft transition-[background-color,color,transform] duration-150 outline-none hover:text-primary active:scale-95 active:bg-highlight motion-reduce:active:scale-100 focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 sm:size-[72px]";
+  "flex size-[72px] items-center justify-center rounded-full bg-card text-[28px] font-normal text-foreground shadow-soft transition-[background-color,color,transform] duration-100 outline-none select-none [touch-action:manipulation] hover:text-primary active:scale-90 active:bg-highlight motion-reduce:active:scale-100 focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 sm:size-20";
 const QUIET = "bg-transparent text-muted-foreground shadow-none hover:bg-primary/[0.06]";
 
-/** PIN keypad with large round keys. */
+/** PIN keypad with large round keys. Leave out `onClear` for an empty corner. */
 export function PinKeypad({
   onDigit,
   onClear,
@@ -14,20 +14,24 @@ export function PinKeypad({
   disabled,
 }: {
   onDigit: (digit: string) => void;
-  onClear: () => void;
+  onClear?: () => void;
   onBackspace: () => void;
   disabled?: boolean;
 }) {
   return (
-    <div className="mx-auto grid w-fit grid-cols-3 gap-4">
+    <div className="mx-auto grid w-fit grid-cols-3 gap-x-6 gap-y-4 sm:gap-x-7">
       {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
         <button key={d} type="button" className={KEY} onClick={() => onDigit(d)} disabled={disabled}>
           {d}
         </button>
       ))}
-      <button type="button" className={cn(KEY, QUIET, "text-sm font-semibold")} onClick={onClear} disabled={disabled}>
-        Clear
-      </button>
+      {onClear ? (
+        <button type="button" className={cn(KEY, QUIET, "text-sm font-semibold")} onClick={onClear} disabled={disabled}>
+          Clear
+        </button>
+      ) : (
+        <span aria-hidden />
+      )}
       <button type="button" className={KEY} onClick={() => onDigit("0")} disabled={disabled}>
         0
       </button>
@@ -37,22 +41,32 @@ export function PinKeypad({
         onClick={onBackspace}
         disabled={disabled}
         aria-label="Delete last number">
-        <DeleteIcon className="size-6" />
+        <DeleteIcon className="size-7" />
       </button>
     </div>
   );
 }
 
-/** Row of PIN dots: pale when empty, sky blue when entered. */
-export function PinDots({ length, filled, className }: { length: number; filled: number; className?: string }) {
+/** Row of PIN dots: pale when empty, sky blue when entered, red on a wrong PIN. */
+export function PinDots({
+  length,
+  filled,
+  error = false,
+  className,
+}: {
+  length: number;
+  filled: number;
+  error?: boolean;
+  className?: string;
+}) {
   return (
-    <div className={cn("flex gap-3", className)} aria-label={`${filled} of ${length} numbers typed`}>
+    <div className={cn("flex gap-4", className)} aria-label={`${filled} of ${length} numbers typed`}>
       {Array.from({ length }).map((_, i) => (
         <span
           key={i}
           className={cn(
-            "size-3.5 rounded-full transition-[background-color,transform] duration-200",
-            filled > i ? "scale-110 bg-primary" : "bg-input",
+            "size-4 rounded-full transition-[background-color,transform] duration-150",
+            error ? "bg-destructive" : filled > i ? "scale-110 bg-primary" : "bg-input",
           )}
         />
       ))}

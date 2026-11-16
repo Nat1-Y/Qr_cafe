@@ -1,90 +1,43 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import React from "react";
-import { ShoppingCart } from "@/components/icons";
+import { ChevronUp } from "@/components/icons";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { WaiterCartSidebar } from "./WaiterCartSidebar";
 
-interface MobileCartDialogProps {
+type CartProps = React.ComponentProps<typeof WaiterCartSidebar>;
+
+interface MobileCartDialogProps extends Omit<CartProps, "isMobile"> {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  orderItems: any[];
-  selectedTable: string;
-  selectedDeliveryMethodName?: string | null;
-  creatingOrder: boolean;
-  onUpdateQuantity: (id: any, change: number) => void;
-  onRemoveFromOrder: (id: any) => void;
-  onUpdateItemNote?: (id: any, note: string) => void;
-  onSubmitOrder: () => Promise<void>;
-  calculateTotal: () => string;
-  getOrderRoutingInfo: () => any;
-  formatCurrency: (val: any) => string;
-  forceTableSelection?: boolean;
-  notes?: string;
-  onNotesChange?: (value: string) => void;
 }
 
-export const MobileCartDialog: React.FC<MobileCartDialogProps> = ({
-  open,
-  onOpenChange,
-  orderItems,
-  selectedTable,
-  selectedDeliveryMethodName,
-  creatingOrder,
-  onUpdateQuantity,
-  onRemoveFromOrder,
-  onUpdateItemNote,
-  onSubmitOrder,
-  calculateTotal,
-  getOrderRoutingInfo,
-  formatCurrency,
-  forceTableSelection = false,
-  notes = "",
-  onNotesChange,
-}) => {
-  const totalQuantity = orderItems.reduce((sum, item) => sum + item.quantity, 0);
+/** Phones and tablets: a bar at the bottom shows the count and total; tap it to see the order. */
+export const MobileCartDialog: React.FC<MobileCartDialogProps> = ({ open, onOpenChange, ...cart }) => {
+  const totalQuantity = cart.orderItems.reduce((sum, item) => sum + item.quantity, 0);
+  if (totalQuantity === 0 && !open) return null;
 
   return (
     <>
-      {/* Cart bar, stuck to the bottom on phones and tablets */}
       <div
-        className="glass fixed inset-x-0 bottom-0 z-40 px-4 pt-3 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 px-3 pt-2 lg:hidden"
         style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
         <button
           type="button"
           onClick={() => onOpenChange(true)}
-          className="flex h-14 w-full items-center justify-between gap-3 rounded-full bg-primary px-5 text-primary-foreground transition-colors outline-none hover:bg-primary-hover focus-visible:ring-4 focus-visible:ring-ring">
-          <span className="flex items-center gap-2 text-base font-semibold">
-            <ShoppingCart className="size-5" />
-            {totalQuantity > 0
-              ? `${totalQuantity} ${totalQuantity === 1 ? "item" : "items"} · View order`
-              : "View order"}
+          className="mx-auto flex h-16 w-full max-w-xl animate-rise items-center gap-3 rounded-full bg-primary pr-6 pl-2 text-primary-foreground shadow-glow transition-colors outline-none hover:bg-primary-hover focus-visible:ring-4 focus-visible:ring-ring motion-reduce:animate-none">
+          <span
+            key={totalQuantity}
+            className="flex size-12 animate-pop items-center justify-center rounded-full bg-white/20 text-lg font-semibold motion-reduce:animate-none">
+            {totalQuantity}
           </span>
-          <span className="text-base font-semibold">{formatCurrency(calculateTotal())}</span>
+          <span className="flex-1 text-left text-[17px] font-semibold">{cart.formatCurrency(cart.calculateTotal())}</span>
+          <ChevronUp className="size-5 opacity-80" />
         </button>
       </div>
 
-      {/* Mobile cart */}
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="flex max-h-[90vh] w-[calc(100%-1rem)] max-w-md flex-col gap-0 overflow-hidden p-0">
-          <DialogTitle className="sr-only">Current order</DialogTitle>
-          <WaiterCartSidebar
-            isMobile
-            orderItems={orderItems}
-            selectedTable={selectedTable}
-            selectedDeliveryMethodName={selectedDeliveryMethodName}
-            creatingOrder={creatingOrder}
-            onUpdateQuantity={onUpdateQuantity}
-            onRemoveFromOrder={onRemoveFromOrder}
-            onUpdateItemNote={onUpdateItemNote}
-            onSubmitOrder={onSubmitOrder}
-            calculateTotal={calculateTotal}
-            getOrderRoutingInfo={getOrderRoutingInfo}
-            formatCurrency={formatCurrency}
-            forceTableSelection={forceTableSelection}
-            notes={notes}
-            onNotesChange={onNotesChange}
-            onClose={() => onOpenChange(false)}
-          />
+        <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1rem)] max-w-md flex-col gap-0 overflow-hidden p-0">
+          <DialogTitle className="sr-only">The order</DialogTitle>
+          <WaiterCartSidebar isMobile {...cart} />
         </DialogContent>
       </Dialog>
     </>

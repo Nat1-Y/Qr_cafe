@@ -1,10 +1,11 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import LoadingSpinner from "@/components/waiter/LoadingSpinner";
 
-import { Button } from "@/components/ui/button";
 import { formatOrderNumber } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 import { useWaiterCreateOrder } from "@/components/waiter/create-order/useWaiterCreateOrder";
 import OrderFiltersPanel from "@/components/waiter/create-order/OrderFiltersPanel";
@@ -12,10 +13,11 @@ import WaiterHeader from "@/components/waiter/create-order/WaiterHeader";
 import WaiterCartSidebar from "@/components/waiter/create-order/WaiterCartSidebar";
 import MobileCartDialog from "@/components/waiter/create-order/MobileCartDialog";
 import MenuItemCard from "@/components/waiter/create-order/MenuItemCard";
+import TablePickerDialog from "@/components/waiter/create-order/TablePickerDialog";
 
-import { EmptyState } from "@/components/empty-state";
 export default function CreateOrderPage() {
   const router = useRouter();
+  const [tablePickerOpen, setTablePickerOpen] = useState(false);
   const {
     loading,
     isAddMode,
@@ -42,14 +44,12 @@ export default function CreateOrderPage() {
     setIsMobileSummaryOpen,
     mappedMainCategories,
     mappedSubCategories,
-    mainFilteredCount,
     isFastingCategory,
     addToOrder,
     removeFromOrder,
     updateQuantity,
     updateItemNote,
     calculateTotal,
-    getOrderRoutingInfo,
     handleSubmitOrder,
     handleLogout,
     formatCurrency,
@@ -61,144 +61,134 @@ export default function CreateOrderPage() {
     outOfStockCount,
   } = useWaiterCreateOrder();
 
+  // How many of each item are in the order, for the count on each tile.
+  const quantityById = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const line of orderItems) map[String(line.menu_item_id)] = line.quantity;
+    return map;
+  }, [orderItems]);
+
   if (loading) return <LoadingSpinner text="Loading the menu…" />;
 
-  const totalItemsCount = mappedMainCategories.reduce(
-    (sum, c) => sum + c.count,
-    0,
-  );
+  const tableLabel = isAddMode
+    ? existingOrder
+      ? `${formatOrderNumber(existingOrder)}${existingOrder?.table_number ? ` · Table ${existingOrder.table_number}` : ""}`
+      : "Add to order"
+    : selectedDeliveryMethodName
+      ? selectedDeliveryMethodName
+      : selectedTable === "takeaway"
+        ? "Takeaway"
+        : selectedTable
+          ? `Table ${selectedTable}`
+          : null;
+
+  // A delivery order or Takeaway carry no table by design; the business's
+  // "needs a table" rule only blocks an order with no choice at all.
+  const tableRequirementUnmet =
+    !isAddMode && forceTableSelection && !selectedTable && !selectedDeliveryMethodName;
+
+  const openTablePicker = () => {
+    if (!isAddMode) setTablePickerOpen(true);
+  };
+
   const trimmedSearchQuery = searchQuery.trim();
+  const hasItems = orderItems.length > 0;
+
+  const cartProps = {
+    orderItems,
+    tableLabel,
+    onOpenTablePicker: openTablePicker,
+    creatingOrder,
+    onUpdateQuantity: updateQuantity,
+    onRemoveFromOrder: removeFromOrder,
+    onUpdateItemNote: updateItemNote,
+    onSubmitOrder: handleSubmitOrder,
+    calculateTotal,
+    formatCurrency,
+    tableRequirementUnmet,
+    isAddMode,
+    notes,
+    onNotesChange: setNotes,
+  };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <WaiterHeader
         onLogout={handleLogout}
         onNavigateToHistory={() => router.push("/waiter/order-history")}
         onNavigateToDashboard={() => router.push("/waiter")}
+        tableLabel={tableLabel}
+        tableNeeded={tableRequirementUnmet && hasItems}
+        onOpenTablePicker={openTablePicker}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
       />
 
-      {isAddMode && (
-        <div className="mx-4 mt-3 rounded-xl bg-highlight/50 px-4 py-2.5 text-sm text-foreground sm:mx-6">
-          {existingOrder ? (
-            <>
-              Adding to <span className="font-semibold">{formatOrderNumber(existingOrder)}</span>
-              {existingOrder?.table_number ? ` · Table ${existingOrder.table_number}` : ""}
-            </>
-          ) : (
-            "Adding to an existing order"
-          )}
-        </div>
-      )}
-
-      <div className="mx-auto flex min-h-0 w-full max-w-full flex-1 flex-col gap-6 overflow-hidden px-4 pt-4 pb-28 sm:px-6 lg:flex-row lg:pb-5">
-        <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex min-h-0 w-full flex-1 gap-5 overflow-hidden px-3 pt-3 sm:px-5 lg:pb-5">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
           <OrderFiltersPanel
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            searchPlaceholder="Search the menu"
-            allTables={allTables}
-            selectedTable={selectedTable}
-            onSelectTable={setSelectedTable}
-            deliveryMethods={deliveryMethods}
-            selectedDeliveryMethodId={selectedDeliveryMethodId}
-            onSelectDeliveryMethod={setSelectedDeliveryMethodId}
             selectedMainCategory={selectedMainCategory}
             onSelectMainCategory={(cat) => {
               setSelectedMainCategory(cat);
               setSelectedCategory("all");
             }}
             mainCategories={mappedMainCategories}
-            totalItemsCount={totalItemsCount}
             selectedSubCategory={selectedCategory}
             onSelectSubCategory={setSelectedCategory}
             subCategories={mappedSubCategories}
-            totalSubItemsCount={mainFilteredCount}
             showSubCategories={isFastingCategory(selectedMainCategory)}
-            forceTableSelection={forceTableSelection}
             showStockFilter={showAvailability && outOfStockCount > 0}
             stockFilterActive={stockFilter === "out"}
-            onToggleStockFilter={() =>
-              setStockFilter(stockFilter === "out" ? "all" : "out")
-            }
+            onToggleStockFilter={() => setStockFilter(stockFilter === "out" ? "all" : "out")}
             outOfStockCount={outOfStockCount}
           />
 
-          <section className="flex min-h-0 flex-1 flex-col">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">
-                {trimmedSearchQuery
-                  ? `${filteredItems.length} ${filteredItems.length === 1 ? "match" : "matches"} for “${trimmedSearchQuery}”`
-                  : `${filteredItems.length} ${filteredItems.length === 1 ? "item" : "items"}`}
+          {filteredItems.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-1 pb-20 text-center">
+              <p className="text-base font-medium text-foreground">
+                {trimmedSearchQuery ? "Nothing matches that" : "Nothing here"}
               </p>
-              {trimmedSearchQuery ? (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setSearchQuery("")}>
-                  Clear search
-                </Button>
-              ) : null}
+              <p className="text-sm text-muted-foreground">
+                {trimmedSearchQuery ? "Try another word." : "Pick another group above."}
+              </p>
             </div>
-
-            {filteredItems.length === 0 ? (
-              <EmptyState
-                className="rounded-card border border-dashed border-border"
-                title={trimmedSearchQuery ? "Nothing on the menu matches that" : "No items in this category"}
-                description={trimmedSearchQuery ? "Try another word, or clear the search." : "Pick another category above."}
-              />
-            ) : (
-              <div className="grid min-h-0 grid-cols-2 content-start gap-3 overflow-auto pb-1 sm:grid-cols-3 xl:grid-cols-4">
-                {filteredItems.map((item) => (
-                  <MenuItemCard
-                    key={item.id}
-                    item={item}
-                    onAddToCart={addToOrder}
-                    availability={
-                      showAvailability
-                        ? availabilityByItem[String(item.id)]
-                        : undefined
-                    }
-                  />
-                ))}
-              </div>
-            )}
-          </section>
+          ) : (
+            <div
+              className={cn(
+                "-mx-1 grid min-h-0 grid-cols-2 content-start gap-3 overflow-y-auto px-1 pt-1 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4 2xl:grid-cols-5",
+                hasItems ? "pb-28 lg:pb-2" : "pb-6 lg:pb-2",
+              )}>
+              {filteredItems.map((item) => (
+                <MenuItemCard
+                  key={item.id}
+                  item={item}
+                  quantity={quantityById[String(item.id)] ?? 0}
+                  onAddToCart={addToOrder}
+                  availability={showAvailability ? availabilityByItem[String(item.id)] : undefined}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="hidden min-h-0 lg:flex lg:w-96 lg:flex-col">
-          <WaiterCartSidebar
-            orderItems={orderItems}
-            selectedTable={selectedTable}
-            selectedDeliveryMethodName={selectedDeliveryMethodName}
-            creatingOrder={creatingOrder}
-            onUpdateQuantity={updateQuantity}
-            onRemoveFromOrder={removeFromOrder}
-            onUpdateItemNote={updateItemNote}
-            onSubmitOrder={handleSubmitOrder}
-            calculateTotal={calculateTotal}
-            getOrderRoutingInfo={getOrderRoutingInfo}
-            formatCurrency={formatCurrency}
-            forceTableSelection={forceTableSelection}
-            notes={notes}
-            onNotesChange={setNotes}
-          />
-        </div>
+        <aside className="hidden min-h-0 lg:flex lg:w-[380px] lg:flex-col">
+          <WaiterCartSidebar {...cartProps} />
+        </aside>
       </div>
 
-      <MobileCartDialog
-        open={isMobileSummaryOpen}
-        onOpenChange={setIsMobileSummaryOpen}
-        orderItems={orderItems}
+      <MobileCartDialog open={isMobileSummaryOpen} onOpenChange={setIsMobileSummaryOpen} {...cartProps} />
+
+      <TablePickerDialog
+        open={tablePickerOpen}
+        onOpenChange={setTablePickerOpen}
+        allTables={allTables}
         selectedTable={selectedTable}
-        selectedDeliveryMethodName={selectedDeliveryMethodName}
-        creatingOrder={creatingOrder}
-        onUpdateQuantity={updateQuantity}
-        onRemoveFromOrder={removeFromOrder}
-        onUpdateItemNote={updateItemNote}
-        onSubmitOrder={handleSubmitOrder}
-        calculateTotal={calculateTotal}
-        getOrderRoutingInfo={getOrderRoutingInfo}
-        formatCurrency={formatCurrency}
-        forceTableSelection={forceTableSelection}
-        notes={notes}
-        onNotesChange={setNotes}
+        deliveryMethods={deliveryMethods}
+        selectedDeliveryMethodId={selectedDeliveryMethodId}
+        onPick={({ table, deliveryId }) => {
+          setSelectedTable(table);
+          setSelectedDeliveryMethodId(deliveryId);
+        }}
       />
     </div>
   );

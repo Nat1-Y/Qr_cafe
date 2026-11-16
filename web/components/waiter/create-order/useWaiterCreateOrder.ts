@@ -393,11 +393,7 @@ export const useWaiterCreateOrder = () => {
           },
         ]);
       }
-
-      toast.success("Added", {
-        id: "waiter-add-to-order",
-        duration: 1000,
-      });
+      // No toast: the count on the tile and the order bar show it was added.
     },
     [orderItems],
   );
