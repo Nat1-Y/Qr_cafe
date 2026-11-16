@@ -19,7 +19,7 @@ interface WaiterHeaderProps {
 }
 
 const ICON_BTN =
-  "flex size-12 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-card hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring";
+  "flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-card hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring sm:size-12";
 
 /** One calm bar: logo, where the order goes, search, and three quiet icons. */
 export const WaiterHeader: React.FC<WaiterHeaderProps> = ({
@@ -76,13 +76,13 @@ export const WaiterHeader: React.FC<WaiterHeaderProps> = ({
       ) : null}
 
       <div className={cn("flex w-full min-w-0 items-center gap-2 sm:gap-3", searchOpen && "hidden sm:flex")}>
-        <Logo className="size-12 sm:size-14" />
+        <Logo className="size-11 shrink-0 sm:size-14" />
 
         <button
           type="button"
           onClick={onOpenTablePicker}
           className={cn(
-            "inline-flex h-12 min-w-0 shrink-0 items-center gap-2 rounded-full px-4 text-base font-semibold transition-colors outline-none focus-visible:ring-4 focus-visible:ring-ring sm:px-5",
+            "inline-flex h-12 min-w-0 items-center gap-2 rounded-full px-4 text-base font-semibold transition-colors outline-none focus-visible:ring-4 focus-visible:ring-ring sm:px-5",
             tableLabel
               ? "bg-card text-foreground shadow-soft hover:bg-row-hover"
               : tableNeeded
@@ -103,7 +103,7 @@ export const WaiterHeader: React.FC<WaiterHeaderProps> = ({
           <button type="button" onClick={onNavigateToHistory} aria-label="My orders" title="My orders" className={ICON_BTN}>
             <ListIcon className="size-5" />
           </button>
-          <button type="button" onClick={onNavigateToDashboard} aria-label="Home" title="Home" className={cn(ICON_BTN, "hidden sm:flex")}>
+          <button type="button" onClick={onNavigateToDashboard} aria-label="Home" title="Home" className={ICON_BTN}>
             <HouseIcon className="size-5" />
           </button>
           <button
