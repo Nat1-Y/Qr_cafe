@@ -2,7 +2,7 @@
 
 QR Café has two kinds of branding.
 
-**The platform: NYT Software Solutions.** Everyone sees this before signing in, at `/login` (owners) and `/admin` (platform admins). Platform admins always see it too. The navy is `#032551` and the blue is `#107CE2`. The logo files are `web/public/brand/nyt-logo.png` (the full logo) and `nyt-mark.png` (just the NYT letters). The app icons and favicon are made from the mark. Names and colours are in `web/lib/brand.ts`.
+**The platform: NYT Software Solutions.** Everyone sees this before signing in, at `/login` (owners) and `/admin` (platform admins). Platform admins always see it too. The logo's navy is `#032551` and its blue is `#107CE2`. The screens wear that blue light (see "The look" below). The logo files are `web/public/brand/nyt-logo.png` (the full logo) and `nyt-mark.png` (just the NYT letters). The app icons and favicon are made from the mark. Names and colours are in `web/lib/brand.ts`.
 
 **Each business: only its own logo.** Since 2026-11-14 every screen uses NYT colours, for every business. A platform admin uploads a business's logo on **Businesses → New business**, or later in the **Logo** section of the business's page. A live preview shows it. The logo (and the business name) is shown here:
 
@@ -19,7 +19,7 @@ NYT Software Solutions is shown, quietly, wherever a business's logo is. All of 
 - **Guest menu:** a card at the end of the menu and on the "your order" screen: "Do you own a café or restaurant? Get a QR menu like this one…" with a link to the website (English and Amharic).
 - **Guest welcome screen:** a small "Powered by NYT Software Solutions" line.
 - **Printed table cards:** "Powered by NYT Software Solutions · nyttechnology.com" at the bottom of every card.
-- **Staff sidebar:** a small card for a business's people: "Need help, or more tools for your business?" (hidden for platform admins and when the sidebar is folded).
+- **Staff sidebar:** just the website link (nyttechnology.com) for a business's people (hidden for platform admins and when the sidebar is folded).
 - **Sign-in pages:** "Powered by NYT Software Solutions" on business sign-in pages, and the website on `/login`.
 
 Every link carries `utm_source=qrcafe` and `utm_content=<place>` (`guest-menu`, `guest-orders`, `guest-welcome`, `staff-sidebar`, `sign-in`, `business-sign-in`), so the website's analytics show which place brings visitors.
@@ -41,3 +41,16 @@ Every business has its own sign-in address, made from its short name. For exampl
 - The short name is made from the business name when the business is created: `tomoca-bole`, then `tomoca-bole-2` if that's taken, and `cafe` if the name has no Latin letters. Words the app uses itself (`login`, `dashboard`, `menu`…) can't be taken. The list is in `backend/src/common/business-slug.ts` and `web/lib/business-link.ts`.
 - API: `GET /api/public/brand/by-slug/:slug` returns the page's name and look. `POST /api/auth/login` takes an optional `business_slug`, which limits sign-in to that business.
 - **Staff on the business page.** `/<slug>` has a **Managers, F&B and finance** card that leads to `/<slug>/branch`. That page does the same device setup and sign-in as `/branch`, with the business's logo from the first screen. It refuses another business's setup codes ("That setup code isn't for …") and another business's staff. A device set up earlier for a different business says so and offers to set it up again. Signing out comes back to `/<slug>/branch`. The waiter (`/waiter`) and cashier (`/cashier`) apps are unchanged; they already use the business's look once their device is set up.
+
+## The look: "fresh air" (since 2026-11-15)
+
+Every screen (guest menu, owner dashboard, cashier, waiter, and the desktop till) shares one look, meant to feel like open air: light, quiet, nothing heavy.
+
+- **Sky behind everything.** Pale blue at the top that clears to white, with soft light that drifts very slowly. Drawn once in `web/app/globals.css` (`body::before` / `body::after`) and `app/src/index.css`. Pages must not paint their own full-screen background over it.
+- **Colours.** White, pale sky blue, soft deep-blue text (never black). The main button is sky blue `#0b72d0`; green `#0b7d72` for small labels and good numbers. Only the one main action on a screen is a solid colour.
+- **No outlines.** Cards, buttons and fields are white and float on a wide, faint blue shadow (`shadow-soft`). The main button has a soft glow (`shadow-glow`). Pop-ups rest on pale mist (`bg-overlay` + blur), never on a dark screen.
+- **Shapes and type.** Big round corners, pill buttons, the Figtree font, lighter headings.
+- **The breath.** `breath` puts a slow pulse of light behind a logo or big icon (about one breath every 7 seconds). `glass` is the frosted bar for sticky headers. Both stop moving when the device asks for less motion.
+- **Icons.** Soft two-tone line icons (drawings from Phosphor Icons, MIT). They live in `web/components/icons` and `app/src/components/icons`, one small file each, so a page only downloads the ones it shows. Always import from `@/components/icons`. To add one, put its name in the list in `web/scripts/gen-icons.mjs` and run:
+  - web: `node scripts/gen-icons.mjs` (from `web/`)
+  - till: `node scripts/gen-icons.mjs ../app/src/components/icons --scan ../app/src` (from `web/`)

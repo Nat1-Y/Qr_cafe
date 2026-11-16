@@ -81,16 +81,10 @@ export function SidebarNytCard() {
     <a
       href={nytLink("staff-sidebar")}
       {...external}
-      className="group mx-1 mb-1 block rounded-2xl bg-sidebar-accent/70 px-3.5 py-3.5 transition-[background-color,box-shadow] hover:bg-sidebar-accent hover:shadow-soft group-data-[collapsible=icon]:hidden">
-      <span className="flex items-center gap-2">
-        <PlatformMark className="h-3" />
-        <span className="truncate text-[11px] font-medium text-sidebar-muted">{PLATFORM.company}</span>
-      </span>
-      <span className="mt-1.5 block text-xs leading-snug text-sidebar-foreground">Need help, or more tools for your business?</span>
-      <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-sidebar-primary">
-        {PLATFORM.websiteLabel}
-        <ArrowUpRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
-      </span>
+      aria-label={PLATFORM.company}
+      className="group mx-1 mb-1 flex items-center gap-1 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-sidebar-primary transition-colors hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden">
+      {PLATFORM.websiteLabel}
+      <ArrowUpRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
     </a>
   );
 }
