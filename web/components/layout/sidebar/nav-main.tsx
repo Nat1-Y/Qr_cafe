@@ -34,6 +34,7 @@ import {
   BarChart3Icon,
   BanknoteIcon,
   WalletCardsIcon,
+  WalletIcon,
   ShieldIcon,
   MonitorSmartphoneIcon,
   ArmchairIcon,
@@ -133,6 +134,7 @@ const ownerNav: NavGroup[] = [
     title: "Sales & reports",
     items: [
       { title: "Reports", href: "/dashboard/reports", icon: BarChart3Icon, resource: "reports" },
+      { title: "Waiter earnings", href: "/dashboard/reports/waiters", icon: WalletIcon, resource: "reports" },
       { title: "Expenses", href: "/dashboard/expenses", icon: BanknoteIcon, resource: "expenses" }
     ]
   },
