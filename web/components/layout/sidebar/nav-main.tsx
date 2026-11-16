@@ -102,6 +102,7 @@ const ownerNav: NavGroup[] = [
     title: "Daily work",
     items: [
       { title: "Orders", href: "/dashboard/orders", icon: ReceiptTextIcon, resource: "orders" },
+      { title: "Waiter earnings", href: "/dashboard/reports/waiters", icon: WalletIcon, resource: "reports" },
       { title: "Payments", href: "/dashboard/payments", icon: CreditCardIcon, resource: "payments" },
       { title: "Customer payments", href: "/dashboard/payments/customer", icon: SmartphoneIcon, resource: "payments" },
       { title: "Items sold", href: "/dashboard/payments/items", icon: CoffeeIcon, resource: "items_sold" },
@@ -131,7 +132,6 @@ const ownerNav: NavGroup[] = [
     title: "Sales & reports",
     items: [
       { title: "Reports", href: "/dashboard/reports", icon: BarChart3Icon, resource: "reports" },
-      { title: "Waiter earnings", href: "/dashboard/reports/waiters", icon: WalletIcon, resource: "reports" },
       { title: "Expenses", href: "/dashboard/expenses", icon: BanknoteIcon, resource: "expenses" }
     ]
   },
