@@ -46,14 +46,23 @@ export default function HomePage() {
       Payments.history().catch(() => []),
     ])
       .then(([menu, inv, tables, ords, pays]) => {
+        // Money a customer paid by phone shows only on Customer payments:
+        // leave those payments and their orders out of this page.
+        const allPays: any[] = Array.isArray(pays) ? pays : [];
+        const guestOrderIds = new Set(
+          allPays.filter((p) => p?.channel === "guest").map((p) => String(p?.order_id)),
+        );
+        const staffOrders = (Array.isArray(ords) ? ords : []).filter(
+          (o: any) => !guestOrderIds.has(String(o?.id)),
+        );
         setStats({
           menu: menu.length,
           inventory: inv.length,
           tables: tables.length,
-          orders: ords.length,
+          orders: staffOrders.length,
         });
-        setOrders(Array.isArray(ords) ? ords : []);
-        setPayments(Array.isArray(pays) ? pays : []);
+        setOrders(staffOrders);
+        setPayments(allPays.filter((p) => p?.channel !== "guest"));
       })
       .catch((e) => toast.error(friendlyError(e)))
       .finally(() => setLoading(false));

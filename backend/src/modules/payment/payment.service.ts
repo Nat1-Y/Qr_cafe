@@ -742,6 +742,7 @@ export class PaymentService {
         payment: payments,
         order: orders,
         user: users,
+        is_guest: sql<boolean>`${GUEST_PAYMENT_SQL}`,
       })
       .from(payments)
       .innerJoin(orders, eq(payments.order_id, orders.id))
@@ -753,9 +754,12 @@ export class PaymentService {
       ? await baseQuery.limit(limit).offset((page - 1) * limit)
       : await baseQuery;
 
-    const list = rows.map((row: any) =>
-      this.serializePayment(row.payment, row.order, row.user),
-    );
+    // channel: "guest" = paid by the customer's phone (Customer payments only),
+    // "staff" = money a cashier or waiter took.
+    const list = rows.map((row: any) => ({
+      ...this.serializePayment(row.payment, row.order, row.user),
+      channel: row.is_guest ? "guest" : "staff",
+    }));
 
     const collected = Number(agg?.collected ?? 0);
     const paidCount = Number(agg?.paid_count ?? 0);

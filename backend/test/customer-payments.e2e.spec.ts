@@ -92,6 +92,11 @@ describe("customer payments", () => {
     expect(all.payments.map((p: { order_id: string }) => p.order_id)).toEqual(
       expect.arrayContaining([cashOrderId, guestOrderId]),
     );
+    // Each row says who took the money, so the Summary page can leave guest money out.
+    const channelOf = (id: string) =>
+      all.payments.find((p: { order_id: string }) => p.order_id === id)?.channel;
+    expect(channelOf(guestOrderId)).toBe("guest");
+    expect(channelOf(cashOrderId)).toBe("staff");
   });
 
   it("gives the owner totals by way of paying, listing every online way even with no money yet", async () => {
