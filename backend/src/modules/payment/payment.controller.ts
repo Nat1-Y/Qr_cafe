@@ -112,6 +112,8 @@ export class PaymentController {
     // Every online way of paying. The test gateway only shows when it's
     // offered (or has taken money in this window).
     const methods = (await this.registry.describe(requireBranchId()))
+      // Counter orders (testing) are paid to a cashier, not by the guest.
+      .filter((m) => m.id !== "counter")
       .map((m) => ({
         id: m.id,
         name: m.name,

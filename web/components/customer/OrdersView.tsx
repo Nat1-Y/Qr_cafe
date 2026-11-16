@@ -56,10 +56,18 @@ function Progress({ order }: { order: GuestOrder }) {
   );
 }
 
-/** Guests pay before ordering, so their orders show as paid. */
+/** Paid online, or (testing option) still to pay at the counter. */
 function PaidLine({ order }: { order: GuestOrder }) {
   const { t } = useI18n();
-  if (order.stage === "cancelled" || !order.paid) return null;
+  if (order.stage === "cancelled") return null;
+  if (!order.paid) {
+    return (
+      <p className="flex items-start gap-2 rounded-xl bg-secondary/70 px-3.5 py-2.5 text-[0.8125rem] text-muted-foreground">
+        <ReceiptTextIcon className="mt-px size-4 shrink-0" aria-hidden />
+        {t("payAtCounter")}
+      </p>
+    );
+  }
   return (
     <p className="flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success">
       <CheckIcon className="size-4" strokeWidth={3} aria-hidden />
@@ -257,7 +265,7 @@ export function OrdersView({
                 <BellRingIcon aria-hidden />
                 {t("callWaiter")}
               </button>
-              {/* Orders are paid before they're sent: a bill only for older unpaid ones. */}
+              {/* Paid orders have no bill; one paid at the counter (testing) does. */}
               {unpaid.length > 0 ? (
                 <button type="button" disabled={assistBusy} onClick={() => onAssist("request_bill")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-secondary px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0">
                   <ReceiptTextIcon aria-hidden />

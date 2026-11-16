@@ -4,6 +4,7 @@ import { GatewayConfigService } from "./gateway-config.service";
 import { ChapaProvider } from "./chapa.provider";
 import { EthSwitchProvider } from "./ethswitch.provider";
 import { MockGatewayProvider } from "./mock.provider";
+import { CounterProvider } from "./counter.provider";
 
 export interface ProviderOption {
   id: PaymentProviderId;
@@ -22,7 +23,12 @@ export class PaymentProviderRegistry {
     // CHAPA_API_URL only points at another Chapa address (a staging proxy or
     // a local fake for testing); the keys always come from the dashboard.
     const chapaApi = String(process.env.CHAPA_API_URL ?? "").trim().replace(/\/+$/, "") || undefined;
-    for (const p of [new ChapaProvider(config, chapaApi), new EthSwitchProvider(config), new MockGatewayProvider()]) {
+    for (const p of [
+      new ChapaProvider(config, chapaApi),
+      new EthSwitchProvider(config),
+      new MockGatewayProvider(),
+      new CounterProvider(config),
+    ]) {
       this.register(p);
     }
   }
@@ -43,17 +49,18 @@ export class PaymentProviderRegistry {
    * How guests can pay at this branch: every real gateway the platform admin
    * switched on (Chapa first). The test gateway is offered only while none
    * is — and only where it's allowed (never on a live server by default).
+   * "Pay at the counter" (testing only) comes last, when switched on.
    * Empty means guests can't order from their phones.
    */
   async enabledOptions(branchId: string): Promise<ProviderOption[]> {
     const out: ProviderOption[] = [];
-    for (const id of REAL_GATEWAYS) {
+    const add = async (id: string) => {
       const p = this.providers.get(id);
       if (p?.implemented && (await p.isEnabled(branchId))) out.push({ id: p.id, name: p.displayName });
-    }
-    if (out.length > 0) return out;
-    const mock = this.providers.get("mock");
-    if (mock?.implemented && (await mock.isEnabled(branchId))) out.push({ id: mock.id, name: mock.displayName });
+    };
+    for (const id of REAL_GATEWAYS) await add(id);
+    if (out.length === 0) await add("mock");
+    await add("counter");
     return out;
   }
 
@@ -65,7 +72,7 @@ export class PaymentProviderRegistry {
       name: p.displayName,
       available: p.implemented,
       enabled: enabled.has(p.id),
-      test: p.id === "mock",
+      test: p.id === "mock" || p.id === "counter",
     }));
   }
 }

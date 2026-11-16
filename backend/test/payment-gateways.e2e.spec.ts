@@ -201,7 +201,7 @@ describe("Chapa", () => {
     expect(landing.options.payment_options).toEqual([{ id: "chapa", name: "Chapa" }]);
     expect(landing.ordering.open).toBe(true);
     const settings = (await http().get("/api/settings/qr").set("X-Device-Token", A.deviceToken).expect(200)).body.data;
-    expect(settings.payments).toEqual({ ready: true, options: [{ id: "chapa", name: "Chapa" }], test_only: false });
+    expect(settings.payments).toEqual({ ready: true, options: [{ id: "chapa", name: "Chapa" }], test_only: false, counter: false });
     // The test gateway is no longer accepted.
     const s = await g.startSession(A);
     expect((await g.checkout(A, s, { items: [{ menu_item_id: A.items.tea, quantity: 1 }], provider: "mock" })).status).toBe(400);

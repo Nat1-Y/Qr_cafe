@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from "@nestjs/common";
+import { ConflictException, Injectable, UnprocessableEntityException } from "@nestjs/common";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { menuItems } from "../../db/tables/menu-items.table";
@@ -9,11 +9,13 @@ import {
   itemTypeFor,
   menuMainCategory,
   menuUnitPrice,
+  orderTotal,
 } from "../../common/ordering/order-line";
 import { GuestOrder, toGuestOrder } from "../../common/ordering/guest-order";
 import { requireBranchId } from "../../common/tenant/tenant-context";
 import type { CustomerSession } from "./customer-session.service";
-import type { GuestLine } from "./customer.validation";
+import type { TableAccess } from "./customer-access.service";
+import type { GuestLine, GuestOrderInput } from "./customer.validation";
 import { CustomerMenuService } from "./customer-menu.service";
 
 export type ChangeReason = "sold_out" | "unavailable" | "price_changed";
@@ -42,6 +44,11 @@ export const MENU_CHANGED_MESSAGE = "Some items changed. Check your order and se
 export function isUniqueViolation(err: unknown): boolean {
   const e = err as { code?: string; cause?: { code?: string } };
   return e?.code === "23505" || e?.cause?.code === "23505";
+}
+
+function isInsufficientInventory(err: unknown): boolean {
+  const r = (err as { getResponse?: () => unknown })?.getResponse?.();
+  return (r as { error?: string } | undefined)?.error === "insufficient_inventory";
 }
 
 @Injectable()
@@ -126,6 +133,61 @@ export class CustomerOrderService {
     return priced;
   }
 
+  /**
+   * TESTING ONLY — "Pay at the counter" (platform admin › Online payments):
+   * the order goes in now, unpaid, and the cashier collects at the Till like
+   * any waiter order. It prints straight away (never held for a cashier).
+   * Idempotent on client_order_id, like a paid checkout.
+   */
+  async placeUnpaid(
+    access: TableAccess,
+    session: CustomerSession,
+    input: GuestOrderInput,
+  ): Promise<{ order: GuestOrder; replay: boolean }> {
+    const replay = await this.findReplay(input.client_order_id, session);
+    if (replay) return { order: replay, replay: true };
+
+    const lines = await this.priceLines(input.items);
+    const extraMeta: Record<string, unknown> = { qr_table_id: access.tableId, pay_at_counter: true };
+    if (access.label) extraMeta.qr_table_label = access.label;
+    if (input.customer_name) extraMeta.customer_name = input.customer_name;
+    if (input.customer_phone) extraMeta.customer_phone = input.customer_phone;
+
+    try {
+      const created = await this.orderService.create(
+        {
+          id: input.client_order_id,
+          type: "cafe",
+          table_number: access.tableNumber,
+          // Attributed to the table's assigned waiter (null if none).
+          employee_id: access.assignedWaiterId,
+          waiter_id: access.assignedWaiterId,
+          items: lines,
+          total_amount: orderTotal(lines),
+          notes: input.order_note ?? undefined,
+        },
+        { source: "qr", customerSessionId: session.id, extraMeta },
+      );
+      if (!created) throw new UnprocessableEntityException("We couldn't send your order. Please try again.");
+      return { order: toGuestOrder(created as Record<string, unknown>), replay: false };
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        // Two identical submits raced: the other one won. Same session → replay.
+        const again = await this.findReplay(input.client_order_id, session);
+        if (again) return { order: again, replay: true };
+      }
+      if (isInsufficientInventory(err)) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: "menu_changed",
+          message: MENU_CHANGED_MESSAGE,
+          changes: await this.soldOutChanges(input.items),
+        });
+      }
+      throw err;
+    }
+  }
+
   /** This session's orders, newest first. */
   async listForSession(session: CustomerSession): Promise<GuestOrder[]> {
     const rows = await db
@@ -179,5 +241,20 @@ export class CustomerOrderService {
     }
     const full = await this.orderService.findById(existing.id);
     return full ? toGuestOrder(full as Record<string, unknown>) : null;
+  }
+
+  private async soldOutChanges(lines: GuestLine[]): Promise<MenuChange[]> {
+    const availability = await this.menu.availabilityMap();
+    const ids = [...new Set(lines.map((l) => l.menu_item_id))];
+    const rows = ids.length
+      ? await db.select({ id: menuItems.id, name: menuItems.name }).from(menuItems).where(inArray(menuItems.id, ids))
+      : [];
+    const names = new Map(rows.map((r) => [r.id, r.name]));
+    const out = ids.filter((id) => availability.get(id) !== "in_stock" && availability.has(id));
+    return (out.length ? out : ids).map((id) => ({
+      menu_item_id: id,
+      name: names.get(id) ?? null,
+      reason: "sold_out" as const,
+    }));
   }
 }

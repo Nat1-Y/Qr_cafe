@@ -371,7 +371,7 @@ describe("5. the test payment page can't mark real orders paid", () => {
       expect(res.body.code).toBe("ordering_closed");
 
       const settings = await http().get("/api/settings/qr").set("X-Device-Token", A.deviceToken).expect(200);
-      expect(settings.body.data.payments).toEqual({ ready: false, options: [], test_only: false });
+      expect(settings.body.data.payments).toEqual({ ready: false, options: [], test_only: false, counter: false });
     });
   });
 

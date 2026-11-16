@@ -63,11 +63,20 @@ export class PlatformController {
     return { status: "success", data: result };
   }
 
-  @ApiOperation({ summary: "The API's public address, used for gateway payment notices" })
+  @ApiOperation({
+    summary: "Platform payment settings: the API's public address (gateway notices) and, for testing, pay at the counter",
+  })
   @Put("payment-gateways-settings")
   async updatePaymentSettings(@Body() body: any) {
-    const url = await this.gateways.setPublicApiUrl(body?.public_api_url ?? null, getTenant()?.userId ?? null);
-    await this.platform.recordPaymentGatewayChange("Payment notices address", { public_api_url: url });
+    const actor = getTenant()?.userId ?? null;
+    if (body && "public_api_url" in body) {
+      const url = await this.gateways.setPublicApiUrl(body.public_api_url ?? null, actor);
+      await this.platform.recordPaymentGatewayChange("Payment notices address", { public_api_url: url });
+    }
+    if (body && "counter_enabled" in body) {
+      const enabled = await this.gateways.setCounterEnabled(body.counter_enabled, actor);
+      await this.platform.recordPaymentGatewayChange("Pay at the counter (testing)", { enabled });
+    }
     return { status: "success", data: await this.gateways.describe() };
   }
 

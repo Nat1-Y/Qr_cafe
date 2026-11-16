@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircleIcon, LockIcon, MessageSquareTextIcon, PlusIcon, ShieldCheckIcon } from "@/components/icons";
+import { AlertCircleIcon, LockIcon, MessageSquareTextIcon, PlusIcon, ReceiptTextIcon, SendIcon, ShieldCheckIcon } from "@/components/icons";
 import { Textarea } from "@/components/ui/textarea";
 import { formatETB } from "@/lib/format";
 import { useI18n } from "@/lib/customer/i18n";
@@ -58,6 +58,8 @@ export function ReviewScreen({
 }) {
   const { t } = useI18n();
   const showPrices = landing.options.show_prices;
+  // Testing option: order now, pay the cashier.
+  const atCounter = provider === "counter";
   const [noteOpen, setNoteOpen] = useState(orderNote.length > 0);
 
   return (
@@ -157,8 +159,12 @@ export function ReviewScreen({
                 <p className="text-sm text-body">{t("pricesHidden")}</p>
               )}
               <p className="flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
-                <ShieldCheckIcon className="size-4 shrink-0" aria-hidden />
-                {t("payFirstNote")}
+                {atCounter ? (
+                  <ReceiptTextIcon className="size-4 shrink-0" aria-hidden />
+                ) : (
+                  <ShieldCheckIcon className="size-4 shrink-0" aria-hidden />
+                )}
+                {atCounter ? t("payLater") : t("payFirstNote")}
               </p>
             </section>
 
@@ -206,20 +212,26 @@ export function ReviewScreen({
             <BigButton onClick={onSend} disabled={sending || !provider} aria-busy={sending}>
               {sending ? (
                 <span aria-hidden className="size-[1.125rem] animate-spin rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground" />
+              ) : atCounter ? (
+                <SendIcon aria-hidden />
               ) : (
                 <LockIcon aria-hidden />
               )}
               {sending
                 ? t("sending")
-                : landing.options.show_prices
-                  ? t("payNow", { amount: formatETB(total) })
-                  : t("payNow", { amount: "" }).trim()}
+                : atCounter
+                  ? t("sendOrder")
+                  : landing.options.show_prices
+                    ? t("payNow", { amount: formatETB(total) })
+                    : t("payNow", { amount: "" }).trim()}
             </BigButton>
-            <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-              <ShieldCheckIcon className="size-3.5" aria-hidden />
-              {t("securedOnline")}
-              {provider ? <span>· {payOptions.find((o) => o.id === provider)?.name}</span> : null}
-            </p>
+            {atCounter ? null : (
+              <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                <ShieldCheckIcon className="size-3.5" aria-hidden />
+                {t("securedOnline")}
+                {provider ? <span>· {payOptions.find((o) => o.id === provider)?.name}</span> : null}
+              </p>
+            )}
           </div>
         </div>
       ) : null}

@@ -77,7 +77,7 @@ export function qrTicketHeader(
   order: { table_number?: unknown; meta?: unknown; employee_name?: unknown },
   waiterName?: string | null,
 ): ReceiptBlock[] {
-  const meta = (order.meta ?? {}) as { qr_table_label?: unknown; paid_online?: unknown };
+  const meta = (order.meta ?? {}) as { qr_table_label?: unknown; paid_online?: unknown; pay_at_counter?: unknown };
   const table = order.table_number != null ? ` · Table ${String(order.table_number)}` : "";
   const blocks: ReceiptBlock[] = [
     { kind: "text", text: `QR ORDER${table}`, align: "center", bold: true, large: true },
@@ -87,6 +87,9 @@ export function qrTicketHeader(
   }
   if (meta.paid_online === true) {
     blocks.push({ kind: "text", text: "PAID ONLINE", align: "center", bold: true, large: true });
+  } else if (meta.pay_at_counter === true) {
+    // Testing option: the guest chose to pay the cashier, so this is owed.
+    blocks.push({ kind: "text", text: "PAY AT COUNTER", align: "center", bold: true, large: true });
   }
   const waiter =
     (typeof order.employee_name === "string" && order.employee_name.trim()) ||

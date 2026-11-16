@@ -82,16 +82,18 @@ afterAll(async () => {
 beforeEach(() => resetRateLimits(app));
 
 describe("payment providers", () => {
-  it("only online gateways exist — no 'pay at the counter' — and unknown ones 404", async () => {
+  it("online gateways, plus a 'pay at the counter' testing switch that is off by default; unknown ones 404", async () => {
     const reg = app.get(PaymentProviderRegistry);
     const described = await reg.describe(A.branchId);
-    expect(described.map((p) => p.id).sort()).toEqual(["chapa", "ethswitch", "mock"]);
+    expect(described.map((p) => p.id).sort()).toEqual(["chapa", "counter", "ethswitch", "mock"]);
     // Nothing real is set up: only the test gateway is offered (outside production).
     expect(described.filter((p) => p.enabled).map((p) => p.id)).toEqual(["mock"]);
     expect(await reg.enabledOptions(A.branchId)).toEqual([{ id: "mock", name: "Online payment (test)" }]);
-    expect(reg.get("counter")).toBeNull();
+    // The counter is there but off; it has no outside party, so it takes no notices.
+    expect(described.find((p) => p.id === "counter")).toMatchObject({ enabled: false, test: true });
+    expect((await g.http().post("/api/public/payments/counter/webhook").send({ status: "succeeded" }).expect(200)).body).toEqual({ received: false });
 
-    for (const gone of ["counter", "telebirr", "cbe_birr", "paypal"]) {
+    for (const gone of ["telebirr", "cbe_birr", "paypal"]) {
       await g.http().post(`/api/public/payments/${gone}/webhook`).send({ status: "succeeded" }).expect(404);
     }
     // Real gateways that aren't set up ignore notices.

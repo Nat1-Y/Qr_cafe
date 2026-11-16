@@ -80,7 +80,7 @@ describe("QR settings", () => {
     for (const gone of ["payFirst", "requireCashierAccept", "autoPrint"]) expect(get.body.data.settings).not.toHaveProperty(gone);
     expect(get.body.data).not.toHaveProperty("pay_first_available");
     // How guests pay here: only the test gateway (nothing real is set up in tests).
-    expect(get.body.data.payments).toEqual({ ready: true, options: [{ id: "mock", name: "Online payment (test)" }], test_only: true });
+    expect(get.body.data.payments).toEqual({ ready: true, options: [{ id: "mock", name: "Online payment (test)" }], test_only: true, counter: false });
 
     const put = await http()
       .put("/api/settings/qr")

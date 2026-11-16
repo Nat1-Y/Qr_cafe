@@ -153,8 +153,14 @@ Dashboard › Platform › **Online payments** (`/dashboard/payment-gateways`):
 shown again; changing that secret means entering the keys again. Every change
 is in Activity history, without the keys.
 
-Until a gateway is switched on, guests can't order from their phones (the
-guest page says so). Outside production, the **test gateway**
+**Pay at the counter (testing only).** The same page has a "Pay at the
+counter" switch, off by default. When on, guests can choose it next to the
+online gateways: the order goes in straight away, unpaid (`meta.pay_at_counter`,
+"PAY AT COUNTER" on the ticket), prints like any QR order, and the cashier
+collects at the Till. Switch it off before going live.
+
+Until a gateway (or the counter switch) is on, guests can't order from their
+phones (the guest page says so). Outside production, the **test gateway**
 (`mock.provider.ts`, page `/pay/test/<ref>`) is offered instead, as long as no
 real gateway is on; on a live server it only exists with
 `ALLOW_MOCK_PAYMENTS=true`. No money moves on it.

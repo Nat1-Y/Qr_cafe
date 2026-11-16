@@ -194,6 +194,13 @@ export default function QrOrderingSettingsPage() {
                     ))}
                   </ul>
                 ) : null}
+                {data.payments.counter ? (
+                  <p className="flex gap-2 rounded-xl bg-warning-soft px-3.5 py-3 text-sm text-warning">
+                    <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
+                    &ldquo;Pay at the counter&rdquo; is on for testing: guests can order without paying first, and the cashier
+                    collects at the Till.
+                  </p>
+                ) : null}
                 {!data.payments.ready ? (
                   <p className="flex gap-2 rounded-xl bg-warning-soft px-3.5 py-3 text-sm text-warning">
                     <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
@@ -206,11 +213,11 @@ export default function QrOrderingSettingsPage() {
                     Test payments only: guests see a test payment page and no real money is taken. Don&rsquo;t take real
                     orders until Chapa or EthSwitch is switched on.
                   </p>
-                ) : (
+                ) : data.payments.options.some((o) => o.id !== "counter") ? (
                   <p className="text-sm text-muted-foreground">
                     The money shows under Customer payments. Paid orders print on each section&rsquo;s printer automatically.
                   </p>
-                )}
+                ) : null}
               </CardContent>
             </Card>
 

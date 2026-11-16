@@ -448,13 +448,24 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
         return_url: `${window.location.origin}/c/${encodeURIComponent(token)}`,
         provider,
       });
-      writeJSON(storageKeys.checkout(token), started.intent_id);
       setPayNotice(null);
-      if (started.checkout_url && started.status !== "succeeded") {
-        setPaying({ phase: "opening", intentId: started.intent_id });
-        window.location.href = started.checkout_url;
-      } else {
-        void confirmCheckout(started.intent_id);
+      if (started.order) {
+        // "Pay at the counter" (testing): the order is in already, unpaid.
+        upsert(started.order);
+        setCelebrate({ id: started.order.id, kind: "sent" });
+        setAnnounce(`${t("thanksTitle")} ${t("yourNumber")}: ${started.order.order_number ?? ""}`);
+        removeKey(storageKeys.pending(token));
+        setLines([]);
+        setOrderNote("");
+        go("orders", { replace: true });
+      } else if (started.intent_id) {
+        writeJSON(storageKeys.checkout(token), started.intent_id);
+        if (started.checkout_url && started.status !== "succeeded") {
+          setPaying({ phase: "opening", intentId: started.intent_id });
+          window.location.href = started.checkout_url;
+        } else {
+          void confirmCheckout(started.intent_id);
+        }
       }
     } catch (err) {
       if (err instanceof GuestApiError && err.code === "menu_changed" && err.changes) {
@@ -473,7 +484,7 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
       sendLock.current = false;
       setSending(false);
     }
-  }, [landing, session, table, lines, provider, orderNote, token, t, applyChanges, loadMenu, askForTableAgain, errorText, load, confirmCheckout]);
+  }, [landing, session, table, lines, provider, orderNote, token, t, upsert, go, applyChanges, loadMenu, askForTableAgain, errorText, load, confirmCheckout]);
 
   useEffect(() => {
     retrySend.current = () => void send();

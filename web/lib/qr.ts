@@ -19,8 +19,10 @@ export interface QrPayments {
   /** At least one way to pay is on; without one guests can't order from phones. */
   ready: boolean;
   options: Array<{ id: string; name: string }>;
-  /** Only the test gateway: no real money is taken. */
+  /** Only the test gateway online: no real money is taken. */
   test_only: boolean;
+  /** TESTING ONLY: guests may order now and pay at the counter. */
+  counter?: boolean;
 }
 
 export interface SectionRouting {
