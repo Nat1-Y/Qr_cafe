@@ -6,6 +6,7 @@
 //   node scripts/real-menu.js                                  list branches (pick the id)
 //   node scripts/real-menu.js --branch <id> --add              add / update the real menu
 //   node scripts/real-menu.js --branch <id> --remove-old       remove every other menu item
+//   node scripts/real-menu.js --branch <id> --photos           put photos on the items
 //   add --dry-run to any of them to see what would happen without saving.
 //
 // - Department (Bar1, Kitchen1, ...) is the item's section (main_category):
@@ -242,6 +243,114 @@ const ITEMS = [
   ['ፍቅሬ ስፔሻል (Fikre Special - Half)', 'Cafe', 'butcherywalkin', 4500, true],
 ];
 
+// Photos (web/public/menu/<file>.webp) by item name. Every item with that
+// name gets the photo, in every department. Only clear matches: an item with
+// no photo that really shows it is left without one.
+const PHOTOS = {
+  // Bar
+  'የአበሻ አረቄ (Habesha Araqe)': 'bar-araqe',
+  'Areke shut': 'bar-araqe',
+  'ስፔሻል ቢራ (Special Beer)': 'menu-special-beer',
+  'Special beer (ስፔሻል ቢራ)': 'menu-special-beer',
+  'ኖርማል ቢራ (Regular Beer)': 'menu-beer',
+  'ድራፍት (Draft Beer)': 'menu-draft',
+  'ብሉ ሌብል (Blue Label)': 'menu-blue-label',
+  'ብሉ ሌብል (Blue Label) (VIP)': 'menu-blue-label',
+  'ብላክ ሌብል (Black Label)': 'bar-black-label',
+  'ብላክ ሌብል (Black Label) (VIP)': 'bar-black-label',
+  '1/2 black label': 'bar-black-label',
+  'ደብል ብላክ (Double Black)': 'menu-double-black',
+  'ደብል ብላክ (Double Black) (VIP)': 'menu-double-black',
+  'Black Double': 'menu-double-black',
+  'ፕላቲነም ሌብል (Platinum Label)': 'menu-platinum',
+  'ፕላቲነም ሌብል (Platinum Label) (VIP)': 'menu-platinum',
+  'ሬሚ ማርቲን (Remy Martin XO)': 'menu-remy',
+  'ሬሚ ማርቲን (Remy Martin XO) (VIP)': 'menu-remy',
+  'ሬድ ቡል (Red Bull)': 'bar-red-bull',
+  'ሬድ ቡል (Red Bull) (VIP)': 'bar-red-bull',
+  'ሲልቨር ፓትሮን (Silver Patron)': 'bar-patron',
+  'ሲልቨር ፓትሮን (Silver Patron) (VIP)': 'bar-patron',
+  'ተኪላ ሻት (Tequila Shot)': 'bar-tequila-shot',
+  'ተኪላ ሻት (Tequila Shot) (VIP)': 'bar-tequila-shot',
+  'Tekila shut': 'bar-tequila-shot',
+  'ቺቫስ 21 (Chivas 21)': 'menu-chivas21',
+  'ቺቫስ 21 (Chivas 21) (VIP)': 'menu-chivas21',
+  'ግሌን ፊዲች 18 (Glenfiddich 18)': 'bar-glenfiddich',
+  'ግሌን ፊዲች 18 (Glenfiddich 18) (VIP)': 'bar-glenfiddich',
+  'ግላስ ወይን (Glass Wine)': 'menu-wine',
+  'ግላስ ወይን (Glass Wine) (VIP)': 'menu-wine',
+  // Soft drinks, water, coffee
+  'ለስላሳ መጠጦች (Soft Drinks)': 'menu-soft-drinks',
+  'አምቦ ውሃ (Ambo Mineral Water)': 'menu-ambo',
+  'ውሃ 1 ሊትር (Water 1L)': 'menu-water',
+  'ውሃ 1/2 ሊትር (Water 0.5L)': 'menu-water',
+  'ውሃ 1 ሊትር': 'menu-water',
+  'Coffee': 'menu-coffee',
+  // Food
+  'ፍቅሬ ስፔሻል (Fikre Special - Half)': 'dish-feast-platter',
+  '1/2 KG ፍቅሬ ስፔሻል (Fikre Special)': 'dish-feast-platter',
+  'ፍቅሬ ስፔሻል (Fikre Special)': 'dish-feast-platter',
+  'ክትፎ (Kitfo)': 'dish-kitfo',
+  'ወላንዶ (Welando)': 'dish-welando',
+  'ሀፍ ሀፍ ወላንዶ (Half Half Welando)': 'dish-welando',
+  '1 ኪሎ ወላንዶ (welando 1 Kg)': 'dish-welando',
+  '1/2 ኪሎ ወላንዶ (welando 1/2 Kg)': 'dish-welando',
+  'ስፔሻል ዱለት (Special Dulet)': 'menu-dulet',
+  'ዱለት (Dulet)': 'menu-dulet',
+  'ምላስ ሰንበር 1/2 ኪሎ (Mlas Senber 1/2 Kg)': 'menu-senber',
+  'ምላስ ሰንበር 1ኪ.ግ (Mlas Senber 1 Kg)': 'menu-senber',
+  'ቁርጥ ስጋ 1 Kg (Qurt / Raw Meat)': 'raw-kurt-overhead',
+  'ቁርጥ ስጋ 1/2 ኪሎ (Qurt / Raw Meat 1/2 Kg)': 'raw-kurt-awaze',
+  'ጭቅና ጥብስ': 'dish-chiqna-tibs',
+  'ስጋ ፍርፍር / ቆንጣ ፍርፍር': 'menu-siga-firfir',
+  'የፆም ፍርፍር (Fasting Firfir)': 'menu-fasting-firfir',
+  'ቦዘና ሽሮ (Bozena Shiro)': 'menu-bozena-shiro',
+  'ሽሮ (Shiro)': 'menu-shiro',
+  'በየአይነቱ (Beyaynetu / Mixed Platter)': 'menu-beyaynetu',
+  'ተጋቢኖ (Tegabino)': 'menu-tegabino',
+  'አሳ ጉላሽ (Fish Goulash)': 'menu-fish-goulash',
+  'አሳ ለብለብ (Fish Lebleb)': 'menu-fish-lebleb',
+  'አሳ ኮተሌት (Fish Cutlet)': 'menu-fish-cutlet',
+  'መኮረኒ (Macaroni)': 'menu-macaroni',
+  'ፓስታ (Pasta)': 'menu-pasta',
+  'ቆጮ (Kocho)': 'menu-kocho',
+  'ዳቦ (Bread)': 'menu-bread',
+};
+
+// Sets image_url on this script's items. An item whose photo the owner
+// uploaded in the dashboard (image not under /menu/) is left alone.
+async function addPhotos(client, branch) {
+  const names = new Set(ITEMS.map(([name]) => name));
+  for (const name of Object.keys(PHOTOS)) {
+    if (!names.has(name)) throw new Error(`Photo listed for "${name}", which is not on the menu`);
+  }
+  let set = 0;
+  let kept = 0;
+  for (const [name, category, dept] of ITEMS) {
+    const file = PHOTOS[name];
+    if (!file) continue;
+    const url = `/menu/${file}.webp`;
+    const { rows } = await client.query(
+      `UPDATE menu_items SET image_url = $3, updated_at = now()
+        WHERE branch_id = $1 AND sku = $2
+          AND (image_url IS NULL OR image_url = '' OR image_url LIKE '/menu/%')
+        RETURNING id`,
+      [branch.id, skuFor(name, category, dept), url],
+    );
+    if (rows.length) {
+      await emit(client, branch, 'MENU_ITEM_UPDATED', 'update', rows[0].id, await fullItem(client, rows[0].id));
+      set++;
+    } else {
+      kept++;
+    }
+  }
+  const withPhoto = ITEMS.filter(([name]) => PHOTOS[name]).length;
+  console.log(
+    `Photos: ${set} items got a photo. ${kept} skipped (not found, or the owner already uploaded a photo). ` +
+      `${ITEMS.length - withPhoto} items have no matching photo.`,
+  );
+}
+
 const slugify = (value) =>
   String(value || '')
     .trim()
@@ -446,8 +555,9 @@ async function main() {
     }
     const add = has('add');
     const remove = has('remove-old');
-    if (!add && !remove) {
-      console.error('Say what to do: --add and/or --remove-old');
+    const photos = has('photos');
+    if (!add && !remove && !photos) {
+      console.error('Say what to do: --add, --remove-old and/or --photos');
       process.exit(1);
     }
     const { rows } = await client.query(
@@ -463,6 +573,7 @@ async function main() {
     await client.query('BEGIN');
     if (add) await addMenu(client, branch);
     if (remove) await removeOld(client, branch);
+    if (photos) await addPhotos(client, branch);
     if (dryRun) {
       await client.query('ROLLBACK');
       console.log('\nDry run done. Nothing was saved.');
