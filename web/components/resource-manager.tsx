@@ -244,6 +244,9 @@ export function ResourceManager<T extends { id: string }>({
                       {authMode === "password" ? (
                         <Input
                           type="password"
+                          // A new account's password: never fill in the
+                          // signed-in owner's saved sign-in here.
+                          autoComplete="new-password"
                           placeholder="At least 6 characters"
                           value={form.password ?? ""}
                           onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -253,6 +256,7 @@ export function ResourceManager<T extends { id: string }>({
                           type="tel"
                           inputMode="numeric"
                           maxLength={4}
+                          autoComplete="off"
                           placeholder="4-number PIN"
                           value={form.pin ?? ""}
                           onChange={(e) =>
@@ -282,6 +286,9 @@ export function ResourceManager<T extends { id: string }>({
                       <Label>{f.label}</Label>
                       <Input
                         type={f.type ?? "text"}
+                        // Fields here describe someone else (e.g. a new staff
+                        // member's username), never the signed-in person.
+                        autoComplete="off"
                         value={form[f.key] ?? ""}
                         onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
                       />

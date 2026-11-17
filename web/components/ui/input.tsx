@@ -30,6 +30,11 @@ function SearchInput({
       <input
         type="search"
         data-slot="input"
+        // A search box is never a sign-in name. Without this, Chrome fills a
+        // saved sign-in name into it whenever a password box opens on the page.
+        autoComplete="off"
+        data-1p-ignore
+        data-lpignore="true"
         className={cn(fieldClasses, "rounded-full border-transparent pr-4 pl-10 shadow-soft [&::-webkit-search-cancel-button]:hidden", className)}
         {...props}
       />

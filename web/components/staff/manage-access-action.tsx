@@ -162,6 +162,10 @@ export function ManageAccessAction({
               {authMode === "password" ? (
                 <Input
                   type="password"
+                  // A new password for someone else, not the signed-in owner's
+                  // own sign-in: stops the browser filling in saved details.
+                  name="staff-new-password"
+                  autoComplete="new-password"
                   placeholder="New password (at least 6 characters)"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -171,6 +175,8 @@ export function ManageAccessAction({
                   type="tel"
                   inputMode="numeric"
                   maxLength={4}
+                  name="staff-new-pin"
+                  autoComplete="off"
                   placeholder="New 4-number PIN"
                   value={pin}
                   onChange={(e) =>
