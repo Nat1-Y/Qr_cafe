@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import LoadingSpinner from "@/components/waiter/LoadingSpinner";
 
@@ -14,10 +14,14 @@ import WaiterCartSidebar from "@/components/waiter/create-order/WaiterCartSideba
 import MobileCartDialog from "@/components/waiter/create-order/MobileCartDialog";
 import MenuItemCard from "@/components/waiter/create-order/MenuItemCard";
 import TablePickerDialog from "@/components/waiter/create-order/TablePickerDialog";
+import CheckOrderScreen from "@/components/waiter/create-order/CheckOrderScreen";
 
 export default function CreateOrderPage() {
   const router = useRouter();
   const [tablePickerOpen, setTablePickerOpen] = useState(false);
+  // "Check your order": Place order opens it; nothing is sent until the waiter says yes.
+  const [checking, setChecking] = useState(false);
+  const reopenCartOnBack = useRef(false);
   const {
     loading,
     isAddMode,
@@ -84,6 +88,20 @@ export default function CreateOrderPage() {
     if (!isAddMode) setTablePickerOpen(true);
   };
 
+  const openCheck = async () => {
+    if (orderItems.length === 0) return;
+    // On phones the cart is a dialog: close it under the check page, and
+    // bring it back if the waiter goes back to fix something.
+    reopenCartOnBack.current = isMobileSummaryOpen;
+    setIsMobileSummaryOpen(false);
+    setChecking(true);
+  };
+
+  const backToFix = () => {
+    setChecking(false);
+    if (reopenCartOnBack.current) setIsMobileSummaryOpen(true);
+  };
+
   const trimmedSearchQuery = searchQuery.trim();
   const hasItems = orderItems.length > 0;
 
@@ -95,7 +113,7 @@ export default function CreateOrderPage() {
     onUpdateQuantity: updateQuantity,
     onRemoveFromOrder: removeFromOrder,
     onUpdateItemNote: updateItemNote,
-    onSubmitOrder: handleSubmitOrder,
+    onSubmitOrder: openCheck,
     calculateTotal,
     formatCurrency,
     tableRequirementUnmet,
@@ -170,6 +188,19 @@ export default function CreateOrderPage() {
       </div>
 
       <MobileCartDialog open={isMobileSummaryOpen} onOpenChange={setIsMobileSummaryOpen} {...cartProps} />
+
+      <CheckOrderScreen
+        open={checking && hasItems}
+        orderItems={orderItems}
+        tableLabel={tableLabel}
+        isAddMode={isAddMode}
+        notes={notes}
+        total={calculateTotal()}
+        formatCurrency={formatCurrency}
+        sending={creatingOrder}
+        onConfirm={() => void handleSubmitOrder()}
+        onBack={backToFix}
+      />
 
       <TablePickerDialog
         open={tablePickerOpen}

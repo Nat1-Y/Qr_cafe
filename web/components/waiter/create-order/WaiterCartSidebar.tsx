@@ -270,7 +270,7 @@ export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
               ) : (
                 <>
                   <SendIcon />
-                  {isAddMode ? "Add to order" : "Send"}
+                  {isAddMode ? "Add to order" : "Place order"}
                 </>
               )}
             </Button>
