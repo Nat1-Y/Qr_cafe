@@ -243,9 +243,9 @@ export class CustomerMenuService {
   }
 
   /**
-   * Café items grouped into sections (where they print) and groups (their
-   * category), in the café's order. Within a group the café's recommended
-   * items come first, then A–Z.
+   * Café items grouped by section (department, where they print), in the
+   * café's order. Each section is one group on the guest menu. Within it the
+   * café's recommended items come first, then by category order, then A–Z.
    */
   private async collect(branchId: string, opts: { includeUnavailable: boolean }) {
     const rows = await db
@@ -281,22 +281,18 @@ export class CustomerMenuService {
       byId.set(row.item.id, acc);
     }
 
-    type Group = { key: string; name: string; order: number; items: ItemRow[] };
-    const sections = new Map<string, { name: string; order: number; groups: Map<string, Group> }>();
+    // Guests see one tab per section (department): its name is the category on
+    // the guest menu. Within a section, items keep their category's order.
+    type Entry = { item: ItemRow; order: number };
+    const sections = new Map<string, { name: string; order: number; items: Entry[] }>();
     for (const { item, group } of byId.values()) {
       const main = menuMainCategory(item);
       const sectionKey = slugify(main) || "other";
       const meta = sectionMeta.get(sectionKey);
       const section =
-        sections.get(sectionKey) ??
-        { name: meta?.name || titleCase(main), order: meta?.order ?? 1000, groups: new Map() };
+        sections.get(sectionKey) ?? { name: meta?.name || titleCase(main), order: meta?.order ?? 1000, items: [] };
       sections.set(sectionKey, section);
-
-      const groupName = group?.name || (item.category ? titleCase(item.category) : section.name);
-      const groupKey = `${sectionKey}--${slugify(groupName) || "more"}`;
-      const g = section.groups.get(groupKey) ?? { key: groupKey, name: groupName, order: group?.order ?? 1000, items: [] };
-      section.groups.set(groupKey, g);
-      g.items.push(item);
+      section.items.push({ item, order: group?.order ?? 1000 });
     }
 
     return [...sections.entries()]
@@ -304,15 +300,20 @@ export class CustomerMenuService {
       .map(([key, s]) => ({
         key,
         name: s.name,
-        groups: [...s.groups.values()]
-          .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
-          .map(({ key: k, name, items }) => ({
-            key: k,
-            name,
-            items: items.sort(
-              (a, b) => Number(isRecommended(b)) - Number(isRecommended(a)) || a.name.localeCompare(b.name),
-            ),
-          })),
+        groups: [
+          {
+            key,
+            name: s.name,
+            items: s.items
+              .sort(
+                (a, b) =>
+                  Number(isRecommended(b.item)) - Number(isRecommended(a.item)) ||
+                  a.order - b.order ||
+                  a.item.name.localeCompare(b.item.name),
+              )
+              .map((e) => e.item),
+          },
+        ],
       }));
   }
 

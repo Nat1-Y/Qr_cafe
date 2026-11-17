@@ -132,7 +132,7 @@ describe("the owner's control of the guest menu", () => {
     expect(res.body.data.item).toMatchObject({ id: A.items.tea, recommended: true, description: "Half tea, half coffee" });
 
     const { groups } = await guestMenu(A);
-    const hot = groups.find((g: { name: string }) => g.name === "Hot drinks");
+    const hot = groups.find((g: { name: string }) => g.name === "Drinks");
     expect(hot.items[0]).toMatchObject({ id: A.items.tea, recommended: true, description: "Half tea, half coffee" });
 
     await asOwner(A, http().patch(`/api/guest-menu/items/${A.items.tea}`).send({ description: "x".repeat(301) })).expect(400);

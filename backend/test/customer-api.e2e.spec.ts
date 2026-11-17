@@ -195,7 +195,7 @@ describe("menu", () => {
     const menu = res.body.data;
     expect(menu.sections.map((s: { name: string }) => s.name)).toEqual(["Drinks", "Food", "Juice"]);
     const drinks = menu.sections[0];
-    expect(drinks.groups[0].name).toBe("Hot drinks");
+    expect(drinks.groups[0].name).toBe("Drinks");
     const macchiato = drinks.groups[0].items.find((i: { name: string }) => i.name === "Macchiato");
     expect(macchiato).toEqual({
       id: A.items.macchiato,
