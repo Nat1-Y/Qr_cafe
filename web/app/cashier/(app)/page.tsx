@@ -647,7 +647,7 @@ export default function CashierQueuePage() {
   const confirmHint =
     confirmTarget?.kind === "department"
       ? `${prettyDept(confirmTarget.due.department, deptLabels)} only. Pick how the guest paid.`
-      : "Pick how the guest paid, then charge.";
+      : "Pick how the guest paid, then confirm.";
   // Receipt-style body shared by the docked panel and the dialog.
   const chargeBody = confirmTarget ? (
     <div className="space-y-5">
@@ -822,7 +822,7 @@ export default function CashierQueuePage() {
                     setConfirmMethod("cash");
                     setSettleTableOpen(true);
                   }}>
-                  Charge all for Table {selectedTable}
+                  Confirm all for Table {selectedTable}
                 </Button>
               </div>
             </div>
@@ -896,7 +896,7 @@ export default function CashierQueuePage() {
                                     size="sm"
                                     disabled={busy}
                                     onClick={() => openConfirm({ kind: "department", order, due })}>
-                                    {busy ? "Charging…" : "Charge"}
+                                    {busy ? "Confirming…" : "Confirm"}
                                   </Button>
                                 ) : null}
                               </div>
@@ -940,7 +940,7 @@ export default function CashierQueuePage() {
                             size="sm"
                             disabled={processing.has(order.id)}
                             onClick={() => openConfirm({ kind: "whole", order })}>
-                            {processing.has(order.id) ? "Charging…" : "Charge"}
+                            {processing.has(order.id) ? "Confirming…" : "Confirm"}
                           </Button>
                         </div>
                       </>
@@ -975,12 +975,12 @@ export default function CashierQueuePage() {
                 className="w-full"
                 onClick={doConfirm}
                 disabled={!confirmKey || processing.has(confirmKey)}>
-                {confirmKey && processing.has(confirmKey) ? "Charging…" : "Charge"}
+                {confirmKey && processing.has(confirmKey) ? "Confirming…" : "Confirm"}
               </Button>
             </div>
           ) : (
             <p className="px-5 py-10 text-center text-sm text-muted-foreground">
-              Tap Charge on an order to take payment here.
+              Tap Confirm on an order to take payment here.
             </p>
           )}
         </Card>
@@ -1070,7 +1070,7 @@ export default function CashierQueuePage() {
               Cancel
             </Button>
             <Button onClick={doConfirm} disabled={!confirmKey || processing.has(confirmKey)}>
-              Charge
+              Confirm
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1085,7 +1085,7 @@ export default function CashierQueuePage() {
       >
         <DialogContent>
           <DialogHeader>
-            <p className="eyebrow">Charge all</p>
+            <p className="eyebrow">Confirm all</p>
             <DialogTitle className="text-[22px] leading-tight">Table {selectedTable}</DialogTitle>
             <DialogDescription>
               {tableSettleTasks.length} {tableSettleTasks.length === 1 ? "payment" : "payments"}
@@ -1132,7 +1132,7 @@ export default function CashierQueuePage() {
             </Button>
             <Button onClick={doSettleTable} disabled={settlingTable || tableSettleTasks.length === 0}>
               {settlingTable ? <RefreshCw className="animate-spin" /> : null}
-              {settlingTable ? "Paying…" : `Charge ${tableSettleTasks.length} ${tableSettleTasks.length === 1 ? "payment" : "payments"}`}
+              {settlingTable ? "Paying…" : `Confirm ${tableSettleTasks.length} ${tableSettleTasks.length === 1 ? "payment" : "payments"}`}
             </Button>
           </DialogFooter>
         </DialogContent>

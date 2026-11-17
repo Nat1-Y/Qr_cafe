@@ -213,7 +213,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
             </Button>
             <Button disabled={orders.length === 0 || settlingBatch} onClick={onOpenSettleTable}>
               {settlingBatch ? <RefreshCw className="animate-spin" /> : null}
-              Charge all for Table {tableNumberFilter}
+              Confirm all for Table {tableNumberFilter}
             </Button>
           </div>
         </div>
@@ -289,7 +289,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
                       disabled={isBlockingPaymentUi || isProcessingThis}
                       onClick={() => onConfirmPayment(order)}
                     >
-                      {isProcessingThis ? 'Charging…' : 'Charge'}
+                      {isProcessingThis ? 'Confirming…' : 'Confirm'}
                     </Button>
                   </div>
                 </div>

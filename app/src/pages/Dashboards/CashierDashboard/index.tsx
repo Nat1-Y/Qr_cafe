@@ -411,7 +411,7 @@ const CashierDashboard = () => {
             ) : (
               <div className="rounded-card bg-muted/50 px-6 py-8">
                 <p className="eyebrow">Current order</p>
-                <p className="mt-1 text-sm text-muted-foreground">Pick an order on the left to charge it.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Pick an order on the left to confirm it.</p>
               </div>
             )
           )}

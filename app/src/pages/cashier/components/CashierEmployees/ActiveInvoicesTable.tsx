@@ -97,7 +97,7 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
               disabled={settlingAll || ordersForPaymentSorted.length === 0}
             >
               {settlingAll ? <RefreshCw className="animate-spin" /> : null}
-              Charge all for Table {selectedTable}
+              Confirm all for Table {selectedTable}
             </Button>
           </div>
         </div>
@@ -107,7 +107,7 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
         <div className="flex justify-end px-6 py-3">
           <Button onClick={openSettleAllConfirm} disabled={settlingAll}>
             {settlingAll ? <RefreshCw className="animate-spin" /> : null}
-            Charge all {ordersForPaymentSorted.length} · {formatCurrency(pendingSettleTotal)}
+            Confirm all {ordersForPaymentSorted.length} · {formatCurrency(pendingSettleTotal)}
           </Button>
         </div>
       )}
@@ -192,7 +192,7 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
                               Charging…
                             </>
                           ) : (
-                            'Charge'
+                            'Confirm'
                           )}
                         </Button>
                       </div>

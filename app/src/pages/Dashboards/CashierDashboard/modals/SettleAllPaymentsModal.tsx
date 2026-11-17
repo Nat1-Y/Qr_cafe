@@ -83,7 +83,7 @@ const SettleAllPaymentsModal: React.FC<SettleAllPaymentsModalProps> = ({
     <Dialog open={open} onOpenChange={(o) => { if (!isProcessing) onOpenChange(o); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <p className="eyebrow">Charge all</p>
+          <p className="eyebrow">Confirm all</p>
           <DialogTitle className="text-[22px] leading-tight">{employeeName || 'Every order shown'}</DialogTitle>
           <DialogDescription>
             {count} {count === 1 ? 'order' : 'orders'} will be marked paid. You can&apos;t undo this.
@@ -157,7 +157,7 @@ const SettleAllPaymentsModal: React.FC<SettleAllPaymentsModalProps> = ({
                 Paying…
               </>
             ) : (
-              `Charge ${count} ${count === 1 ? 'order' : 'orders'}`
+              `Confirm ${count} ${count === 1 ? 'order' : 'orders'}`
             )}
           </Button>
         </DialogFooter>

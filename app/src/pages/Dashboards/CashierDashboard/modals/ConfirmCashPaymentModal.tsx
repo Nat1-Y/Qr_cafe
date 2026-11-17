@@ -203,7 +203,7 @@ export const ChargeOrderPanel: React.FC<ChargeOrderProps & { onCancel: () => voi
 
       <div className="mt-6 space-y-2">
         <Button size="charge" className="w-full" disabled={busy || paymentMethods.length === 0} onClick={onConfirm}>
-          {busy ? 'Charging…' : `Charge ${formatCurrency(order?.total_amount || 0)}`}
+          {busy ? 'Confirming…' : `Confirm ${formatCurrency(order?.total_amount || 0)}`}
         </Button>
         <Button variant="ghost" className="w-full" disabled={busy} onClick={onCancel}>
           Not this one
@@ -225,7 +225,7 @@ const ConfirmCashPaymentModal: React.FC<ConfirmCashPaymentModalProps> = ({ open,
         <DialogHeader>
           <p className="eyebrow">Current order</p>
           <DialogTitle className="text-[22px] leading-tight">{orderTitle(order)}</DialogTitle>
-          <DialogDescription>Pick how the guest paid, then charge.</DialogDescription>
+          <DialogDescription>Pick how the guest paid, then confirm.</DialogDescription>
         </DialogHeader>
 
         <ChargeOrderBody {...props} paymentMethods={paymentMethods} loadingMethods={loadingMethods} />
