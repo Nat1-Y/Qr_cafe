@@ -1,0 +1,11 @@
+Photo credits for menu photos taken from Wikimedia Commons (resized):
+
+gored-gored.webp  - "Gored gored plate, July 2019" by Thomson200, CC0 1.0
+                    https://commons.wikimedia.org/wiki/File:Gored_gored_plate,_July_2019.jpg
+shekla-tibs.webp  - "Shekla tibs" by Betselot Yergalem, CC BY-SA 4.0
+                    https://commons.wikimedia.org/wiki/File:Shekla_tibs.jpg
+kulalit-tibs.webp - "Kulalit Tibs" by Yohannes Bogale, CC BY-SA 4.0
+                    https://commons.wikimedia.org/wiki/File:Kulalit_Tibs.jpg
+
+CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+All other photos in this folder are the restaurant's own.

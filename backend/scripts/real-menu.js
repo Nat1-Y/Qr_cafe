@@ -292,13 +292,42 @@ const PHOTOS = {
   'ፍቅሬ ስፔሻል (Fikre Special)': 'dish-feast-platter',
   'ክትፎ (Kitfo)': 'dish-kitfo',
   'ወላንዶ (Welando)': 'dish-welando',
-  'ሀፍ ሀፍ ወላንዶ (Half Half Welando)': 'dish-welando',
+  'ሀፍ ሀፍ ወላንዶ (Half Half Welando)': 'dish-half-welando',
   '1 ኪሎ ወላንዶ (welando 1 Kg)': 'dish-welando',
   '1/2 ኪሎ ወላንዶ (welando 1/2 Kg)': 'dish-welando',
-  'ስፔሻል ዱለት (Special Dulet)': 'menu-dulet',
-  'ዱለት (Dulet)': 'menu-dulet',
-  'ምላስ ሰንበር 1/2 ኪሎ (Mlas Senber 1/2 Kg)': 'menu-senber',
-  'ምላስ ሰንበር 1ኪ.ግ (Mlas Senber 1 Kg)': 'menu-senber',
+  // Butchery (Butcherywalkin)
+  '1 KG ጎድን ጥብስ (Rib Tibs)': 'dish-brazier-tibs',
+  '1/2 KG ጎድን ጥብስ (Rib Tibs)': 'dish-brazier-tibs',
+  '1 ኪሎ ሸክላ (sekla 1 Kg)': 'shekla-tibs',
+  '1/2 ኪሎ ሸክላ (sekla 1/2 Kg)': 'shekla-tibs',
+  'ሀፍ ሀፍ': 'dish-half-welando',
+  'ምጣድ ጥብስ (Mitad Tibs)': 'dish-mitad-tibs',
+  'ምጣድ ፍትፍት 1 ኪሎ (Mitad Fitfit 1 Kg)': 'dish-injera-tibs',
+  'ምጣድ ፍትፍት 1/2 ኪሎ (Mitad Fitfit 1/2 Kg)': 'dish-injera-tibs',
+  'ምጣድ ፍትፍት (Mitad Fitfit)': 'dish-injera-tibs',
+  '1/2 ኪሎ ፍትፍት': 'dish-injera-tibs',
+  'ኩላሊት (Kidney)': 'kulalit-tibs',
+  'ኩንስፓኝ (Kunspagna)': 'menu-kunspagna',
+  'ጎረድ ጎረድ (Gored Gored)': 'gored-gored',
+  'ጥብስ 1 ኪሎ (Tibs 1 Kg)': 'dish-pan-tibs',
+  'ጥብስ 1/2 ኪሎ (Tibs 1/2 Kg)': 'dish-tibs-closeup',
+  '1 ኪሎ ዝልዝል': 'dish-stone-tibs',
+  '1/2 ኪሎ ዝልዝል': 'dish-stone-tibs',
+  '1 ኪሎ ደቃቅ': 'dish-kitfo',
+  '1/2 ኪሎ ደቃቅ': 'dish-kitfo',
+  'በእጅ በታሽ (Hand-kneaded/mixed meat)': 'dish-kitfo-clay',
+  // Kitchen extras
+  'ጎመን ክትፎ የፆም (Fasting Gomen Kitfo)': 'menu-gomen',
+  'ጎመን ክትፎ በቅቤ': 'menu-gomen',
+  'ሀፍ ሀፍ (Half Half)': 'menu-fasting-half',
+  'ሰላጣ (Salad)': 'menu-salad',
+  'ድንች (Potatoes)': 'menu-potatoes',
+  'ቲማቲም (Tomato Salad / Firfir)': 'menu-timatim',
+  'ጭማሪ ቅቤ': 'menu-butter',
+  'ዶንጁሊዮ (Don Julio)': 'bar-don-julio',
+  'ዶንጁሊዮ (Don Julio) (VIP)': 'bar-don-julio',
+  "ማከርስ ማርክ 1 ሊትር (Maker's Mark 1L)": 'bar-makers-mark',
+  "ማከርስ ማርክ 1 ሊትር (Maker's Mark 1L) (VIP)": 'bar-makers-mark',
   'ቁርጥ ስጋ 1 Kg (Qurt / Raw Meat)': 'raw-kurt-overhead',
   'ቁርጥ ስጋ 1/2 ኪሎ (Qurt / Raw Meat 1/2 Kg)': 'raw-kurt-awaze',
   'ጭቅና ጥብስ': 'dish-chiqna-tibs',
@@ -326,14 +355,30 @@ async function addPhotos(client, branch) {
   }
   let set = 0;
   let kept = 0;
+  let cleared = 0;
   for (const [name, category, dept] of ITEMS) {
     const file = PHOTOS[name];
-    if (!file) continue;
+    if (!file) {
+      // No good photo for this item: take off one this script put on before
+      // (e.g. the old Dulet photo). Owner uploads are never touched.
+      const { rows } = await client.query(
+        `UPDATE menu_items SET image_url = NULL, updated_at = now()
+          WHERE branch_id = $1 AND sku = $2 AND image_url LIKE '/menu/%'
+          RETURNING id`,
+        [branch.id, skuFor(name, category, dept)],
+      );
+      if (rows.length) {
+        await emit(client, branch, 'MENU_ITEM_UPDATED', 'update', rows[0].id, await fullItem(client, rows[0].id));
+        cleared++;
+      }
+      continue;
+    }
     const url = `/menu/${file}.webp`;
     const { rows } = await client.query(
       `UPDATE menu_items SET image_url = $3, updated_at = now()
         WHERE branch_id = $1 AND sku = $2
           AND (image_url IS NULL OR image_url = '' OR image_url LIKE '/menu/%')
+          AND image_url IS DISTINCT FROM $3
         RETURNING id`,
       [branch.id, skuFor(name, category, dept), url],
     );
@@ -346,8 +391,8 @@ async function addPhotos(client, branch) {
   }
   const withPhoto = ITEMS.filter(([name]) => PHOTOS[name]).length;
   console.log(
-    `Photos: ${set} items got a photo. ${kept} skipped (not found, or the owner already uploaded a photo). ` +
-      `${ITEMS.length - withPhoto} items have no matching photo.`,
+    `Photos: ${set} items got a new photo, ${kept} already had it (or the owner uploaded their own), ` +
+      `${cleared} wrong photos taken off. ${ITEMS.length - withPhoto} items have no matching photo.`,
   );
 }
 
