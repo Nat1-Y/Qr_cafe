@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Coffee, Coins, Download, RefreshCw, TrendingUp } from "@/components/icons";
+import { Coffee, Coins, Download, ReceiptTextIcon, RefreshCw, TrendingUp } from "@/components/icons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
 import {
   Card,
   CardContent,
@@ -76,6 +77,8 @@ export default function PaymentsItemsPage() {
   const [dateRange, setDateRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
   const [viewingLabel, setViewingLabel] = useState("Today");
   const [unitFilter, setUnitFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<"qty" | "money">("qty");
+  const [search, setSearch] = useState("");
 
   const fetchData = async () => {
     const [ord, pay, menu] = await Promise.all([
@@ -117,11 +120,13 @@ export default function PaymentsItemsPage() {
   const handleExportPdf = () => {
     try {
       exportItemsSoldPdf(itemsRows, {
-        periodLabel: viewingLabel,
+        periodLabel: periodText,
         unitFilter,
         foodQty: counts.foodQty,
         softQty: counts.softQty,
         totalRevenue: counts.totalRevenue,
+        totalQty: counts.totalQty,
+        paidOrders: filteredOrders.length,
       });
       toast.success("PDF downloaded");
     } catch (e: any) {
@@ -134,7 +139,7 @@ export default function PaymentsItemsPage() {
     [menuItems],
   );
 
-  const { filteredOrders, paidPayments } = useMemo(() => {
+  const filteredOrders = useMemo(() => {
     const paid = payments.filter((p) => normalizeStatus(p?.status) === "paid");
     const paidOrderIdSet = new Set(
       paid.map((p) => normalizeId(p?.order_id)).filter(Boolean),
@@ -154,7 +159,7 @@ export default function PaymentsItemsPage() {
       return true;
     };
 
-    return { paidPayments: paid, filteredOrders: paidOrders.filter(within) };
+    return paidOrders.filter(within);
   }, [orders, payments, dateRange]);
 
   const itemsRows = useMemo<AggregatedItemRow[]>(() => {
@@ -183,14 +188,20 @@ export default function PaymentsItemsPage() {
         ...r,
         revenue: Math.round((r.revenue + Number.EPSILON) * 100) / 100,
       }))
-      .sort((a, b) => (b.revenue || 0) - (a.revenue || 0));
-  }, [filteredOrders, getItemDepartment, unitFilter]);
+      .sort((a, b) =>
+        sortBy === "qty"
+          ? b.qtySold - a.qtySold || b.revenue - a.revenue
+          : b.revenue - a.revenue || b.qtySold - a.qtySold,
+      );
+  }, [filteredOrders, getItemDepartment, unitFilter, sortBy]);
 
   const counts = useMemo(() => {
     let foodQty = 0;
     let softQty = 0;
     let totalRevenue = 0;
+    let totalQty = 0;
     for (const r of itemsRows) {
+      totalQty += r.qtySold || 0;
       if (isBeverageUnit(r.unit)) softQty += r.qtySold || 0;
       else foodQty += r.qtySold || 0;
       totalRevenue += r.revenue || 0;
@@ -198,6 +209,7 @@ export default function PaymentsItemsPage() {
     return {
       foodQty,
       softQty,
+      totalQty,
       totalRevenue: Math.round((totalRevenue + Number.EPSILON) * 100) / 100,
     };
   }, [itemsRows]);
@@ -213,11 +225,31 @@ export default function PaymentsItemsPage() {
     return ["all", ...Array.from(set).sort()];
   }, [menuItems]);
 
+  const periodText =
+    viewingLabel === "Today" ? `Today, ${niceDay(todayIso())}` : viewingLabel;
+  const sectionText = unitFilter === "all" ? "All sections" : humanize(unitFilter);
+
+  const shownRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return itemsRows;
+    return itemsRows.filter((r) => r.item.toLowerCase().includes(q));
+  }, [itemsRows, search]);
+
+  const shownTotals = useMemo(() => {
+    let qty = 0;
+    let money = 0;
+    for (const r of shownRows) {
+      qty += r.qtySold || 0;
+      money += r.revenue || 0;
+    }
+    return { qty, money: Math.round((money + Number.EPSILON) * 100) / 100 };
+  }, [shownRows]);
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Food & drinks sold"
-        description="Every item sold in paid orders, added up."
+        description="How many of each item was sold, and how much money it brought in."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleExportPdf}>
@@ -253,7 +285,8 @@ export default function PaymentsItemsPage() {
                 }}
               />
 
-              <div className="flex flex-wrap gap-1.5 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-muted-foreground mr-1 text-xs font-semibold">Section:</span>
                 {unitFilters.map((unit) => (
                   <Badge
                     key={unit}
@@ -267,98 +300,195 @@ export default function PaymentsItemsPage() {
             </CardContent>
           </Card>
 
+          {/* What you are looking at */}
+          <p className="text-muted-foreground text-sm">
+            Showing <span className="text-foreground font-semibold">{periodText}</span>
+            {" · "}
+            <span className="text-foreground font-semibold">{sectionText}</span>
+            {" · "}
+            <span className="text-foreground font-semibold">
+              {filteredOrders.length.toLocaleString()}
+            </span>{" "}
+            paid {filteredOrders.length === 1 ? "order" : "orders"}
+          </p>
+
           {/* Stats */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <Card>
-              <CardContent className="flex items-center justify-between pt-6">
-                <div>
-                  <p className="text-muted-foreground text-xs font-semibold">
-                    Total food items sold
-                  </p>
-                  <p className="text-2xl font-semibold">{counts.foodQty.toLocaleString()}</p>
-                  <p className="text-muted-foreground text-xs">Food items, added up</p>
-                </div>
-                <Coffee className="text-success size-6" />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="flex items-center justify-between pt-6">
-                <div>
-                  <p className="text-muted-foreground text-xs font-semibold">
-                    Total drinks sold
-                  </p>
-                  <p className="text-2xl font-semibold">{counts.softQty.toLocaleString()}</p>
-                  <p className="text-muted-foreground text-xs">Drinks, added up</p>
-                </div>
-                <TrendingUp className="text-primary size-6" />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="flex items-center justify-between pt-6">
-                <div>
-                  <p className="text-muted-foreground text-xs font-semibold">
-                    Total cost
-                  </p>
-                  <p className="text-2xl font-semibold">{formatETB(counts.totalRevenue)}</p>
-                  <p className="text-muted-foreground text-xs">Total value of items sold</p>
-                </div>
-                <Coins className="text-warning size-6" />
-              </CardContent>
-            </Card>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <StatCard
+              label="Food sold"
+              value={counts.foodQty.toLocaleString()}
+              hint="Food items, all added up"
+              icon={<Coffee className="text-success size-6" />}
+            />
+            <StatCard
+              label="Drinks sold"
+              value={counts.softQty.toLocaleString()}
+              hint="Drinks, all added up"
+              icon={<TrendingUp className="text-primary size-6" />}
+            />
+            <StatCard
+              label="Money taken in"
+              value={formatETB(counts.totalRevenue)}
+              hint="From all items below"
+              icon={<Coins className="text-warning size-6" />}
+            />
+            <StatCard
+              label="Paid orders"
+              value={filteredOrders.length.toLocaleString()}
+              hint="Unpaid orders are not counted"
+              icon={<ReceiptTextIcon className="text-muted-foreground size-6" />}
+            />
           </div>
 
           {/* Items table */}
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between border-b pb-3">
+            <CardHeader className="flex flex-col gap-3 border-b pb-3 md:flex-row md:items-end md:justify-between">
               <div>
-                <CardTitle>Items sold</CardTitle>
+                <CardTitle>Each item</CardTitle>
                 <CardDescription>
-                  Matches {itemsRows.length} different items
+                  {itemsRows.length.toLocaleString()} different{" "}
+                  {itemsRows.length === 1 ? "item" : "items"} sold.{" "}
+                  {sortBy === "qty" ? "Most sold first." : "Most money first."}
                 </CardDescription>
               </div>
-              <Badge variant="secondary">
-                Orders: {filteredOrders.length} · Paid: {paidPayments.length}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Find an item…"
+                  className="h-9 w-44"
+                />
+                <div className="flex gap-1.5">
+                  <Badge
+                    onClick={() => setSortBy("qty")}
+                    variant={sortBy === "qty" ? "default" : "secondary"}
+                    className="cursor-pointer px-2.5 py-1">
+                    Most sold
+                  </Badge>
+                  <Badge
+                    onClick={() => setSortBy("money")}
+                    variant={sortBy === "money" ? "default" : "secondary"}
+                    className="cursor-pointer px-2.5 py-1">
+                    Most money
+                  </Badge>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-10 text-right">#</TableHead>
+                    <TableHead>Item</TableHead>
                     <TableHead>Section</TableHead>
-                    <TableHead>Item name</TableHead>
-                    <TableHead>Quantity sold</TableHead>
-                    <TableHead className="text-right">Total money in</TableHead>
+                    <TableHead className="text-right">Price each</TableHead>
+                    <TableHead className="text-right">Number sold</TableHead>
+                    <TableHead className="text-right">Money taken in</TableHead>
+                    <TableHead className="text-right">Share of money</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {itemsRows.length === 0 ? (
+                  {shownRows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-muted-foreground py-12 text-center text-sm">
-                        Nothing sold for these filters. Try other dates.
+                      <TableCell colSpan={7} className="text-muted-foreground py-12 text-center text-sm">
+                        {itemsRows.length === 0
+                          ? "Nothing was sold for these dates and section. Try other dates."
+                          : "No item matches that name."}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    itemsRows.map((r, idx) => (
-                      <TableRow key={`${r.unit}-${r.item}-${idx}`}>
-                        <TableCell className="text-muted-foreground font-semibold">
-                          {humanize(r.unit)}
+                    <>
+                      {shownRows.map((r, idx) => {
+                        const priceEach = r.qtySold > 0 ? r.revenue / r.qtySold : 0;
+                        const share =
+                          counts.totalRevenue > 0 ? (r.revenue / counts.totalRevenue) * 100 : 0;
+                        return (
+                          <TableRow key={`${r.unit}-${r.item}`}>
+                            <TableCell className="text-muted-foreground text-right text-sm tabular-nums">
+                              {idx + 1}
+                            </TableCell>
+                            <TableCell className="text-foreground text-sm font-semibold">
+                              {r.item}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground text-sm">
+                              {humanize(r.unit)}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground text-right text-sm tabular-nums">
+                              {r.qtySold > 0 ? formatETB(priceEach) : "—"}
+                            </TableCell>
+                            <TableCell className="text-right text-base font-semibold tabular-nums">
+                              {r.qtySold.toLocaleString()}
+                            </TableCell>
+                            <TableCell className="text-success text-right font-semibold tabular-nums">
+                              {formatETB(r.revenue)}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground text-right text-sm tabular-nums">
+                              {share.toFixed(1)}%
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                      <TableRow className="bg-muted/40 hover:bg-muted/40">
+                        <TableCell />
+                        <TableCell className="font-semibold" colSpan={3}>
+                          Total{search.trim() ? " (items shown)" : ""}
                         </TableCell>
-                        <TableCell className="text-foreground text-sm font-semibold">
-                          {r.item}
+                        <TableCell className="text-right text-base font-bold tabular-nums">
+                          {shownTotals.qty.toLocaleString()}
                         </TableCell>
-                        <TableCell className="text-sm font-semibold">{r.qtySold}</TableCell>
-                        <TableCell className="text-success text-right font-semibold">
-                          {formatETB(r.revenue)}
+                        <TableCell className="text-success text-right font-bold tabular-nums">
+                          {formatETB(shownTotals.money)}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-right text-sm tabular-nums">
+                          {counts.totalRevenue > 0
+                            ? `${((shownTotals.money / counts.totalRevenue) * 100).toFixed(1)}%`
+                            : "—"}
                         </TableCell>
                       </TableRow>
-                    ))
+                    </>
                   )}
                 </TableBody>
               </Table>
             </CardContent>
           </Card>
+          <p className="text-muted-foreground text-xs">
+            Price each = money taken in ÷ number sold. Only paid orders are counted. Orders
+            charged to an organisation account are not counted here.
+          </p>
         </>
       )}
     </div>
   );
 }
+
+function StatCard({
+  label,
+  value,
+  hint,
+  icon,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <Card>
+      <CardContent className="flex items-center justify-between pt-6">
+        <div>
+          <p className="text-muted-foreground text-xs font-semibold">{label}</p>
+          <p className="text-2xl font-semibold tabular-nums">{value}</p>
+          <p className="text-muted-foreground text-xs">{hint}</p>
+        </div>
+        {icon}
+      </CardContent>
+    </Card>
+  );
+}
+
+const niceDay = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });

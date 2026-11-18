@@ -1226,34 +1226,58 @@ export function exportItemsSoldPdf(
     foodQty: number;
     softQty: number;
     totalRevenue: number;
+    totalQty: number;
+    paidOrders: number;
   },
 ) {
   const doc = new jsPDF();
+  const section = meta.unitFilter === "all" ? "All sections" : humanize(meta.unitFilter);
 
   doc.setFontSize(16);
-  doc.text("Foods & Drinks Sold", 14, 16);
+  doc.text("Food & drinks sold", 14, 16);
 
   doc.setFontSize(10);
   doc.setTextColor(100);
   doc.text(
-    `Period: ${meta.periodLabel}   |   Unit: ${meta.unitFilter}   |   Generated: ${new Date().toLocaleString()}`,
+    `Dates: ${meta.periodLabel}   |   Section: ${section}   |   Made: ${new Date().toLocaleString("en-GB")}`,
     14,
     23,
   );
 
   doc.setTextColor(0);
   doc.setFontSize(10);
-  doc.text(`Total food items sold: ${meta.foodQty.toLocaleString()}`, 14, 32);
-  doc.text(`Total drinks sold: ${meta.softQty.toLocaleString()}`, 14, 38);
-  doc.text(`Total money in: ${formatETB(meta.totalRevenue)}`, 14, 44);
+  doc.text(`Food sold: ${meta.foodQty.toLocaleString()}`, 14, 32);
+  doc.text(`Drinks sold: ${meta.softQty.toLocaleString()}`, 70, 32);
+  doc.text(`Paid orders: ${meta.paidOrders.toLocaleString()}`, 126, 32);
+  doc.text(`Money taken in: ${formatETB(meta.totalRevenue)}`, 14, 38);
+
+  const share = (v: number) =>
+    meta.totalRevenue > 0 ? `${((v / meta.totalRevenue) * 100).toFixed(1)}%` : "-";
 
   autoTable(doc, {
-    startY: 50,
-    head: [["Section", "Item", "Amount sold", "Money in"]],
-    body: rows.map((r) => [r.unit, r.item, String(r.qtySold), formatETB(r.revenue)]),
+    startY: 44,
+    head: [["#", "Item", "Section", "Price each", "Number sold", "Money taken in", "Share"]],
+    body: rows.map((r, i) => [
+      String(i + 1),
+      r.item,
+      humanize(r.unit),
+      r.qtySold > 0 ? formatETB(r.revenue / r.qtySold) : "-",
+      r.qtySold.toLocaleString(),
+      formatETB(r.revenue),
+      share(r.revenue),
+    ]),
+    foot: [["", "Total", "", "", meta.totalQty.toLocaleString(), formatETB(meta.totalRevenue), "100%"]],
+    showFoot: "lastPage",
     styles: { fontSize: 9 },
-    headStyles: { fillColor: [30, 41, 59] },
-    columnStyles: { 2: { halign: "right" }, 3: { halign: "right" } },
+    headStyles: { fillColor: [11, 114, 208] },
+    footStyles: { fillColor: [235, 243, 251], textColor: 0, fontStyle: "bold" },
+    columnStyles: {
+      0: { halign: "right" },
+      3: { halign: "right" },
+      4: { halign: "right" },
+      5: { halign: "right" },
+      6: { halign: "right" },
+    },
   });
 
   const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
