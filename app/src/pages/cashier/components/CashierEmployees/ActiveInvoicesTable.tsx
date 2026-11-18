@@ -1,4 +1,4 @@
-import { formatOrderNumber } from "@/lib/utils";
+import { formatOrderNumber, orderPlaceLabel } from "@/lib/utils";
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -134,7 +134,7 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
                       {formatOrderNumber(o)}
                     </TableCell>
                     <TableCell className="py-3.5 text-muted-foreground">
-                      {o.order_type_label || (o.table_number ? `Table ${o.table_number}` : 'Takeaway')}
+                      {o.order_type_label || orderPlaceLabel(o)}
                     </TableCell>
                     <TableCell className="min-w-[200px] py-3.5">
                       {(() => {

@@ -156,7 +156,7 @@ export function CheckOrderScreen({
           <p className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full bg-highlight px-4 py-2 text-xl font-bold text-highlight-foreground">
             <MapPin className="size-6 shrink-0" aria-hidden />
             <span className="truncate">
-              {isAddMode ? `Adding to ${tableLabel ?? "the order"}` : (tableLabel ?? "Takeaway")}
+              {isAddMode ? `Adding to ${tableLabel ?? "the order"}` : (tableLabel ?? "No table")}
             </span>
           </p>
         </div>

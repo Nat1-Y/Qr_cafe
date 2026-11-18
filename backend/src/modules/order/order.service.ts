@@ -401,6 +401,15 @@ export class OrderService {
       }
     }
 
+    // A staff order sent with no table and not marked Takeaway is a "No
+    // table" order. Mark it so screens and tickets don't call it Takeaway.
+    const noTable =
+      (type === "cafe" || !type) &&
+      !is_takeaway &&
+      safeTableNumber == null &&
+      !safeOrganizationId &&
+      !internal.source;
+
     if (safeOrganizationId) {
       await this.assertUserAllowedForOrganizationOrder(
         finalCashierId || finalWaiterId || employee_id,
@@ -436,6 +445,7 @@ export class OrderService {
               org_customer_phone,
               org_customer_notes,
             ),
+            ...(noTable ? { no_table: true } : {}),
             ...(internal.extraMeta ?? {}),
           },
         })

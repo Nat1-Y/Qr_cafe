@@ -8,6 +8,7 @@ import { getSessionUser } from "@/shared/utils/sessionUser";
 import { getApproximateServerNow } from "@/shared/utils/serverTime";
 import { getDeviceToken } from "@/shared/utils/deviceToken";
 import { getAppVersion } from "@/shared/utils/appVersion";
+import { ticketNoTableText } from "@/lib/utils";
 
 export const normalizeBaseUrl = (url?: string): string => {
   const s = String(url || "").trim();
@@ -109,7 +110,7 @@ export function generateEscPosBase64(order: any, waiterName: string): string {
   if (order.table_number) {
     ticket += left + boldOn + `Table: #${order.table_number}\n` + boldOff;
   } else {
-    ticket += left + boldOn + `Type: Take Away\n` + boldOff;
+    ticket += left + boldOn + `${ticketNoTableText(order)}\n` + boldOff;
   }
   ticket += `Waiter: ${waiterName}\n`;
   ticket += `Date: ${new Date(order.created_at).toLocaleString()}\n`;

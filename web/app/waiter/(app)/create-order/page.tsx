@@ -53,6 +53,7 @@ export default function CreateOrderPage() {
     handleSubmitOrder,
     handleLogout,
     formatCurrency,
+    forceTableSelection,
     showAvailability,
     availabilityByItem,
     stockFilter,
@@ -79,9 +80,9 @@ export default function CreateOrderPage() {
         ? `Table ${selectedTable}`
         : null;
 
-  // The waiter must always pick a table or Takeaway before sending, so an
-  // order is never turned into Takeaway by itself.
-  const tableRequirementUnmet = !isAddMode && !selectedTable;
+  // Picking is optional unless the business needs a table. Takeaway counts
+  // as a pick. Nothing picked is sent as "No table", never as Takeaway.
+  const tableRequirementUnmet = !isAddMode && forceTableSelection && !selectedTable;
 
   const openTablePicker = () => {
     if (!isAddMode) setTablePickerOpen(true);

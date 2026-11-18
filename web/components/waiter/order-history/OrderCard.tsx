@@ -4,7 +4,7 @@ import React from "react";
 import { Plus } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { humanize } from "@/lib/format";
+import { humanize, orderPlaceLabel } from "@/lib/format";
 
 interface OrderCardProps {
   order: any;
@@ -30,8 +30,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({
   const effectiveStatus = getEffectiveStatus(order);
   const statusDisplay = getStatusDisplay(effectiveStatus);
   const StatusIcon = statusDisplay.icon;
-  const where =
-    order.order_type_label || (order.table_number ? `Table ${order.table_number}` : "Takeaway");
+  const where = order.order_type_label || orderPlaceLabel(order);
 
   return (
     <article

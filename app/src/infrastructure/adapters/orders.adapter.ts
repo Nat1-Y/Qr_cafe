@@ -50,7 +50,7 @@ import {
   qrTicketHeader,
   runTicketJobs,
 } from "@/infrastructure/printing/ticket-jobs";
-import { formatOrderNumber } from "@/lib/utils";
+import { formatOrderNumber, ticketNoTableText } from "@/lib/utils";
 import { getSessionUser } from "@/shared/utils/sessionUser";
 
 // How far back a cancelled order is still eligible for its void ticket. The
@@ -2055,7 +2055,7 @@ const ordersAdapterImpl = {
                   }
                 : {
                     kind: "text",
-                    text: "Type: Take Away",
+                    text: ticketNoTableText(order),
                     align: "center",
                     bold: true,
                   },
@@ -2355,7 +2355,7 @@ const ordersAdapterImpl = {
                   }
                 : {
                     kind: "text",
-                    text: "Type: Take Away",
+                    text: ticketNoTableText(order),
                     align: "center",
                     bold: true,
                   },
@@ -2597,7 +2597,7 @@ const ordersAdapterImpl = {
             }
           : {
               kind: "text",
-              text: "Type: Take Away",
+              text: ticketNoTableText(order),
               align: "center",
               bold: true,
             },

@@ -476,31 +476,34 @@ export const useWaiterCreateOrder = () => {
         return;
       }
 
-      // The waiter must always choose: a table or Takeaway. An order with
-      // no choice is never sent as Takeaway by itself.
-      if (!selectedTable) {
-        toast.error("Pick a table or Takeaway first.");
+      // Picking a table is optional unless the business turned on "needs a
+      // table" (force_table_selection). Takeaway always counts as a pick.
+      if (forceTableSelection && !selectedTable) {
+        toast.error("Pick a table first.");
         return;
       }
-
-      const effectiveTable = selectedTable;
 
       const orderData: any = {
         employee_id: user!.id,
         waiter_id: user!.id,
         created_by_id: user!.id,
         type: "cafe",
-        order_type_label:
-          effectiveTable === "takeaway" ? "Take Away" : `Table ${effectiveTable}`,
+        order_type_label: !selectedTable
+          ? "No table"
+          : selectedTable === "takeaway"
+            ? "Take Away"
+            : `Table ${selectedTable}`,
         items: buildWaiterOrderLines(orderItems),
         total_amount: parseFloat(calculateTotal()),
         notes: notes.trim() || undefined,
       };
 
-      if (effectiveTable === "takeaway") {
+      // Nothing picked: send no table and NOT Takeaway. Only the waiter's own
+      // Takeaway choice makes a takeaway order.
+      if (selectedTable === "takeaway") {
         orderData.is_takeaway = true;
-      } else {
-        orderData.table_number = parseInt(effectiveTable, 10);
+      } else if (selectedTable) {
+        orderData.table_number = parseInt(selectedTable, 10);
       }
 
       await api.orders.createCafe(orderData);
@@ -545,6 +548,7 @@ export const useWaiterCreateOrder = () => {
     calculateTotal,
     logout,
     router,
+    forceTableSelection,
     isAddMode,
     orderIdParam,
   ]);

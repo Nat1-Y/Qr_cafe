@@ -8,7 +8,7 @@ import {
   DialogFooter
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { cn, formatOrderNumber } from '@/lib/utils';
+import { cn, formatOrderNumber, orderPlaceLabel } from '@/lib/utils';
 import api from '@/application';
 import toast from 'react-hot-toast';
 import { toInt, type LineRow, type OrderRow } from '@/types/display.types';
@@ -83,11 +83,8 @@ function usePaymentMethods(
 
 const orderTitle = (order: OrderRow | null | undefined) => {
   if (!order) return '';
-  const where = order.table_number
-    ? `Table ${order.table_number}`
-    : order.type === 'bakery'
-      ? 'Bakery'
-      : 'Takeaway';
+  const where =
+    !order.table_number && order.type === 'bakery' ? 'Bakery' : orderPlaceLabel(order as any);
   return `${formatOrderNumber(order)} · ${where}`;
 };
 

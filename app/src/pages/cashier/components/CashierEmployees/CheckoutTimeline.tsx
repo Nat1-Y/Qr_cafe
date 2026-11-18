@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { MapPin } from "@/components/icons";
 import { getApproximateServerDate } from '@/shared/utils/serverTime';
+import { orderPlaceLabel } from '@/lib/utils';
 
 interface CheckoutTimelineProps {
   employeeOrders: any[];
@@ -89,7 +90,7 @@ export const CheckoutTimeline: React.FC<CheckoutTimelineProps> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
                       <span className="text-xs font-medium text-foreground">
-                        {order.order_type_label || (order.table_number ? `Table ${order.table_number}` : 'Takeaway')}
+                        {order.order_type_label || orderPlaceLabel(order)}
                       </span>
                       {isCanceled ? (
                         <Badge variant="destructive">

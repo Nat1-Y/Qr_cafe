@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { formatOrderItemsPreview, normalizeStatus } from "./utils";
 
 import { StatusBadge } from "@/components/status-badge";
-import { formatETB } from "@/lib/format";
+import { formatETB, orderPlaceLabel } from "@/lib/format";
 interface RecentOrdersPanelProps {
   orders: any[];
 }
@@ -39,9 +39,7 @@ export const RecentOrdersPanel: React.FC<RecentOrdersPanelProps> = ({
               const isCanceled =
                 st === "deleted" || st === "cancelled" || st === "canceled";
               const displayStatus = pst === "paid" ? "paid" : st || order.status;
-              const where =
-                order.order_type_label ||
-                (order.table_number ? `Table ${order.table_number}` : "Takeaway");
+              const where = order.order_type_label || orderPlaceLabel(order);
 
               return (
                 <li

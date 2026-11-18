@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatETB } from "@/lib/format";
+import { formatETB, orderPlaceLabel } from "@/lib/format";
 import { SearchInput } from "@/components/ui/input";
 import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filter-bar";
 import { PageHeader } from "@/components/page-header";
@@ -968,7 +968,7 @@ export default function CashierEmployeesPage() {
                       <div className="min-w-0">
                         <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                           <MapPin className="h-3 w-3 text-primary" />
-                          {o.table_number ? `Table ${o.table_number}` : "Takeaway"}
+                          {orderPlaceLabel(o)}
                           <span className="font-medium text-muted-foreground">#{o.order_number ?? "—"}</span>
                         </p>
                         {itemsPreview(deptItems) ? (

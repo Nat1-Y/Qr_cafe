@@ -35,6 +35,27 @@ export function uuidToDisplayId(uuid: string | null | undefined): number {
 }
 
 /**
+ * Where an order goes: "Table 4", "Takeaway", or "No table" (the waiter
+ * picked nothing — never call that Takeaway). Same as web/lib/format.ts.
+ */
+export function orderPlaceLabel(order: {
+  table_number?: number | string | null;
+  meta?: unknown;
+}): string {
+  if (order?.table_number) return `Table ${order.table_number}`;
+  return (order?.meta as { no_table?: unknown } | null | undefined)?.no_table === true
+    ? "No table"
+    : "Takeaway";
+}
+
+/** The place line on a printed ticket when the order has no table. */
+export function ticketNoTableText(order: { meta?: unknown }): string {
+  return (order?.meta as { no_table?: unknown } | null | undefined)?.no_table === true
+    ? "No table"
+    : "Type: Take Away";
+}
+
+/**
  * Display label for an order's tracking number. Prefers the per-branch serial
  * (`order_number` — backend-assigned, or the provisional one stamped on
  * offline orders); legacy orders with no serial at all fall back to a short

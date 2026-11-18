@@ -49,6 +49,16 @@ export function shortDate(value: string | Date | null | undefined): string {
   });
 }
 
+// Where an order goes: "Table 4", "Takeaway", or "No table" (the waiter
+// picked nothing — never call that Takeaway). Keep the same in app/src/lib/format.ts.
+export function orderPlaceLabel(order: {
+  table_number?: number | string | null;
+  meta?: { no_table?: unknown } | null;
+}): string {
+  if (order?.table_number) return `Table ${order.table_number}`;
+  return order?.meta?.no_table === true ? "No table" : "Takeaway";
+}
+
 // Readable label for a stored key: "dine_in" → "Dine-in", "cbe_birr" → "CBE Birr".
 // Keep this map the same in web/lib/format.ts and app/src/lib/format.ts.
 const KNOWN_LABELS: Record<string, string> = {
