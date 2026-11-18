@@ -476,16 +476,14 @@ export const useWaiterCreateOrder = () => {
         return;
       }
 
-      // An explicit Take Away carries no table by design —
-      // force_table_selection only blocks placing an order with no choice
-      // made at all, same as the backend.
-      if (forceTableSelection && !selectedTable) {
-        toast.error("Pick a table first.");
+      // The waiter must always choose: a table or Takeaway. An order with
+      // no choice is never sent as Takeaway by itself.
+      if (!selectedTable) {
+        toast.error("Pick a table or Takeaway first.");
         return;
       }
 
-      // When enforcement is off, no selection defaults to Take Away.
-      const effectiveTable = selectedTable || "takeaway";
+      const effectiveTable = selectedTable;
 
       const orderData: any = {
         employee_id: user!.id,
@@ -547,7 +545,6 @@ export const useWaiterCreateOrder = () => {
     calculateTotal,
     logout,
     router,
-    forceTableSelection,
     isAddMode,
     orderIdParam,
   ]);
