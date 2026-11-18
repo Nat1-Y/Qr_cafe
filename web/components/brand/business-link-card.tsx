@@ -11,7 +11,7 @@ import { businessLinkUrl, isBusinessSlug, slugify, webBaseUrl } from "@/lib/busi
 import { friendlyError } from "@/lib/errors";
 import { useTenantBrand } from "@/components/brand/tenant-brand";
 
-/** This web app's address without "https://", e.g. "qrcafe.e-ticketoffice.com" (empty while server-rendering). */
+/** This web app's address without "https://", e.g. "qrcafe.fikrekunspagna22.com" (empty while server-rendering). */
 export function useWebHost(): string {
   return useSyncExternalStore(
     () => () => {},

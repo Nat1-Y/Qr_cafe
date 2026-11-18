@@ -32,7 +32,7 @@ Every link carries `utm_source=qrcafe` and `utm_content=<place>` (`guest-menu`, 
 
 ## Each business's own sign-in page
 
-Every business has its own sign-in address, made from its short name. For example, Fikre is at `https://qrcafe.e-ticketoffice.com/fikre`.
+Every business has its own sign-in address, made from its short name. For example, Fikre is at `https://qrcafe.fikrekunspagna22.com/fikre`.
 
 - The page shows the business's logo and name from the first paint. Only that business's owners can sign in there. Anyone else gets the usual "Wrong username, password or PIN", which doesn't reveal that their account exists elsewhere. `/login` stays the NYT page for owners. Platform admins sign in only at `/admin` (see docs/ADMIN_SIGN_IN.md).
 - Signing out, or a session running out, goes back to the page the person signed in on. A `pa_signin` cookie remembers it.

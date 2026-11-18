@@ -1,7 +1,7 @@
 # Platform admin sign-in
 
 Platform admins (NYT) have their own sign-in page: **`/admin`**, for example
-https://qrcafe.e-ticketoffice.com/admin. It is not linked from any other page.
+https://qrcafe.fikrekunspagna22.com/admin. It is not linked from any other page.
 
 - **Only platform admins get in there.** Owners and staff are refused, and
   platform admins are refused on `/login`, `/<business>` and `/branch`.
