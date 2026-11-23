@@ -5,23 +5,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  LogOut,
-  RefreshCw,
-  Clock,
-  ChevronDown,
-  ChevronUp,
-  UserCog,
-  Users,
-  X,
-  Building2,
-  QrCode,
-} from "@/components/icons";
+import { LogOut, RefreshCw, UserCog, Users, X, Building2, QrCode } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -33,120 +20,32 @@ import {
 } from "@/components/ui/dialog";
 import StatsCard from "@/components/waiter/StatsCard";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { formatETB, humanize } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import { StatusBadge } from "@/components/status-badge";
+import { formatETB } from "@/lib/format";
 import { useCashierAuth } from "@/components/cashier/auth-context";
 import { cashierServices } from "@/lib/cashier/api";
 import { AddItemsToOrderDialog } from "@/components/cashier/AddItemsToOrderDialog";
 import { friendlyError } from "@/lib/errors";
 import { getDeviceToken } from "@/lib/cashier/device";
 import { qrStaffApi } from "@/lib/staff/qr-live";
-import { QrOrderBadges, QrStaffAlerts } from "@/components/staff/QrStaffAlerts";
+import { QrStaffAlerts } from "@/components/staff/QrStaffAlerts";
+import {
+  buildSettleTasks,
+  localDay,
+  prettyDept,
+  settleKey,
+  settleTotal,
+  type QueueOrder,
+  type SettleTask,
+} from "@/lib/cashier/queue";
+import { cancelOrder, paymentsResultMessage, takePayment, takePayments } from "@/lib/cashier/settle";
+import { useCancelPinRequired, useDeptLabels } from "@/components/cashier/queue/hooks";
+import { QueueOrderRow } from "@/components/cashier/queue/QueueOrderRow";
+import { ChargeBody } from "@/components/cashier/queue/ChargeBody";
+import { RecentPaymentsCard } from "@/components/cashier/queue/RecentPaymentsCard";
+import { CancelOrderDialog } from "@/components/cashier/queue/CancelOrderDialog";
+import { SettleManyDialog } from "@/components/cashier/queue/SettleManyDialog";
 
 const POLL_MS = 7000;
-
-const PAYMENT_METHODS = [
-  { value: "cash", label: "Cash" },
-  { value: "card", label: "Card" },
-  { value: "transfer", label: "Bank transfer" },
-  { value: "mobile", label: "Mobile money" },
-];
-
-const formatCurrency = formatETB;
-
-function prettyDept(slug: string, labels: Record<string, string>): string {
-  if (!slug) return "—";
-  return (
-    labels[slug] ||
-    slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-  );
-}
-
-function timeAgo(iso: any): string {
-  const t = new Date(iso).getTime();
-  if (Number.isNaN(t)) return "";
-  const secs = Math.max(0, Math.floor((Date.now() - t) / 1000));
-  if (secs < 60) return `${secs}s ago`;
-  const mins = Math.floor(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
-  return `${Math.floor(mins / 60)}h ago`;
-}
-
-function clockTime(iso: any): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
-function itemSubtotal(it: any): number {
-  const s = Number(it?.subtotal);
-  if (Number.isFinite(s) && s > 0) return s;
-  const qty = parseInt(it?.quantity, 10) || 0;
-  const up = Number(it?.unit_price);
-  if (Number.isFinite(up) && qty > 0) return up * qty;
-  return 0;
-}
-
-function ymd(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-type Due = { department: string; subtotal: number; settled: boolean };
-type Item = {
-  id?: string;
-  menu_item_id?: string;
-  menu_item_name?: string;
-  name?: string;
-  quantity?: number;
-  subtotal?: number;
-  main_category?: string;
-};
-type QueueOrder = {
-  id: string;
-  order_number?: number;
-  table_number?: number | null;
-  total_amount?: number;
-  created_at?: string;
-  updated_at?: string;
-  employee_name?: string;
-  items?: Item[];
-  department_dues?: Due[];
-  status?: string;
-  payment_status?: string;
-  created_by_id?: string;
-  waiter_id?: string;
-  employee_id?: string;
-  // "qr" for guest self-orders; meta carries the guest's name / print state.
-  source?: string;
-  meta?: Record<string, unknown> | null;
-};
-
-// Items can be added to an open order or a served ("done") one, which
-// reopens it — mirrors the desktop/waiter portals' canAddItems.
-const ADDABLE_STATUSES = new Set(["pending", "done"]);
-
-// Receipt-style item lines: "qty × name" with the amount on the right.
-const ItemLines = ({ items }: { items: Item[] }) =>
-  items.length > 0 ? (
-    <ul className="space-y-0.5 text-sm">
-      {items.map((it, i) => (
-        <li key={it.id || i} className="flex items-baseline justify-between gap-3">
-          <span className="min-w-0 truncate text-body">
-            <span className="text-muted-foreground">{parseInt(String(it.quantity), 10) || 1} ×</span>{" "}
-            {it.menu_item_name || it.name || "Item"}
-          </span>
-          <span className="shrink-0 text-muted-foreground">{formatCurrency(itemSubtotal(it))}</span>
-        </li>
-      ))}
-    </ul>
-  ) : null;
-
-type ConfirmTarget =
-  | { kind: "department"; order: QueueOrder; due: Due }
-  | { kind: "whole"; order: QueueOrder };
 
 export default function CashierQueuePage() {
   const router = useRouter();
@@ -160,21 +59,20 @@ export default function CashierQueuePage() {
   // cashier only ever sees today, so the "yesterday" tab is hidden for them.
   const lookbackDays = user?.history_lookback_days ?? null;
   const allowYesterday = lookbackDays == null || lookbackDays >= 1;
-  const rangeOptions = (
-    allowYesterday ? (["today", "yesterday"] as const) : (["today"] as const)
-  );
+  const rangeOptions = allowYesterday ? (["today", "yesterday"] as const) : (["today"] as const);
+
+  const deptLabels = useDeptLabels();
+  const cancelPinRequired = useCancelPinRequired();
 
   const [orders, setOrders] = useState<QueueOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [deptLabels, setDeptLabels] = useState<Record<string, string>>({});
   const [processing, setProcessing] = useState<Set<string>>(new Set());
 
   const [range, setRange] = useState<"today" | "yesterday">("today");
   const [payments, setPayments] = useState<any[]>([]);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<SettleTask | null>(null);
   const [confirmMethod, setConfirmMethod] = useState("cash");
   // On wide screens the charge panel is docked beside the queue; below that it opens as a dialog.
   const isWide = useMediaQuery("(min-width: 1024px)");
@@ -182,78 +80,21 @@ export default function CashierQueuePage() {
   // second click from firing a duplicate payment within the same render tick.
   const submittingRef = useRef(false);
   const [cancelTarget, setCancelTarget] = useState<QueueOrder | null>(null);
-  const [cancelPwdRequired, setCancelPwdRequired] = useState(false);
-  const [cancelPwd, setCancelPwd] = useState("");
-  const [verifyingCancel, setVerifyingCancel] = useState(false);
   const [addItemsTarget, setAddItemsTarget] = useState<QueueOrder | null>(null);
 
   // ── Table selector ─────────────────────────────────────────────────────────
   const [selectedTable, setSelectedTable] = useState<number | null>(null);
   const [settleTableOpen, setSettleTableOpen] = useState(false);
   const [settlingTable, setSettlingTable] = useState(false);
-  const [settleProgress, setSettleProgress] = useState<{ done: number; total: number } | null>(
-    null,
-  );
+  const [settleProgress, setSettleProgress] = useState<{ done: number; total: number } | null>(null);
 
-  // This portal is cashier-only (gated by useCashierAuth), and a cashier's
-  // job is managing the whole payment queue — which in practice means orders
-  // a *waiter* created. So unlike the waiter portal's own add-items gate,
-  // this doesn't check who created the order, only that it's still open
-  // (matches the backend, which exempts the "cashier" role from its
-  // creator-only check for exactly this reason).
-  const canAddItems = useCallback(
-    (order: QueueOrder) =>
-      ADDABLE_STATUSES.has(String(order.status || "").toLowerCase()) &&
-      // Backend rejects item additions once payment_status is "paid"
-      // (order.service.ts assertCanModifyOrderItems) — gate the button here
-      // too, or clicking it just queues an addition that fails forever.
-      String(order.payment_status || "").toLowerCase() !== "paid",
-    [],
-  );
-
-  // Does this branch require a password to cancel an order?
-  useEffect(() => {
-    (async () => {
-      try {
-        const res: any = await cashierServices.settings.getCancelPasswordStatus();
-        const payload = res?.data ?? res;
-        setCancelPwdRequired(Boolean(payload?.data?.is_set ?? payload?.is_set));
-      } catch {
-        /* ignore — treat as not required */
-      }
-    })();
-  }, []);
-
-  // ── Department labels ──────────────────────────────────────────────────────
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const res: any = await cashierServices.menu.getMainCategories();
-        const payload = res?.data ?? res;
-        const list =
-          payload?.data?.mainCategories ||
-          payload?.mainCategories ||
-          payload?.data ||
-          [];
-        const map: Record<string, string> = {};
-        (Array.isArray(list) ? list : []).forEach((entry: any) => {
-          const slug = String(entry?.slug || entry?.name || "")
-            .trim()
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/(^-|-$)/g, "");
-          if (slug) map[slug] = String(entry?.name || slug).replace(/_/g, " ").trim();
-        });
-        if (active) setDeptLabels(map);
-      } catch {
-        /* best-effort */
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const markBusy = (key: string, busy: boolean) =>
+    setProcessing((prev) => {
+      const next = new Set(prev);
+      if (busy) next.add(key);
+      else next.delete(key);
+      return next;
+    });
 
   // ── Queue ──────────────────────────────────────────────────────────────────
   const loadQueue = useCallback(
@@ -303,7 +144,7 @@ export default function CashierQueuePage() {
   const loadPayments = useCallback(async () => {
     // Guard against a stale "yesterday" range for a today-only cashier.
     const effectiveRange = range === "yesterday" && !allowYesterday ? "today" : range;
-    const day = effectiveRange === "today" ? ymd(0) : ymd(1);
+    const day = effectiveRange === "today" ? localDay(0) : localDay(1);
     try {
       const res: any = await cashierServices.payments.history({
         date_from: day,
@@ -313,7 +154,6 @@ export default function CashierQueuePage() {
         // cashier money; the owner sees those under Customer payments.
         channel: "staff",
       });
-      console.log("loadPayments", res);
       const payload = res?.data ?? res;
       const list = payload?.data?.payments ?? payload?.payments ?? [];
       const filtered = (Array.isArray(list) ? list : []).filter((p: any) => {
@@ -321,7 +161,6 @@ export default function CashierQueuePage() {
         const dept = String(p?.meta?.department || "").trim().toLowerCase();
         return p?.meta?.scope === "department" && departments.includes(dept);
       });
-      console.log("filtered payments", filtered);
       setPayments(filtered);
     } catch {
       setPayments([]);
@@ -338,20 +177,9 @@ export default function CashierQueuePage() {
 
   // ── Derived stats ──────────────────────────────────────────────────────────
   const stats = useMemo(() => {
-    const paid = payments.filter(
-      (p) => String(p?.status || "").toLowerCase() === "paid",
-    );
+    const paid = payments.filter((p) => String(p?.status || "").toLowerCase() === "paid");
     const revenue = paid.reduce((s, p) => s + (Number(p?.amount) || 0), 0);
-    let pending = 0;
-    for (const o of orders) {
-      if (isAttached) {
-        for (const d of o.department_dues ?? []) {
-          if (!d.settled) pending += Number(d.subtotal) || 0;
-        }
-      } else {
-        pending += Number(o.total_amount) || 0;
-      }
-    }
+    const pending = settleTotal(buildSettleTasks(orders, isAttached));
     return { count: paid.length, revenue, pending };
   }, [payments, orders, isAttached]);
 
@@ -389,32 +217,12 @@ export default function CashierQueuePage() {
     [orders, selectedTable],
   );
 
-  // Every outstanding settlement for the selected table: one task per unpaid
-  // department due (attached cashier) or one per whole order (unattached).
-  const tableSettleTasks = useMemo(() => {
-    if (selectedTable == null) return [];
-    const tasks: { kind: "department" | "whole"; order: QueueOrder; due?: Due }[] = [];
-    for (const order of filteredOrders) {
-      if (isAttached) {
-        for (const due of order.department_dues ?? []) {
-          if (!due.settled) tasks.push({ kind: "department", order, due });
-        }
-      } else {
-        tasks.push({ kind: "whole", order });
-      }
-    }
-    return tasks;
-  }, [filteredOrders, isAttached, selectedTable]);
-
-  const tableSettleTotal = useMemo(
-    () =>
-      tableSettleTasks.reduce(
-        (s, t) =>
-          s + (t.kind === "department" ? Number(t.due?.subtotal) || 0 : Number(t.order?.total_amount) || 0),
-        0,
-      ),
-    [tableSettleTasks],
+  // Every outstanding payment for the selected table.
+  const tableSettleTasks = useMemo(
+    () => (selectedTable == null ? [] : buildSettleTasks(filteredOrders, isAttached)),
+    [filteredOrders, isAttached, selectedTable],
   );
+  const tableSettleTotal = useMemo(() => settleTotal(tableSettleTasks), [tableSettleTasks]);
 
   const doSettleTable = useCallback(async () => {
     const tasks = tableSettleTasks;
@@ -422,52 +230,20 @@ export default function CashierQueuePage() {
     if (tasks.length === 0 || settlingTable) return;
     setSettlingTable(true);
     setSettleProgress({ done: 0, total: tasks.length });
-    let ok = 0;
-    let fail = 0;
-    // Sequential — avoids hammering the backend and racing the queue refresh.
-    for (let i = 0; i < tasks.length; i++) {
-      const t = tasks[i];
-      try {
-        if (t.kind === "department") {
-          await cashierServices.payments.settleDepartment({
-            order_id: t.order.id,
-            department: t.due!.department,
-            payment_method: confirmMethod,
-            processed_by: user?.id,
-          });
-        } else {
-          const createRes: any = await cashierServices.payments.create({
-            order_id: t.order.id,
-            amount: t.order.total_amount,
-            payment_method: confirmMethod,
-            status: "paid",
-            processed_by: user?.id,
-          });
-          const createdId =
-            createRes?.data?.data?.payment?.id ?? createRes?.data?.payment?.id ?? null;
-          if (createdId) {
-            await cashierServices.payments.confirm(createdId, { processed_by: user?.id });
-          }
-        }
-        ok += 1;
-      } catch {
-        fail += 1;
-      } finally {
-        setSettleProgress({ done: i + 1, total: tasks.length });
-      }
-    }
+    const result = await takePayments(tasks, confirmMethod, user?.id, (done, total) =>
+      setSettleProgress({ done, total }),
+    );
     setSettlingTable(false);
     setSettleTableOpen(false);
     setSettleProgress(null);
-    if (fail === 0) toast.success(`Paid ${ok} order${ok === 1 ? "" : "s"} for Table ${table}`);
-    else if (ok === 0) toast.error(`Couldn't take payment for ${fail} order${fail === 1 ? "" : "s"}. Please try again.`);
-    else toast.warning(`Paid ${ok}. ${fail} didn't go through. Please try again.`);
+    const msg = paymentsResultMessage(result, ` for Table ${table}`);
+    toast[msg.kind](msg.text);
     loadQueue(false);
     loadPayments();
   }, [tableSettleTasks, settlingTable, confirmMethod, user?.id, selectedTable, loadQueue, loadPayments]);
 
   // ── Actions ────────────────────────────────────────────────────────────────
-  const openConfirm = useCallback((target: ConfirmTarget) => {
+  const openConfirm = useCallback((target: SettleTask) => {
     setConfirmMethod("cash");
     setConfirmTarget(target);
   }, []);
@@ -480,167 +256,75 @@ export default function CashierQueuePage() {
     // second click is dropped before any request goes out.
     if (submittingRef.current) return;
     submittingRef.current = true;
-    const order = confirmTarget.order;
-    const key =
-      confirmTarget.kind === "department"
-        ? `${order.id}:${confirmTarget.due.department}`
-        : order.id;
+    const task = confirmTarget;
+    const order = task.order;
+    const key = settleKey(task);
     if (processing.has(key)) {
       submittingRef.current = false;
       return;
     }
-    setProcessing((prev) => new Set(prev).add(key));
+    markBusy(key, true);
     setConfirmTarget(null);
+    // Take it off the queue right away; the refresh below brings back anything that failed.
+    if (task.kind === "department") {
+      const dept = task.due.department;
+      setOrders((prev) =>
+        prev
+          .map((o) =>
+            o.id === order.id
+              ? { ...o, department_dues: (o.department_dues ?? []).filter((d) => d.department !== dept) }
+              : o,
+          )
+          .filter((o) => (o.department_dues ?? []).some((d) => !d.settled)),
+      );
+    } else {
+      setOrders((prev) => prev.filter((o) => o.id !== order.id));
+    }
     try {
-      if (confirmTarget.kind === "department") {
-        const due = confirmTarget.due;
-        setOrders((prev) =>
-          prev
-            .map((o) =>
-              o.id === order.id
-                ? {
-                    ...o,
-                    department_dues: (o.department_dues ?? []).filter(
-                      (d) => d.department !== due.department,
-                    ),
-                  }
-                : o,
-            )
-            .filter((o) => (o.department_dues ?? []).some((d) => !d.settled)),
-        );
-        await cashierServices.payments.settleDepartment({
-          order_id: order.id,
-          department: due.department,
-          payment_method: confirmMethod,
-          processed_by: user?.id,
-        });
-        toast.success(
-          `${prettyDept(due.department, deptLabels)} paid — ${formatCurrency(due.subtotal)}`,
-        );
-      } else {
-        setOrders((prev) => prev.filter((o) => o.id !== order.id));
-        const createRes: any = await cashierServices.payments.create({
-          order_id: order.id,
-          amount: order.total_amount,
-          payment_method: confirmMethod,
-          status: "paid",
-          processed_by: user?.id,
-        });
-        const createdId =
-          createRes?.data?.data?.payment?.id ??
-          createRes?.data?.payment?.id ??
-          null;
-        if (createdId) {
-          await cashierServices.payments.confirm(createdId, {
-            processed_by: user?.id,
-          });
-        }
-        toast.success(
-          `Order #${order.order_number ?? ""} paid — ${formatCurrency(order.total_amount)}`,
-        );
-      }
+      await takePayment(task, confirmMethod, user?.id);
+      toast.success(
+        task.kind === "department"
+          ? `${prettyDept(task.due.department, deptLabels)} paid — ${formatETB(task.due.subtotal)}`
+          : `Order #${order.order_number ?? ""} paid — ${formatETB(order.total_amount)}`,
+      );
     } catch (err: any) {
       toast.error(friendlyError(err, "Couldn't take the payment. Please try again."));
     } finally {
       submittingRef.current = false;
-      setProcessing((prev) => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
+      markBusy(key, false);
       loadQueue(false);
       loadPayments();
     }
   }, [confirmTarget, confirmMethod, processing, user?.id, deptLabels, loadQueue, loadPayments]);
 
-  const doCancel = useCallback(async () => {
-    const order = cancelTarget;
-    if (!order) return;
-    const key = `cancel:${order.id}`;
-    if (processing.has(key) || verifyingCancel) return;
-
-    // Gate on the branch cancel password when one is configured.
-    if (cancelPwdRequired) {
-      if (!cancelPwd.trim()) {
-        toast.error("Enter the manager PIN for cancelling.");
-        return;
-      }
-      setVerifyingCancel(true);
+  // Called by the cancel dialog once the manager PIN (if any) is checked.
+  const doCancel = useCallback(
+    async (order: QueueOrder) => {
+      const key = `cancel:${order.id}`;
+      if (processing.has(key)) return;
+      markBusy(key, true);
+      setOrders((prev) => prev.filter((o) => o.id !== order.id));
       try {
-        const res: any = await cashierServices.settings.verifyCancelPassword(
-          cancelPwd.trim(),
-        );
-        const payload = res?.data ?? res;
-        if (!Boolean(payload?.data?.valid ?? payload?.valid)) {
-          toast.error("Wrong manager PIN. Please try again.");
-          setVerifyingCancel(false);
-          return;
-        }
+        await cancelOrder(order, user?.id);
+        toast.success(`Order #${order.order_number ?? ""} cancelled`);
       } catch (err: any) {
-        toast.error(friendlyError(err, "Couldn't check the PIN. Please try again."));
-        setVerifyingCancel(false);
-        return;
+        toast.error(friendlyError(err, "Couldn't cancel the order. Please try again."));
+      } finally {
+        markBusy(key, false);
+        loadQueue(false);
       }
-      setVerifyingCancel(false);
-    }
-
-    setProcessing((prev) => new Set(prev).add(key));
-    setCancelTarget(null);
-    setCancelPwd("");
-    setOrders((prev) => prev.filter((o) => o.id !== order.id));
-    try {
-      await cashierServices.orders.updateStatus(order.id, { status: "cancelled" });
-      await cashierServices.payments.create({
-        order_id: order.id,
-        amount: order.total_amount,
-        payment_method: "cash",
-        status: "cancelled",
-        processed_by: user?.id,
-      });
-      toast.success(`Order #${order.order_number ?? ""} cancelled`);
-    } catch (err: any) {
-      toast.error(friendlyError(err, "Couldn't cancel the order. Please try again."));
-    } finally {
-      setProcessing((prev) => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-      loadQueue(false);
-    }
-  }, [cancelTarget, processing, verifyingCancel, cancelPwdRequired, cancelPwd, user?.id, loadQueue]);
-
-  const toggleExpand = useCallback((id: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+    },
+    [processing, user?.id, loadQueue],
+  );
 
   const onLogout = useCallback(() => {
     logout();
     router.replace("/cashier/login");
   }, [logout, router]);
 
-  const itemsForDept = useCallback(
-    (order: QueueOrder, dept: string) =>
-      (order.items ?? []).filter(
-        (it) =>
-          (String(it?.main_category || "").trim().toLowerCase() || "other") === dept,
-      ),
-    [],
-  );
-
-
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-  const confirmKey = confirmTarget
-    ? confirmTarget.kind === "department"
-      ? `${confirmTarget.order.id}:${confirmTarget.due.department}`
-      : confirmTarget.order.id
-    : null;
+  const confirmKey = confirmTarget ? settleKey(confirmTarget) : null;
   const confirmTitle = confirmTarget
     ? `#${confirmTarget.order.order_number ?? ""}${confirmTarget.order.table_number != null ? ` · Table ${confirmTarget.order.table_number}` : ""}`
     : "";
@@ -648,41 +332,9 @@ export default function CashierQueuePage() {
     confirmTarget?.kind === "department"
       ? `${prettyDept(confirmTarget.due.department, deptLabels)} only. Pick how the guest paid.`
       : "Pick how the guest paid, then confirm.";
-  // Receipt-style body shared by the docked panel and the dialog.
+  const confirmBusy = !confirmKey || processing.has(confirmKey);
   const chargeBody = confirmTarget ? (
-    <div className="space-y-5">
-      <ItemLines
-        items={
-          confirmTarget.kind === "department"
-            ? itemsForDept(confirmTarget.order, confirmTarget.due.department)
-            : confirmTarget.order.items ?? []
-        }
-      />
-      <div className="flex items-baseline justify-between border-t border-dashed border-border pt-4">
-        <span className="text-base font-semibold text-foreground">Total</span>
-        <span className="text-kpi text-foreground">
-          {formatCurrency(
-            confirmTarget.kind === "department" ? confirmTarget.due.subtotal : confirmTarget.order.total_amount,
-          )}
-        </span>
-      </div>
-      <div>
-        <p className="mb-2 text-sm font-medium text-foreground">Paid with</p>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Paid with">
-          {PAYMENT_METHODS.map((m) => (
-            <Button
-              key={m.value}
-              type="button"
-              role="radio"
-              aria-checked={confirmMethod === m.value}
-              variant={confirmMethod === m.value ? "selected" : "outline"}
-              onClick={() => setConfirmMethod(m.value)}>
-              {m.label}
-            </Button>
-          ))}
-        </div>
-      </div>
-    </div>
+    <ChargeBody task={confirmTarget} method={confirmMethod} onMethodChange={setConfirmMethod} />
   ) : null;
 
   return (
@@ -769,8 +421,8 @@ export default function CashierQueuePage() {
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <StatsCard title="Payments taken" value={stats.count} />
-          <StatsCard title="Money in" value={formatCurrency(stats.revenue)} variant="success" />
-          <StatsCard title="Waiting to be paid" value={formatCurrency(stats.pending)} />
+          <StatsCard title="Money in" value={formatETB(stats.revenue)} variant="success" />
+          <StatsCard title="Waiting to be paid" value={formatETB(stats.pending)} />
         </div>
       </section>
 
@@ -809,7 +461,7 @@ export default function CashierQueuePage() {
                 <p className="font-semibold text-foreground">Table {selectedTable}</p>
                 <p className="text-meta text-muted-foreground">
                   {filteredOrders.length} {filteredOrders.length === 1 ? "order" : "orders"} ·{" "}
-                  {formatCurrency(tableSettleTotal)} to pay{isAttached ? " for your section" : ""}
+                  {formatETB(tableSettleTotal)} to pay{isAttached ? " for your section" : ""}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -842,217 +494,58 @@ export default function CashierQueuePage() {
             </p>
           ) : (
             <ul className="divide-y divide-border">
-              {filteredOrders.map((order) => {
-                const dues = order.department_dues ?? [];
-                return (
-                  <li
-                    key={order.id}
-                    className={cn(
-                      "space-y-3 px-5 py-4 transition-colors hover:bg-row-hover",
-                      confirmTarget?.order.id === order.id && "bg-highlight/40 hover:bg-highlight/40",
-                    )}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-foreground">
-                          #{order.order_number ?? "—"}
-                          {order.table_number != null ? ` · Table ${order.table_number}` : ""}
-                        </p>
-                        <QrOrderBadges order={order} onAccept={() => void acceptQrOrder(order)} />
-                        <p className="mt-0.5 flex flex-wrap items-center gap-1 text-meta text-muted-foreground">
-                          {order.source === "qr"
-                            ? `${order.employee_name ? `Waiter: ${order.employee_name}` : "No waiter"} · ordered by QR`
-                            : order.employee_name || "Waiter"}
-                          <span aria-hidden>·</span>
-                          <Clock className="size-3" />
-                          {timeAgo(order.created_at)}
-                        </p>
-                      </div>
-                      <span className="shrink-0 font-semibold text-foreground">{formatCurrency(order.total_amount)}</span>
-                    </div>
-
-                    {isAttached ? (
-                      <>
-                        {dues.length === 0 ? (
-                          <p className="text-meta text-muted-foreground">Nothing to pay for your section.</p>
-                        ) : (
-                          dues.map((due) => {
-                            const key = `${order.id}:${due.department}`;
-                            const busy = processing.has(key);
-                            return (
-                              <div key={due.department} className="space-y-2 border-l-2 border-border pl-3">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-sm font-medium text-foreground">
-                                    {prettyDept(due.department, deptLabels)}
-                                  </span>
-                                  {due.settled ? (
-                                    <StatusBadge kind="payment" status="paid" />
-                                  ) : (
-                                    <span className="text-sm font-semibold text-foreground">{formatCurrency(due.subtotal)}</span>
-                                  )}
-                                </div>
-                                <ItemLines items={itemsForDept(order, due.department)} />
-                                {!due.settled ? (
-                                  <Button
-                                    size="sm"
-                                    disabled={busy}
-                                    onClick={() => openConfirm({ kind: "department", order, due })}>
-                                    {busy ? "Confirming…" : "Confirm"}
-                                  </Button>
-                                ) : null}
-                              </div>
-                            );
-                          })
-                        )}
-                        <div className="flex flex-wrap gap-2">
-                          {canAddItems(order) && (
-                            <Button size="sm" variant="ghost" onClick={() => setAddItemsTarget(order)}>
-                              Add items
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-                            disabled={processing.has(`cancel:${order.id}`)}
-                            onClick={() => setCancelTarget(order)}>
-                            Cancel order
-                          </Button>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <ItemLines items={order.items ?? []} />
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-                            disabled={processing.has(`cancel:${order.id}`)}
-                            onClick={() => setCancelTarget(order)}>
-                            Cancel
-                          </Button>
-                          {canAddItems(order) && (
-                            <Button size="sm" variant="ghost" onClick={() => setAddItemsTarget(order)}>
-                              Add items
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            disabled={processing.has(order.id)}
-                            onClick={() => openConfirm({ kind: "whole", order })}>
-                            {processing.has(order.id) ? "Confirming…" : "Confirm"}
-                          </Button>
-                        </div>
-                      </>
-                    )}
-                  </li>
-                );
-              })}
+              {filteredOrders.map((order) => (
+                <QueueOrderRow
+                  key={order.id}
+                  order={order}
+                  bySection={isAttached}
+                  deptLabels={deptLabels}
+                  processing={processing}
+                  selected={confirmTarget?.order.id === order.id}
+                  onConfirm={openConfirm}
+                  onAddItems={setAddItemsTarget}
+                  onCancel={setCancelTarget}
+                  onAcceptQr={(o) => void acceptQrOrder(o)}
+                />
+              ))}
             </ul>
           )}
         </Card>
 
         <div className="space-y-6 lg:sticky lg:top-6">
-        {/* Current order: docked on wide screens */}
-        <Card className="hidden gap-0 overflow-hidden py-0 lg:block">
-          <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-            <div className="min-w-0">
-              <p className="eyebrow">Current order</p>
-              <h2 className="truncate text-section text-foreground">{confirmTarget ? confirmTitle : "No order picked"}</h2>
-              {confirmTarget ? <p className="text-meta text-muted-foreground">{confirmHint}</p> : null}
+          {/* Current order: docked on wide screens */}
+          <Card className="hidden gap-0 overflow-hidden py-0 lg:block">
+            <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+              <div className="min-w-0">
+                <p className="eyebrow">Current order</p>
+                <h2 className="truncate text-section text-foreground">{confirmTarget ? confirmTitle : "No order picked"}</h2>
+                {confirmTarget ? <p className="text-meta text-muted-foreground">{confirmHint}</p> : null}
+              </div>
+              {confirmTarget ? (
+                <Button variant="ghost" size="icon-sm" onClick={() => setConfirmTarget(null)} aria-label="Close current order">
+                  <X />
+                </Button>
+              ) : null}
             </div>
             {confirmTarget ? (
-              <Button variant="ghost" size="icon-sm" onClick={() => setConfirmTarget(null)} aria-label="Close current order">
-                <X />
-              </Button>
-            ) : null}
-          </div>
-          {confirmTarget ? (
-            <div className="space-y-5 px-5 py-4">
-              {chargeBody}
-              <Button
-                size="charge"
-                className="w-full"
-                onClick={doConfirm}
-                disabled={!confirmKey || processing.has(confirmKey)}>
-                {confirmKey && processing.has(confirmKey) ? "Confirming…" : "Confirm"}
-              </Button>
-            </div>
-          ) : (
-            <p className="px-5 py-10 text-center text-sm text-muted-foreground">
-              Tap Confirm on an order to take payment here.
-            </p>
-          )}
-        </Card>
+              <div className="space-y-5 px-5 py-4">
+                {chargeBody}
+                <Button size="charge" className="w-full" onClick={doConfirm} disabled={confirmBusy}>
+                  {confirmKey && processing.has(confirmKey) ? "Confirming…" : "Confirm"}
+                </Button>
+              </div>
+            ) : (
+              <p className="px-5 py-10 text-center text-sm text-muted-foreground">
+                Tap Confirm on an order to take payment here.
+              </p>
+            )}
+          </Card>
 
-        {/* Recent payments */}
-        <Card className="gap-0 overflow-hidden py-0">
-          <div className="border-b border-border px-5 py-4">
-            <h2 className="text-section text-foreground">Recent payments</h2>
-            <p className="text-meta text-muted-foreground">Taken {range === "today" ? "today" : "yesterday"}.</p>
-          </div>
-          {payments.length === 0 ? (
-            <p className="px-5 py-12 text-center text-sm text-muted-foreground">No payments yet.</p>
-          ) : (
-            <ul className="max-h-[36rem] divide-y divide-border overflow-y-auto">
-              {payments.map((p) => {
-                const open = expanded.has(p.id);
-                const dept = String(p?.meta?.department || "").trim().toLowerCase();
-                return (
-                  <li key={p.id} className="px-5 py-3 transition-colors hover:bg-row-hover">
-                    <div className="flex items-start justify-between gap-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(p.id)}
-                        aria-expanded={open}
-                        className="min-w-0 text-left">
-                        <p className="flex items-center gap-1 font-semibold text-foreground">
-                          {p.order_number != null ? `#${p.order_number}` : "Payment"}
-                          <span className="font-normal text-muted-foreground">
-                            · {humanize(p.payment_method)}
-                          </span>
-                          {open ? (
-                            <ChevronUp className="size-3.5 text-muted-foreground" />
-                          ) : (
-                            <ChevronDown className="size-3.5 text-muted-foreground" />
-                          )}
-                        </p>
-                        <p className="text-meta text-muted-foreground">
-                          {clockTime(p.paid_at || p.created_at)}
-                          {dept ? ` · ${prettyDept(dept, deptLabels)}` : ""}
-                        </p>
-                      </button>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="font-semibold text-foreground">{formatCurrency(p.amount)}</span>
-                        <StatusBadge kind="payment" status={p.status} />
-                      </div>
-                    </div>
-                    {open ? (
-                      <dl className="mt-2 space-y-1 border-t border-dashed border-border pt-2 text-meta">
-                        <div className="flex justify-between">
-                          <dt className="text-muted-foreground">Order</dt>
-                          <dd className="text-foreground">#{p.order_number ?? p.order_id ?? "—"}</dd>
-                        </div>
-                        {p.table_number != null ? (
-                          <div className="flex justify-between">
-                            <dt className="text-muted-foreground">Table</dt>
-                            <dd className="text-foreground">{p.table_number}</dd>
-                          </div>
-                        ) : null}
-                        {p.processed_by_name ? (
-                          <div className="flex justify-between">
-                            <dt className="text-muted-foreground">By</dt>
-                            <dd className="text-foreground">{p.processed_by_name}</dd>
-                          </div>
-                        ) : null}
-                      </dl>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
+          <RecentPaymentsCard
+            payments={payments}
+            dayLabel={range === "today" ? "today" : "yesterday"}
+            deptLabels={deptLabels}
+          />
         </div>
       </div>
 
@@ -1069,133 +562,46 @@ export default function CashierQueuePage() {
             <Button variant="outline" onClick={() => setConfirmTarget(null)}>
               Cancel
             </Button>
-            <Button onClick={doConfirm} disabled={!confirmKey || processing.has(confirmKey)}>
+            <Button onClick={doConfirm} disabled={confirmBusy}>
               Confirm
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Settle-table (batch) modal */}
-      <Dialog
+      <SettleManyDialog
         open={settleTableOpen}
-        onOpenChange={(o) => {
-          if (!o && !settlingTable) setSettleTableOpen(false);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <p className="eyebrow">Confirm all</p>
-            <DialogTitle className="text-[22px] leading-tight">Table {selectedTable}</DialogTitle>
-            <DialogDescription>
-              {tableSettleTasks.length} {tableSettleTasks.length === 1 ? "payment" : "payments"}
-              {isAttached ? " for your section" : ""} will be saved. You can&apos;t undo this.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-5">
-            <div className="flex items-baseline justify-between border-b border-dashed border-border pb-4">
-              <span className="text-base font-semibold text-foreground">Total</span>
-              <span className="text-kpi text-foreground">{formatCurrency(tableSettleTotal)}</span>
-            </div>
-            <div>
-              <p className="mb-2 text-sm font-medium text-foreground">Paid with</p>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Paid with">
-                {PAYMENT_METHODS.map((m) => (
-                  <Button
-                    key={m.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={confirmMethod === m.value}
-                    variant={confirmMethod === m.value ? "selected" : "outline"}
-                    disabled={settlingTable}
-                    onClick={() => setConfirmMethod(m.value)}>
-                    {m.label}
-                  </Button>
-                ))}
-              </div>
-              <p className="mt-2 text-meta text-muted-foreground">Used for all of these payments.</p>
-            </div>
-            {settleProgress ? (
-              <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                <RefreshCw className="size-3.5 animate-spin" />
-                Paying {settleProgress.done} of {settleProgress.total}…
-              </p>
-            ) : null}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setSettleTableOpen(false)}
-              disabled={settlingTable}
-            >
-              Cancel
-            </Button>
-            <Button onClick={doSettleTable} disabled={settlingTable || tableSettleTasks.length === 0}>
-              {settlingTable ? <RefreshCw className="animate-spin" /> : null}
-              {settlingTable ? "Paying…" : `Confirm ${tableSettleTasks.length} ${tableSettleTasks.length === 1 ? "payment" : "payments"}`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onClose={() => setSettleTableOpen(false)}
+        eyebrow="Confirm all"
+        title={`Table ${selectedTable}`}
+        description={
+          <>
+            {tableSettleTasks.length} {tableSettleTasks.length === 1 ? "payment" : "payments"}
+            {isAttached ? " for your section" : ""} will be saved. You can&apos;t undo this.
+          </>
+        }
+        count={tableSettleTasks.length}
+        total={tableSettleTotal}
+        method={confirmMethod}
+        onMethodChange={setConfirmMethod}
+        busy={settlingTable}
+        progress={settleProgress}
+        onConfirm={doSettleTable}
+      />
 
-      {/* Cancel order modal */}
-      <Dialog
-        open={!!cancelTarget}
-        onOpenChange={(o) => {
-          if (!o) {
-            setCancelTarget(null);
-            setCancelPwd("");
-          }
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Cancel order</DialogTitle>
-            <DialogDescription>
-              Cancel order #{cancelTarget?.order_number ?? ""}
-              {cancelTarget?.table_number != null ? ` (Table ${cancelTarget.table_number})` : ""}?
-              The order will be cancelled. You can&apos;t undo this.
-            </DialogDescription>
-          </DialogHeader>
-          {cancelPwdRequired ? (
-            <div className="space-y-1.5 py-1">
-              <Label htmlFor="cancel-pwd">Manager PIN for cancelling</Label>
-              <Input
-                id="cancel-pwd"
-                type="password"
-                value={cancelPwd}
-                onChange={(e) => setCancelPwd(e.target.value)}
-                placeholder="Enter manager PIN"
-                autoFocus
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") doCancel();
-                }}
-              />
-            </div>
-          ) : null}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setCancelTarget(null);
-                setCancelPwd("");
-              }}
-            >
-              Keep order
-            </Button>
-            <Button variant="destructive" onClick={doCancel} disabled={verifyingCancel}>
-              {verifyingCancel ? "Checking…" : "Cancel order"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CancelOrderDialog
+        order={cancelTarget}
+        pinRequired={cancelPinRequired}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={(o) => void doCancel(o)}
+      />
 
       <AddItemsToOrderDialog
         order={addItemsTarget}
         open={!!addItemsTarget}
         onOpenChange={(open) => !open && setAddItemsTarget(null)}
         currentUserId={user?.id}
-        formatCurrency={formatCurrency}
+        formatCurrency={formatETB}
         onSaved={() => loadQueue(true)}
       />
     </div>
