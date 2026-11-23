@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@yudiel/react-qr-scanner": "^2.6.0",
@@ -30,6 +32,7 @@
   },
   "devDependencies": {
     "@phosphor-icons/react": "^2.1.10",
+    "@playwright/test": "1.55.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^20.19.43",
     "@types/react": "^19.3.0",
@@ -38,6 +41,7 @@
     "eslint-config-next": "16.4.6",
     "shadcn": "^4.23.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "3.2.4"
   }
 }
