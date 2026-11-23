@@ -14,6 +14,10 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: process.env.E2E_BASE_URL || "http://localhost:3000",
+    // Staff and guests' phones are in the branch's time zone. Screens ask for
+    // "today" in the device's zone, so a UTC browser (CI) near midnight would
+    // ask for the wrong day.
+    timezoneId: process.env.E2E_TIMEZONE || "Africa/Addis_Ababa",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
