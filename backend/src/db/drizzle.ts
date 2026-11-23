@@ -21,3 +21,8 @@ pool.on("error", (err) => {
 export const db = drizzle(pool, { schema });
 
 export default db;
+
+/** The client inside `db.transaction(async (tx) => …)`. */
+export type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+/** Either the pool or a transaction: anything that can run a query. */
+export type DbClient = typeof db | DbTx;

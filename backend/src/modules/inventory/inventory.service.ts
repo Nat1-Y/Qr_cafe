@@ -5,7 +5,7 @@ import {
   ForbiddenException,
 } from "@nestjs/common";
 import { and, asc, eq, sql, inArray, or, like, ilike, gte, lte } from "drizzle-orm";
-import { db } from "../../db/drizzle";
+import { db, type DbTx } from "../../db/drizzle";
 import {
   inventoryItems,
   inventoryItemLinks,
@@ -848,7 +848,7 @@ export class InventoryService {
   // Seed stock for a newly-created item from `stock_by_location` (or a single
   // generic `quantity` placed at the default location). Mirrors `create`.
   private async applyInitialStock(
-    tx: any,
+    tx: DbTx,
     itemId: string,
     payload: any,
     allowedLocations: string[] | null,
@@ -922,7 +922,7 @@ export class InventoryService {
   // Reconcile stock for an existing item against `stock_by_location`, logging
   // an adjustment/initial movement for any delta. Mirrors `update`.
   private async reconcileStock(
-    tx: any,
+    tx: DbTx,
     itemId: string,
     payload: any,
     allowedLocations: string[] | null,

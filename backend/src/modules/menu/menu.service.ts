@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm";
-import { db } from "../../db/drizzle";
+import { db, type DbTx } from "../../db/drizzle";
 import { categories } from "../../db/tables/categories.table";
 import { mainCategories } from "../../db/tables/main-categories.table";
 import { menuItemCategories } from "../../db/tables/menu-item-categories.table";
@@ -508,7 +508,7 @@ export class MenuService {
   // Insert a main_categories row for this branch when one doesn't exist yet.
   // Keyed on (branch_id, slug); existing rows are left untouched so we never
   // clobber a manually-curated name/order.
-  private async ensureMainCategory(tx: any, value: any) {
+  private async ensureMainCategory(tx: DbTx, value: any) {
     const raw = String(value ?? "").trim();
     if (!raw) return;
     const slug = slugify(raw);
@@ -584,7 +584,7 @@ export class MenuService {
     return rows.map((row) => row.menu_item_id);
   }
 
-  private async replaceMenuItemCategories(tx: any, menuItemId: string, categoryInputs: any[]) {
+  private async replaceMenuItemCategories(tx: DbTx, menuItemId: string, categoryInputs: any[]) {
     if (!categoryInputs.length) return;
 
     await tx

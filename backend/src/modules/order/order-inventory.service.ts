@@ -1,6 +1,6 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db } from "../../db/drizzle";
+import { db, type DbClient } from "../../db/drizzle";
 import { inventoryItems } from "../../db/tables/inventory-items.table";
 import { inventoryStock } from "../../db/tables/inventory-stock.table";
 import { menuItems } from "../../db/tables/menu-items.table";
@@ -10,7 +10,6 @@ import { stockLocations } from "../../db/tables/stock-locations.table";
 import { stockMovements } from "../../db/tables/stock-movements.table";
 import { requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
 
-type DbClient = typeof db;
 
 type OrderLine = {
   id?: string;

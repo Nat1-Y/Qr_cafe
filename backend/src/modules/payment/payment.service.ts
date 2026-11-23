@@ -135,7 +135,7 @@ export class PaymentService {
     }
 
     const { payment: created, isNew } = await db.transaction(
-      async (tx: any) => {
+      async (tx) => {
         // Default: no order to reconcile against, so the client-sent amount
         // stands as-is (e.g. a standalone/unlinked payment).
         let finalAmount = Number(amount);
@@ -347,7 +347,7 @@ export class PaymentService {
   async confirmPayment(id: string, processedBy?: any) {
     const branchId = requireBranchId();
 
-    const payment = await db.transaction(async (tx: any) => {
+    const payment = await db.transaction(async (tx) => {
       const [existing] = await tx
         .select({ order_id: payments.order_id, status: payments.status })
         .from(payments)
@@ -454,7 +454,7 @@ export class PaymentService {
     }
     const method = body.payment_method || "cash";
 
-    const result = await db.transaction(async (tx: any) => {
+    const result = await db.transaction(async (tx) => {
       const lines = await tx
         .select({
           subtotal: order_items.subtotal,

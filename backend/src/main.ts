@@ -6,6 +6,12 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { isProduction, jwtSecret } from "./common/config/secrets";
 
 async function bootstrap() {
+  // The database keeps times as UTC without a zone, and the pg driver writes
+  // Date values in the process's own zone. On a server in UTC+3 (e.g. a
+  // Windows PC) a "today" window was then shifted 3 hours and missed early
+  // payments. Run in UTC everywhere, like the Docker image; branch time
+  // zones are handled explicitly (common/time/branch-timezone.ts).
+  process.env.TZ = "UTC";
   dotenv.config();
   // Stop here, with a clear message, if the signing key is missing or weak.
   jwtSecret();

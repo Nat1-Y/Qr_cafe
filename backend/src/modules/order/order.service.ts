@@ -17,7 +17,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db } from "../../db/drizzle";
+import { db, type DbClient, type DbTx } from "../../db/drizzle";
 import { menuItems } from "../../db/tables/menu-items.table";
 import { order_items } from "../../db/tables/order-items.table";
 import { orderStatusLogs } from "../../db/tables/order-status-logs.table";
@@ -186,7 +186,7 @@ export class OrderService {
    * caller's transaction; the upsert row-locks the counter so concurrent
    * creates can't hand out the same number.
    */
-  private async nextOrderNumber(tx: any, branchId: string): Promise<number> {
+  private async nextOrderNumber(tx: DbTx, branchId: string): Promise<number> {
     const result = await tx.execute(sql`
       INSERT INTO order_counters (branch_id, last_number)
       VALUES (${branchId}, 1)
@@ -208,7 +208,7 @@ export class OrderService {
    * and the later one falls back to a fresh counter number.
    */
   private async claimClientOrderNumber(
-    tx: any,
+    tx: DbTx,
     branchId: string,
     requested: number,
   ): Promise<{ order_number: number; client_numbered: boolean }> {
@@ -418,7 +418,7 @@ export class OrderService {
 
     const allowLowStock = await this.isLowStockAllowed();
 
-    const createdOrder = await db.transaction(async (tx: any) => {
+    const createdOrder = await db.transaction(async (tx) => {
       const order_number = await this.nextOrderNumber(tx, requireBranchId());
       const [order] = await tx
         .insert(orders)
@@ -494,7 +494,7 @@ export class OrderService {
     orderData: any,
     validUserIds: Set<string>,
     syncUserId: string,
-    tx: any,
+    tx: DbTx,
     existingOrdersById: Map<
       string,
       { id: string; status: string | null; branch_id: string }
@@ -935,7 +935,7 @@ export class OrderService {
     }> = [];
 
     for (const candidate of candidates) {
-      const inserted = await db.transaction(async (tx: any) => {
+      const inserted = await db.transaction(async (tx) => {
         const [order] = await tx
           .select({
             id: orders.id,
@@ -1015,7 +1015,7 @@ export class OrderService {
     paymentData: any,
     validUserIds: Set<string>,
     syncUserId: string,
-    tx: any,
+    tx: DbTx,
   ) {
     const {
       id,
@@ -1279,7 +1279,7 @@ export class OrderService {
     const skippedIds: string[] = [];
     const paymentsPersistedIds: string[] = [];
     const paymentsSkippedIds: string[] = [];
-    await db.transaction(async (tx: any) => {
+    await db.transaction(async (tx) => {
       for (const orderData of syncOrders) {
         let result: any;
         try {
@@ -1288,7 +1288,7 @@ export class OrderService {
           // of aborting — and re-poisoning — the entire batch. Without this, a
           // single bad row makes every other order in the push fail too, and the
           // client retries the same doomed batch forever.
-          result = await tx.transaction((sp: any) =>
+          result = await tx.transaction((sp) =>
             this.syncOrder(orderData, validUserIds, syncUserId, sp, existingOrdersById),
           );
         } catch (error) {
@@ -1351,7 +1351,7 @@ export class OrderService {
 
       for (const paymentData of syncPayments) {
         try {
-          const result = await tx.transaction((sp: any) =>
+          const result = await tx.transaction((sp) =>
             this.syncPayment(paymentData, validUserIds, syncUserId, sp),
           );
           // Mirrors the orders loop above: the client must only mark a
@@ -1414,7 +1414,7 @@ export class OrderService {
    */
   async acknowledgePrinted(id: string) {
     const branchId = requireBranchId();
-    const changed = await db.transaction(async (tx: any) => {
+    const changed = await db.transaction(async (tx) => {
       const [row] = await tx
         .select({ meta: orders.meta })
         .from(orders)
@@ -1854,6 +1854,7 @@ export class OrderService {
         "This order is not on a company account.",
       );
     }
+    const organizationId = order.organization_id;
     if (order.payment_status === "paid") {
       throw new BadRequestException("This order is already marked as paid.");
     }
@@ -1867,11 +1868,11 @@ export class OrderService {
     }));
     const total = String(Number(order.total_amount) || 0);
 
-    return db.transaction(async (tx: any) => {
+    return db.transaction(async (tx) => {
       try {
         await tx.insert(org_credit_transactions).values({
           ...tenantInsert(),
-          organization_id: order.organization_id,
+          organization_id: organizationId,
           order_id: orderId,
           services:
             services.length > 0
@@ -1940,7 +1941,7 @@ export class OrderService {
     const nextStatus = normalizeOrderStatus(status);
     const isCancel = nextStatus === "cancelled";
 
-    const updated = await db.transaction(async (tx: any) => {
+    const updated = await db.transaction(async (tx) => {
       const [existingOrder] = await tx
         .select()
         .from(orders)
@@ -2424,7 +2425,7 @@ export class OrderService {
   async updateOrderItems(id: string, items: any[], updatedBy?: any) {
     const allowLowStock = await this.isLowStockAllowed();
     const branchId = requireBranchId();
-    return db.transaction(async (tx: any) => {
+    return db.transaction(async (tx) => {
       const [existingOrder] = await tx
         .select()
         .from(orders)
@@ -2544,7 +2545,7 @@ export class OrderService {
     const branchId = requireBranchId();
     const caller = await this.resolveEffectiveCaller(updatedBy);
 
-    const result = await db.transaction(async (tx: any) => {
+    const result = await db.transaction(async (tx) => {
       const [existingOrder] = await tx
         .select()
         .from(orders)
@@ -2867,7 +2868,7 @@ export class OrderService {
   private async loadOrderItems(
     orderId: string,
     itemType?: string,
-    client: any = db,
+    client: DbClient = db,
   ) {
     const conditions = [eq(order_items.order_id, orderId)] as any[];
     if (itemType) conditions.push(eq(order_items.item_type, itemType));
