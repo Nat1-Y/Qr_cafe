@@ -53,3 +53,33 @@ docker compose up -d --build
 ## Development without Docker
 
 See [docs/QR_ORDERING.md](docs/QR_ORDERING.md).
+
+## Tests and checks
+
+GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every push
+and pull request.
+
+| What | Command (in the folder) | Needs |
+| --- | --- | --- |
+| API tests | `backend: pnpm test` | Postgres; the test database name must start with `qr_e2e` (default `postgresql://postgres:test@localhost:5433/qr_e2e`, change with `TEST_DATABASE_URL`) |
+| Web unit tests | `web: pnpm test` | nothing |
+| Till unit tests | `app: npm test` | nothing |
+| End-to-end | `web: pnpm e2e` | a running stack seeded with `pnpm db:seed-qr-demo`; set `E2E_BASE_URL` and `E2E_GUEST_URL` (the guest link the seed prints) |
+
+The end-to-end tests play the real screens: a guest orders and pays by QR, a
+waiter sends an order and the cashier takes the money, and the owner changes
+stock. They make their own tables and stock places, but run them only against
+a test database.
+
+## Shared code
+
+Order prices, totals and the money/label text must be the same in the API,
+the web app and the till. They live once in `shared/` and are copied into each
+app, because each app is built on its own (Docker builds one folder at a time):
+
+```sh
+node scripts/sync-shared.mjs          # after editing anything in shared/
+node scripts/sync-shared.mjs --check  # CI fails if a copy is out of date
+```
+
+Never edit a copy (it starts with `GENERATED FILE`); edit the file in `shared/`.
