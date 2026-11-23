@@ -8,6 +8,7 @@ import { useSyncRefetch } from "@/hooks/useSyncRefetch";
 import { useAuth } from "@/context/AuthContext";
 import { generateLocalId } from "@/db/localDb";
 import { friendlyError } from '@/lib/errors';
+import { menuUnitPrice, orderTotal } from "@/lib/ordering/order-line";
 
 // Cheap content fingerprint of the menu list — lets a background refetch detect
 // "nothing changed" and skip the state update (and the re-render/flash).
@@ -430,9 +431,10 @@ export const useCashierCreateOrder = () => {
   }, []);
 
   const calculateTotal = useCallback(() => {
-    return orderItems
-      .reduce((sum, item) => sum + parseFloat(item.price) * item.quantity, 0)
-      .toFixed(2);
+    // Same total rule as the server and the waiter screen (shared/ordering).
+    return orderTotal(
+      orderItems.map((item) => ({ unit_price: menuUnitPrice(item.price), quantity: item.quantity })),
+    ).toFixed(2);
   }, [orderItems]);
 
   const handleSubmitOrder = useCallback(async () => {

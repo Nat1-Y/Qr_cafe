@@ -34,19 +34,8 @@ export function uuidToDisplayId(uuid: string | null | undefined): number {
   return Math.abs(hash);
 }
 
-/**
- * Where an order goes: "Table 4", "Takeaway", or "No table" (the waiter
- * picked nothing — never call that Takeaway). Same as web/lib/format.ts.
- */
-export function orderPlaceLabel(order: {
-  table_number?: number | string | null;
-  meta?: unknown;
-}): string {
-  if (order?.table_number) return `Table ${order.table_number}`;
-  return (order?.meta as { no_table?: unknown } | null | undefined)?.no_table === true
-    ? "No table"
-    : "Takeaway";
-}
+// Shared with the web app (shared/format/labels.ts).
+export { orderPlaceLabel } from './shared/labels';
 
 /** The place line on a printed ticket when the order has no table. */
 export function ticketNoTableText(order: { meta?: unknown }): string {
