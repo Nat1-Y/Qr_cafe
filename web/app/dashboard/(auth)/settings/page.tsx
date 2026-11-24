@@ -6,6 +6,7 @@ import {
   DatabaseIcon,
   MonitorSmartphoneIcon,
   QrCodeIcon,
+  SendIcon,
   ShieldIcon,
   SlidersHorizontalIcon,
   UserIcon,
@@ -41,6 +42,12 @@ const SECTIONS: SettingLink[] = [
     description: "Guests order from their table by scanning a code.",
     href: "/dashboard/settings/qr-ordering",
     icon: QrCodeIcon,
+  },
+  {
+    title: "Telegram",
+    description: "Sales reports and alerts on Telegram, for you and your staff.",
+    href: "/dashboard/settings/telegram",
+    icon: SendIcon,
   },
   {
     title: "Payment types",

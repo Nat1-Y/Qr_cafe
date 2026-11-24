@@ -3,7 +3,8 @@
 //
 // ONE SOURCE OF TRUTH, copied by `node scripts/sync-shared.mjs` to
 // web/lib/shared/labels.ts and app/src/lib/shared/labels.ts (re-exported from
-// each app's lib/format.ts). Keep it dependency-free.
+// each app's lib/format.ts), and backend/src/common/format/labels.ts (Telegram
+// messages). Keep it dependency-free.
 
 const wholeEtb = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const centsEtb = new Intl.NumberFormat("en-US", {
@@ -124,6 +125,7 @@ export const KNOWN_LABELS: Record<string, string> = {
   "user.impersonate": "Signed in as owner",
   "admin.sign_in": "Platform admin signed in",
   "user.reset_password": "Password reset",
+  "telegram.bot": "Telegram bot changed",
 };
 
 export function humanize(value?: string | null): string {

@@ -5,5 +5,6 @@ import { DataCleanupService } from "./data-cleanup.service";
 @Module({
   controllers: [DataCleanupController],
   providers: [DataCleanupService],
+  exports: [DataCleanupService],
 })
 export class DataCleanupModule {}

@@ -40,6 +40,7 @@ import {
   ScrollTextIcon,
   SlidersHorizontalIcon,
   SettingsIcon,
+  SendIcon,
   type IconType,
 } from "@/components/icons";
 import { getUser } from "@/lib/auth";
@@ -86,6 +87,7 @@ const platformNav: NavGroup[] = [
       { title: "Users", href: "/dashboard/users", icon: UsersIcon },
       { title: "Devices", href: "/dashboard/devices", icon: MonitorSmartphoneIcon },
       { title: "Online payments", href: "/dashboard/payment-gateways", icon: WalletCardsIcon },
+      { title: "Telegram bot", href: "/dashboard/telegram-bot", icon: SendIcon },
       { title: "Activity history", href: "/dashboard/audit", icon: ScrollTextIcon }
     ]
   }
@@ -140,6 +142,7 @@ const ownerNav: NavGroup[] = [
     items: [
       { title: "All settings", href: "/dashboard/settings", icon: SettingsIcon, resource: "settings" },
       { title: "Order rules", href: "/dashboard/settings/preferences", icon: SlidersHorizontalIcon, resource: "settings" },
+      { title: "Telegram", href: "/dashboard/settings/telegram", icon: SendIcon, resource: "settings" },
       { title: "Payment types", href: "/dashboard/settings/payment-methods", icon: WalletCardsIcon, resource: "payment_methods" },
       { title: "Roles", href: "/dashboard/settings/roles", icon: ShieldIcon, resource: "roles" },
       { title: "Devices", href: "/dashboard/settings/devices", icon: MonitorSmartphoneIcon, resource: "devices" }

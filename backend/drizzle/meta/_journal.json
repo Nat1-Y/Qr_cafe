@@ -190,6 +190,13 @@
       "when": 1794813516893,
       "tag": "0026_platform_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795483728924,
+      "tag": "0027_telegram",
+      "breakpoints": true
     }
   ]
 }

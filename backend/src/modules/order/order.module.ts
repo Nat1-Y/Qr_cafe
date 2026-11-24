@@ -5,8 +5,10 @@ import { OrderInventoryService } from "./order-inventory.service";
 import { ZReportService } from "./z-report.service";
 import { OrdersGateway } from "./orders.gateway";
 import { AssistService } from "./assist.service";
+import { TelegramCoreModule } from "../telegram/telegram-core.module";
 
 @Module({
+  imports: [TelegramCoreModule],
   providers: [
     OrderService,
     OrderInventoryService,

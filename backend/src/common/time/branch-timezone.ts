@@ -55,7 +55,10 @@ function tzOffsetMinutes(at: Date, timeZone: string): number {
     Number(parts.minute),
     Number(parts.second),
   );
-  return (asUtc - at.getTime()) / 60_000;
+  // The parts above have no milliseconds; real offsets are whole minutes.
+  // Without rounding, an end-of-day bound (…59.999) drifted ~1s into the
+  // next day.
+  return Math.round((asUtc - at.getTime()) / 60_000);
 }
 
 /**

@@ -24,6 +24,7 @@ import { RolePermissionsModule } from "./modules/role-permissions/role-permissio
 import { DataCleanupModule } from "./modules/data-cleanup/data-cleanup.module";
 import { CustomerModule } from "./modules/customer/customer.module";
 import { BrandingModule } from "./modules/branding/branding.module";
+import { TelegramModule } from "./modules/telegram/telegram.module";
 import { DbModule } from "./db/db.module";
 import { AppController } from "./app.controller";
 import { jwtSecret } from "./common/config/secrets";
@@ -57,6 +58,7 @@ import { jwtSecret } from "./common/config/secrets";
     DataCleanupModule,
     CustomerModule,
     BrandingModule,
+    TelegramModule,
   ],
   controllers: [AppController],
   providers: [],

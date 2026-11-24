@@ -7,6 +7,7 @@ import {
 import { Namespace, Socket } from "socket.io";
 import { DevicesService } from "../devices/devices.service";
 import { toGuestOrder } from "../../common/ordering/guest-order";
+import { TelegramNotifier } from "../telegram/telegram-notifier.service";
 
 /** A QR guest's private room on the /customer namespace. */
 export function guestRoom(sessionId: string) {
@@ -35,7 +36,11 @@ export class OrdersGateway implements OnGatewayConnection {
   @WebSocketServer()
   server!: Namespace;
 
-  constructor(private readonly devices: DevicesService) {}
+  constructor(
+    private readonly devices: DevicesService,
+    // Telegram alerts (staff group, kitchen groups) for the same events.
+    private readonly telegram: TelegramNotifier,
+  ) {}
 
   async handleConnection(client: Socket) {
     try {
@@ -76,6 +81,7 @@ export class OrdersGateway implements OnGatewayConnection {
 
   /** Push a freshly created order to every client watching its branch. */
   notifyNewOrder(branchId: string | null | undefined, order: unknown) {
+    if (branchId) this.telegram.orderCreated(order);
     if (!branchId || !this.server) return;
     this.server.to(this.room(branchId)).emit("new_order", { order });
     this.notifyGuest(order);
@@ -88,6 +94,7 @@ export class OrdersGateway implements OnGatewayConnection {
    * status instantly instead of waiting for the next pull.
    */
   notifyOrderUpdated(branchId: string | null | undefined, order: unknown) {
+    if (branchId) this.telegram.orderUpdated(order);
     if (!branchId || !this.server) return;
     this.server.to(this.room(branchId)).emit("order_updated", { order });
     this.notifyGuest(order);
@@ -102,6 +109,7 @@ export class OrdersGateway implements OnGatewayConnection {
     branchId: string | null | undefined,
     payload: { order: unknown; addition: unknown },
   ) {
+    if (branchId) this.telegram.itemsAdded(payload);
     if (!branchId || !this.server) return;
     this.server.to(this.room(branchId)).emit("order_items_added", payload);
     this.notifyGuest(payload.order);
@@ -129,6 +137,7 @@ export class OrdersGateway implements OnGatewayConnection {
 
   /** A guest asked for a waiter or the bill (QR ordering). */
   notifyAssist(branchId: string | null | undefined, request: unknown) {
+    if (branchId) this.telegram.assist(branchId, request as Parameters<TelegramNotifier["assist"]>[1]);
     if (!branchId || !this.server) return;
     this.server.to(this.room(branchId)).emit("assist_request", { request });
   }

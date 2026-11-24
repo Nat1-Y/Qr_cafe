@@ -50,6 +50,12 @@ WEB_ORIGIN=http://192.168.1.20:3000
 docker compose up -d --build
 ```
 
+## Telegram alerts
+
+Sales reports and alerts for owners, managers and staff groups. Set up the bot
+once under Platform › Telegram bot; owners connect under Settings › Telegram.
+See [docs/TELEGRAM.md](docs/TELEGRAM.md).
+
 ## Development without Docker
 
 See [docs/QR_ORDERING.md](docs/QR_ORDERING.md).

@@ -15,6 +15,7 @@ const COPIES = {
     "app/src/lib/ordering/order-line.ts",
   ],
   "shared/format/labels.ts": [
+    "backend/src/common/format/labels.ts",
     "web/lib/shared/labels.ts",
     "app/src/lib/shared/labels.ts",
   ],
