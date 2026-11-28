@@ -20,6 +20,7 @@ test("owner adds a stock item and changes its amount", async ({ page }) => {
 
   // A stock place of its own, so the test never touches real stock.
   const place = `Test store ${Date.now()}`;
+  await page.getByRole("button", { name: "Stock", exact: true }).click();
   await page.getByRole("link", { name: "Stock places", exact: true }).click();
   await page.getByRole("button", { name: "Add stock place" }).click();
   const addPlace = page.getByRole("dialog", { name: "Add stock place" });

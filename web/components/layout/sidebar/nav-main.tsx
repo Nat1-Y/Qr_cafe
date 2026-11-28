@@ -1,286 +1,172 @@
 "use client";
 
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
 import {
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
-  useSidebar
+  useSidebar,
 } from "@/components/ui/sidebar";
-import { useEffect, useState } from "react";
-import {
-  ChevronRight,
-  GaugeIcon,
-  ShoppingBagIcon,
-  LayoutDashboardIcon,
-  ReceiptTextIcon,
-  CreditCardIcon,
-  CoffeeIcon,
-  UtensilsCrossedIcon,
-  SmartphoneIcon,
-  BoxesIcon,
-  WarehouseIcon,
-  ArrowLeftRightIcon,
-  Link2Icon,
-  UsersIcon,
-  Building2Icon,
-  BarChart3Icon,
-  BanknoteIcon,
-  WalletCardsIcon,
-  WalletIcon,
-  ShieldIcon,
-  MonitorSmartphoneIcon,
-  ArmchairIcon,
-  ScrollTextIcon,
-  SlidersHorizontalIcon,
-  SettingsIcon,
-  SendIcon,
-  type IconType,
-} from "@/components/icons";
-import { getUser } from "@/lib/auth";
-import { can, isAllAccessRole, type ResourceId } from "@/lib/permissions";
-import Link from "next/link";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { usePathname } from "next/navigation";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuTrigger
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ChevronRight } from "@/components/icons";
+import { cn } from "@/lib/utils";
+import { useIsClient } from "@/hooks/use-is-client";
 
-type NavGroup = {
-  title: string;
-  items: NavItem;
-};
+import { isOn, visibleNav, type NavArea, type NavLink, type VisibleNav } from "./nav-data";
 
-type NavItem = {
-  title: string;
-  href: string;
-  icon?: IconType;
-  isComing?: boolean;
-  isDataBadge?: string;
-  isNew?: boolean;
-  newTab?: boolean;
-  // Resource that gates this item. Items without one are always shown.
-  resource?: ResourceId;
-  // Hard-restricted to owner/business_admin/super_admin, independent of the
-  // configurable permission matrix (e.g. the revenue dashboard).
-  ownerOnly?: boolean;
-  items?: NavItem;
-}[];
+// The side menu: Home on top, then one quiet row per area (Daily work, Menu,
+// Stock…). An area opens to show its pages; the one you are in opens by itself.
 
-const platformNav: NavGroup[] = [
-  {
-    title: "Platform",
-    items: [
-      { title: "Summary", href: "/dashboard/overview", icon: GaugeIcon },
-      { title: "Sales & reports", href: "/dashboard/monitoring", icon: BarChart3Icon },
-      { title: "Businesses", href: "/dashboard/businesses", icon: ShoppingBagIcon },
-      { title: "Users", href: "/dashboard/users", icon: UsersIcon },
-      { title: "Devices", href: "/dashboard/devices", icon: MonitorSmartphoneIcon },
-      { title: "Online payments", href: "/dashboard/payment-gateways", icon: WalletCardsIcon },
-      { title: "Telegram bot", href: "/dashboard/telegram-bot", icon: SendIcon },
-      { title: "Activity history", href: "/dashboard/audit", icon: ScrollTextIcon }
-    ]
-  }
-];
-
-const ownerNav: NavGroup[] = [
-  {
-    title: "Summary",
-    items: [
-      { title: "Dashboard", href: "/dashboard/home", icon: LayoutDashboardIcon, ownerOnly: true }
-    ]
-  },
-  {
-    title: "Daily work",
-    items: [
-      { title: "Orders", href: "/dashboard/orders", icon: ReceiptTextIcon, resource: "orders" },
-      { title: "Waiter earnings", href: "/dashboard/reports/waiters", icon: WalletIcon, resource: "reports" },
-      { title: "Payments", href: "/dashboard/payments", icon: CreditCardIcon, resource: "payments" },
-      { title: "Customer payments", href: "/dashboard/payments/customer", icon: SmartphoneIcon, resource: "payments" },
-      { title: "Items sold", href: "/dashboard/payments/items", icon: CoffeeIcon, resource: "items_sold" },
-      { title: "Tables", href: "/dashboard/tables", icon: ArmchairIcon, resource: "tables" }
-    ]
-  },
-  {
-    title: "Menu & stock",
-    items: [
-      { title: "Menu", href: "/dashboard/menu", icon: UtensilsCrossedIcon, resource: "menu" },
-      { title: "Guest menu", href: "/dashboard/menu/guest", icon: SmartphoneIcon, resource: "menu" },
-      { title: "Stock", href: "/dashboard/inventory", icon: BoxesIcon, resource: "inventory" },
-      { title: "Stock places", href: "/dashboard/inventory/locations", icon: WarehouseIcon, resource: "stock_locations" },
-      { title: "Move stock", href: "/dashboard/inventory/transfers", icon: ArrowLeftRightIcon, resource: "transfers" },
-      { title: "Stock history", href: "/dashboard/inventory/ledger", icon: ScrollTextIcon, resource: "inventory" },
-      { title: "Pack contents", href: "/dashboard/inventory/links", icon: Link2Icon, resource: "inventory" }
-    ]
-  },
-  {
-    title: "People",
-    items: [
-      { title: "Staff", href: "/dashboard/staff", icon: UsersIcon, resource: "staff" },
-      { title: "Company accounts", href: "/dashboard/customers", icon: Building2Icon, resource: "customers" }
-    ]
-  },
-  {
-    title: "Sales & reports",
-    items: [
-      { title: "Reports", href: "/dashboard/reports", icon: BarChart3Icon, resource: "reports" },
-      { title: "Expenses", href: "/dashboard/expenses", icon: BanknoteIcon, resource: "expenses" }
-    ]
-  },
-  {
-    title: "Settings",
-    items: [
-      { title: "All settings", href: "/dashboard/settings", icon: SettingsIcon, resource: "settings" },
-      { title: "Order rules", href: "/dashboard/settings/preferences", icon: SlidersHorizontalIcon, resource: "settings" },
-      { title: "Telegram", href: "/dashboard/settings/telegram", icon: SendIcon, resource: "settings" },
-      { title: "Payment types", href: "/dashboard/settings/payment-methods", icon: WalletCardsIcon, resource: "payment_methods" },
-      { title: "Roles", href: "/dashboard/settings/roles", icon: ShieldIcon, resource: "roles" },
-      { title: "Devices", href: "/dashboard/settings/devices", icon: MonitorSmartphoneIcon, resource: "devices" }
-    ]
-  }
-];
-
-// Keep only the items (and groups) whose resource the user can read. Items
-// with no resource are always kept, except `ownerOnly` items (e.g. the
-// revenue Dashboard), which never show for a filtered (non-all-access) nav.
-// Empty groups drop out.
-function filterNavByPermissions(groups: NavGroup[]): NavGroup[] {
-  return groups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(
-        (item) => !item.ownerOnly && (!item.resource || can(item.resource, "read")),
-      ),
-    }))
-    .filter((group) => group.items.length > 0);
+/** The link the page belongs to: the longest href that matches. */
+function currentHref(pathname: string, links: NavLink[]) {
+  let best = "";
+  for (const l of links) if (isOn(pathname, l.href) && l.href.length > best.length) best = l.href;
+  return best;
 }
 
-// The F&B manager keeps a dedicated overview landing page; it's prepended to the
-// permission-filtered nav when present so they still get their branch snapshot.
-const fbOverviewGroup: NavGroup = {
-  title: "Food & drinks",
-  items: [{ title: "Food & drinks overview", href: "/dashboard/fb", icon: GaugeIcon }],
-};
+function PlainLink({ link, active }: { link: NavLink; active: boolean }) {
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton isActive={active} tooltip={link.title} asChild>
+        <Link href={link.href}>
+          {link.icon && <link.icon />}
+          <span>{link.title}</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+function AreaRow({ area, active }: { area: NavArea; active: string }) {
+  const { isMobile } = useSidebar();
+  const inside = area.items.some((i) => i.href === active);
+  const [open, setOpen] = useState(inside);
+
+  // Moving to a page in this area opens it.
+  const [wasInside, setWasInside] = useState(inside);
+  if (inside !== wasInside) {
+    setWasInside(inside);
+    if (inside) setOpen(true);
+  }
+
+  // An area with one page is just a link.
+  if (area.items.length === 1) {
+    const only = area.items[0];
+    return <PlainLink link={{ ...only, title: area.title, icon: area.icon }} active={inside} />;
+  }
+
+  const icon = (
+    <span
+      className={cn(
+        "grid size-7 shrink-0 place-items-center rounded-full transition-colors",
+        area.tone.tile,
+        area.tone.ink,
+        "group-data-[collapsible=icon]:size-8",
+      )}>
+      <area.icon className="size-4!" />
+    </span>
+  );
+
+  return (
+    <SidebarMenuItem>
+      {/* Folded side menu: the area is a round icon that opens a small list. */}
+      <div className="hidden group-data-[collapsible=icon]:block">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarMenuButton tooltip={area.title} isActive={inside}>
+              <area.icon />
+              <span>{area.title}</span>
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side={isMobile ? "bottom" : "right"} align="start" className="min-w-52">
+            <DropdownMenuLabel>{area.title}</DropdownMenuLabel>
+            {area.items.map((item) => (
+              <DropdownMenuItem asChild key={item.href}>
+                <Link href={item.href}>{item.title}</Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <Collapsible
+        open={open}
+        onOpenChange={setOpen}
+        className="group/collapsible block group-data-[collapsible=icon]:hidden">
+        <CollapsibleTrigger asChild>
+          <SidebarMenuButton className="h-11 gap-3 pl-2">
+            {icon}
+            <span className={cn("flex-1", inside && "text-sidebar-accent-foreground")}>{area.title}</span>
+            <ChevronRight className="size-3.5! text-sidebar-muted transition-transform duration-300 group-data-[state=open]/collapsible:rotate-90" />
+          </SidebarMenuButton>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+          <SidebarMenuSub className="mt-0.5 mb-1.5 ml-5.5 border-l-0 pl-3">
+            {area.items.map((item) => (
+              <SidebarMenuSubItem key={item.href}>
+                <SidebarMenuSubButton isActive={item.href === active} asChild>
+                  <Link href={item.href}>
+                    <span>{item.title}</span>
+                  </Link>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            ))}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </Collapsible>
+    </SidebarMenuItem>
+  );
+}
 
 export function NavMain() {
   const pathname = usePathname();
-  const { isMobile } = useSidebar();
-  const [items, setItems] = useState<NavGroup[]>([]);
+  // Roles come from the sign-in cookie, so read them after the first paint.
+  const isClient = useIsClient();
+  const nav = useMemo<VisibleNav | null>(() => (isClient ? visibleNav() : null), [isClient]);
 
-  useEffect(() => {
-    const role = getUser()?.role;
-    if (role === "super_admin") {
-      setItems(platformNav);
-      return;
-    }
-    // Owners/business admins see the full nav; everyone else is filtered by the
-    // permissions cached at login.
-    const base = isAllAccessRole(role) ? ownerNav : filterNavByPermissions(ownerNav);
-    setItems(role === "fb_manager" ? [fbOverviewGroup, ...base] : base);
-  }, []);
+  const active = useMemo(() => {
+    if (!nav) return "";
+    const links =
+      nav.kind === "platform" ? nav.links : [...nav.top, ...nav.areas.flatMap((a) => a.items)];
+    return currentHref(pathname, links);
+  }, [nav, pathname]);
+
+  if (!nav) return null;
 
   return (
-    <>
-      {items.map((nav) => (
-        <SidebarGroup key={nav.title}>
-          <SidebarGroupLabel>{nav.title}</SidebarGroupLabel>
-          <SidebarGroupContent className="flex flex-col gap-2">
-            <SidebarMenu>
-              {nav.items.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  {Array.isArray(item.items) && item.items.length > 0 ? (
-                    <>
-                      <div className="hidden group-data-[collapsible=icon]:block">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <SidebarMenuButton tooltip={item.title}>
-                              {item.icon && <item.icon />}
-                              <span>{item.title}</span>
-                              <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                            </SidebarMenuButton>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent
-                            side={isMobile ? "bottom" : "right"}
-                            align={isMobile ? "end" : "start"}
-                            className="min-w-48">
-                            <DropdownMenuLabel>{item.title}</DropdownMenuLabel>
-                            {item.items?.map((item) => (
-                              <DropdownMenuItem
-                                asChild
-                                key={item.title}>
-                                <a href={item.href}>{item.title}</a>
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                      <Collapsible className="group/collapsible block group-data-[collapsible=icon]:hidden">
-                        <CollapsibleTrigger asChild>
-                          <SidebarMenuButton tooltip={item.title}>
-                            {item.icon && <item.icon />}
-                            <span>{item.title}</span>
-                            <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                          </SidebarMenuButton>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <SidebarMenuSub>
-                            {item?.items?.map((subItem, key) => (
-                              <SidebarMenuSubItem key={key}>
-                                <SidebarMenuSubButton
-                                  isActive={pathname === subItem.href}
-                                  asChild>
-                                  <Link href={subItem.href} target={subItem.newTab ? "_blank" : ""}>
-                                    <span>{subItem.title}</span>
-                                  </Link>
-                                </SidebarMenuSubButton>
-                              </SidebarMenuSubItem>
-                            ))}
-                          </SidebarMenuSub>
-                        </CollapsibleContent>
-                      </Collapsible>
-                    </>
-                  ) : (
-                    <SidebarMenuButton
-                      isActive={pathname === item.href}
-                      tooltip={item.title}
-                      asChild>
-                      <Link href={item.href} target={item.newTab ? "_blank" : ""}>
-                        {item.icon && <item.icon />}
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  )}
-                  {!!item.isComing && (
-                    <SidebarMenuBadge className="text-sidebar-muted">
-                      Coming soon
-                    </SidebarMenuBadge>
-                  )}
-                  {!!item.isNew && (
-                    <SidebarMenuBadge className="rounded-full bg-sidebar-accent px-2 text-sidebar-accent-foreground">
-                      New
-                    </SidebarMenuBadge>
-                  )}
-                  {!!item.isDataBadge && (
-                    <SidebarMenuBadge>
-                      {item.isDataBadge}
-                    </SidebarMenuBadge>
-                  )}
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      ))}
-    </>
+    <SidebarGroup className="pt-1">
+      <SidebarGroupContent>
+        <SidebarMenu className="gap-1">
+          {nav.kind === "platform"
+            ? nav.links.map((l) => <PlainLink key={l.href} link={l} active={l.href === active} />)
+            : (
+              <>
+                {nav.top.map((l) => (
+                  <PlainLink key={l.href} link={l} active={l.href === active} />
+                ))}
+                {nav.top.length > 0 && <li aria-hidden className="h-2" />}
+                {nav.areas.map((a) => (
+                  <AreaRow key={a.title} area={a} active={active} />
+                ))}
+              </>
+            )}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
   );
 }

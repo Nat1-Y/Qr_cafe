@@ -1,0 +1,199 @@
+import {
+  GaugeIcon,
+  ShoppingBagIcon,
+  HomeIcon,
+  ReceiptTextIcon,
+  CreditCardIcon,
+  CoffeeIcon,
+  UtensilsCrossedIcon,
+  SmartphoneIcon,
+  BoxesIcon,
+  WarehouseIcon,
+  ArrowLeftRightIcon,
+  Link2Icon,
+  UsersIcon,
+  Building2Icon,
+  BarChart3Icon,
+  BanknoteIcon,
+  WalletCardsIcon,
+  WalletIcon,
+  ShieldIcon,
+  MonitorSmartphoneIcon,
+  ArmchairIcon,
+  ScrollTextIcon,
+  SlidersHorizontalIcon,
+  SettingsIcon,
+  SendIcon,
+  type IconType,
+} from "@/components/icons";
+import { getUser } from "@/lib/auth";
+import { can, isAllAccessRole, type ResourceId } from "@/lib/permissions";
+
+// The one list of places in the staff dashboard. The side menu and the home
+// page tiles are both drawn from it, so they always agree.
+
+export type NavLink = {
+  title: string;
+  href: string;
+  icon?: IconType;
+  // Resource that gates this link. Links without one are always shown.
+  resource?: ResourceId;
+  // Only for owner/business_admin/super_admin, whatever the roles say
+  // (e.g. the money summary on Home).
+  ownerOnly?: boolean;
+};
+
+// Soft colours for an area: a pale wash for its tile and a deeper ink for its
+// icon. Written out in full so Tailwind keeps them.
+export type Tone = { tile: string; ink: string; dot: string };
+
+export const tones = {
+  sky: { tile: "bg-[#e4f1fe]", ink: "text-[#0b72d0]", dot: "bg-[#0b72d0]" },
+  mint: { tile: "bg-[#e1f6ee]", ink: "text-[#17855c]", dot: "bg-[#17855c]" },
+  peach: { tile: "bg-[#fff0e4]", ink: "text-[#c4621b]", dot: "bg-[#c4621b]" },
+  lilac: { tile: "bg-[#efeafd]", ink: "text-[#6a4fc9]", dot: "bg-[#6a4fc9]" },
+  sun: { tile: "bg-[#fdf5d9]", ink: "text-[#9a6c00]", dot: "bg-[#9a6c00]" },
+  sea: { tile: "bg-[#e0f4f6]", ink: "text-[#0b7d86]", dot: "bg-[#0b7d86]" },
+  rose: { tile: "bg-[#fdebef]", ink: "text-[#c23a5b]", dot: "bg-[#c23a5b]" },
+} satisfies Record<string, Tone>;
+
+export type NavArea = {
+  title: string;
+  /** One short, plain line under the title on the home tiles. */
+  blurb: string;
+  icon: IconType;
+  tone: Tone;
+  items: NavLink[];
+};
+
+export const homeLink: NavLink = {
+  title: "Home",
+  href: "/dashboard/home",
+  icon: HomeIcon,
+  ownerOnly: true,
+};
+
+export const ownerAreas: NavArea[] = [
+  {
+    title: "Daily work",
+    blurb: "Orders, payments and tables",
+    icon: ReceiptTextIcon,
+    tone: tones.sky,
+    items: [
+      { title: "Orders", href: "/dashboard/orders", icon: ReceiptTextIcon, resource: "orders" },
+      { title: "Payments", href: "/dashboard/payments", icon: CreditCardIcon, resource: "payments" },
+      { title: "Customer payments", href: "/dashboard/payments/customer", icon: SmartphoneIcon, resource: "payments" },
+      { title: "Items sold", href: "/dashboard/payments/items", icon: CoffeeIcon, resource: "items_sold" },
+      { title: "Waiter earnings", href: "/dashboard/reports/waiters", icon: WalletIcon, resource: "reports" },
+      { title: "Tables", href: "/dashboard/tables", icon: ArmchairIcon, resource: "tables" },
+    ],
+  },
+  {
+    title: "Menu",
+    blurb: "Food, drinks and prices",
+    icon: UtensilsCrossedIcon,
+    tone: tones.peach,
+    items: [
+      { title: "Menu", href: "/dashboard/menu", icon: UtensilsCrossedIcon, resource: "menu" },
+      { title: "Guest menu", href: "/dashboard/menu/guest", icon: SmartphoneIcon, resource: "menu" },
+    ],
+  },
+  {
+    title: "Stock",
+    blurb: "What you have and where",
+    icon: BoxesIcon,
+    tone: tones.sun,
+    items: [
+      { title: "Stock", href: "/dashboard/inventory", icon: BoxesIcon, resource: "inventory" },
+      { title: "Stock places", href: "/dashboard/inventory/locations", icon: WarehouseIcon, resource: "stock_locations" },
+      { title: "Move stock", href: "/dashboard/inventory/transfers", icon: ArrowLeftRightIcon, resource: "transfers" },
+      { title: "Stock history", href: "/dashboard/inventory/ledger", icon: ScrollTextIcon, resource: "inventory" },
+      { title: "Pack contents", href: "/dashboard/inventory/links", icon: Link2Icon, resource: "inventory" },
+    ],
+  },
+  {
+    title: "People",
+    blurb: "Staff and company accounts",
+    icon: UsersIcon,
+    tone: tones.mint,
+    items: [
+      { title: "Staff", href: "/dashboard/staff", icon: UsersIcon, resource: "staff" },
+      { title: "Company accounts", href: "/dashboard/customers", icon: Building2Icon, resource: "customers" },
+    ],
+  },
+  {
+    title: "Reports",
+    blurb: "Sales and what you spend",
+    icon: BarChart3Icon,
+    tone: tones.lilac,
+    items: [
+      { title: "Reports", href: "/dashboard/reports", icon: BarChart3Icon, resource: "reports" },
+      { title: "Expenses", href: "/dashboard/expenses", icon: BanknoteIcon, resource: "expenses" },
+    ],
+  },
+  {
+    title: "Settings",
+    blurb: "Rules, roles and devices",
+    icon: SettingsIcon,
+    tone: tones.sea,
+    items: [
+      { title: "All settings", href: "/dashboard/settings", icon: SettingsIcon, resource: "settings" },
+      { title: "Order rules", href: "/dashboard/settings/preferences", icon: SlidersHorizontalIcon, resource: "settings" },
+      { title: "Telegram", href: "/dashboard/settings/telegram", icon: SendIcon, resource: "settings" },
+      { title: "Payment types", href: "/dashboard/settings/payment-methods", icon: WalletCardsIcon, resource: "payment_methods" },
+      { title: "Roles", href: "/dashboard/settings/roles", icon: ShieldIcon, resource: "roles" },
+      { title: "Devices", href: "/dashboard/settings/devices", icon: MonitorSmartphoneIcon, resource: "devices" },
+    ],
+  },
+];
+
+// The platform team (super admin) has one short list, so it stays flat.
+export const platformLinks: NavLink[] = [
+  { title: "Summary", href: "/dashboard/overview", icon: GaugeIcon },
+  { title: "Sales & reports", href: "/dashboard/monitoring", icon: BarChart3Icon },
+  { title: "Businesses", href: "/dashboard/businesses", icon: ShoppingBagIcon },
+  { title: "Users", href: "/dashboard/users", icon: UsersIcon },
+  { title: "Devices", href: "/dashboard/devices", icon: MonitorSmartphoneIcon },
+  { title: "Online payments", href: "/dashboard/payment-gateways", icon: WalletCardsIcon },
+  { title: "Telegram bot", href: "/dashboard/telegram-bot", icon: SendIcon },
+  { title: "Activity history", href: "/dashboard/audit", icon: ScrollTextIcon },
+];
+
+// The food & drinks manager keeps their own overview page at the top.
+export const fbOverviewLink: NavLink = {
+  title: "Food & drinks",
+  href: "/dashboard/fb",
+  icon: GaugeIcon,
+};
+
+export type VisibleNav =
+  | { kind: "platform"; links: NavLink[] }
+  | { kind: "business"; top: NavLink[]; areas: NavArea[] };
+
+/**
+ * What the signed-in person may open. Owners and business admins see it all;
+ * everyone else only the pages their role can read (empty areas drop out).
+ */
+export function visibleNav(): VisibleNav {
+  const role = getUser()?.role;
+  if (role === "super_admin") return { kind: "platform", links: platformLinks };
+
+  const all = isAllAccessRole(role);
+  const allowed = (l: NavLink) =>
+    all || (!l.ownerOnly && (!l.resource || can(l.resource, "read")));
+
+  const top: NavLink[] = [];
+  if (role === "fb_manager") top.push(fbOverviewLink);
+  if (allowed(homeLink)) top.push(homeLink);
+
+  const areas = ownerAreas
+    .map((a) => ({ ...a, items: a.items.filter(allowed) }))
+    .filter((a) => a.items.length > 0);
+
+  return { kind: "business", top, areas };
+}
+
+/** True when `pathname` is this link's page or one of its inner pages. */
+export function isOn(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(href + "/");
+}
