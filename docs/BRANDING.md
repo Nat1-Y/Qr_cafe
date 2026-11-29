@@ -4,6 +4,8 @@ QR Café has two kinds of branding.
 
 **The platform: NYT Software Solutions.** Everyone sees this before signing in, at `/login` (owners) and `/admin` (platform admins). Platform admins always see it too. The logo's navy is `#032551` and its blue is `#107CE2`. The screens wear that blue light (see "The look" below). The logo files are `web/public/brand/nyt-logo.png` (the full logo) and `nyt-mark.png` (just the NYT letters). The app icons and favicon are made from the mark. Names and colours are in `web/lib/brand.ts`.
 
+**The till app's icon is NYT too** (since 0.4.7): the icon a cashier sees after downloading and installing it (desktop shortcut, taskbar, Start menu, Android and iOS). The sources are in `app/icon-source/`. After changing them, run `icon-source/build.sh` from `app/` (needs ImageMagick).
+
 **Each business: only its own logo.** Since 2026-11-14 every screen uses NYT colours, for every business. A platform admin uploads a business's logo on **Businesses → New business**, or later in the **Logo** section of the business's page. A live preview shows it. The logo (and the business name) is shown here:
 
 - every screen after its people sign in: owner dashboard, branch, waiter and cashier
