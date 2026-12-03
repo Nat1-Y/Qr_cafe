@@ -22,14 +22,15 @@ function AreaCard({ area }: { area: NavArea }) {
       href={area.items[0].href}
       className={cn(
         "group flex aspect-[4/3] flex-col justify-between rounded-card p-6 outline-none",
-        "transition-[transform,box-shadow] duration-300 ease-out hover:shadow-soft motion-safe:hover:-translate-y-0.5",
+        "text-white shadow-soft transition-[transform,box-shadow,filter] duration-300 ease-out",
+        "hover:brightness-110 motion-safe:hover:-translate-y-0.5",
         "focus-visible:ring-4 focus-visible:ring-ring",
-        area.tone.tile,
+        area.tone.bold,
       )}>
-      <span className={cn("grid size-12 place-items-center rounded-2xl bg-white/85", area.tone.ink)}>
+      <span className="grid size-12 place-items-center rounded-2xl bg-white/20">
         <area.icon className="size-6" />
       </span>
-      <span className="text-lg leading-tight font-medium text-foreground">{area.title}</span>
+      <span className="text-lg leading-tight font-semibold">{area.title}</span>
     </Link>
   );
 }
