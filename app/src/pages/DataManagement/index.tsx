@@ -10,6 +10,7 @@ import { getLocalDb, localDbTables, clearAllLocalData } from '@/db/localDb';
 import OfflineBanner from '@/components/OfflineBanner';
 import { useSyncOnline } from '@/hooks/useSyncOnline';
 import { getDeviceEnrollment, clearDeviceEnrollment } from '@/shared/utils/deviceToken';
+import { clearTenantBrand } from '@/lib/tenant-brand';
 import { clearSessionUser } from '@/shared/utils/sessionUser';
 import { createCleanupRequest, getActiveCleanupRequest, type CleanupRequest } from '@/infrastructure/api/data-cleanup';
 
@@ -131,6 +132,7 @@ const DataManagement = () => {
             await db.delete(localDbTables.payments);
             await db.delete(localDbTables.expenses);
             await clearDeviceEnrollment();
+            clearTenantBrand();
             toast.success('Device cleared and signed out. Starting setup again…');
             setTimeout(() => window.location.reload(), 600);
         } catch (error) {

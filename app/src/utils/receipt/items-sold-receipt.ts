@@ -3,6 +3,7 @@
  * sold within a period, with quantity and revenue totals. Printed by cashiers as
  * an end-of-day snapshot of what left the kitchen/bar.
  */
+import { brandName } from "@/lib/tenant-brand";
 import { ReceiptBlock } from "@/utils/receiptImage";
 import { AMHARIC_FONT_STACK, printHTML } from "./html-printer";
 import { escapeHtml } from "./format";
@@ -67,7 +68,7 @@ export async function printItemsSoldReport(
 
       if (printerName) {
         const blocks: ReceiptBlock[] = [
-          { kind: "title", text: "Fikre Kunspagna" },
+          { kind: "title", text: brandName() },
           { kind: "text", text: "ITEMS SOLD", align: "center", bold: true },
           { kind: "divider" },
           { kind: "text", text: `Period: ${meta.periodLabel}` },
@@ -177,7 +178,7 @@ export async function printItemsSoldReport(
 </head>
 <body>
   <div class="ticket">
-    <div class="header">Fikre Kunspagna</div>
+    <div class="header">${escapeHtml(brandName())}</div>
     <div class="section-title">ITEMS SOLD</div>
     <div class="rule"></div>
     <div class="row"><span>Period:</span><span>${escapeHtml(meta.periodLabel)}</span></div>

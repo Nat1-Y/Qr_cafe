@@ -12,6 +12,7 @@ import { syncEngine } from '@/infrastructure/sync/sync-engine';
 import { orderSocket } from '@/infrastructure/realtime/order-socket';
 import { friendlyError } from '@/lib/errors';
 import { humanize } from '@/lib/format';
+import { refreshTenantBrand } from '@/lib/tenant-brand';
 
 export interface User {
   id: string | number;
@@ -98,6 +99,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setUser(userData);
         setIsAuthenticated(true);
         setSessionUser(userData as SessionUser);
+        void refreshTenantBrand();
 
         // Hydrate local data in the background so navigation is instant.
         // Run a full sync to refresh it — deliberately NOT wiping local data
@@ -181,6 +183,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       console.error('Logout error:', error);
     }
 
+    void refreshTenantBrand();
     toast.success('Signed out');
   };
 

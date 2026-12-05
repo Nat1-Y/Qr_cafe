@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Fikre Kunspagna",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "identifier": "com.nyt.qrcafe",
   "build": {
     "frontendDist": "../dist",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "ፍቅሬ ኩንስፓኛ · Fikre Kunspagna",
+        "title": "QR Café · NYT Software Solutions",
         "width": 1280,
         "height": 800,
         "minWidth": 1024,

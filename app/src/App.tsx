@@ -7,6 +7,7 @@ import CleanupApprovalWatcher from './components/CleanupApprovalWatcher';
 import UpdateManager from './components/UpdateManager';
 import { isDeviceEnrolled, loadDeviceEnrollment } from '@/shared/utils/deviceToken';
 import EnrollmentPage from './pages/EnrollmentPage';
+import { refreshTenantBrand } from '@/lib/tenant-brand';
 
 // Import migrated pages
 import LoginPage from './pages/LoginPage';
@@ -183,6 +184,8 @@ const EnrollmentGate = ({ children }: { children: React.ReactNode }) => {
       if (!active) return;
       setEnrolled(isDeviceEnrolled());
       setReady(true);
+      // Whose till this is: the business's logo and name, or NYT's before set-up.
+      void refreshTenantBrand();
     });
     return () => {
       active = false;
@@ -194,7 +197,12 @@ const EnrollmentGate = ({ children }: { children: React.ReactNode }) => {
   }
 
   if (!enrolled) {
-    return <EnrollmentPage onEnrolled={() => setEnrolled(true)} />;
+    return <EnrollmentPage
+        onEnrolled={() => {
+          setEnrolled(true);
+          void refreshTenantBrand();
+        }}
+      />;
   }
 
   return <>{children}</>;

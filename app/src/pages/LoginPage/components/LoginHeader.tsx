@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import BranchBadge from '@/components/common/BranchBadge';
+import { BrandLogo } from '@/components/brand/Wordmark';
 
 interface LoginHeaderProps {
   title: string;
@@ -37,7 +38,7 @@ export const LoginHeader: React.FC<LoginHeaderProps> = ({
       )}
 
       {showLogo && (
-        <img src="/assets/logo.png?v=9" alt="Logo" className="h-14 w-14 object-contain" />
+        <BrandLogo className="h-14 w-14" />
       )}
 
       {userInitials && userRole && (

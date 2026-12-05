@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { brandName } from "@/lib/tenant-brand";
 import {
   generateLocalId,
   getLocalDb,
@@ -2026,7 +2027,7 @@ const ordersAdapterImpl = {
         : ORDER_TICKET_COLUMN_ALIGNS;
 
       const blocks: ReceiptBlock[] = [
-        { kind: "title", text: "Fikre Kunspagna" },
+        { kind: "title", text: brandName() },
         {
           kind: "text",
           text: headerLabel,
@@ -2319,7 +2320,7 @@ const ordersAdapterImpl = {
         : ORDER_TICKET_COLUMN_ALIGNS;
 
       const blocks: ReceiptBlock[] = [
-        { kind: "title", text: "Fikre Kunspagna" },
+        { kind: "title", text: brandName() },
         {
           kind: "text",
           text: "⚠ ITEMS ADDED",
@@ -2566,7 +2567,7 @@ const ordersAdapterImpl = {
       const colAligns = ORDER_TICKET_COLUMN_ALIGNS;
 
       return [
-        { kind: "title", text: "Fikre Kunspagna" },
+        { kind: "title", text: brandName() },
         {
           kind: "text",
           text: "*** ORDER CANCELLED ***",

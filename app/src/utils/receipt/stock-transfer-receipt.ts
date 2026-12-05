@@ -2,6 +2,7 @@
  * Stock transfer receipts: prints a "Store Copy" (source/remaining) and a
  * "Barista Copy" (destination/new total) for an inventory transfer.
  */
+import { brandName } from "@/lib/tenant-brand";
 import { getApproximateServerDate } from "@/shared/utils/serverTime";
 import { ReceiptBlock } from "@/utils/receiptImage";
 import { AMHARIC_FONT_STACK, printHTML } from "./html-printer";
@@ -89,7 +90,7 @@ export async function printStockTransferReceipts(
           role: "store" | "bar",
         ): ReceiptBlock[] => {
           const blocks: ReceiptBlock[] = [
-            { kind: "title", text: "Fikre Kunspagna" },
+            { kind: "title", text: brandName() },
             {
               kind: "text",
               text: title.toUpperCase(),

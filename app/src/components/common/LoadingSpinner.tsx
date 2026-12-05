@@ -1,4 +1,5 @@
 import React from 'react';
+import { BrandLogo } from '@/components/brand/Wordmark';
 
 type SpinnerSize = 'small' | 'medium' | 'large' | 'xlarge';
 
@@ -74,11 +75,7 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   const body = (
     <div className="flex flex-col items-center gap-5">
       {showLogo && (
-        <img
-          src="/assets/logo.png?v=9"
-          alt="Logo"
-          className="h-14 w-14 object-contain"
-        />
+        <BrandLogo className="h-14 w-14" />
       )}
 
       <Ring size={size} />

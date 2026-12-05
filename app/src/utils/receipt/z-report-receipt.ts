@@ -2,6 +2,7 @@
  * Z-Report: end-of-day / shift sales summary with payment breakdown, employee
  * activity, and voided transactions.
  */
+import { brandName } from "@/lib/tenant-brand";
 import { ReceiptBlock } from "@/utils/receiptImage";
 import { AMHARIC_FONT_STACK, printHTML } from "./html-printer";
 import { escapeHtml } from "./format";
@@ -45,7 +46,7 @@ export async function printZReport(zReport: any) {
       if (printerName) {
         // Render Z-report as an image so Amharic / Ge'ez text prints correctly
         const blocks: ReceiptBlock[] = [
-          { kind: "title", text: "Fikre Kunspagna" },
+          { kind: "title", text: brandName() },
           {
             kind: "text",
             text: "END OF DAY REPORT",
@@ -247,7 +248,7 @@ export async function printZReport(zReport: any) {
 </head>
 <body>
   <div class="ticket">
-    <div class="header">Fikre Kunspagna</div>
+    <div class="header">${escapeHtml(brandName())}</div>
     <div class="section-title">END OF DAY REPORT</div>
     <div class="rule"></div>
 
