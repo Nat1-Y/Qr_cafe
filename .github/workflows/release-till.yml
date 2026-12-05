@@ -1,0 +1,97 @@
+# Builds the Windows till installer and publishes it as a GitHub release.
+#
+# Run it from Actions → "Release till" → Run workflow (on main). It reads the
+# version from app/src-tauri/tauri.conf.json and creates release v<version>
+# with QR-Cafe-Till-<version>-setup.exe and the .msi.
+#
+# Automatic updates stay off (no latest.json), so no signing key is needed:
+# cashiers install the new version over the old one, as before.
+name: Release till
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What's new (one line per change, markdown)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  # The live API the tills connect to.
+  VITE_API_BASE_URL: https://api.qrcafe.fikrekunspagna22.com/api
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - run: npm ci
+
+      - name: Version
+        id: v
+        run: echo "version=$(node -p "require('./src-tauri/tauri.conf.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse to overwrite an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" >/dev/null 2>&1; then
+            echo "Release v${{ steps.v.outputs.version }} already exists. Raise the version first." >&2
+            exit 1
+          fi
+
+      - name: Build installer
+        run: npx tauri build --bundles nsis,msi --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: Collect files
+        run: |
+          set -e
+          V=${{ steps.v.outputs.version }}
+          mkdir -p ../out
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "../out/QR-Cafe-Till-$V-setup.exe"
+          cp src-tauri/target/release/bundle/msi/*.msi "../out/QR-Cafe-Till-$V.msi"
+          ls -la ../out
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -e
+          V=${{ steps.v.outputs.version }}
+          {
+            echo "Desktop till app (QR Café by NYT Software Solutions). Connects to the live system (api.qrcafe.fikrekunspagna22.com)."
+            echo
+            echo "**Download:** \`QR-Cafe-Till-$V-setup.exe\` (recommended). The \`.msi\` is the same app for IT tools."
+            echo
+            if [ -n "$NOTES" ]; then echo "What's new"; echo "$NOTES"; echo; fi
+            echo "How to install"
+            echo "- Install it over the version you have. Your sales and pairing stay. No new enrollment code is needed."
+            echo "- Automatic updates are still off. Install new versions from this page."
+          } > ../out/notes.md
+          gh release create "v$V" ../out/*.exe ../out/*.msi \
+            --target "${{ github.sha }}" \
+            --title "Till app $V" \
+            --notes-file ../out/notes.md \
+            --latest
