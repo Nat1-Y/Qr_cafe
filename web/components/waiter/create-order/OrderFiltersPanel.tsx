@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
-import { PackageX } from "@/components/icons";
+import { CheckIcon, PackageX } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { departmentColors } from "@/lib/ordering/department-colors";
 
 type Option = { id: string; label: string; count: number };
 
@@ -56,6 +57,7 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
   outOfStockCount = 0,
 }) => {
   const showMains = mainCategories.length > 1;
+  const colors = React.useMemo(() => departmentColors(mainCategories.map((c) => c.id)), [mainCategories]);
   const subs = showSubCategories && subCategories.length > 1 ? [{ id: "all", label: "All", count: 0 }, ...subCategories] : [];
 
   const stockChip = showStockFilter ? (
@@ -100,15 +102,31 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
   return (
     <div className="shrink-0 space-y-1">
       <div className={ROW}>
-        {[{ id: "all", label: "All", count: 0 }, ...mainCategories].map((c) => {
+        <button
+          type="button"
+          aria-pressed={selectedMainCategory === "all"}
+          onClick={() => onSelectMainCategory("all")}
+          className={cn(CHIP, selectedMainCategory === "all" ? CHIP_ON : CHIP_OFF)}>
+          All
+        </button>
+        {mainCategories.map((c) => {
+          // Each department wears its own bold colour; the picked one gets a
+          // tick and a ring so it stands out from the rest.
           const on = selectedMainCategory === c.id;
+          const color = colors[c.id];
           return (
             <button
               key={c.id}
               type="button"
               aria-pressed={on}
               onClick={() => onSelectMainCategory(c.id)}
-              className={cn(CHIP, on ? CHIP_ON : CHIP_OFF)}>
+              style={{ backgroundColor: color, ...(on ? { boxShadow: `0 0 0 3px var(--background), 0 0 0 6px ${color}` } : {}) }}
+              className={cn(
+                CHIP,
+                "font-semibold text-white shadow-soft",
+                on ? "" : selectedMainCategory !== "all" && "opacity-75 hover:opacity-100",
+              )}>
+              {on ? <CheckIcon className="size-4" /> : null}
               {pretty(c.label)}
             </button>
           );
