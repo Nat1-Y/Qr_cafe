@@ -21,5 +21,5 @@ Until step 3 is done, no till sees the new version.
 
 ## What stays the same
 
-- `productName` stays "Fikre Kunspagna". The Windows install folder and uninstall entry are keyed by it, so renaming it would install a second copy instead of updating.
+- `productName` is "QR Café" since 0.4.10 (before that "Fikre Kunspagna"). Don't rename it again lightly: Windows keys the install folder, shortcuts and uninstall entry by it. The 0.4.10 rename works because `app/src-tauri/windows/hooks.nsh` removes the old "Fikre Kunspagna" copy (with `/UPDATE`, so app data is kept), and `bundle.windows.wix.upgradeCode` keeps the old MSI upgrade code.
 - Development builds (`npm run tauri dev`) never check for updates. Only builds with `VITE_UPDATER_ENABLED=true` do, which the workflow sets.

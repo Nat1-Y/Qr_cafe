@@ -1,7 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Fikre Kunspagna",
-  "version": "0.4.9",
+  "productName": "QR Café",
+  "mainBinaryName": "QR Cafe",
+  "version": "0.4.10",
   "identifier": "com.nyt.qrcafe",
   "build": {
     "frontendDist": "../dist",
@@ -38,6 +39,15 @@
     ],
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    },
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "windows/hooks.nsh"
+      },
+      "wix": {
+        "upgradeCode": "0f9fc7e1-2b42-5967-adb2-6291a9d1c7f9"
+      }
     }
   },
   "plugins": {

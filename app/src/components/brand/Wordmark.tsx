@@ -1,11 +1,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { PLATFORM, useTenantBrand } from '@/lib/tenant-brand';
-
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase();
-}
+import { brandInitials as initials } from '@/lib/brand-icon';
 
 /**
  * The till's logo: the business's own once the device is set up for one of its

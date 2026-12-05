@@ -8,6 +8,7 @@ import UpdateManager from './components/UpdateManager';
 import { isDeviceEnrolled, loadDeviceEnrollment } from '@/shared/utils/deviceToken';
 import EnrollmentPage from './pages/EnrollmentPage';
 import { refreshTenantBrand } from '@/lib/tenant-brand';
+import { useWindowIcon } from '@/lib/brand-icon';
 
 // Import migrated pages
 import LoginPage from './pages/LoginPage';
@@ -209,6 +210,8 @@ const EnrollmentGate = ({ children }: { children: React.ReactNode }) => {
 };
 
 function App() {
+  // Taskbar / window icon: NYT, or the business's logo once the till is set up.
+  useWindowIcon();
   return (
     <EnrollmentGate>
       <AuthProvider>
