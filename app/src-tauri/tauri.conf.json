@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Fikre Kunspagna",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "identifier": "com.nyt.qrcafe",
   "build": {
     "frontendDist": "../dist",
@@ -43,9 +43,9 @@
   "plugins": {
     "updater": {
       "endpoints": [
-        "https://github.com/NYT-Software-Solutions/QR-Cafe/releases/latest/download/latest.json"
+        "https://github.com/NYT-Software-Solutions/qrcafe-till-updates/releases/latest/download/latest.json"
       ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIxOEE5M0FEMzlGOTFERUMKUldUc0hmazVyWk9LSWJ1Y2pTWkxWeTVra0FwKzJhOXRnVkcvZnJ4aGMyL0ZNRHhSUXBneDRpMmUK"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE4Q0UwRDk4MjEzQTRCMDAKUldRQVN6b2htQTNPcUp1Q0p4ZExWbDIxTWo4S2N2b0NpdDNSRklQbTVOL3ZnVTVZaXFFMFljYUgK"
     }
   }
 }

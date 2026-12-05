@@ -11,8 +11,8 @@ import { getVersion } from "@tauri-apps/api/app";
  * desktop app lives here so the UI layer (UpdateManager, settings page) only
  * deals with high-level state.
  *
- * Updates are published as GitHub Releases by the CI workflow; the desktop app
- * reads `latest.json` from the latest release, verifies the minisign signature
+ * Updates are published to the public qrcafe-till-updates releases (see
+ * .github/workflows/release-till.yml); the desktop app reads `latest.json` from the latest release, verifies the minisign signature
  * against the pubkey baked into tauri.conf.json, then downloads + installs.
  */
 
@@ -54,11 +54,9 @@ export async function getCurrentVersion(): Promise<string> {
  */
 export async function checkForUpdate(): Promise<AvailableUpdate | null> {
   if (!isDesktopRuntime()) return null;
-  // Off unless a build turns it on with VITE_UPDATER_ENABLED=true. The feed in
-  // tauri.conf.json is NYT-Software-Solutions/QR-Cafe releases, but that repo
-  // is private and the updater can't log in, so for now new versions are
-  // installed by hand. Make the releases public (and sign builds with the NYT
-  // key) before turning this on.
+  // On in release builds (the Release till workflow sets VITE_UPDATER_ENABLED),
+  // off in development. The feed is the public NYT-Software-Solutions/
+  // qrcafe-till-updates releases (installers only; the source repo is private).
   if (import.meta.env.VITE_UPDATER_ENABLED !== "true") return null;
 
   console.log("Checking for update…");

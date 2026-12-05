@@ -4,8 +4,11 @@
 # version from app/src-tauri/tauri.conf.json and creates release v<version>
 # with QR-Cafe-Till-<version>-setup.exe and the .msi.
 #
-# Automatic updates stay off (no latest.json), so no signing key is needed:
-# cashiers install the new version over the old one, as before.
+# Builds are signed (secrets TAURI_SIGNING_PRIVATE_KEY and _PASSWORD) and have
+# self-update switched on. The release also carries latest.json, the update
+# feed. Tills can't read this private repo, so copy each release to the public
+# qrcafe-till-updates repo with scripts/publish-till-update.sh: that is where
+# installed tills look for new versions.
 name: Release till
 
 on:
@@ -22,6 +25,10 @@ permissions:
 env:
   # The live API the tills connect to.
   VITE_API_BASE_URL: https://api.qrcafe.fikrekunspagna22.com/api
+  # Installed tills check for new versions on start-up.
+  VITE_UPDATER_ENABLED: "true"
+  # Where installed tills download updates from (public, installers only).
+  UPDATES_REPO: NYT-Software-Solutions/qrcafe-till-updates
 
 jobs:
   windows:
@@ -61,16 +68,36 @@ jobs:
             exit 1
           fi
 
-      - name: Build installer
-        run: npx tauri build --bundles nsis,msi --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Build and sign installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --bundles nsis,msi
 
       - name: Collect files
+        env:
+          NOTES: ${{ inputs.notes }}
         run: |
           set -e
           V=${{ steps.v.outputs.version }}
           mkdir -p ../out
           cp src-tauri/target/release/bundle/nsis/*-setup.exe "../out/QR-Cafe-Till-$V-setup.exe"
           cp src-tauri/target/release/bundle/msi/*.msi "../out/QR-Cafe-Till-$V.msi"
+          # The update feed: tills download the setup.exe from the public repo
+          # and check it against the signature before installing.
+          SIG=$(cat src-tauri/target/release/bundle/nsis/*-setup.exe.sig)
+          URL="https://github.com/$UPDATES_REPO/releases/download/v$V/QR-Cafe-Till-$V-setup.exe"
+          SIG="$SIG" URL="$URL" V="$V" node -e '
+            const p = { signature: process.env.SIG, url: process.env.URL };
+            const feed = {
+              version: process.env.V,
+              notes: process.env.NOTES || "",
+              pub_date: new Date().toISOString(),
+              platforms: { "windows-x86_64": p, "windows-x86_64-nsis": p },
+            };
+            require("fs").writeFileSync("../out/latest.json", JSON.stringify(feed, null, 2));
+          '
+          cat ../out/latest.json
           ls -la ../out
 
       - name: Publish release
@@ -88,9 +115,9 @@ jobs:
             if [ -n "$NOTES" ]; then echo "What's new"; echo "$NOTES"; echo; fi
             echo "How to install"
             echo "- Install it over the version you have. Your sales and pairing stay. No new enrollment code is needed."
-            echo "- Automatic updates are still off. Install new versions from this page."
+            echo "- Tills on 0.4.9 or newer update themselves: on start-up they offer the new version (\"Install and start again\"). Older tills need this installed by hand once."
           } > ../out/notes.md
-          gh release create "v$V" ../out/*.exe ../out/*.msi \
+          gh release create "v$V" ../out/*.exe ../out/*.msi ../out/latest.json \
             --target "${{ github.sha }}" \
             --title "Till app $V" \
             --notes-file ../out/notes.md \
