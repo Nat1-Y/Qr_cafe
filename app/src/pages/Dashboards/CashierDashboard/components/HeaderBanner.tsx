@@ -1,49 +1,48 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Printer, RefreshCw, Settings2, Users } from "@/components/icons";
-import { Button } from '@/components/ui/button';
-import PageHeader from '@/components/layout/PageHeader';
 import { cn } from '@/lib/utils';
 
 interface HeaderBannerProps {
-  businessUnit: string;
-  setBusinessUnit: (unit: string) => void;
-  selectedMenuItemId: string;
-  setSelectedMenuItemId: (id: string) => void;
-  menuItemsForSelectedUnit: any[];
-  mainCategories?: Array<{ name: string; slug: string }>;
+  /** First name shown in the greeting. */
+  userName?: string;
   qzStatus: any;
   syncStatus: any;
-  onManualSync: () => void;
-  onTestPrint: () => void;
   /** Orders currently waiting for payment, for the context line. */
   waitingCount?: number;
+  /** Right side, e.g. the Today / Yesterday switch. */
+  actions?: React.ReactNode;
 }
 
 const todayLabel = () =>
   new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
-/** Small status dot + label, e.g. "Printer ready". */
-const Signal: React.FC<{ tone: 'ok' | 'warn' | 'bad'; children: React.ReactNode }> = ({ tone, children }) => (
-  <span className="inline-flex items-center gap-1.5 text-meta text-muted-foreground">
+function greeting(hour: number) {
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+/** A white pill with a coloured dot, e.g. "● Printer ready". */
+const StatusPill: React.FC<{ tone: 'ok' | 'warn' | 'bad'; children: React.ReactNode }> = ({ tone, children }) => (
+  <span className="inline-flex items-center gap-2 rounded-full bg-card px-3.5 py-1.5 text-meta font-medium text-foreground shadow-soft">
     <span
       className={cn(
         'h-2 w-2 rounded-full',
-        tone === 'ok' ? 'bg-success' : tone === 'warn' ? 'bg-warning' : 'bg-destructive'
+        tone === 'ok' ? 'bg-success' : tone === 'warn' ? 'bg-warning' : 'bg-destructive',
       )}
     />
     {children}
   </span>
 );
 
+/** Top of the till: greeting, today's date and how the till is doing. */
 export const HeaderBanner: React.FC<HeaderBannerProps> = ({
+  userName,
   qzStatus,
   syncStatus,
-  onManualSync,
-  onTestPrint,
   waitingCount,
+  actions,
 }) => {
-  const navigate = useNavigate();
+  const name = (userName || '').trim().split(/\s+/)[0];
   const context = [
     todayLabel(),
     waitingCount != null ? `${waitingCount} waiting for payment` : null,
@@ -52,54 +51,30 @@ export const HeaderBanner: React.FC<HeaderBannerProps> = ({
     .join(' · ');
 
   return (
-    <div className="space-y-3">
-      <PageHeader
-        title="Till"
-        description={context}
-        actions={
-          <>
-            {syncStatus.online && (
-              <Button
-                variant="outline"
-                onClick={onManualSync}
-                disabled={syncStatus.syncing || !syncStatus.online}
-              >
-                <RefreshCw className={cn(syncStatus.syncing && 'animate-spin')} />
-                {syncStatus.syncing
-                  ? 'Updating…'
-                  : `Send now${syncStatus.unsyncedCount > 0 ? ` (${syncStatus.unsyncedCount})` : ''}`}
-              </Button>
-            )}
-            <Button variant="outline" onClick={() => navigate('/dashboard/cashier/employees')}>
-              <Users />
-              Waiters
-            </Button>
-            <Button variant="ghost" size="icon" onClick={onTestPrint} title="Test print" aria-label="Test print">
-              <Printer />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => navigate('/dashboard/cashier/printer-settings')}
-              title="Printer settings"
-              aria-label="Printer settings"
-            >
-              <Settings2 />
-            </Button>
-          </>
-        }
-      />
+    <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="min-w-0 space-y-4">
+        <div>
+          <p className="eyebrow mb-1">Till</p>
+          <h1 className="text-[26px] font-medium leading-tight tracking-[-0.025em] text-foreground sm:text-title">
+            {greeting(new Date().getHours())}
+            {name ? `, ${name}` : ''}
+          </h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">{context}</p>
+        </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <Signal tone="ok">Prints by itself</Signal>
-        <Signal tone={qzStatus.connected ? 'ok' : 'warn'}>
-          {qzStatus.connected ? 'Printer ready' : 'Printer not connected'}
-        </Signal>
-        <Signal tone={syncStatus.online ? 'ok' : 'bad'}>{syncStatus.online ? 'Online' : 'Offline'}</Signal>
-        {syncStatus.unsyncedCount > 0 && (
-          <Signal tone="warn">{syncStatus.unsyncedCount} not sent yet</Signal>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusPill tone={syncStatus.online ? 'ok' : 'bad'}>{syncStatus.online ? 'Online' : 'Offline'}</StatusPill>
+          <StatusPill tone={qzStatus.connected ? 'ok' : 'warn'}>
+            {qzStatus.connected ? 'Printer ready' : 'Printer not connected'}
+          </StatusPill>
+          <StatusPill tone="ok">Prints by itself</StatusPill>
+          {syncStatus.unsyncedCount > 0 && (
+            <StatusPill tone="warn">{syncStatus.unsyncedCount} not sent yet</StatusPill>
+          )}
+        </div>
       </div>
-    </div>
+
+      {actions && <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">{actions}</div>}
+    </header>
   );
 };

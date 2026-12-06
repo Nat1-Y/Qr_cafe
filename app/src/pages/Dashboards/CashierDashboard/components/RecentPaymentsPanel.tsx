@@ -1,5 +1,6 @@
 import React from 'react';
-import { ChevronDown, ChevronUp } from "@/components/icons";
+import { ChevronDown, ChevronUp, Wallet } from "@/components/icons";
+import { tones } from '@/lib/tones';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -81,14 +82,24 @@ export const RecentPaymentsPanel: React.FC<RecentPaymentsPanelProps> = ({
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="pb-4">
-        <CardTitle>Recent payments</CardTitle>
-        <CardDescription>Money this till has taken so far.</CardDescription>
+      <CardHeader className="flex-row items-center gap-4 space-y-0 pb-4">
+        <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${tones.mint.tile} ${tones.mint.ink}`}>
+          <Wallet className="size-6" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <CardTitle>Recent payments</CardTitle>
+          <CardDescription>Money this till has taken so far.</CardDescription>
+        </div>
+        {payments.length > 0 && (
+          <span className="shrink-0 rounded-full bg-success-soft px-2.5 py-0.5 text-eyebrow text-success">
+            {payments.length}
+          </span>
+        )}
       </CardHeader>
       {payments.length === 0 ? (
         <p className="px-6 py-10 text-center text-sm text-muted-foreground">No payments yet today.</p>
       ) : (
-        <ul className="max-h-[32rem] divide-y divide-border/60 overflow-y-auto">
+        <ul className="max-h-[32rem] space-y-1 overflow-y-auto px-3 pb-3">
           {payments.map((payment: any) => {
             // Local payments don't carry order_number (offline-first), so
             // resolve it from the linked order; fall back to a short id.
@@ -104,7 +115,7 @@ export const RecentPaymentsPanel: React.FC<RecentPaymentsPanelProps> = ({
             const expanded = expandedPaymentIds.has(payment.id);
 
             return (
-              <li key={payment.id} className="px-6 py-3 transition-colors hover:bg-row-hover">
+              <li key={payment.id} className="rounded-2xl px-3 py-3 transition-colors hover:bg-row-hover">
                 <div className="flex items-start justify-between gap-3">
                   <button
                     type="button"

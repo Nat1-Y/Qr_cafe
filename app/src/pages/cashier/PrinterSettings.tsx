@@ -7,25 +7,23 @@ import {
   RefreshCw,
   ArrowLeft,
   Zap,
-  Circle,
   AlertTriangle,
-  Wifi,
   Plus,
   Trash2,
   ChevronDown,
   Layers,
-  GripVertical,
   Lock,
   KeyRound,
+  Receipt,
+  type IconType,
 } from "@/components/icons";
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
+import { tones, toneCycle, type Tone } from '@/lib/tones';
 import BranchBadge from '@/components/common/BranchBadge';
-import PageHeader from '@/components/layout/PageHeader';
 
 import {
   PRINTER_STORAGE_KEY,
@@ -94,6 +92,14 @@ function statusColor(status?: string) {
     case 'printing': return 'bg-info';
     case 'disabled': return 'bg-destructive';
     default:        return 'bg-warning';
+  }
+}
+function statusPillClass(status?: string) {
+  switch ((status || '').toLowerCase()) {
+    case 'idle':    return 'bg-success-soft text-success';
+    case 'printing': return 'bg-info-soft text-info';
+    case 'disabled': return 'bg-destructive-soft text-destructive';
+    default:        return 'bg-warning-soft text-warning';
   }
 }
 function statusLabel(status?: string) {
@@ -329,352 +335,405 @@ const PrinterSettingsContent: React.FC = () => {
   };
 
   // ── Render ─────────────────────────────────────────────────────────────────
+  const sectionsReady = availableDepartments.filter((d) => {
+    const c = departmentConfigs[d.slug];
+    return !!c && (!!c.printer || c.stations.length > 0);
+  }).length;
+
+  const summary: Array<{ label: string; value: string; hint: string; icon: IconType; tone: Tone }> = [
+    {
+      label: 'Printers found',
+      value: loading ? '…' : String(printers.length),
+      hint: loading ? 'Looking now' : printers.length === 0 ? 'Check power and cable' : 'On this till',
+      icon: Printer,
+      tone: tones.sky,
+    },
+    {
+      label: 'Sections with a printer',
+      value: availableDepartments.length === 0 ? '0' : `${sectionsReady} of ${availableDepartments.length}`,
+      hint: 'Kitchen, bar and more',
+      icon: Layers,
+      tone: tones.mint,
+    },
+    {
+      label: 'Simple printing',
+      value: simplePrintMode ? 'On' : 'Off',
+      hint: simplePrintMode ? 'Main printer is the backup' : 'No backup printer',
+      icon: Zap,
+      tone: tones.lilac,
+    },
+  ];
+
   return (
-    <div className="p-4 md:p-8 space-y-6">
-      <PageHeader
-        title="Printer settings"
-        description="Pick the receipt printer for this till and print a test page."
-        actions={
-          <>
-            <BranchBadge />
-            <Button variant="outline" onClick={() => navigate(-1)}>
-              <ArrowLeft /> Back
-            </Button>
-            <Button variant="outline" onClick={loadPrinters} disabled={loading}>
-              <RefreshCw className={loading ? 'animate-spin' : undefined} />
-              Refresh
-            </Button>
-          </>
-        }
-      />
+    <div className="mx-auto max-w-6xl space-y-10 p-4 md:p-8 lg:p-10">
+      {/* ── Header ── */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <Button variant="outline" size="icon" onClick={() => navigate(-1)} aria-label="Back" className="mt-1 shrink-0">
+            <ArrowLeft />
+          </Button>
+          <div className="min-w-0">
+            <p className="eyebrow mb-1">Till settings</p>
+            <h1 className="text-[26px] font-medium leading-tight tracking-[-0.025em] text-foreground sm:text-title">
+              Printers
+            </h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              See your printers, print a test page and choose where each section prints.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <BranchBadge />
+          <Button variant="outline" onClick={loadPrinters} disabled={loading}>
+            <RefreshCw className={loading ? 'animate-spin' : undefined} />
+            Look again
+          </Button>
+        </div>
+      </div>
 
-      {/* ── Simple Printing Mode (fallback) ── */}
-      <Card className="border-border/60">
-        <CardContent className="py-4 px-5">
-          <label className="flex items-start gap-3 cursor-pointer">
-            <Checkbox
-              checked={simplePrintMode}
-              onCheckedChange={(value) => handleToggleSimplePrintMode(value === true)}
-              className="mt-0.5"
-            />
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold text-sm text-foreground">Simple printing (use the main printer when no printer is set)</p>
-             
+      {/* ── At a glance ── */}
+      <section aria-label="At a glance" className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
+        {summary.map((s) => (
+          <div
+            key={s.label}
+            className={cn('flex min-h-[148px] flex-col justify-between rounded-card p-6 text-white shadow-soft', s.tone.bold)}
+          >
+            <span className="grid size-11 place-items-center rounded-2xl bg-white/20">
+              <s.icon className="size-6" />
+            </span>
+            <div className="mt-4">
+              <p className="text-kpi leading-tight">{s.value}</p>
+              <p className="mt-0.5 text-sm font-semibold">{s.label}</p>
+              <p className="text-meta text-white/80">{s.hint}</p>
             </div>
-          </label>
-        </CardContent>
-      </Card>
+          </div>
+        ))}
+      </section>
 
-      {/* ── Prices on tickets ── */}
-      <Card className="border-border/60">
-        <CardContent className="py-4 px-5">
-          <label className="flex items-start gap-3 cursor-pointer">
-            <Checkbox
-              checked={ticketShowPrices}
-              onCheckedChange={(value) => handleToggleTicketShowPrices(value === true)}
-              className="mt-0.5"
-            />
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold text-sm text-foreground">Show prices on simple printing tickets</p>
-       
-            </div>
-          </label>
-        </CardContent>
-      </Card>
+      {/* ── How tickets print ── */}
+      <section className="space-y-4">
+        <SectionTitle title="How tickets print" description="Two simple choices for this till." />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
+          <ChoiceCard
+            id="simple-printing"
+            icon={Zap}
+            tone={tones.lilac}
+            title="Simple printing"
+            description="When a section has no printer, its tickets print on the main printer."
+            checked={simplePrintMode}
+            onChange={handleToggleSimplePrintMode}
+          />
+          <ChoiceCard
+            id="ticket-prices"
+            icon={Receipt}
+            tone={tones.sun}
+            title="Prices on tickets"
+            description="Show prices on tickets made by simple printing."
+            checked={ticketShowPrices}
+            onChange={handleToggleTicketShowPrices}
+          />
+        </div>
+      </section>
 
-      {/* ── Printer List ── */}
-      <Card className="border-border/60">
-        <CardHeader className="pb-3 pt-5 px-5">
-          <CardTitle className="flex items-center gap-2">
-            <Wifi className="w-4 h-4 text-primary" />
-            Available printers
-          </CardTitle>
-          <CardDescription>
-            {loading
+      {/* ── Printers ── */}
+      <section className="space-y-4">
+        <SectionTitle
+          title="Your printers"
+          description={
+            loading
               ? 'Looking for printers…'
               : printers.length === 0
-                ? 'No printers found. Check the printer is on and plugged in.'
-                : `${printers.length} printer${printers.length !== 1 ? 's' : ''} found`}
-          </CardDescription>
-        </CardHeader>
+                ? 'No printers found yet.'
+                : `${printers.length} printer${printers.length !== 1 ? 's' : ''} found. Print a test page to check each one.`
+          }
+        />
 
-        <CardContent className="px-5 pb-5 space-y-3">
-          {loading && (
-            <div className="space-y-3">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="h-20 rounded-xl bg-muted/40 animate-pulse" />
-              ))}
+        {loading ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-[212px] animate-pulse rounded-card bg-card/70 shadow-soft" />
+            ))}
+          </div>
+        ) : printers.length === 0 ? (
+          <div className="flex flex-col items-center gap-4 rounded-card bg-card px-6 py-14 text-center shadow-soft">
+            <span className={cn('breath grid size-16 place-items-center rounded-3xl', tones.sky.tile, tones.sky.ink)}>
+              <Printer className="size-8" />
+            </span>
+            <div>
+              <p className="text-section text-foreground">No printers found</p>
+              <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
+                Check the receipt printer is turned on and plugged in, then look again.
+              </p>
+              <p className="mt-2 text-meta text-muted-foreground">
+                For the help team: run <code className="rounded bg-muted px-1">lpstat -p</code> to check.
+              </p>
             </div>
-          )}
-
-          {!loading && printers.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-12 text-center gap-3">
-              <div className="p-4 rounded-card bg-muted/40">
-                <Printer className="w-10 h-10 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">No printers found</p>
-                <p className="text-xs text-muted-foreground mt-1 max-w-xs">
-                  Check the receipt printer is turned on and plugged in, then try again.
-                  <br />For the help team: run <code className="bg-muted px-1 rounded text-xs">lpstat -p</code> to check.
-                </p>
-              </div>
-              <Button variant="outline" size="sm" onClick={loadPrinters} className="mt-2">
-                <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Try again
-              </Button>
-            </div>
-          )}
-
-          {!loading && printers.map((printer) => {
-            const isTesting = testingPrinter === printer.name;
-          
-            return (
-              <div
-                key={printer.name}
-                className={`
-                  relative rounded-xl border p-4 transition-all duration-200 cursor-pointer group
-                  border-primary bg-primary/5 shadow-sm shadow-primary/10'
-                  }
-                `}
-              >
-                <div className="flex items-start gap-3">
-                  {/* Status dot */}
-                  <div className={`mt-0.5 w-2.5 h-2.5 rounded-full shrink-0 ${statusColor(printer.status)}`} />
-
-                  {/* Printer details */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-sm text-foreground truncate">
-                        {printer.name}
-                      </span>
-                      <Badge
-                        variant="outline"
-                        className={`text-[10px] font-bold px-1.5 py-0 border-none ${
-                          (printer.status || '').toLowerCase() === 'idle'
-                            ? 'bg-success/10 text-success'
-                            : (printer.status || '').toLowerCase() === 'printing'
-                              ? 'bg-info/10 text-info'
-                              : (printer.status || '').toLowerCase() === 'disabled'
-                                ? 'bg-destructive/10 text-destructive'
-                                : 'bg-warning/10 text-warning'
-                        }`}
-                      >
-                        <Circle className="w-1.5 h-1.5 mr-1 fill-current" />
-                        {statusLabel(printer.status)}
-                      </Badge>
-                    </div>
-
-                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1">
-                      {printer.interface_type && (
-                        <span className="text-xs text-muted-foreground">
-                          <span className="font-medium">Connected by:</span> {printer.interface_type}
-                        </span>
-                      )}
-                      {printer.identifier && (
-                        <span className="text-xs text-muted-foreground truncate max-w-[240px]">
-                          <span className="font-medium">Printer code:</span> {printer.identifier}
-                        </span>
-                      )}
-                    </div>
-
-                  
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex items-center gap-2 shrink-0" onClick={e => e.stopPropagation()}>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 px-2.5"
-                      disabled={isTesting}
-                      onClick={() => handleTestPrint(printer.name)}
-                    >
-                      {isTesting ? (
-                        <RefreshCw className="w-3 h-3 mr-1 animate-spin" />
-                      ) : (
-                        <Zap className="w-3 h-3 mr-1" />
-                      )}
-                      {isTesting ? 'Printing…' : 'Test'}
-                    </Button>
-
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </CardContent>
-      </Card>
-
-      {/* ── Advanced Department Routing ── */}
-      <Card className="border-border/60">
-        <CardHeader className="pb-3 pt-5 px-5">
-          <CardTitle className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-primary" />
-            Print at more than one place
-          </CardTitle>
-          <CardDescription>
-            Optional. Send one section's orders to more than one printer. Each place gets its own
-            ticket with the same order number. Good for a butcher (butcher → kitchen → customer copy).
-            If you leave a section alone, it prints one ticket as before.
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent className="px-5 pb-5 space-y-2">
-          {availableDepartments.length === 0 && (
-            <p className="text-xs text-muted-foreground py-4 text-center">
-              No sections set up yet.
-            </p>
-          )}
-
-          {availableDepartments.map((dept) => {
-            const config = departmentConfigs[dept.slug] || { printer: '', stations: [] };
-            const stations = config.stations;
-            const expanded = expandedDept === dept.slug;
-
-            return (
-              <div key={dept.slug} className="rounded-xl bg-card shadow-soft overflow-hidden">
-                <button
-                  type="button"
-                  className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-row-hover transition-colors"
-                  onClick={() => setExpandedDept(expanded ? null : dept.slug)}
-                >
-                  <span className="font-semibold text-sm text-foreground flex-1 truncate">{dept.name}</span>
-                  {stations.length > 0 ? (
-                    <Badge className="bg-primary/15 text-primary border-none">
-                      {stations.length} place{stations.length !== 1 ? 's' : ''}
-                    </Badge>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      {config.printer ? 'One ticket' : 'No printer set'}
+            <Button onClick={loadPrinters}>
+              <RefreshCw /> Look again
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
+            {printers.map((printer, i) => {
+              const isTesting = testingPrinter === printer.name;
+              const tone = toneCycle[i % toneCycle.length];
+              return (
+                <div key={printer.name} className="flex flex-col gap-5 rounded-card bg-card p-6 shadow-soft">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className={cn('grid size-12 place-items-center rounded-2xl', tone.tile, tone.ink)}>
+                      <Printer className="size-6" />
                     </span>
-                  )}
-                  <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`} />
-                </button>
+                    <PrinterStatusPill status={printer.status} />
+                  </div>
 
-                {expanded && (
-                  <div className="border-t border-border/50 px-4 py-3 space-y-3 bg-muted/10">
-                    {stations.length === 0 && (
-                      <p className="text-xs text-muted-foreground">
-                        This section prints one ticket on its printer. Add a place to print in more than one place.
+                  <div className="min-w-0 space-y-1">
+                    <p className="truncate text-base font-semibold text-foreground" title={printer.name}>
+                      {printer.name}
+                    </p>
+                    {printer.interface_type && (
+                      <p className="text-meta text-muted-foreground">Connected by {printer.interface_type}</p>
+                    )}
+                    {printer.identifier && (
+                      <p className="truncate text-meta text-muted-foreground" title={printer.identifier}>
+                        Printer code: {printer.identifier}
                       </p>
                     )}
-
-                    {stations.map((station, idx) => (
-                      <div
-                        key={station.id}
-                        className="rounded-lg border border-border/60 bg-background p-3 space-y-2.5"
-                      >
-                        <div className="flex items-center gap-2">
-                          <GripVertical className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
-                          <span className="text-xs font-semibold text-muted-foreground">
-                            Place {idx + 1}
-                          </span>
-                          <div className="flex-1" />
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10"
-                            onClick={() => handleRemoveStation(dept.slug, station.id)}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div>
-                            <Label>
-                              Ticket name
-                            </Label>
-                            <Input
-                              value={station.label}
-                              placeholder="Example: BUTCHER"
-                              onChange={(e) => handleUpdateStation(dept.slug, station.id, { label: e.target.value })}
-                              className="mt-1 h-9"
-                            />
-                          </div>
-                          <div>
-                            <Label>
-                              Printer
-                            </Label>
-                            <select
-                              value={station.printer}
-                              onChange={(e) => handleUpdateStation(dept.slug, station.id, { printer: e.target.value })}
-                              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 mt-1 w-full"
-                            >
-                              <option value="">Pick a printer…</option>
-                              {printers.map((p) => (
-                                <option key={p.name} value={p.name}>{p.name}</option>
-                              ))}
-                              {station.printer && !printers.some((p) => p.name === station.printer) && (
-                                <option value={station.printer}>{station.printer} (not connected)</option>
-                              )}
-                            </select>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-4 flex-wrap">
-                          <div className="flex items-center gap-2">
-                            <Label>
-                              Copies
-                            </Label>
-                            <Input
-                              type="number"
-                              min={1}
-                              max={10}
-                              value={station.copies}
-                              onChange={(e) =>
-                                handleUpdateStation(dept.slug, station.id, {
-                                  copies: Math.max(1, Math.min(10, parseInt(e.target.value || '1', 10))),
-                                })
-                              }
-                              className="h-8 w-16"
-                            />
-                          </div>
-                          <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-                            <Checkbox
-                              checked={station.showPrices}
-                              onCheckedChange={(value) =>
-                                handleUpdateStation(dept.slug, station.id, { showPrices: value === true })
-                              }
-                            />
-                            Show prices (customer copy)
-                          </label>
-                        </div>
-                      </div>
-                    ))}
-
-                    <div className="flex items-center gap-2 flex-wrap pt-1">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8"
-                        onClick={() => handleAddStation(dept.slug)}
-                      >
-                        <Plus className="w-3.5 h-3.5 mr-1" />
-                        Add place
-                      </Button>
-                      {stations.length === 0 && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 text-primary"
-                          onClick={() => handleApplyButcheryPreset(dept.slug)}
-                        >
-                          <Layers className="w-3.5 h-3.5 mr-1" />
-                          Use butcher setup
-                        </Button>
-                      )}
-                    </div>
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </CardContent>
-      </Card>
+
+                  <Button
+                    variant="soft"
+                    className="mt-auto w-full"
+                    disabled={isTesting}
+                    onClick={() => handleTestPrint(printer.name)}
+                  >
+                    {isTesting ? <RefreshCw className="animate-spin" /> : <Zap />}
+                    {isTesting ? 'Printing…' : 'Print a test page'}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* ── Sections: print at more than one place ── */}
+      <section className="space-y-4">
+        <SectionTitle
+          title="Print at more than one place"
+          description="Optional. Send one section's orders to more than one printer. Each place gets its own ticket with the same order number, for example butcher → kitchen → customer copy."
+        />
+
+        {availableDepartments.length === 0 ? (
+          <div className="rounded-card bg-card px-6 py-10 text-center text-sm text-muted-foreground shadow-soft">
+            No sections set up yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
+            {availableDepartments.map((dept, i) => {
+              const config = departmentConfigs[dept.slug] || { printer: '', stations: [] };
+              const stations = config.stations;
+              const expanded = expandedDept === dept.slug;
+              const tone = toneCycle[i % toneCycle.length];
+              const status =
+                stations.length > 0
+                  ? `${stations.length} place${stations.length !== 1 ? 's' : ''}`
+                  : config.printer
+                    ? 'One ticket'
+                    : 'No printer set';
+
+              return (
+                <div
+                  key={dept.slug}
+                  className={cn(
+                    'overflow-hidden rounded-card bg-card shadow-soft transition-shadow',
+                    expanded && 'col-span-full',
+                  )}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    className="flex w-full items-center gap-4 p-5 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring"
+                    onClick={() => setExpandedDept(expanded ? null : dept.slug)}
+                  >
+                    <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl', tone.tile, tone.ink)}>
+                      <Layers className="size-6" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold capitalize text-foreground">{dept.name}</span>
+                      <span className="mt-0.5 flex items-center gap-1.5 text-meta text-muted-foreground">
+                        <span
+                          className={cn(
+                            'h-2 w-2 rounded-full',
+                            stations.length > 0 || config.printer ? 'bg-success' : 'bg-muted-foreground/40',
+                          )}
+                        />
+                        {status}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={cn('h-5 w-5 shrink-0 text-muted-foreground transition-transform', expanded && 'rotate-180')}
+                    />
+                  </button>
+
+                  {expanded && (
+                    <div className="space-y-4 bg-muted/30 p-5">
+                      {stations.length === 0 && (
+                        <p className="text-sm text-muted-foreground">
+                          This section prints one ticket on its printer. Add a place to print in more than one place.
+                        </p>
+                      )}
+
+                      {stations.length > 0 && (
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                          {stations.map((station, idx) => (
+                            <div key={station.id} className="space-y-4 rounded-2xl bg-card p-5 shadow-soft">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={cn(
+                                    'grid size-8 place-items-center rounded-xl text-sm font-semibold',
+                                    tone.tile,
+                                    tone.ink,
+                                  )}
+                                >
+                                  {idx + 1}
+                                </span>
+                                <span className="flex-1 text-sm font-semibold text-foreground">Place {idx + 1}</span>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                  onClick={() => handleRemoveStation(dept.slug, station.id)}
+                                  aria-label={`Remove place ${idx + 1}`}
+                                >
+                                  <Trash2 />
+                                </Button>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <Label htmlFor={`label-${station.id}`}>Ticket name</Label>
+                                <Input
+                                  id={`label-${station.id}`}
+                                  value={station.label}
+                                  placeholder="Example: BUTCHER"
+                                  onChange={(e) => handleUpdateStation(dept.slug, station.id, { label: e.target.value })}
+                                />
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <Label htmlFor={`printer-${station.id}`}>Printer</Label>
+                                <select
+                                  id={`printer-${station.id}`}
+                                  value={station.printer}
+                                  onChange={(e) => handleUpdateStation(dept.slug, station.id, { printer: e.target.value })}
+                                  className="h-10 w-full rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50"
+                                >
+                                  <option value="">Pick a printer…</option>
+                                  {printers.map((p) => (
+                                    <option key={p.name} value={p.name}>{p.name}</option>
+                                  ))}
+                                  {station.printer && !printers.some((p) => p.name === station.printer) && (
+                                    <option value={station.printer}>{station.printer} (not connected)</option>
+                                  )}
+                                </select>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-4">
+                                <div className="flex items-center gap-2">
+                                  <Label htmlFor={`copies-${station.id}`}>Copies</Label>
+                                  <Input
+                                    id={`copies-${station.id}`}
+                                    type="number"
+                                    min={1}
+                                    max={10}
+                                    value={station.copies}
+                                    onChange={(e) =>
+                                      handleUpdateStation(dept.slug, station.id, {
+                                        copies: Math.max(1, Math.min(10, parseInt(e.target.value || '1', 10))),
+                                      })
+                                    }
+                                    className="h-9 w-16"
+                                  />
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span id={`prices-${station.id}`} className="text-meta font-medium text-foreground">
+                                    Show prices
+                                  </span>
+                                  <Switch
+                                    aria-labelledby={`prices-${station.id}`}
+                                    checked={station.showPrices}
+                                    onCheckedChange={(value) =>
+                                      handleUpdateStation(dept.slug, station.id, { showPrices: value })
+                                    }
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button variant="outline" onClick={() => handleAddStation(dept.slug)}>
+                          <Plus /> Add place
+                        </Button>
+                        {stations.length === 0 && (
+                          <Button variant="ghost" className="text-primary" onClick={() => handleApplyButcheryPreset(dept.slug)}>
+                            <Layers /> Use butcher setup
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 };
+
+// ─── Small pieces ─────────────────────────────────────────────────────────────
+const SectionTitle: React.FC<{ title: string; description?: string }> = ({ title, description }) => (
+  <div>
+    <h2 className="text-section text-foreground">{title}</h2>
+    {description && <p className="mt-0.5 max-w-3xl text-sm text-muted-foreground">{description}</p>}
+  </div>
+);
+
+const ChoiceCard: React.FC<{
+  id: string;
+  icon: IconType;
+  tone: Tone;
+  title: string;
+  description: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}> = ({ id, icon: Icon, tone, title, description, checked, onChange }) => (
+  <div className="flex items-center gap-4 rounded-card bg-card p-5 shadow-soft">
+    <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl', tone.tile, tone.ink)}>
+      <Icon className="size-6" />
+    </span>
+    <div className="min-w-0 flex-1">
+      <p id={`${id}-title`} className="font-semibold text-foreground">{title}</p>
+      <p className="mt-0.5 text-meta text-muted-foreground">{description}</p>
+    </div>
+    <Switch aria-labelledby={`${id}-title`} checked={checked} onCheckedChange={onChange} />
+  </div>
+);
+
+const PrinterStatusPill: React.FC<{ status?: string }> = ({ status }) => (
+  <span
+    className={cn(
+      'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-eyebrow',
+      statusPillClass(status),
+    )}
+  >
+    <span className={cn('h-1.5 w-1.5 rounded-full', statusColor(status))} />
+    {statusLabel(status)}
+  </span>
+);
 
 // ─── Password gate ──────────────────────────────────────────────────────────
 // The owner sets a printer-settings password from the web dashboard. When one is
@@ -743,50 +802,39 @@ const PrinterSettings: React.FC = () => {
   }
 
   const unavailable = gate === 'unavailable';
+  const tone = unavailable ? tones.peach : tones.sky;
 
   return (
     <div className="flex items-start justify-center p-4 md:p-8">
-      <Card className="mt-16 w-full max-w-md">
-        <CardHeader>
-          <div className="flex items-start gap-3">
-            <Button variant="ghost" size="icon-sm" onClick={() => navigate(-1)} aria-label="Back">
-              <ArrowLeft />
-            </Button>
-            {unavailable ? (
-              <AlertTriangle className="mt-1.5 h-5 w-5 shrink-0 text-warning" />
-            ) : (
-              <Lock className="mt-1.5 h-5 w-5 shrink-0 text-muted-foreground" />
-            )}
-            <div>
-              <CardTitle>
-                {unavailable ? "Can't open printer settings" : 'Printer settings are locked'}
-              </CardTitle>
-              <CardDescription>
-                {unavailable
-                  ? 'No internet. Connect and try again.'
-                  : 'Enter the password the owner set.'}
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="px-6 pb-6">
+      <div className="mt-10 w-full max-w-md rounded-card bg-card p-8 shadow-soft">
+        <Button variant="ghost" size="icon-sm" onClick={() => navigate(-1)} aria-label="Back" className="-ml-2 -mt-2">
+          <ArrowLeft />
+        </Button>
+
+        <div className="mt-2 flex flex-col items-center text-center">
+          <span className={cn('breath grid size-16 place-items-center rounded-3xl', tone.tile, tone.ink)}>
+            {unavailable ? <AlertTriangle className="size-8" /> : <Lock className="size-8" />}
+          </span>
+          <h1 className="mt-5 text-section text-foreground">
+            {unavailable ? "Can't open printer settings" : 'Printer settings are locked'}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {unavailable ? 'No internet. Connect and try again.' : 'Enter the password the owner set.'}
+          </p>
+        </div>
+
+        <div className="mt-6">
           {gate === 'checking' ? (
-            <div className="space-y-3 py-4">
-              <div className="h-9 rounded-md bg-muted/40 animate-pulse" />
-              <div className="h-9 rounded-md bg-muted/40 animate-pulse w-2/3" />
+            <div className="space-y-3">
+              <div className="h-10 animate-pulse rounded-field bg-muted/50" />
+              <div className="h-10 animate-pulse rounded-full bg-muted/50" />
             </div>
           ) : unavailable ? (
             <div className="space-y-4">
-              <p className="text-xs text-muted-foreground leading-relaxed">
+              <p className="text-center text-meta text-muted-foreground">
                 We need internet to check if this branch has a printer password.
-                Check the connection and try again.
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={checkStatus}
-              >
+              <Button type="button" variant="outline" className="w-full" onClick={checkStatus}>
                 <RefreshCw />
                 Try again
               </Button>
@@ -794,9 +842,7 @@ const PrinterSettings: React.FC = () => {
           ) : (
             <form onSubmit={handleUnlock} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="printerSettingsPassword">
-                  Password
-                </Label>
+                <Label htmlFor="printerSettingsPassword">Password</Label>
                 <Input
                   id="printerSettingsPassword"
                   type="password"
@@ -808,18 +854,14 @@ const PrinterSettings: React.FC = () => {
                   placeholder="Printer settings password"
                 />
               </div>
-              <Button type="submit" className="w-full" disabled={verifying || !password}>
-                {verifying ? (
-                  <RefreshCw className="animate-spin" />
-                ) : (
-                  <KeyRound />
-                )}
+              <Button type="submit" size="lg" className="w-full" disabled={verifying || !password}>
+                {verifying ? <RefreshCw className="animate-spin" /> : <KeyRound />}
                 {verifying ? 'Checking…' : 'Unlock'}
               </Button>
             </form>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 };

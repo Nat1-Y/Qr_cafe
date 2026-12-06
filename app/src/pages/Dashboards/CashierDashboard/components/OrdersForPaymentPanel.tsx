@@ -1,19 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RefreshCw, X } from "@/components/icons";
+import { ReceiptText, RefreshCw, X } from "@/components/icons";
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SearchInput } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { cn, formatOrderNumber, getOrderPlacerLabel, getOrderCreator } from '@/lib/utils';
 import { QrOrderBadges } from '@/components/qr/QrOrderBits';
+import { tones } from '@/lib/tones';
 
 interface TableSummary {
   table_number: string;
@@ -138,67 +131,67 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
   };
   if (loading) {
     return (
-      <Card>
-        <CardHeader className="pb-4">
-          <Skeleton className="h-5 w-48" />
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <section className="space-y-4">
+        <Skeleton className="h-7 w-56" />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-16 w-full" />
+            <Skeleton key={i} className="h-44 w-full rounded-card" />
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     );
   }
 
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="space-y-3 pb-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <CardTitle>Waiting for payment</CardTitle>
-            <CardDescription>Served orders, newest first.</CardDescription>
+    <section className="space-y-4" aria-label="Waiting for payment">
+      {/* Title, count and table search */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="text-section text-foreground">Waiting for payment</h2>
+            <span className="rounded-full bg-highlight px-2.5 py-0.5 text-eyebrow text-highlight-foreground">
+              {orders.length} {orders.length === 1 ? 'order' : 'orders'}
+            </span>
           </div>
-          <span className="shrink-0 rounded-full bg-highlight px-2.5 py-0.5 text-eyebrow text-highlight-foreground">
-            {orders.length} {orders.length === 1 ? 'order' : 'orders'}
-          </span>
+          <p className="mt-0.5 text-sm text-muted-foreground">Served orders, newest first.</p>
         </div>
-
         {tableSummaries.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={tableNumberFilter || 'all'}
-              onValueChange={(v) => setTableNumberFilter(v === 'all' ? '' : v)}
-            >
-              <SelectTrigger className="h-10 w-full rounded-full px-4 sm:w-52">
-                <SelectValue placeholder="All tables" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All tables</SelectItem>
-                {tableSummaries.map((t) => (
-                  <SelectItem key={t.table_number} value={t.table_number}>
-                    Table {t.table_number} ({t.count})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <SearchInput
-              inputMode="numeric"
-              placeholder="Table #"
-              value={tableSearch}
-              onChange={(e) => handleTableSearchChange(e.target.value)}
-              wrapperClassName="w-32"
-            />
-          </div>
+          <SearchInput
+            inputMode="numeric"
+            placeholder="Table #"
+            aria-label="Find a table"
+            value={tableSearch}
+            onChange={(e) => handleTableSearchChange(e.target.value)}
+            wrapperClassName="w-36"
+          />
         )}
-      </CardHeader>
+      </div>
+
+      {/* One chip per table that has orders waiting */}
+      {tableSummaries.length > 0 && (
+        <div role="tablist" aria-label="Tables" className="flex flex-wrap gap-2">
+          <TableChip active={!tableNumberFilter} onClick={() => setTableNumberFilter('')}>
+            All tables
+          </TableChip>
+          {tableSummaries.map((t) => (
+            <TableChip
+              key={t.table_number}
+              active={tableNumberFilter === t.table_number}
+              onClick={() => setTableNumberFilter(tableNumberFilter === t.table_number ? '' : t.table_number)}
+            >
+              Table {t.table_number}
+              <span className="opacity-70">· {t.count}</span>
+            </TableChip>
+          ))}
+        </div>
+      )}
 
       {/* Totals for the selected table */}
       {tableNumberFilter && (
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-highlight/50 px-6 py-4">
+        <div className={cn('flex flex-wrap items-center justify-between gap-4 rounded-card p-5 text-white shadow-soft', tones.sky.bold)}>
           <div>
-            <p className="font-semibold text-foreground">Table {tableNumberFilter}</p>
-            <p className="text-meta text-muted-foreground">
+            <p className="text-lg font-semibold">Table {tableNumberFilter}</p>
+            <p className="text-meta text-white/85">
               {orders.length} {orders.length === 1 ? 'order' : 'orders'} · {formatCurrency(visibleOrdersTotal)} to pay
             </p>
           </div>
@@ -206,12 +199,17 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
             <Button
               variant="ghost"
               size="icon-sm"
+              className="text-white hover:bg-white/15"
               onClick={() => setTableNumberFilter('')}
               aria-label="Show all tables"
             >
               <X />
             </Button>
-            <Button disabled={orders.length === 0 || settlingBatch} onClick={onOpenSettleTable}>
+            <Button
+              className="bg-white text-[#0b72d0] shadow-none hover:bg-white/90"
+              disabled={orders.length === 0 || settlingBatch}
+              onClick={onOpenSettleTable}
+            >
               {settlingBatch ? <RefreshCw className="animate-spin" /> : null}
               Confirm all for Table {tableNumberFilter}
             </Button>
@@ -220,9 +218,15 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
       )}
 
       {orders.length === 0 ? (
-        <p className="px-6 py-12 text-center text-sm text-muted-foreground">Nothing waiting. New orders show up here.</p>
+        <div className="flex flex-col items-center gap-3 rounded-card bg-card px-6 py-14 text-center shadow-soft">
+          <span className={cn('breath grid size-16 place-items-center rounded-3xl', tones.mint.tile, tones.mint.ink)}>
+            <ReceiptText className="size-8" />
+          </span>
+          <p className="text-section text-foreground">Nothing waiting</p>
+          <p className="text-sm text-muted-foreground">New orders show up here.</p>
+        </div>
       ) : (
-        <ul className="divide-y divide-border/60">
+        <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {orders.map((order: any) => {
             const unitSubtotal = getOrderSubtotalForUnitAndMenuItem(order, businessUnit, selectedMenuItemId);
             const full = parseFloat(order.total_amount) || 0;
@@ -248,31 +252,38 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
               <li
                 key={order.id}
                 className={cn(
-                  'flex flex-col gap-3 px-6 py-4 transition-colors sm:flex-row sm:items-start',
-                  isSelected ? 'bg-highlight/40' : 'hover:bg-row-hover'
+                  'flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft ring-2 transition-[box-shadow,transform] duration-200',
+                  isSelected ? 'ring-primary' : 'ring-transparent motion-safe:hover:-translate-y-0.5',
                 )}
               >
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-foreground">
-                    {formatOrderNumber(order)}
-                    {order.table_number ? ` · Table ${order.table_number}` : ''}
-                  </p>
-                  <QrOrderBadges order={order} />
-                  {summary && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{summary}</p>}
-                  <p className="mt-1 text-meta text-muted-foreground">
-                    {staff ? `${getOrderPlacerLabel(order)}: ${staff}` : null}
-                    {creator ? `${staff ? ' · ' : ''}Placed by ${creator.label}: ${creator.name}` : null}
-                    {' · '}
-                    {new Date(order.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
-                  <div className="text-right">
-                    <p className="font-semibold text-foreground">{formatCurrency(unitSubtotal)}</p>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-foreground">{formatOrderNumber(order)}</p>
+                      {order.table_number ? (
+                        <span className={cn('rounded-full px-2.5 py-0.5 text-eyebrow', tones.sky.tile, tones.sky.ink)}>
+                          Table {order.table_number}
+                        </span>
+                      ) : null}
+                    </div>
+                    <QrOrderBadges order={order} />
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-lg font-semibold leading-tight text-foreground">{formatCurrency(unitSubtotal)}</p>
                     {showFull && <p className="text-meta text-muted-foreground">of {formatCurrency(full)}</p>}
                   </div>
-                  <div className="flex items-center gap-2">
+                </div>
+
+                {summary && <p className="line-clamp-2 text-sm text-foreground/80">{summary}</p>}
+
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
+                  <p className="min-w-0 flex-1 text-meta text-muted-foreground">
+                    {staff ? `${getOrderPlacerLabel(order)}: ${staff}` : null}
+                    {creator ? `${staff ? ' · ' : ''}Placed by ${creator.label}: ${creator.name}` : null}
+                    {staff || creator ? ' · ' : ''}
+                    {new Date(order.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </p>
+                  <div className="flex shrink-0 items-center gap-2">
                     {canAddItems(order) && (
                       <Button
                         size="sm"
@@ -298,6 +309,26 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
           })}
         </ul>
       )}
-    </Card>
+    </section>
   );
 };
+
+const TableChip: React.FC<{ active: boolean; onClick: () => void; children: React.ReactNode }> = ({
+  active,
+  onClick,
+  children,
+}) => (
+  <button
+    type="button"
+    role="tab"
+    aria-selected={active}
+    onClick={onClick}
+    className={cn(
+      'inline-flex h-9 items-center gap-1 rounded-full px-4 text-sm font-semibold transition-colors',
+      'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring',
+      active ? 'bg-primary text-primary-foreground shadow-glow' : 'bg-card text-foreground shadow-soft hover:text-primary',
+    )}
+  >
+    {children}
+  </button>
+);

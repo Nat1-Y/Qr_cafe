@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Skeleton } from '@/components/ui/skeleton';
-import StatsCard from '@/components/common/StatsCard';
 import { useAuth } from '@/context/AuthContext';
-import { Eye, EyeOff } from "@/components/icons";
+import { Eye, EyeOff, Hourglass, ReceiptText, Wallet } from "@/components/icons";
+import { tones } from '@/lib/tones';
 
 // Hooks
 import { useCashierData } from './hooks/useCashierData';
@@ -15,6 +15,7 @@ import {
 
 // Components
 import { HeaderBanner } from './components/HeaderBanner';
+import { MoneyTile, QuickActions, type MoneyTileData } from './components/TillTiles';
 import { PrintFailureBanner } from './components/PrintFailureBanner';
 import { QrAssistAlerts } from '@/components/qr/QrOrderBits';
 import { DateFilterBar } from './components/DateFilterBar';
@@ -95,8 +96,6 @@ const CashierDashboard = () => {
     };
   }, [refreshDashboardData]);
 
-  const [mainCategories, setMainCategories] = useState<Array<{ name: string; slug: string }>>([]);
-
   // Whether the stat card values (payments count, revenue, pending total) are
   // shown or masked. Persisted so the cashier's privacy preference sticks
   // across reloads/shift changes on the same machine.
@@ -120,36 +119,6 @@ const CashierDashboard = () => {
     });
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const resp = (await (await import('@/application')).default.menu.getMainCategories({ is_active: true })) as any;
-        const payload = resp?.data ?? resp;
-        const categoriesRaw =
-          payload?.data?.mainCategories || payload?.mainCategories || payload?.data || [];
-        const normalized = (Array.isArray(categoriesRaw)
-          ? categoriesRaw
-            .map((entry: any) => {
-              const rawSlug = String(entry?.slug || entry?.name || "").trim().toLowerCase();
-              const slug = rawSlug.replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-              if (!slug) return null;
-              const name = String(entry?.name || slug).trim().replace(/_/g, ' ');
-              return { name, slug };
-            })
-            .filter((v): v is { name: string; slug: string } => Boolean(v))
-          : []) as Array<{ name: string; slug: string }>;
-        if (cancelled) return;
-        if (normalized.length > 0) setMainCategories(normalized);
-      } catch {
-        // ignore
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   // Stats calculations
   const {
     statsRange,
@@ -157,13 +126,10 @@ const CashierDashboard = () => {
     customStatsDate,
     setCustomStatsDate,
     businessUnit,
-    setBusinessUnit,
     selectedMenuItemId,
-    setSelectedMenuItemId,
     tableNumberFilter,
     setTableNumberFilter,
     formatCurrency,
-    menuItemsForSelectedUnit,
     getItemSubtotalBirr,
     getOrderUnitBreakdown,
     getOrderSubtotalForUnitAndMenuItem,
@@ -260,24 +226,27 @@ const CashierDashboard = () => {
   // "Today's" -> "Today", "This Week's" -> "This week"
   const rangeText = statsRangeLabel.replace(/'s$/i, '').toLowerCase();
   const rangeHint = rangeText.charAt(0).toUpperCase() + rangeText.slice(1);
-  const statsCards = [
+  const statsCards: MoneyTileData[] = [
     {
-      title: 'Payments taken',
-      subtitle: rangeHint,
-      value: showStatsValues ? todayStats.paymentsProcessed : HIDDEN_STATS_PLACEHOLDER,
-      variant: 'default' as const
-    },
-    {
-      title: 'Money in',
-      subtitle: rangeHint,
-      value: showStatsValues ? formatCurrency(todayStats.totalRevenue) : HIDDEN_STATS_PLACEHOLDER,
-      variant: 'success' as const
-    },
-    {
-      title: 'Waiting to be paid',
-      subtitle: 'Right now',
+      label: 'Waiting to be paid',
+      hint: 'Right now',
       value: showStatsValues ? formatCurrency(pendingOrdersTotalBirr || 0) : HIDDEN_STATS_PLACEHOLDER,
-      variant: 'default' as const
+      icon: Hourglass,
+      tone: tones.peach,
+    },
+    {
+      label: 'Money in',
+      hint: rangeHint,
+      value: showStatsValues ? formatCurrency(todayStats.totalRevenue) : HIDDEN_STATS_PLACEHOLDER,
+      icon: Wallet,
+      tone: tones.mint,
+    },
+    {
+      label: 'Payments taken',
+      hint: rangeHint,
+      value: showStatsValues ? todayStats.paymentsProcessed : HIDDEN_STATS_PLACEHOLDER,
+      icon: ReceiptText,
+      tone: tones.sky,
     },
   ];
 
@@ -288,11 +257,14 @@ const CashierDashboard = () => {
   if (loading) {
     return (
       <div className="mx-auto max-w-[1400px] space-y-8 p-4 md:p-8 lg:p-10">
-        <Skeleton className="h-16 w-72" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {[1, 2, 3].map(i => (
-            <Skeleton key={i} className="h-24 w-full rounded-card" />
-          ))}
+        <Skeleton className="h-24 w-80" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+            {[1, 2, 3].map(i => (
+              <Skeleton key={i} className="h-[164px] w-full rounded-card" />
+            ))}
+          </div>
+          <Skeleton className="h-[164px] w-full rounded-card" />
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <Skeleton className="h-96 w-full rounded-card" />
@@ -316,17 +288,30 @@ const CashierDashboard = () => {
       )}
 
       <HeaderBanner
-        businessUnit={businessUnit}
-        setBusinessUnit={setBusinessUnit}
-        selectedMenuItemId={selectedMenuItemId}
-        setSelectedMenuItemId={setSelectedMenuItemId}
-        menuItemsForSelectedUnit={menuItemsForSelectedUnit}
-        mainCategories={mainCategories}
+        userName={user?.full_name || user?.name || user?.username}
         qzStatus={qzStatus}
         syncStatus={syncStatus}
-        onManualSync={handleManualSync}
-        onTestPrint={testQzPrint}
         waitingCount={visibleOrders.length}
+        actions={
+          <>
+            <DateFilterBar
+              statsRange={statsRange}
+              setStatsRange={setStatsRange}
+              customStatsDate={customStatsDate}
+              setCustomStatsDate={setCustomStatsDate}
+            />
+            <button
+              type="button"
+              onClick={toggleStatsVisibility}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-card px-4 text-sm font-semibold text-muted-foreground shadow-soft transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring"
+              aria-label={showStatsValues ? 'Hide numbers' : 'Show numbers'}
+              title={showStatsValues ? 'Hide numbers' : 'Show numbers'}
+            >
+              {showStatsValues ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              <span>{showStatsValues ? 'Hide numbers' : 'Show numbers'}</span>
+            </button>
+          </>
+        }
       />
 
       {/* Persistent alert for orders stuck failing to print */}
@@ -338,31 +323,14 @@ const CashierDashboard = () => {
       {/* Guest requests from QR tables ("Call waiter", "Ask for the bill") */}
       <QrAssistAlerts />
 
-      {/* KPI row */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <DateFilterBar
-            statsRange={statsRange}
-            setStatsRange={setStatsRange}
-            customStatsDate={customStatsDate}
-            setCustomStatsDate={setCustomStatsDate}
-          />
-          <button
-            type="button"
-            onClick={toggleStatsVisibility}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            aria-label={showStatsValues ? 'Hide numbers' : 'Show numbers'}
-            title={showStatsValues ? 'Hide numbers' : 'Show numbers'}
-          >
-            {showStatsValues ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            <span>{showStatsValues ? 'Hide numbers' : 'Show numbers'}</span>
-          </button>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {statsCards.map((card, index) => (
-            <StatsCard key={index} title={card.title} subtitle={card.subtitle} value={card.value} variant={card.variant} />
+      {/* Money at a glance (bold tiles) and everyday shortcuts */}
+      <section aria-label="At a glance" className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+          {statsCards.map((card) => (
+            <MoneyTile key={card.label} {...card} />
           ))}
         </div>
+        <QuickActions syncStatus={syncStatus} onManualSync={handleManualSync} onTestPrint={testQzPrint} />
       </section>
 
       {/* Live orders (60%) and the current order / payment (40%) */}
@@ -409,9 +377,14 @@ const CashierDashboard = () => {
                 getItemSubtotalBirr={getItemSubtotalBirr}
               />
             ) : (
-              <div className="rounded-card bg-muted/50 px-6 py-8">
-                <p className="eyebrow">Current order</p>
-                <p className="mt-1 text-sm text-muted-foreground">Pick an order on the left to confirm it.</p>
+              <div className="flex items-center gap-4 rounded-card bg-card/70 p-6 shadow-soft">
+                <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${tones.sky.tile} ${tones.sky.ink}`}>
+                  <Wallet className="size-6" />
+                </span>
+                <div>
+                  <p className="font-semibold text-foreground">Current order</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">Pick an order on the left to confirm it.</p>
+                </div>
               </div>
             )
           )}
