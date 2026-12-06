@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
 
 import { PlusIcon, WarehouseIcon } from "@/components/icons";
@@ -88,7 +87,6 @@ export default function StockLocationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Store locations"
-        description="Where this branch keeps its stock. Tap a place to see its items."
         action={
           <Button
             onClick={() => {
@@ -112,7 +110,7 @@ export default function StockLocationsPage() {
           <span className="grid size-14 place-items-center rounded-2xl bg-[#e0f4f6] text-[#0b7d86]">
             <WarehouseIcon className="size-7" />
           </span>
-          <p className="text-sm text-muted-foreground">No stock places yet. Add your first one to start counting stock.</p>
+          <p className="text-sm text-muted-foreground">No stock places yet.</p>
         </div>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -127,15 +125,6 @@ export default function StockLocationsPage() {
             />
           ))}
         </div>
-      )}
-
-      {items && places.length > 0 && (
-        <p className="text-center text-xs text-muted-foreground">
-          Want to send stock from one place to another?{" "}
-          <Link href="/dashboard/inventory/transfers" className="font-semibold text-primary underline-offset-4 hover:underline">
-            Move stock
-          </Link>
-        </p>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>

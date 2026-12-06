@@ -5,16 +5,13 @@ import { PageHeader } from "@/components/page-header";
 import { useStoreLinks } from "@/components/store/store-shell";
 import { SectionCard } from "@/components/store/store-cards";
 
-// Store management: one coloured card per tool (move stock, history, packs, add many).
+// Store management: one coloured card per tool.
 export default function StoreManagePage() {
   const links = useStoreLinks();
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        title="Store management"
-        description="Tools for looking after your store. Pick what you want to do."
-      />
+      <PageHeader title="Store management" />
 
       <nav aria-label="Store tools" className="grid gap-5 sm:grid-cols-2">
         {links === null
@@ -24,7 +21,7 @@ export default function StoreManagePage() {
 
       {links && links.tools.length === 0 && (
         <p className="rounded-card bg-card p-6 text-center text-sm text-muted-foreground shadow-soft">
-          You can&apos;t open any store tools. Ask the owner if you need one.
+          No tools to show.
         </p>
       )}
     </div>

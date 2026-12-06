@@ -254,9 +254,6 @@ function InventoryView() {
     <div className="space-y-6">
       <PageHeader
         title="Inventory"
-        description={
-          selected ? `Items kept in ${selected.name}.` : "Every item in this branch and how much is in each place."
-        }
         action={
           <>
             <Button variant="outline" asChild>
@@ -297,8 +294,7 @@ function InventoryView() {
       </div>
 
       {/* place picker */}
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-muted-foreground">Show items in</p>
+      <div>
         <div role="tablist" aria-label="Stock place" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
           <button type="button" role="tab" aria-selected={!selected} className={chip(!selected, tones.sky)} onClick={() => pickPlace(null)}>
             All places
@@ -358,9 +354,6 @@ function InventoryView() {
           />
           <span>Only in stock</span>
         </label>
-        {!selected && places.length > 1 && (
-          <p className="text-xs text-muted-foreground">Tap a place on a card to change how much is there.</p>
-        )}
       </div>
 
       {/* items */}
@@ -376,17 +369,12 @@ function InventoryView() {
             No stock places yet.{" "}
             <Link href="/dashboard/inventory/locations" className="font-semibold text-primary underline-offset-4 hover:underline">
               Add one
-            </Link>{" "}
-            to start counting stock.
+            </Link>
           </p>
         </div>
       ) : visible.length === 0 ? (
         <div className="rounded-card bg-card px-6 py-12 text-center text-sm text-muted-foreground shadow-soft">
-          {search
-            ? "No items match your search."
-            : onlyInStock
-              ? "Nothing is in stock here right now."
-              : "No items in this place yet."}
+{search ? "No items found." : onlyInStock ? "Nothing in stock." : "No items yet."}
         </div>
       ) : (
         <>

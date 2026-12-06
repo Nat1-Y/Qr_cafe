@@ -54,7 +54,7 @@ export function SectionCard({
       <div className="space-y-1">
         <p className="text-lg leading-tight font-semibold">{link.title}</p>
         {value != null && <p className="text-[28px] leading-none font-semibold tabular-nums">{value}</p>}
-        <p className="text-sm text-white/85">{detail ?? link.blurb}</p>
+        {detail && <p className="text-sm text-white/85">{detail}</p>}
       </div>
     </Link>
   );
@@ -153,7 +153,7 @@ export function ItemCard({
             {item.name}
           </h3>
           <p className={cn("mt-0.5 truncate text-xs font-medium", tone.ink)}>
-            {bigUnit ? `1 ${item.unit} = ${qtyText(pieces)} ${item.base_unit}` : `Counted in ${item.base_unit || item.unit}`}
+            {bigUnit ? `1 ${item.unit} = ${qtyText(pieces)} ${item.base_unit}` : item.base_unit || item.unit}
           </p>
         </div>
       </header>
@@ -167,14 +167,11 @@ export function ItemCard({
           <StatusPill qty={qty} min={min} />
         </div>
         <LevelBar qty={qty} min={min} />
-        <p className="text-xs text-muted-foreground">
-          {bigUnit && qty > 0 && (
-            <>
-              About {qtyText(qty / pieces)} {item.unit} ·{" "}
-            </>
-          )}
-          {min > 0 ? `Warn below ${qtyText(min)} ${item.base_unit}` : "No warning level"}
-        </p>
+        {min > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Warn below {qtyText(min)} {item.base_unit}
+          </p>
+        )}
 
         {places && places.length > 0 && (
           <ul className="space-y-1.5">

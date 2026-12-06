@@ -61,7 +61,6 @@ export const qtyText = (n: number) => String(Number(n.toFixed(2)));
 export type StoreLink = {
   key: string;
   title: string;
-  blurb: string;
   href: string;
   icon: IconType;
   tone: Tone;
@@ -72,7 +71,6 @@ export type StoreLink = {
 export const storeOverview: StoreLink = {
   key: "overview",
   title: "Overview",
-  blurb: "Your whole store at a glance",
   href: "/dashboard/store",
   icon: StoreIcon,
   tone: tones.sky,
@@ -81,7 +79,6 @@ export const storeOverview: StoreLink = {
 export const inventorySection: StoreLink = {
   key: "inventory",
   title: "Inventory",
-  blurb: "Every item and how much you have",
   href: "/dashboard/inventory",
   icon: BoxesIcon,
   tone: tones.peach,
@@ -91,7 +88,6 @@ export const inventorySection: StoreLink = {
 export const locationsSection: StoreLink = {
   key: "locations",
   title: "Store locations",
-  blurb: "The places where you keep stock",
   href: "/dashboard/inventory/locations",
   icon: WarehouseIcon,
   tone: tones.sea,
@@ -101,7 +97,6 @@ export const locationsSection: StoreLink = {
 export const manageSection: StoreLink = {
   key: "manage",
   title: "Store management",
-  blurb: "Move stock, see history, packs",
   href: "/dashboard/store/manage",
   icon: SlidersHorizontalIcon,
   tone: tones.lilac,
@@ -112,7 +107,6 @@ export const manageTools: StoreLink[] = [
   {
     key: "transfers",
     title: "Move stock",
-    blurb: "Send stock from one place to another",
     href: "/dashboard/inventory/transfers",
     icon: ArrowLeftRightIcon,
     tone: tones.sky,
@@ -121,7 +115,6 @@ export const manageTools: StoreLink[] = [
   {
     key: "ledger",
     title: "Stock history",
-    blurb: "Every time stock was used or added",
     href: "/dashboard/inventory/ledger",
     icon: ScrollTextIcon,
     tone: tones.rose,
@@ -130,7 +123,6 @@ export const manageTools: StoreLink[] = [
   {
     key: "links",
     title: "Pack contents",
-    blurb: "What is inside a pack (1 crate = 24 bottles)",
     href: "/dashboard/inventory/links",
     icon: Link2Icon,
     tone: tones.mint,
@@ -139,7 +131,6 @@ export const manageTools: StoreLink[] = [
   {
     key: "bulk",
     title: "Add many items",
-    blurb: "Add many items at once from a file",
     href: "/dashboard/inventory/bulk-import",
     icon: UploadIcon,
     tone: tones.sun,

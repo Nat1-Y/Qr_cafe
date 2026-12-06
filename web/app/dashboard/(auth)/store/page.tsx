@@ -89,7 +89,7 @@ export default function StoreOverviewPage() {
           key={key}
           link={inventorySection}
           value={items ? plural(items.length, "item") : "…"}
-          detail={items ? (lowCount > 0 ? `${lowCount} running low` : "Every item has enough") : undefined}
+          detail={items && lowCount > 0 ? `${lowCount} running low` : undefined}
         />
       );
     if (key === locationsSection.key)
@@ -98,22 +98,20 @@ export default function StoreOverviewPage() {
           key={key}
           link={locationsSection}
           value={places ? plural(places.length, "place") : "…"}
-          detail={places?.find((p) => p.is_default)?.name ? `Main: ${places.find((p) => p.is_default)!.name}` : undefined}
         />
       );
     return (
       <SectionCard
         key={key}
         link={manageSection}
-        value={waiting != null ? plural(waiting, "move") : undefined}
-        detail={waiting != null ? "not received yet" : undefined}
+        detail={waiting ? `${plural(waiting, "move")} to receive` : undefined}
       />
     );
   };
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Store" description="Everything you keep: your items, your stock places, and moving stock." />
+      <PageHeader title="Store" />
 
       <nav aria-label="Store sections" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {links === null
@@ -123,13 +121,13 @@ export default function StoreOverviewPage() {
 
       {show("inventory") && (
         <section className="space-y-3">
-          <SectionHead title="Needs your eye" href={inventorySection.href} linkText="All items" />
+          <SectionHead title="Running low" href={inventorySection.href} linkText="All items" />
           {items === null ? (
             <Skeleton className="h-24 rounded-card" />
           ) : low.length === 0 ? (
             <div className="flex items-center gap-3 rounded-card bg-[#e1f6ee] p-5 text-[#17855c]">
               <CheckCircle2Icon className="size-6 shrink-0" />
-              <p className="font-medium">Every item has enough stock. Nothing to buy right now.</p>
+              <p className="font-medium">All items have enough stock.</p>
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -153,7 +151,6 @@ export default function StoreOverviewPage() {
                       <p className="truncate font-semibold text-foreground">{item.name}</p>
                       <p className="text-sm text-muted-foreground tabular-nums">
                         {qtyText(qty)} {item.base_unit}
-                        {Number(item.min_quantity) > 0 && ` · warn below ${qtyText(Number(item.min_quantity))}`}
                       </p>
                     </div>
                     <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", s.pill)}>{s.label}</span>
@@ -162,13 +159,12 @@ export default function StoreOverviewPage() {
               })}
             </div>
           )}
-          {low.length > 8 && <p className="text-sm text-muted-foreground">And {low.length - 8} more in Inventory.</p>}
         </section>
       )}
 
       {show("locations") && (
         <section className="space-y-3">
-          <SectionHead title="Your stock places" href={locationsSection.href} linkText="Store locations" />
+          <SectionHead title="Stock places" href={locationsSection.href} linkText="See all" />
           {places === null ? (
             <Skeleton className="h-48 rounded-card" />
           ) : places.length === 0 ? (
@@ -176,8 +172,7 @@ export default function StoreOverviewPage() {
               No stock places yet.{" "}
               <Link href={locationsSection.href} className="font-semibold text-primary hover:underline">
                 Add one
-              </Link>{" "}
-              to start counting stock.
+              </Link>
             </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
