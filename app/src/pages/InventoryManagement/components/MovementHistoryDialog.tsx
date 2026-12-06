@@ -13,7 +13,7 @@ interface MovementHistoryDialogProps {
   movements: InventoryMovement[];
   loading: boolean;
   itemName: string;
-  // Used to show a stock place's name when a movement row only has its id.
+  // Used to show a location's name when a movement row only has its id.
   locations?: { id: string | number; name: string }[];
 }
 
@@ -31,7 +31,7 @@ export const MovementHistoryDialog: React.FC<MovementHistoryDialogProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <History className="h-5 w-5 text-primary" />
-            <span>Stock history</span>
+            <span>Item history</span>
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
             Latest changes for <span className="font-semibold text-foreground">{itemName}</span>
@@ -53,7 +53,7 @@ export const MovementHistoryDialog: React.FC<MovementHistoryDialogProps> = ({
                 <TableRow className="text-xs">
                   <TableHead>Date</TableHead>
                   <TableHead>Type</TableHead>
-                  <TableHead>Stock place</TableHead>
+                  <TableHead>Location</TableHead>
                   <TableHead className="text-right">Change</TableHead>
                   <TableHead className="text-right">After</TableHead>
                   <TableHead>User</TableHead>

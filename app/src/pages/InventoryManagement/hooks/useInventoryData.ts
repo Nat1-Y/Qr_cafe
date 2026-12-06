@@ -96,7 +96,7 @@ export const useInventoryData = () => {
       toast.error("No internet. Your changes will send later.");
       return;
     }
-    toast.loading("Updating stock moves…", { id: "manual-sync-progress" });
+    toast.loading("Updating item moves…", { id: "manual-sync-progress" });
     const success = await syncEngine.sync(['inventory_pull']);
     if (success) {
       toast.success("Stock is up to date", {
@@ -361,7 +361,7 @@ export const useInventoryData = () => {
       setMovements(Array.isArray(rows) ? rows : []);
     } catch {
       setMovements([]);
-      toast.error("Couldn't load stock history. Please try again.");
+      toast.error("Couldn't load item history. Please try again.");
     } finally {
       setMovementLoading(false);
     }
@@ -544,7 +544,7 @@ export const useInventoryData = () => {
       const transfer =
         response?.data?.data?.transfer ?? response?.data?.transfer;
 
-      toast.success("Stock moved");
+      toast.success("Items moved");
       setTransferDialog(false);
       // Refresh inventory FIRST so the receipt prints the balances that remain
       // *after* this transfer. The backend has already applied it; printing with

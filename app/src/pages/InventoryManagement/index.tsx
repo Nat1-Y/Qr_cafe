@@ -143,8 +143,8 @@ export const InventoryManagement: React.FC = () => {
   return (
     <div className="p-4 md:p-8 space-y-6">
       <PageHeader
-        title="Stock"
-        description="What you have, and moving it between places."
+        title="Inventory"
+        description="Your items and where they are."
         actions={
           <div className="flex gap-2 flex-wrap">
             <Button variant="outline" onClick={fetchAll}>
@@ -153,7 +153,7 @@ export const InventoryManagement: React.FC = () => {
             </Button>
             <Button variant="outline" onClick={openTransfer} disabled={!syncStatus.online}>
               <ArrowLeftRight />
-              Move stock
+              Move items
             </Button>
             <Button onClick={() => openAdd(selectedLocationId)} disabled={!syncStatus.online}>
               <Plus />
@@ -167,9 +167,9 @@ export const InventoryManagement: React.FC = () => {
 
       <Tabs defaultValue="inventory" className="w-full">
         <TabsList>
-          <TabsTrigger value="inventory">Stock</TabsTrigger>
+          <TabsTrigger value="inventory">Items</TabsTrigger>
           <TabsTrigger value="stock-history">
-            Stock history
+            Item history
           </TabsTrigger>
           <TabsTrigger value="item-links">Pack contents</TabsTrigger>
         </TabsList>
@@ -185,8 +185,8 @@ export const InventoryManagement: React.FC = () => {
               />
 
               <div>
-                <h3 className="text-lg font-semibold mb-1">Pick a stock place</h3>
-                <p className="text-sm text-muted-foreground">Tap a place to see and change its stock.</p>
+                <h3 className="text-lg font-semibold mb-1">Pick a location</h3>
+                <p className="text-sm text-muted-foreground">Tap a location to see and change its items.</p>
               </div>
 
               <LocationsGrid

@@ -40,7 +40,7 @@ export const DEFAULT_STOCK_LOCATION_FORM: StockLocationFormData = {
 
 export const LOCATION_TYPE_OPTIONS: Array<{ value: StockLocationType; label: string }> = [
   { value: 'storage', label: 'Store room' },
-  { value: 'prep_station', label: 'Work area' },
+  { value: 'prep_station', label: 'Prep area' },
   { value: 'retail', label: 'Shop shelf' },
   { value: 'cold_storage', label: 'Fridge / cold room' },
 ];

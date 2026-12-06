@@ -127,7 +127,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Package className="h-5 w-5 text-primary" />
-            Move stock between places
+            Move items
           </DialogTitle>
         </DialogHeader>
 
@@ -362,7 +362,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
             >
               {isSubmitting
                 ? 'Moving…'
-                : `Move stock${transferData.lines.length > 0 ? ` (${transferData.lines.length} item${transferData.lines.length > 1 ? 's' : ''})` : ''}`}
+                : `Move items${transferData.lines.length > 0 ? ` (${transferData.lines.length} item${transferData.lines.length > 1 ? 's' : ''})` : ''}`}
             </Button>
           </DialogFooter>
         </form>

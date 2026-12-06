@@ -29,7 +29,7 @@ export async function printStockTransferReceipts(
 
   const locationById = new Map<string, string>();
   (stockLocations || []).forEach((loc) => {
-    locationById.set(String(loc.id), loc.name || "Stock place");
+    locationById.set(String(loc.id), loc.name || "Location");
   });
 
   const getLocationName = (locationId: string | number | null | undefined, fallback: string): string => {
@@ -238,7 +238,7 @@ export async function printStockTransferReceipts(
 <html>
 <head>
 <meta charset="utf-8">
-<title>Stock Transfer #${escapeHtml(transferId)}</title>
+<title>Item move #${escapeHtml(transferId)}</title>
 <style>
   @page { size: 80mm auto; margin: 0; }
   * { box-sizing: border-box; }

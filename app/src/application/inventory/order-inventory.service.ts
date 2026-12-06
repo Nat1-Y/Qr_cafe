@@ -84,7 +84,7 @@ export async function checkOrderInventoryAvailability(
       inventory_item_name:
         s?.name ?? s?.inventory_item_name ?? "Stock item",
       location_id: Number(s?.location_id),
-      location_name: s?.location_name ?? "Stock place",
+      location_name: s?.location_name ?? "Location",
       required: asNumber(s?.required),
       available: asNumber(s?.available),
       unit: s?.unit ?? "piece",

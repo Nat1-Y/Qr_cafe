@@ -19,7 +19,7 @@ export const useStockLocations = (includeInactive = true) => {
       const list = response.data?.data?.locations ?? response.data?.locations ?? [];
       setLocations(list);
     } catch (e: any) {
-      setError(friendlyError(e, "Couldn't load stock places. Please try again."));
+      setError(friendlyError(e, "Couldn't load locations. Please try again."));
     } finally {
       setLoading(false);
       hasLoadedRef.current = true;

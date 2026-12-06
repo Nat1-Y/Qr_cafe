@@ -33,8 +33,8 @@ interface IngredientRow {
 
 const STRATEGIES = [
   { value: 'by_menu_category', label: 'From the section that makes it' },
-  { value: 'fixed_location', label: 'Always from one stock place' },
-  { value: 'default_location', label: 'From the main stock place' },
+  { value: 'fixed_location', label: 'Always from one location' },
+  { value: 'default_location', label: 'From the main location' },
 ];
 
 let keyCounter = 0;
@@ -192,10 +192,10 @@ export const RecipeTab: React.FC<RecipeTabProps> = ({
         {/* Fixed location picker */}
         {strategy === 'fixed_location' && (
           <div className="space-y-1.5">
-            <Label>Stock place</Label>
+            <Label>Location</Label>
             <Select value={fixedLocationId} onValueChange={setFixedLocationId}>
               <SelectTrigger className="h-8">
-                <SelectValue placeholder="Pick a stock place" />
+                <SelectValue placeholder="Pick a location" />
               </SelectTrigger>
               <SelectContent>
                 {stockLocations.map((loc: any) => (

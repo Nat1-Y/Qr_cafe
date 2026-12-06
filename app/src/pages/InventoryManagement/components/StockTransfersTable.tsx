@@ -25,7 +25,7 @@ export const StockTransfersTable: React.FC<StockTransfersTableProps> = ({ transf
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle>{showAll ? 'Stock moves' : 'Latest stock moves'}</CardTitle>
+        <CardTitle>{showAll ? 'Item moves' : 'Latest item moves'}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {visibleTransfers.length > 0 ? visibleTransfers.map(transfer => (
@@ -72,7 +72,7 @@ export const StockTransfersTable: React.FC<StockTransfersTableProps> = ({ transf
             </div>
           </div>
         )) : (
-          <p className="text-sm text-muted-foreground">No stock moved yet.</p>
+          <p className="text-sm text-muted-foreground">No items moved yet.</p>
         )}
       </CardContent>
     </Card>

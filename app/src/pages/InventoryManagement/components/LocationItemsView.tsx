@@ -82,7 +82,7 @@ export const LocationItemsView: React.FC<LocationItemsViewProps> = ({
             className="h-9 px-3 bg-background hover:bg-muted"
           >
             <ArrowLeft />
-            Back to stock places
+            Back to locations
           </Button>
           <div className="h-5 w-px bg-border hidden sm:block" />
           <div className="flex items-center gap-2.5">

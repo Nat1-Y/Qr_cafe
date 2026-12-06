@@ -4,7 +4,7 @@ const requireOnline = () =>
   isOnline()
     ? null
     : Promise.reject(
-        new Error("No internet. Connect to change stock places."),
+        new Error("No internet. Connect to change locations."),
       );
 
 export const stockLocationsAdapter = {

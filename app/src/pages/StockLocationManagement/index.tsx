@@ -29,13 +29,13 @@ export const StockLocationManagement: React.FC = () => {
   return (
     <div className="p-4 md:p-8 space-y-6">
       <PageHeader
-        title="Stock places"
+        title="Store locations"
         description="Where you keep stock: kitchen, barista, freezer and more."
         actions={
           <div className="flex items-center gap-2">
             <Button onClick={openAdd} disabled={!syncStatus.online}>
               <Plus />
-              Add stock place
+              Add location
             </Button>
           </div>
         }

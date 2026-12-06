@@ -37,7 +37,7 @@ export const LocationsTable: React.FC<LocationsTableProps> = ({
   return (
     <Card>
       <CardHeader className="pb-3 border-b">
-        <CardTitle>Stock places</CardTitle>
+        <CardTitle>Store locations</CardTitle>
         <CardDescription>
           Where you keep stock, and where orders take it from
         </CardDescription>
@@ -92,7 +92,7 @@ export const LocationsTable: React.FC<LocationsTableProps> = ({
                 className="h-8 w-8 p-0"
                 onClick={() => onEdit(location)}
                 disabled={!location.is_active}
-                title="Edit stock place"
+                title="Edit location"
               >
                 <Edit3 />
               </Button>
@@ -104,7 +104,7 @@ export const LocationsTable: React.FC<LocationsTableProps> = ({
                 disabled={!location.is_active || location.is_default}
                 title={
                   location.is_default
-                    ? "You can't turn off the main stock place"
+                    ? "You can't turn off the main location"
                     : 'Turn off this place'
                 }
               >
@@ -116,7 +116,7 @@ export const LocationsTable: React.FC<LocationsTableProps> = ({
 
         {locations.length === 0 && (
           <div className="p-8 text-center text-xs text-muted-foreground font-semibold border border-dashed rounded-xl bg-muted/20">
-            No stock places yet. Tap &quot;Add stock place&quot; to add one.
+            No locations yet. Tap &quot;Add location&quot; to add one.
           </div>
         )}
       </CardContent>

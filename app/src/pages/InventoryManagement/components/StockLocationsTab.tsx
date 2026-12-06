@@ -83,7 +83,7 @@ const StockByLocationGrid: React.FC<{
     return (
       <div className="text-center py-12 text-muted-foreground">
         <MapPin className="mx-auto h-10 w-10 mb-2 opacity-40" />
-        <p className="text-sm">No stock places set up yet.</p>
+        <p className="text-sm">No locations set up yet.</p>
       </div>
     );
   }
@@ -222,7 +222,7 @@ const TransferHistoryPanel: React.FC<{
     return (
       <div className="text-center py-12 text-muted-foreground">
         <History className="mx-auto h-10 w-10 mb-2 opacity-40" />
-        <p className="text-sm">No stock moved yet.</p>
+        <p className="text-sm">No items moved yet.</p>
       </div>
     );
   }
@@ -516,7 +516,7 @@ const OrderDeductionPanel: React.FC<{
               <TableHead>Date & time</TableHead>
               <TableHead>Stock item</TableHead>
               <TableHead>Menu item</TableHead>
-              <TableHead>Stock place</TableHead>
+              <TableHead>Location</TableHead>
               <TableHead className="text-right">Used (small / buying unit)</TableHead>
               <TableHead className="text-right">Left (small / buying unit)</TableHead>
               <TableHead>Order</TableHead>
@@ -669,7 +669,7 @@ export const StockLocationsTab: React.FC<StockLocationsTabProps> = ({
           <CardContent className="pt-4 pb-3">
             <div className="flex items-center gap-2 text-info mb-1">
               <MapPin className="h-4 w-4" />
-              <span className="text-xs font-medium">Stock places</span>
+              <span className="text-xs font-medium">Store locations</span>
             </div>
             <p className="text-2xl font-semibold">{totalLocations}</p>
           </CardContent>
@@ -690,7 +690,7 @@ export const StockLocationsTab: React.FC<StockLocationsTabProps> = ({
         <TabsList className="w-full sm:w-auto">
           <TabsTrigger value="transfers" className="flex items-center gap-1.5">
             <History className="h-3.5 w-3.5" />
-            Stock moves
+            Item moves
             {pendingTransfers > 0 && (
               <Badge variant="secondary" className="ml-1">{pendingTransfers}</Badge>
             )}
@@ -704,7 +704,7 @@ export const StockLocationsTab: React.FC<StockLocationsTabProps> = ({
         <TabsContent value="transfers" className="mt-4">
           <Card>
             <CardHeader className="pb-3 flex flex-row items-center justify-between">
-              <CardTitle>Stock moves</CardTitle>
+              <CardTitle>Item moves</CardTitle>
               <span className="text-xs text-muted-foreground">{transferTotalCount} total</span>
             </CardHeader>
             <CardContent>

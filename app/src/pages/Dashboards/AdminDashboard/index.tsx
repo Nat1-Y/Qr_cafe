@@ -169,7 +169,7 @@ const AdminDashboard = () => {
         <div className="max-w-full overflow-x-auto">
           <TabsList>
             <TabsTrigger value="overview">Summary</TabsTrigger>
-            <TabsTrigger value="inventory">Stock</TabsTrigger>
+            <TabsTrigger value="inventory">Store</TabsTrigger>
             <TabsTrigger value="reports">End of day report</TabsTrigger>
             <TabsTrigger value="management">Shortcuts</TabsTrigger>
           </TabsList>

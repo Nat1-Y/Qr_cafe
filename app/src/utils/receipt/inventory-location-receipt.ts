@@ -26,7 +26,7 @@ export async function printInventoryLocationReceipt(
 ) {
   if (!location || !inventoryItems) return;
 
-  const locationName = location.name || "Stock place";
+  const locationName = location.name || "Location";
   const timestamp = new Date().toLocaleString();
 
   // Filter items that have stock at this location

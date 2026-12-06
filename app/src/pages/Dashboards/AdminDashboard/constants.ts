@@ -27,8 +27,8 @@ export const MANAGEMENT_CENTER_ITEMS = [
   { label: "Reports", desc: "Download Excel", path: "/dashboard/reports" },
   { label: "Tables", desc: "Your tables", path: "/dashboard/tables" },
   {
-    label: "Stock",
-    desc: "How much you have",
+    label: "Store",
+    desc: "Items and locations",
     path: "/dashboard/inventory",
   },
   {

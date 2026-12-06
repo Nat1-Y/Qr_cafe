@@ -114,7 +114,7 @@ export const ItemsTable: React.FC<ItemsTableProps> = ({
                       size="icon" 
                       className="h-7 w-7 text-muted-foreground hover:bg-muted" 
                       onClick={() => onHistory(item)}
-                      title="Stock history"
+                      title="Item history"
                     >
                       <History className="h-3.5 w-3.5" />
                     </Button>

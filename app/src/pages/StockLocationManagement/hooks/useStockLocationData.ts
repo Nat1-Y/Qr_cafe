@@ -61,10 +61,10 @@ export const useStockLocationData = () => {
       toast.error('No internet. Connect and try again.');
       return;
     }
-    toast.loading('Updating stock places…', { id: 'manual-sync-progress' });
+    toast.loading('Updating locations…', { id: 'manual-sync-progress' });
     try {
       await refresh();
-      toast.success('Stock places up to date', {
+      toast.success('Locations up to date', {
         id: 'manual-sync-progress',
       });
     } catch (e) {
@@ -145,15 +145,15 @@ export const useStockLocationData = () => {
       setSaving(true);
       if (selectedLocation?.id) {
         await update({ id: String(selectedLocation.id), ...payload });
-        toast.success('Stock place saved');
+        toast.success('Location saved');
       } else {
         await create(payload);
-        toast.success('Stock place added');
+        toast.success('Location added');
       }
       setDialogOpen(false);
       await refresh();
     } catch (error: any) {
-      toast.error(friendlyError(error, "Couldn't save the stock place. Please try again."));
+      toast.error(friendlyError(error, "Couldn't save the location. Please try again."));
     } finally {
       setSaving(false);
     }
@@ -170,10 +170,10 @@ export const useStockLocationData = () => {
 
     try {
       await deactivate(String(location.id));
-      toast.success('Stock place turned off');
+      toast.success('Location turned off');
       await refresh();
     } catch (error: any) {
-      toast.error(friendlyError(error, "Couldn't turn off the stock place. Please try again."));
+      toast.error(friendlyError(error, "Couldn't turn off the location. Please try again."));
     }
   };
 

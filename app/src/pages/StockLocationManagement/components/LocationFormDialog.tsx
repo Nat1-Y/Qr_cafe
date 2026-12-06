@@ -43,7 +43,7 @@ export const LocationFormDialog: React.FC<LocationFormDialogProps> = ({
       <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {selectedLocation ? 'Edit stock place' : 'Add stock place'}
+            {selectedLocation ? 'Edit location' : 'Add location'}
           </DialogTitle>
         </DialogHeader>
 
@@ -80,7 +80,7 @@ export const LocationFormDialog: React.FC<LocationFormDialogProps> = ({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="location_type">Type of place</Label>
+            <Label htmlFor="location_type">Type</Label>
             <select
               id="location_type"
               className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
@@ -134,7 +134,7 @@ export const LocationFormDialog: React.FC<LocationFormDialogProps> = ({
               }
             />
             <Label htmlFor="is_default" className="cursor-pointer text-sm">
-              Main stock place
+              Main location
             </Label>
           </div>
 
