@@ -74,10 +74,7 @@ const EnrollmentPage: React.FC<EnrollmentPageProps> = ({ onEnrolled }) => {
   };
 
   return (
-    <AuthSplitLayout
-      headline="Link this till to its branch."
-      subline="You only do this once. Ask your manager for the setup code."
-    >
+    <AuthSplitLayout>
       {!isOnline && (
         <div className="mb-6 flex items-start gap-3 rounded-card bg-destructive-soft px-4 py-3 text-destructive animate-fade-in">
           <WifiOff className="mt-0.5 h-5 w-5 shrink-0" />
