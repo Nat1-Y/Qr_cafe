@@ -19,15 +19,14 @@ export function isDrinkSection(key: string, name: string): boolean {
 
 // Long menus get a search button; short ones are easier to just scroll.
 const SEARCH_FROM_ITEMS = 12;
-// Sticky header (café row + section tabs), so jumps land below it.
-const HEADER_OFFSET = 132;
 
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /**
- * The picture menu: section tabs at the top, then every section as a grid of
+ * The picture menu: section tabs at the top ("All" shows every section, a
+ * section tab shows only that one), then each shown section as a grid of
  * big tiles, two to a row (about four dishes on a phone screen at once).
  */
 export function MenuScreen({
@@ -72,10 +71,11 @@ export function MenuScreen({
     [menu],
   );
   const itemCount = useMemo(() => groups.reduce((n, g) => n + g.items.length, 0), [groups]);
+  // null = "All": every section shows. A key = only that section shows.
   const [active, setActive] = useState<string | null>(null);
-  const activeKey = active ?? groups[0]?.key ?? null;
+  const activeKey = active != null && groups.some((g) => g.key === active) ? active : null;
+  const shown = activeKey ? groups.filter((g) => g.key === activeKey) : groups;
   const railRef = useRef<HTMLDivElement>(null);
-  const programmatic = useRef(0);
 
   const searching = searchOpen && query.trim().length > 0;
   const results = useMemo(() => {
@@ -87,51 +87,17 @@ export function MenuScreen({
     );
   }, [groups, query, searching]);
 
-  // Scroll-spy: the section nearest the top (under the sticky header) is active.
+  // Keep the chosen tab in view inside the rail.
   useEffect(() => {
-    if (searchOpen) return;
-    const sections = groups
-      .map((g) => document.getElementById(`group-${g.key}`))
-      .filter((el): el is HTMLElement => el != null);
-    if (sections.length === 0) return;
-    const visible = new Map<string, number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          const key = e.target.getAttribute("data-key") ?? "";
-          if (e.isIntersecting) visible.set(key, e.boundingClientRect.top);
-          else visible.delete(key);
-        }
-        if (Date.now() < programmatic.current) return;
-        let best: string | null = null;
-        let bestTop = Infinity;
-        for (const [key, top] of visible) {
-          if (top < bestTop) {
-            bestTop = top;
-            best = key;
-          }
-        }
-        if (best) setActive(best);
-      },
-      { rootMargin: `-${HEADER_OFFSET + 10}px 0px -55% 0px`, threshold: 0 },
-    );
-    sections.forEach((s) => observer.observe(s));
-    return () => observer.disconnect();
-  }, [groups, searchOpen]);
-
-  // Keep the active tab in view inside the rail.
-  useEffect(() => {
-    if (!activeKey || !railRef.current) return;
-    const chip = railRef.current.querySelector<HTMLElement>(`[data-chip="${CSS.escape(activeKey)}"]`);
+    if (!railRef.current) return;
+    const chip = railRef.current.querySelector<HTMLElement>(`[data-chip="${CSS.escape(activeKey ?? "__all")}"]`);
     chip?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", inline: "center", block: "nearest" });
   }, [activeKey]);
 
-  const jumpTo = useCallback((key: string) => {
-    const el = document.getElementById(`group-${key}`);
-    if (!el) return;
-    programmatic.current = Date.now() + 800;
+  // Show one section (or all of them) and go back to the top of the menu.
+  const pick = useCallback((key: string | null) => {
     setActive(key);
-    el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }, []);
 
   const closeSearch = () => {
@@ -198,15 +164,15 @@ export function MenuScreen({
                   </button>
                 ) : null}
                 {groups.length > 1
-                  ? groups.map((g) => {
+                  ? [{ key: null as string | null, name: t("allSections") }, ...groups].map((g) => {
                       const on = g.key === activeKey;
                       return (
                         <button
-                          key={g.key}
+                          key={g.key ?? "__all"}
                           type="button"
-                          data-chip={g.key}
+                          data-chip={g.key ?? "__all"}
                           aria-current={on ? "true" : undefined}
-                          onClick={() => jumpTo(g.key)}
+                          onClick={() => pick(g.key)}
                           className={cn(
                             chip,
                             on ? "bg-card font-semibold text-primary shadow-soft" : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
@@ -251,13 +217,11 @@ export function MenuScreen({
             )}
           </section>
         ) : (
-          groups.map((g, gi) => (
+          shown.map((g, gi) => (
             <section
               key={g.key}
               id={`group-${g.key}`}
-              data-key={g.key}
               aria-labelledby={`group-title-${g.key}`}
-              style={{ scrollMarginTop: HEADER_OFFSET }}
               className="pt-12 first:pt-7">
               <h2 id={`group-title-${g.key}`} className="flex items-baseline justify-between gap-3 pb-5 text-[1.375rem] leading-tight font-medium tracking-tight text-foreground">
                 {g.name}
