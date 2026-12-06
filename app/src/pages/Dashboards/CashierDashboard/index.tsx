@@ -232,7 +232,7 @@ const CashierDashboard = () => {
       hint: 'Right now',
       value: showStatsValues ? formatCurrency(pendingOrdersTotalBirr || 0) : HIDDEN_STATS_PLACEHOLDER,
       icon: Hourglass,
-      tone: tones.peach,
+      tone: tones.red,
     },
     {
       label: 'Money in',

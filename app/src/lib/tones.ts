@@ -13,6 +13,7 @@ export const tones = {
   sun: { tile: 'bg-[#fdf5d9]', ink: 'text-[#9a6c00]', dot: 'bg-[#9a6c00]', bold: 'bg-[#b07a00]' },
   sea: { tile: 'bg-[#e0f4f6]', ink: 'text-[#0b7d86]', dot: 'bg-[#0b7d86]', bold: 'bg-[#0b7d86]' },
   rose: { tile: 'bg-[#fdebef]', ink: 'text-[#c23a5b]', dot: 'bg-[#c23a5b]', bold: 'bg-[#c9345a]' },
+  red: { tile: 'bg-[#fdeaea]', ink: 'text-[#c62828]', dot: 'bg-[#c62828]', bold: 'bg-[#d32f2f]' },
 } satisfies Record<string, Tone>;
 
 /** Tones in a fixed order, for lists that colour each card in turn. */
