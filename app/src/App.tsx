@@ -21,7 +21,6 @@ import CashierEmployees from './pages/cashier/CashierEmployees';
 import CashierCustomerOrders from './pages/cashier/CashierCustomerOrders';
 import CashierSelectWaiterForOrder from './pages/cashier/CashierSelectWaiterForOrder';
 import CashierCreateOrderAsWaiter from './pages/cashier/CashierCreateOrderAsWaiter';
-import CashierExpenses from './pages/cashier/CashierExpenses';
 import PrinterSettings from './pages/cashier/PrinterSettings';
 import CashierReceipt from './pages/cashier/CashierReceipt';
 import CashierItemsSoldToday from './pages/cashier/CashierItemsSoldToday';
@@ -97,7 +96,7 @@ const DashboardRouter = () => {
         {/* Dashboard Home */}
         <Route index element={getDashboardComponent()} />
 
-        <Route path="profile" element={<Profile />} />
+        <Route path="profile" element={<ProtectedRoute allowedRoles={['admin']}><Profile /></ProtectedRoute>} />
 
         <Route path="orders" element={<ProtectedRoute allowedRoles={['admin', 'cashier']}><OrderManagement /></ProtectedRoute>} />
         <Route path="users" element={<ProtectedRoute allowedRoles={['admin']}><UserManagement /></ProtectedRoute>} />
@@ -116,23 +115,22 @@ const DashboardRouter = () => {
         <Route path="cashier/customer-orders" element={<ProtectedRoute allowedRoles={['cashier']}><CashierCustomerOrders /></ProtectedRoute>} />
         <Route path="cashier/select-waiter" element={<ProtectedRoute allowedRoles={['cashier']}><CashierSelectWaiterForOrder /></ProtectedRoute>} />
         <Route path="cashier/create-order" element={<ProtectedRoute allowedRoles={['cashier']}><CashierCreateOrderAsWaiter /></ProtectedRoute>} />
-        <Route path="cashier/expenses" element={<ProtectedRoute allowedRoles={['cashier']}><CashierExpenses /></ProtectedRoute>} />
         <Route path="cashier/printer-settings" element={<ProtectedRoute allowedRoles={['cashier']}><PrinterSettings /></ProtectedRoute>} />
         <Route path="cashier/receipt" element={<ProtectedRoute allowedRoles={['cashier']}><CashierReceipt /></ProtectedRoute>} />
         <Route path="cashier/items-sold" element={<ProtectedRoute allowedRoles={['cashier']}><CashierItemsSoldToday /></ProtectedRoute>} />
 
         {/* Organizations — the ledger/detail/admin screens stay admin-only.
-            Placing an order is separate: open to cashiers/waiters at the
+            Placing an order is separate: open to waiters at the
             route level, gated for real by the owner's per-employee
             allow-list inside PlaceOrgOrder/CreateOrgOrder themselves (see
             settings.getLocalOrganizationOrderAllowedUsers). */}
         <Route path="organizations" element={<ProtectedRoute allowedRoles={['admin']}><OrganizationManagement /></ProtectedRoute>} />
-        {/* Cashier/waiter's own dedicated page for viewing organization
-            orders — read access is open to any cashier; "New order" inside
+        {/* Waiter's page for company orders. Cashiers no longer see company
+            orders in the till app (removed 2026-12-06). "New order" inside
             it is gated by the allow-list, same as place-order below. */}
-        <Route path="organizations/orders" element={<ProtectedRoute allowedRoles={['admin', 'cashier', 'cafe_waiter']}><CashierOrganizationOrders /></ProtectedRoute>} />
-        <Route path="organizations/place-order" element={<ProtectedRoute allowedRoles={['admin', 'cashier', 'cafe_waiter']}><PlaceOrgOrder /></ProtectedRoute>} />
-        <Route path="organizations/:id/create-order" element={<ProtectedRoute allowedRoles={['admin', 'cashier', 'cafe_waiter']}><CreateOrgOrder /></ProtectedRoute>} />
+        <Route path="organizations/orders" element={<ProtectedRoute allowedRoles={['admin', 'cafe_waiter']}><CashierOrganizationOrders /></ProtectedRoute>} />
+        <Route path="organizations/place-order" element={<ProtectedRoute allowedRoles={['admin', 'cafe_waiter']}><PlaceOrgOrder /></ProtectedRoute>} />
+        <Route path="organizations/:id/create-order" element={<ProtectedRoute allowedRoles={['admin', 'cafe_waiter']}><CreateOrgOrder /></ProtectedRoute>} />
         <Route path="organizations/:id" element={<ProtectedRoute allowedRoles={['admin']}><OrganizationDetail /></ProtectedRoute>} />
 
         {/* New: Settings — Admin only */}

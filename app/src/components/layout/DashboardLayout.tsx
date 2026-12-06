@@ -32,7 +32,7 @@ interface NavItem {
 
 const ALL_NAV_ITEMS: NavItem[] = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['admin', 'cashier'], group: 'Main' },
-  { name: 'Profile', href: '/dashboard/profile', icon: User, roles: ['admin', 'cashier'], group: 'Main' },
+  { name: 'Profile', href: '/dashboard/profile', icon: User, roles: ['admin'], group: 'Main' },
   { name: 'Orders', href: '/dashboard/orders', icon: ClipboardList, roles: ['admin', 'cashier'], group: 'Daily work' },
   { name: 'Menu', href: '/dashboard/menu', icon: Utensils, roles: ['admin'], group: 'Daily work' },
   { name: 'Tables', href: '/dashboard/tables', icon: Coffee, roles: ['admin'], group: 'Daily work' },
@@ -51,7 +51,6 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { name: 'Customer orders', href: '/dashboard/cashier/customer-orders', icon: QrCode, roles: ['cashier'], group: 'Daily work' },
   { name: 'New order', href: '/dashboard/cashier/select-waiter', icon: ShoppingBag, roles: ['cashier'], group: 'Daily work' },
   { name: 'Items sold today', href: '/dashboard/cashier/items-sold', icon: Receipt, roles: ['cashier'], group: 'Daily work' },
-  { name: 'Expenses', href: '/dashboard/cashier/expenses', icon: DollarSign, roles: ['cashier'], group: 'Money' },
   {name: 'Settings', href: '/dashboard/settings/data-management', icon: Wrench, roles: ['admin'], group: 'Settings' },
   { name: 'Printer settings', href: '/dashboard/settings/printer-settings', icon: Printer, roles: ['admin'], group: 'Settings' },
   { name: 'App updates', href: '/dashboard/settings/updates', icon: RefreshCw, roles: ['admin', 'cashier'], group: 'Settings' },
@@ -71,7 +70,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [cashierCanManageOrgs, setCashierCanManageOrgs] = useState(false);
   const [enableCashierReceipt, setEnableCashierReceipt] = useState(false);
 
   // Mirror the branch printer routing into this device's local config so the
@@ -89,25 +87,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
         }
       })
       .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [user?.role]);
-
-  useEffect(() => {
-    let active = true;
-    if (user?.role !== 'cashier') {
-      setCashierCanManageOrgs(false);
-      return;
-    }
-    api.settings
-      .getOrganizationSettings()
-      .then((res: any) => {
-        if (active) setCashierCanManageOrgs(Boolean(res?.allow_cashier_manage_org_orders));
-      })
-      .catch(() => {
-        if (active) setCashierCanManageOrgs(false);
-      });
     return () => {
       active = false;
     };
@@ -136,10 +115,8 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
     item => user?.role && item.roles.includes(user.role)
   );
 
-  // Read access is open to any cashier (so they can see why an org-attached
-  // table isn't in their payment queue) — the "New order" action inside the
-  // page itself is what's gated by the owner's per-employee allow-list.
-  if (user?.role === 'cashier' || user?.role === 'cafe_waiter') {
+  // Cashiers don't see company orders in the till app (removed 2026-12-06).
+  if (user?.role === 'cafe_waiter') {
     filteredItems.push({
       name: 'Company orders',
       href: '/dashboard/organizations/orders',
@@ -267,10 +244,14 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                   <p className="text-meta font-normal text-muted-foreground">{roleLine}</p>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigate('/dashboard/profile')}>
-                  <User className="h-4 w-4" />Profile
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
+                {user?.role === 'admin' && (
+                  <>
+                    <DropdownMenuItem onClick={() => navigate('/dashboard/profile')}>
+                      <User className="h-4 w-4" />Profile
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
                   <LogOut className="h-4 w-4" />Sign out
                 </DropdownMenuItem>
