@@ -17,17 +17,34 @@ import { placeStats, type StockItem } from "@/lib/inventory/stock";
 import { PlaceCard, type PlaceWithNote } from "@/components/store/store-cards";
 import { LOCATION_TYPES, placeTones } from "@/components/store/store-theme";
 
-const EMPTY = { name: "", location_type: "storage", description: "" };
+type Form = {
+  /** null = a new location */
+  id: string | null;
+  name: string;
+  location_type: string;
+  description: string;
+  is_default: boolean;
+  /** It was the main location when the dialog opened. */
+  wasDefault: boolean;
+};
+
+const EMPTY: Form = {
+  id: null,
+  name: "",
+  location_type: "storage",
+  description: "",
+  is_default: false,
+  wasDefault: false,
+};
 
 const selectClass =
   "h-10 w-full rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring";
 
-export default function StockLocationsPage() {
+export default function StoreLocationsPage() {
   const [places, setPlaces] = useState<PlaceWithNote[]>([]);
   const [items, setItems] = useState<StockItem[] | null>(null);
   const [loading, setLoading] = useState(true);
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
 
   // The page starts as "loading"; later reloads keep the cards on screen.
@@ -53,17 +70,40 @@ export default function StockLocationsPage() {
   const stats = useMemo(() => (items ? placeStats(places, items) : null), [places, items]);
   const tones = useMemo(() => placeTones(places), [places]);
 
+  function openEdit(p: PlaceWithNote) {
+    setForm({
+      id: p.id,
+      name: p.name,
+      location_type: LOCATION_TYPES.some((t) => t.value === p.location_type) ? p.location_type : "storage",
+      description: p.description ?? "",
+      is_default: p.is_default,
+      wasDefault: p.is_default,
+    });
+  }
+
   async function save() {
+    if (!form) return;
     if (!form.name.trim()) {
       toast.error("Enter a name.");
       return;
     }
+    const body = {
+      name: form.name.trim(),
+      location_type: form.location_type,
+      description: form.description,
+      // Only "make this the main one": the old main one then stops being main.
+      ...(form.is_default && !form.wasDefault ? { is_default: true } : {}),
+    };
     setSaving(true);
     try {
-      await StockLocations.create({ ...form, name: form.name.trim() });
-      toast.success("Added");
-      setOpen(false);
-      setForm(EMPTY);
+      if (form.id) {
+        await StockLocations.update(form.id, body);
+        toast.success("Location saved");
+      } else {
+        await StockLocations.create(body);
+        toast.success("Location added");
+      }
+      setForm(null);
       await reload();
     } catch (e) {
       toast.error(friendlyError(e));
@@ -76,7 +116,7 @@ export default function StockLocationsPage() {
     if (!window.confirm(`Delete "${place.name}"?`)) return;
     try {
       await StockLocations.remove(place.id);
-      toast.success("Deleted");
+      toast.success("Location deleted");
       await reload();
     } catch (e) {
       toast.error(friendlyError(e));
@@ -88,13 +128,9 @@ export default function StockLocationsPage() {
       <PageHeader
         title="Store locations"
         action={
-          <Button
-            onClick={() => {
-              setForm(EMPTY);
-              setOpen(true);
-            }}>
+          <Button onClick={() => setForm(EMPTY)}>
             <PlusIcon />
-            Add stock place
+            Add location
           </Button>
         }
       />
@@ -110,7 +146,7 @@ export default function StockLocationsPage() {
           <span className="grid size-14 place-items-center rounded-2xl bg-[#e0f4f6] text-[#0b7d86]">
             <WarehouseIcon className="size-7" />
           </span>
-          <p className="text-sm text-muted-foreground">No stock places yet.</p>
+          <p className="text-sm text-muted-foreground">No locations yet.</p>
         </div>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -121,52 +157,72 @@ export default function StockLocationsPage() {
               tone={tones[p.id]}
               stats={stats?.[p.id]}
               href={items ? `/dashboard/inventory?place=${p.id}` : undefined}
+              onEdit={() => openEdit(p)}
               onDelete={() => remove(p)}
             />
           ))}
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={form !== null} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add stock place</DialogTitle>
+            <DialogTitle>{form?.id ? "Edit location" : "Add location"}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="place-name">Name</Label>
-              <Input
-                id="place-name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                autoFocus
-              />
+          {form && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="place-name">Name</Label>
+                <Input
+                  id="place-name"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  autoFocus
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="place-type">Type</Label>
+                <select
+                  id="place-type"
+                  value={form.location_type}
+                  onChange={(e) => setForm({ ...form, location_type: e.target.value })}
+                  className={selectClass}>
+                  {LOCATION_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="place-note">Description</Label>
+                <Input
+                  id="place-note"
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                />
+              </div>
+              <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-muted/50 px-4 py-3 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={form.is_default}
+                  disabled={form.wasDefault}
+                  onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
+                  className="size-4 accent-[#0b7d86]"
+                />
+                <span>
+                  Main location
+                  {form.wasDefault && (
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      To change it, open another location and make it the main one.
+                    </span>
+                  )}
+                </span>
+              </label>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="place-type">Type</Label>
-              <select
-                id="place-type"
-                value={form.location_type}
-                onChange={(e) => setForm({ ...form, location_type: e.target.value })}
-                className={selectClass}>
-                {LOCATION_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="place-note">Description</Label>
-              <Input
-                id="place-note"
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-              />
-            </div>
-          </div>
+          )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
+            <Button variant="outline" onClick={() => setForm(null)}>
               Cancel
             </Button>
             <Button onClick={save} disabled={saving}>

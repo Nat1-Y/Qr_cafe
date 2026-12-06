@@ -46,7 +46,7 @@ export class StockLocationsController {
     const location = await this.stockLocationsService.create(body);
     return {
       status: "success",
-      message: "Stock place added",
+      message: "Location added",
       data: { location },
     };
   }
@@ -56,7 +56,7 @@ export class StockLocationsController {
     const location = await this.stockLocationsService.update(id, body);
     return {
       status: "success",
-      message: "Stock place saved",
+      message: "Location saved",
       data: { location },
     };
   }
@@ -66,7 +66,7 @@ export class StockLocationsController {
     const location = await this.stockLocationsService.deactivate(id);
     return {
       status: "success",
-      message: "Stock place turned off",
+      message: "Location deleted",
       data: { location },
     };
   }

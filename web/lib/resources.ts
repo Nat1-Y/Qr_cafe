@@ -1,4 +1,8 @@
 import { apiFetch } from "./api";
+import type { StockItem } from "./inventory/stock";
+
+/** An inventory item as the server sends it (more fields than the Store uses). */
+type InventoryRow = StockItem & Record<string, unknown>;
 import type { CafeQr, GuestMenuItem, GuestMenuPatch, GuestMenuResponse, QrSettings } from "./qr";
 
 // Centralized resource calls. The backend wraps lists as
@@ -33,9 +37,21 @@ export const Menu = {
 };
 
 export const Inventory = {
-  list: () => apiFetch("/inventory?limit=200").then((d) => d.data.items ?? []),
-  // Paginated + searchable list, for pickers where the branch may have many
-  // items (unlike `list`, which caps at 200 and can't be searched server-side).
+  // Every item in the branch: reads page after page, so big stores get all of them.
+  list: async (): Promise<InventoryRow[]> => {
+    const all: InventoryRow[] = [];
+    for (let page = 1; page <= 1000; page++) {
+      const d = await apiFetch<{ data: { items?: InventoryRow[]; count?: number } }>(
+        `/inventory?page=${page}&limit=500`,
+      );
+      const rows = d.data.items ?? [];
+      all.push(...rows);
+      const total = Number(d.data.count ?? 0);
+      if (rows.length < 500 || (total > 0 && all.length >= total)) break;
+    }
+    return all;
+  },
+  // Paginated + searchable list, for pickers that search on the server.
   page: (params?: Record<string, any>): Promise<Page<any>> =>
     apiFetch(`/inventory${qs(params)}`).then((d) => ({
       rows: d.data.items ?? [],
@@ -89,6 +105,7 @@ export const Inventory = {
 export const StockLocations = {
   list: () => apiFetch("/stock-locations").then((d) => d.data.locations ?? []),
   create: (b: any) => apiFetch("/stock-locations", j(b)),
+  update: (id: string, b: Record<string, unknown>) => apiFetch(`/stock-locations/${id}`, put(b)),
   remove: (id: string) => apiFetch(`/stock-locations/${id}`, del),
 };
 

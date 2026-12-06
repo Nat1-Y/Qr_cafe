@@ -22,6 +22,7 @@ import {
 } from "../../db/schema";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
 import { requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
+import { parseDateBoundInZone, resolveBranchTimezone } from "../../common/time/branch-timezone";
 import { SettingsService } from "../settings/settings.service";
 import { RolePermissionsService } from "../role-permissions/role-permissions.service";
 
@@ -44,7 +45,7 @@ export class InventoryService {
   ) {
     if (allowed !== null && (!locationId || !allowed.includes(locationId))) {
       throw new ForbiddenException(
-        "Your role can't use this stock place.",
+        "Your role can't use this location.",
       );
     }
   }
@@ -574,7 +575,7 @@ export class InventoryService {
       !allowedLocations.includes((transfer as any).to_location_id)
     ) {
       throw new ForbiddenException(
-        "Your role can't use the stock places in this move.",
+        "Your role can't use the locations in this move.",
       );
     }
 
@@ -695,7 +696,7 @@ export class InventoryService {
           if (defaultLoc) {
             if (allowedLocations !== null && !allowedLocations.includes(defaultLoc.id)) {
               throw new ForbiddenException(
-                "Your role can't use the main stock place. Pick a stock place you can use.",
+                "Your role can't use the main location. Pick a location you can use.",
               );
             }
             await tx.insert(inventoryStock).values({
@@ -1266,10 +1267,13 @@ export class InventoryService {
     }
     // Every deduction is logged forever, so without a window this feed only
     // grows — default to a rolling 30 days (same convention as payments/orders
-    // history) unless the caller asks for an explicit range.
-    const to = filters.dateTo ? new Date(filters.dateTo) : new Date();
+    // history) unless the caller asks for an explicit range. A plain day
+    // (YYYY-MM-DD) means the whole day in the branch's own timezone, so
+    // "today" runs to the end of today (it used to stop at its first second).
+    const timeZone = await resolveBranchTimezone(branchId);
+    const to = filters.dateTo ? parseDateBoundInZone(filters.dateTo, timeZone, true) : new Date();
     const from = filters.dateFrom
-      ? new Date(filters.dateFrom)
+      ? parseDateBoundInZone(filters.dateFrom, timeZone, false)
       : new Date(to.getTime() - 30 * 24 * 60 * 60 * 1000);
     conditions.push(gte(stockMovements.created_at, from));
     conditions.push(lte(stockMovements.created_at, to));
@@ -1475,7 +1479,7 @@ export class InventoryService {
         .where(and(eq(stockLocations.is_default, true), eq(stockLocations.branch_id, branchId)))
         .limit(1);
       if (!defaultLoc)
-        throw new BadRequestException("Set a main stock place first.");
+        throw new BadRequestException("Set a main location first.");
       locationId = defaultLoc.id;
     }
     const allowedLocations = await this.rolePermissions.getAllowedLocations("inventory");

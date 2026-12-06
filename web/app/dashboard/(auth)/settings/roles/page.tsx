@@ -235,7 +235,7 @@ export default function RolesPermissionsPage() {
                   </TableHead>
                 ))}
                 <TableHead className="w-[18%] text-center">
-                  Stock places
+                  Store locations
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -311,7 +311,7 @@ function LocationPicker({
 
   const summary =
     locations.length === 0
-      ? "No stock places"
+      ? "No locations"
       : allSelected
         ? `All ${locations.length}`
         : noneSelected
@@ -334,7 +334,7 @@ function LocationPicker({
       <PopoverContent className="w-64" align="end">
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium">Stock places</p>
+            <p className="text-xs font-medium">Store locations</p>
             <div className="flex gap-1">
               <button
                 type="button"

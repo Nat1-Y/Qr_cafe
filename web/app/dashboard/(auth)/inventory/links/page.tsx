@@ -1,24 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRightIcon, Link2Icon, PlusIcon } from "@/components/icons";
+import { ArrowRightIcon, PlusIcon, Trash2Icon } from "@/components/icons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DataTable, type Column } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";
 import { Inventory } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
+import { cn } from "@/lib/utils";
+import { toneFor } from "@/components/store/store-theme";
 
 type ItemLink = {
   id: string;
@@ -29,17 +24,79 @@ type ItemLink = {
   conversion_factor: number;
 };
 
-export default function ItemLinksPage() {
+type Item = { id: string; name: string; base_unit?: string | null };
+
+const selectClass =
+  "h-10 w-full rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50";
+
+/** One pack: what it is and what is inside. */
+function PackCard({
+  l,
+  pack,
+  inside,
+  insideUnit,
+  onRemove,
+}: {
+  l: ItemLink;
+  pack: string;
+  inside: string;
+  insideUnit?: string | null;
+  onRemove: () => void;
+}) {
+  const n = Math.max(1, Number(l.conversion_factor) || 1);
+  const packTone = toneFor(l.source_item_id);
+  const insideTone = toneFor(l.target_item_id);
+  return (
+    <article aria-label={pack} className="flex flex-col overflow-hidden rounded-card bg-card shadow-soft">
+      <div className="flex flex-1 flex-col gap-3 p-5">
+        <div className="flex items-center gap-3">
+          <span
+            className={cn(
+              "grid size-11 shrink-0 place-items-center rounded-2xl text-lg font-semibold text-white uppercase",
+              packTone.bold,
+            )}>
+            {pack.trim().charAt(0) || "?"}
+          </span>
+          <div className="min-w-0">
+            <p className={cn("text-xs font-medium", packTone.ink)}>1 pack</p>
+            <h3 className="leading-tight font-semibold break-words text-foreground">{pack}</h3>
+          </div>
+        </div>
+        <div className={cn("flex items-center gap-3 rounded-2xl p-3", insideTone.tile)}>
+          <ArrowRightIcon className={cn("size-4 shrink-0", insideTone.ink)} />
+          <p className="text-2xl leading-none font-semibold text-foreground tabular-nums">{n}</p>
+          <div className="min-w-0">
+            <p className={cn("text-xs font-medium", insideTone.ink)}>{insideUnit ?? "inside"}</p>
+            <p className="leading-tight font-semibold break-words text-foreground">{inside}</p>
+          </div>
+        </div>
+      </div>
+      <footer className="flex justify-end bg-muted/40 px-3 py-2">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Remove"
+          title="Remove"
+          className="text-destructive hover:bg-destructive/10"
+          onClick={onRemove}>
+          <Trash2Icon />
+        </Button>
+      </footer>
+    </article>
+  );
+}
+
+export default function PackContentsPage() {
   const [links, setLinks] = useState<ItemLink[]>([]);
-  const [items, setItems] = useState<any[]>([]);
+  const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [sourceId, setSourceId] = useState("");
   const [targetId, setTargetId] = useState("");
   const [factor, setFactor] = useState("1");
 
+  // The page starts as "loading"; later reloads keep the cards on screen.
   async function reload() {
-    setLoading(true);
     try {
       const [l, i] = await Promise.all([Inventory.links(), Inventory.list()]);
       setLinks(l);
@@ -54,24 +111,14 @@ export default function ItemLinksPage() {
     reload();
   }, []);
 
-  const linkedSourceIds = useMemo(
-    () => new Set(links.map((l) => l.source_item_id)),
-    [links],
-  );
-  const targetIds = useMemo(
-    () => new Set(links.map((l) => l.target_item_id)),
-    [links],
-  );
+  const linkedSourceIds = useMemo(() => new Set(links.map((l) => l.source_item_id)), [links]);
+  const targetIds = useMemo(() => new Set(links.map((l) => l.target_item_id)), [links]);
 
   // Keep the topology a one-level star (mirrors the backend validation):
   // a source may link to exactly one target and may not itself be a target;
   // a target may receive many sources but may not be a source.
-  const sourceOptions = items.filter(
-    (i) => !linkedSourceIds.has(i.id) && !targetIds.has(i.id),
-  );
-  const targetOptions = items.filter(
-    (i) => i.id !== sourceId && !linkedSourceIds.has(i.id),
-  );
+  const sourceOptions = items.filter((i) => !linkedSourceIds.has(i.id) && !targetIds.has(i.id));
+  const targetOptions = items.filter((i) => i.id !== sourceId && !linkedSourceIds.has(i.id));
 
   const sourceItem = items.find((i) => i.id === sourceId);
   const targetItem = items.find((i) => i.id === targetId);
@@ -109,47 +156,20 @@ export default function ItemLinksPage() {
     }
   }
 
-  const itemName = (id: string, fallback?: string | null) =>
-    fallback ?? items.find((i) => i.id === id)?.name ?? "—";
+  const itemById = (id: string) => items.find((i) => i.id === id);
+  const itemName = (id: string, fallback?: string | null) => fallback ?? itemById(id)?.name ?? "—";
 
+  // Only used for search; the packs are drawn as cards.
   const columns: Column<ItemLink>[] = [
-    {
-      key: "source",
-      label: "Pack",
-      searchValue: (l) => itemName(l.source_item_id, l.source_item_name),
-      render: (l) => (
-        <span className="font-medium">
-          {itemName(l.source_item_id, l.source_item_name)}
-        </span>
-      ),
-    },
-    {
-      key: "target",
-      label: "Item inside",
-      searchValue: (l) => itemName(l.target_item_id, l.target_item_name),
-      render: (l) => (
-        <span className="flex items-center gap-2">
-          <ArrowRightIcon className="size-3.5 text-muted-foreground" />
-          {itemName(l.target_item_id, l.target_item_name)}
-        </span>
-      ),
-    },
-    {
-      key: "factor",
-      label: "How many inside",
-      render: (l) => (
-        <Badge variant="muted">
-          1 → {Math.max(1, Number(l.conversion_factor) || 1)}
-        </Badge>
-      ),
-    },
+    { key: "source", label: "Pack", searchValue: (l) => itemName(l.source_item_id, l.source_item_name) },
+    { key: "target", label: "Item inside", searchValue: (l) => itemName(l.target_item_id, l.target_item_name) },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Pack contents"
-        description="Pack contents (for example 1 crate = 24 bottles). When you move a pack, the place it goes to gets the items inside it. Items with no pack contents move as they are."
+        description="When you move a pack, the other location gets the items inside it."
         action={
           <Button onClick={() => setOpen(true)}>
             <PlusIcon />
@@ -164,59 +184,56 @@ export default function ItemLinksPage() {
         loading={loading}
         searchKeys={["source", "target"]}
         searchPlaceholder="Search packs"
-        emptyMessage="None yet. Every item moves as it is."
-        rowActions={(row) => (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-destructive"
-            onClick={() => remove(row)}>
-            Remove
-          </Button>
+        pageSize={24}
+        emptyMessage="No packs yet. Every item moves as it is."
+        renderCard={(l) => (
+          <PackCard
+            l={l}
+            pack={itemName(l.source_item_id, l.source_item_name)}
+            inside={itemName(l.target_item_id, l.target_item_name)}
+            insideUnit={itemById(l.target_item_id)?.base_unit}
+            onRemove={() => remove(l)}
+          />
         )}
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Link2Icon className="size-4" />
-              Add pack contents
-            </DialogTitle>
+            <DialogTitle>Add pack contents</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>When you move this pack…</Label>
-              <select
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
-                value={sourceId}
-                onChange={(e) => setSourceId(e.target.value)}>
+              <Label htmlFor="pack-source">Pack</Label>
+              <select id="pack-source" className={selectClass} value={sourceId} onChange={(e) => setSourceId(e.target.value)}>
                 <option value="">Pick the pack</option>
                 {sourceOptions.map((i) => (
-                  <option key={i.id} value={i.id}>{i.name}</option>
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
                 ))}
               </select>
             </div>
             <div className="space-y-2">
-              <Label>…the other place gets</Label>
-              <select
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
-                value={targetId}
-                onChange={(e) => setTargetId(e.target.value)}>
+              <Label htmlFor="pack-target">Item inside</Label>
+              <select id="pack-target" className={selectClass} value={targetId} onChange={(e) => setTargetId(e.target.value)}>
                 <option value="">Pick the item inside</option>
                 {targetOptions.map((i) => (
-                  <option key={i.id} value={i.id}>{i.name}</option>
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
                 ))}
               </select>
             </div>
             <div className="space-y-2">
-              <Label>
+              <Label htmlFor="pack-factor">
                 How many inside one pack
                 {sourceItem && targetItem
                   ? ` (${targetItem.base_unit ?? "unit"} per ${sourceItem.base_unit ?? "unit"})`
                   : ""}
               </Label>
               <Input
+                id="pack-factor"
                 type="number"
                 min={1}
                 step={1}
@@ -225,13 +242,12 @@ export default function ItemLinksPage() {
               />
             </div>
             {sourceItem && targetItem && (
-              <div className="rounded bg-muted/50 p-2 text-xs text-muted-foreground">
-                Moving 1 {sourceItem.base_unit ?? "unit"} of{" "}
-                <strong>{sourceItem.name}</strong> adds{" "}
+              <div className="rounded-2xl bg-muted/50 p-3 text-xs text-muted-foreground">
+                Moving 1 {sourceItem.base_unit ?? "unit"} of <strong>{sourceItem.name}</strong> adds{" "}
                 <strong>
                   {factorNum} {targetItem.base_unit ?? "unit"}
                 </strong>{" "}
-                of <strong>{targetItem.name}</strong> in the other place.
+                of <strong>{targetItem.name}</strong> at the other location.
               </div>
             )}
           </div>

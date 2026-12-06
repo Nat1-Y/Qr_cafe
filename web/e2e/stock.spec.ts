@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Owner's Store: add an item to a stock place, then change its amount
+// Owner's Store: add an item to a location, then change its amount
 // using the buying unit (1 kg = 1000 g). Needs the QR demo seed.
 
 const OWNER_USER = process.env.E2E_OWNER_USER || "owner";
@@ -18,19 +18,27 @@ test("owner adds a stock item and changes its amount", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL(/\/dashboard/);
 
-  // A stock place of its own, so the test never touches real stock.
+  // A location of its own, so the test never touches real stock.
   const place = `Test store ${Date.now()}`;
   // The Store is not in the side menu for owners: it opens from its home card.
   await page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "Store" }).click();
   await page.waitForURL(/\/dashboard\/store$/);
   const storeTabs = page.getByRole("navigation", { name: "Store", exact: true });
   await storeTabs.getByRole("link", { name: "Store locations" }).click();
-  await page.getByRole("button", { name: "Add stock place" }).click();
-  const addPlace = page.getByRole("dialog", { name: "Add stock place" });
+  await page.getByRole("button", { name: "Add location" }).click();
+  const addPlace = page.getByRole("dialog", { name: "Add location" });
   await addPlace.getByRole("textbox").first().fill(place);
   await addPlace.getByRole("button", { name: "Save" }).click();
   const placeCard = page.getByRole("article", { name: place });
   await expect(placeCard).toBeVisible();
+
+  // Edit it: the type the server saves is the one picked.
+  await placeCard.getByRole("button", { name: "Edit" }).click();
+  const editPlace = page.getByRole("dialog", { name: "Edit location" });
+  await editPlace.getByRole("combobox").selectOption("cold_storage");
+  await editPlace.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Location saved")).toBeVisible();
+  await expect(placeCard).toContainText("Fridge / cold room");
 
   // "See items" opens Inventory on that place.
   await placeCard.getByRole("link", { name: "See items" }).click();
@@ -55,11 +63,16 @@ test("owner adds a stock item and changes its amount", async ({ page }) => {
   await adjust.getByRole("combobox").selectOption("purchase");
   await expect(adjust.getByText("2000 g")).toBeVisible();
   await adjust.getByRole("button", { name: "Save amount" }).click();
-  await expect(page.getByText("Stock saved")).toBeVisible();
+  await expect(page.getByText("Amount saved")).toBeVisible();
   await expect(row).toContainText("2000 g");
 
-  // Clean up.
+  // Clean up: the item, then the location.
   page.once("dialog", (d) => d.accept());
   await row.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("Item deleted")).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Store", exact: true }).getByRole("link", { name: "Store locations" }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("article", { name: place }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Location deleted")).toBeVisible();
 });

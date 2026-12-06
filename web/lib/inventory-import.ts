@@ -134,7 +134,7 @@ const normalizeRow = (
     location_id = ctx.locationsByName.get(location.toLowerCase()) ?? null;
     if (!location_id) {
       warnings.push(
-        `No stock place called "${location}". Stock goes to the main place.`,
+        `No location called "${location}". The item goes to the main location.`,
       );
     }
   }

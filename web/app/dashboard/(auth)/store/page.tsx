@@ -97,7 +97,7 @@ export default function StoreOverviewPage() {
         <SectionCard
           key={key}
           link={locationsSection}
-          value={places ? plural(places.length, "place") : "…"}
+          value={places ? plural(places.length, "location") : "…"}
         />
       );
     return (
@@ -164,12 +164,12 @@ export default function StoreOverviewPage() {
 
       {show("locations") && (
         <section className="space-y-3">
-          <SectionHead title="Stock places" href={locationsSection.href} linkText="See all" />
+          <SectionHead title="Store locations" href={locationsSection.href} linkText="See all" />
           {places === null ? (
             <Skeleton className="h-48 rounded-card" />
           ) : places.length === 0 ? (
             <div className="rounded-card bg-card p-6 text-center text-sm text-muted-foreground shadow-soft">
-              No stock places yet.{" "}
+              No locations yet.{" "}
               <Link href={locationsSection.href} className="font-semibold text-primary hover:underline">
                 Add one
               </Link>

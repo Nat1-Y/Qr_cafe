@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -145,6 +145,8 @@ export function DataTable<T>({
   server,
   selection,
   onVisibleRowsChange,
+  renderCard,
+  cardGridClassName = "grid gap-5 sm:grid-cols-2 xl:grid-cols-3",
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -171,6 +173,14 @@ export function DataTable<T>({
    * unfiltered `rows`.
    */
   onVisibleRowsChange?: (rows: T[]) => void;
+  /**
+   * Draw each row as a card (in a grid) instead of a table row. Search,
+   * filters, date range and pages work the same; `columns` and `rowActions`
+   * are then not drawn.
+   */
+  renderCard?: (row: T) => React.ReactNode;
+  /** Grid classes for card mode. */
+  cardGridClassName?: string;
 }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<Record<string, string>>({});
@@ -300,6 +310,93 @@ export function DataTable<T>({
     setPage(0);
     server?.onSortChange?.(next);
   }
+
+  // ── card mode: same toolbar and pages, rows drawn as cards ──
+  if (renderCard) {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <SearchInput
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            placeholder={searchPlaceholder}
+            wrapperClassName="sm:max-w-xs"
+          />
+          {filters?.map((f) => (
+            <select
+              key={f.key}
+              aria-label={f.label}
+              className="h-10 rounded-full bg-card px-4 text-sm text-foreground shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+              value={active[f.key] ?? ""}
+              onChange={(e) => onFilter(f.key, e.target.value)}>
+              <option value="">{f.label}: All</option>
+              {f.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          ))}
+          {dateFilters?.map((f) => (
+            <DateFilterBar
+              key={f.key}
+              viewingPrefix={`${f.label}:`}
+              onChange={(range) => onDateFilterChange(f.key, range)}
+            />
+          ))}
+          {toolbar && <div className="sm:ml-auto">{toolbar}</div>}
+        </div>
+
+        {loading ? (
+          <div className={cardGridClassName}>
+            {[...Array(6)].map((_, i) => (
+              <Skeleton key={i} className="h-44 rounded-card" />
+            ))}
+          </div>
+        ) : paged.length === 0 ? (
+          <div className="rounded-card bg-card px-6 py-12 text-center text-sm text-muted-foreground shadow-soft">
+            {filtered.length === 0 && rows.length > 0 ? "Nothing matches. Try other filters." : emptyMessage}
+          </div>
+        ) : (
+          <div className={cardGridClassName}>
+            {paged.map((row, i) => (
+              <Fragment key={getRowKey?.(row, i) ?? (row as { id?: string }).id ?? i}>{renderCard(row)}</Fragment>
+            ))}
+          </div>
+        )}
+
+        {!loading && pageCount > 1 && (
+          <div className="flex items-center justify-between gap-3 rounded-full bg-card px-5 py-2 text-meta text-muted-foreground shadow-soft">
+            <span>
+              {current * effPageSize + 1}–{Math.min(totalCount, current * effPageSize + paged.length)} of {totalCount}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Previous page"
+                disabled={current === 0}
+                onClick={() => goToPage(current - 1)}>
+                <ChevronLeftIcon />
+              </Button>
+              <span>
+                {current + 1} / {pageCount}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Next page"
+                disabled={current >= pageCount - 1}
+                onClick={() => goToPage(current + 1)}>
+                <ChevronRightIcon />
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <Card className="gap-0 py-0">
       <div className="flex flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -327,7 +424,7 @@ export function DataTable<T>({
 
           {dateFilters?.map((f) => (
             <DateFilterBar
-              key={f.key}
+              key={f.key}
               viewingPrefix={`${f.label}:`}
               onChange={(range) => onDateFilterChange(f.key, range)}
             />

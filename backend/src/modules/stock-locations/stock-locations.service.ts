@@ -72,25 +72,24 @@ export class StockLocationsService {
   }
 
   async findById(id: string) {
-    console.log(id);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
-      throw new NotFoundException("We couldn't find that stock place.");
+      throw new NotFoundException("We couldn't find that location.");
     }
     const [row] = await db
       .select()
       .from(stockLocations)
       .where(and(eq(stockLocations.id, id), eq(stockLocations.branch_id, requireBranchId())))
       .limit(1);
-    if (!row) throw new NotFoundException("We couldn't find that stock place.");
+    if (!row) throw new NotFoundException("We couldn't find that location.");
     return row;
   }
 
   async create(payload: any) {
     const name = String(payload?.name || "").trim();
-    if (!name) throw new BadRequestException("Enter a name for this stock place.");
+    if (!name) throw new BadRequestException("Enter a name for this location.");
 
     const slug = slugify(payload?.slug || name);
-    if (!slug) throw new BadRequestException("Enter a name for this stock place.");
+    if (!slug) throw new BadRequestException("Enter a name for this location.");
 
     const locationType = LOCATION_TYPES.has(payload?.location_type)
       ? payload.location_type
@@ -103,7 +102,7 @@ export class StockLocationsService {
       .where(and(eq(stockLocations.slug, slug), eq(stockLocations.branch_id, branchId)))
       .limit(1);
     if (existing) {
-      throw new BadRequestException("A stock place with this name already exists.");
+      throw new BadRequestException("A location with this name already exists.");
     }
 
     const isDefault = payload?.is_default === true;
@@ -174,13 +173,13 @@ export class StockLocationsService {
 
     if (payload?.name !== undefined) {
       const name = String(payload.name).trim();
-      if (!name) throw new BadRequestException("Enter a name for this stock place.");
+      if (!name) throw new BadRequestException("Enter a name for this location.");
       updates.name = name;
     }
 
     if (payload?.slug !== undefined) {
       const slug = slugify(payload.slug);
-      if (!slug) throw new BadRequestException("Enter a name for this stock place.");
+      if (!slug) throw new BadRequestException("Enter a name for this location.");
       const [conflict] = await db
         .select({ id: stockLocations.id })
         .from(stockLocations)
@@ -193,7 +192,7 @@ export class StockLocationsService {
         )
         .limit(1);
       if (conflict) {
-        throw new BadRequestException("A stock place with this name already exists.");
+        throw new BadRequestException("A location with this name already exists.");
       }
       updates.slug = slug;
     }
@@ -204,7 +203,7 @@ export class StockLocationsService {
 
     if (payload?.location_type !== undefined) {
       if (!LOCATION_TYPES.has(payload.location_type)) {
-        throw new BadRequestException("Choose a type of stock place.");
+        throw new BadRequestException("Choose a type of location.");
       }
       updates.location_type = payload.location_type;
     }
@@ -240,7 +239,7 @@ export class StockLocationsService {
         .limit(1);
       if (!otherDefault) {
         throw new BadRequestException(
-          "Pick another main stock place first.",
+          "Pick another main location first.",
         );
       }
       updates.is_default = false;
@@ -261,7 +260,7 @@ export class StockLocationsService {
         .where(and(eq(stockLocations.id, id), eq(stockLocations.branch_id, branchId)))
         .returning();
 
-      if (!updated) throw new NotFoundException("We couldn't find that stock place.");
+      if (!updated) throw new NotFoundException("We couldn't find that location.");
 
       await emitSyncEvent(tx, {
         eventType: "STOCK_LOCATION_UPDATED",
@@ -288,7 +287,7 @@ export class StockLocationsService {
 
     if (current.is_default) {
       throw new BadRequestException(
-        "You can't turn off the main stock place. Pick another main place first.",
+        "You can't delete the main location. Make another location the main one first.",
       );
     }
 

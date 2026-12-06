@@ -9,6 +9,8 @@ import {
   CoffeeIcon,
   MapPinIcon,
   PencilIcon,
+  SnowflakeIcon,
+  StoreIcon,
   Trash2Icon,
   WarehouseIcon,
   type IconType,
@@ -18,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { humanize } from "@/lib/format";
 import type { Tone } from "@/components/layout/sidebar/nav-data";
 import type { PlaceStats, StockItem, StockPlace } from "@/lib/inventory/stock";
-import { LOCATION_TYPES, qtyText, statusTone, stockStatus, type StoreLink } from "./store-theme";
+import { qtyText, statusTone, stockStatus, type StoreLink } from "./store-theme";
 
 // ── big section card (Store overview, Store management) ─────────────────
 
@@ -232,16 +234,24 @@ export function ItemCard({
 
 export type PlaceWithNote = StockPlace & { description?: string | null };
 
-/** An icon that fits the place: store room, bar, kitchen, or a pin. */
+/** An icon that fits the location: its name first (bar, kitchen), then its type. */
 function placeIcon(place: Pick<StockPlace, "name" | "slug" | "location_type">): IconType {
   const term = `${place.name} ${place.slug ?? ""}`.toLowerCase();
   if (/barista|bar|coffee|cafe/.test(term)) return CoffeeIcon;
   if (/kitchen|chef|food/.test(term)) return ChefHatIcon;
-  if (/store|warehouse|storage|main/.test(term)) return WarehouseIcon;
-  if (place.location_type === "kitchen") return ChefHatIcon;
-  if (place.location_type === "service") return CoffeeIcon;
-  if (place.location_type === "storage") return WarehouseIcon;
-  return MapPinIcon;
+  if (/fridge|freezer|cold/.test(term)) return SnowflakeIcon;
+  switch (place.location_type) {
+    case "storage":
+      return WarehouseIcon;
+    case "prep_station":
+      return ChefHatIcon;
+    case "retail":
+      return StoreIcon;
+    case "cold_storage":
+      return SnowflakeIcon;
+    default:
+      return MapPinIcon;
+  }
 }
 
 /** The place icon, drawn at the size given. */
@@ -249,13 +259,14 @@ export function PlaceIcon({ place, className }: { place: Pick<StockPlace, "name"
   return createElement(placeIcon(place), { className });
 }
 
-export const placeTypeLabel = (t: string) => LOCATION_TYPES.find((x) => x.value === t)?.label ?? humanize(t);
+export const placeTypeLabel = (t: string) => humanize(t);
 
 export function PlaceCard({
   place,
   tone,
   stats,
   href,
+  onEdit,
   onDelete,
 }: {
   place: PlaceWithNote;
@@ -263,6 +274,7 @@ export function PlaceCard({
   stats?: PlaceStats;
   /** Where "See items" goes. */
   href?: string;
+  onEdit?: () => void;
   onDelete?: () => void;
 }) {
   return (
@@ -305,7 +317,7 @@ export function PlaceCard({
         )}
       </div>
 
-      {(href || onDelete) && (
+      {(href || onEdit || onDelete) && (
         <footer className="flex items-center gap-1 bg-muted/40 px-3 py-2">
           {href && (
             <Button variant="ghost" size="sm" className={tone.ink} asChild>
@@ -316,6 +328,11 @@ export function PlaceCard({
             </Button>
           )}
           <span className="flex-1" />
+          {onEdit && (
+            <Button variant="ghost" size="icon-sm" aria-label="Edit" title="Edit" onClick={onEdit}>
+              <PencilIcon />
+            </Button>
+          )}
           {onDelete && (
             <Button
               variant="ghost"

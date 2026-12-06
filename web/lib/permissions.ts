@@ -63,9 +63,9 @@ export const RESOURCES: { id: ResourceId; label: string; routes: string[] }[] = 
   { id: "payments", label: "Payments", routes: ["/dashboard/payments"] },
   { id: "tables", label: "Tables", routes: ["/dashboard/tables"] },
   { id: "menu", label: "Menu", routes: ["/dashboard/menu"] },
-  { id: "stock_locations", label: "Stock places", routes: ["/dashboard/inventory/locations"] },
-  { id: "transfers", label: "Move stock", routes: ["/dashboard/inventory/transfers"] },
-  { id: "inventory", label: "Stock", routes: ["/dashboard/inventory"] },
+  { id: "stock_locations", label: "Store locations", routes: ["/dashboard/inventory/locations"] },
+  { id: "transfers", label: "Move items", routes: ["/dashboard/inventory/transfers"] },
+  { id: "inventory", label: "Inventory", routes: ["/dashboard/inventory"] },
   { id: "staff", label: "Staff", routes: ["/dashboard/staff"] },
   // Capability-only permission (no page of its own): controls who may log
   // disciplinary penalties from the Staff → Penalties tab. Empty routes so it

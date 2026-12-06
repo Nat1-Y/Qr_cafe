@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeftIcon,
   DownloadIcon,
   FileUpIcon,
   Loader2Icon,
@@ -15,8 +14,6 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -39,6 +36,8 @@ import {
   rowToInventoryPayload,
 } from "@/lib/inventory-import";
 import { friendlyError } from "@/lib/errors";
+import { cn } from "@/lib/utils";
+import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
 
 export default function BulkInventoryImportPage() {
   const router = useRouter();
@@ -132,7 +131,7 @@ export default function BulkInventoryImportPage() {
     try {
       await Inventory.bulkSync(validRows.map(rowToInventoryPayload));
       toast.success(
-        `Added ${validRows.length} stock item${validRows.length === 1 ? "" : "s"}.`,
+        `Added ${validRows.length} item${validRows.length === 1 ? "" : "s"}.`,
       );
       router.push("/dashboard/inventory");
     } catch (e) {
@@ -151,187 +150,149 @@ export default function BulkInventoryImportPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Add many stock items"
-        description="Add many stock items at once from a spreadsheet (CSV) or JSON file."
-        action={
+      <PageHeader title="Add many items" />
+
+      {/* Step 1 — example file + upload */}
+      <section className="space-y-4 rounded-card bg-card p-5 shadow-soft sm:p-6">
+        <StepTitle n={1} tone={tones.sky} title="Fill in the example file and upload it" />
+
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
-            onClick={() => router.push("/dashboard/inventory")}>
-            <ArrowLeftIcon />
-            Back to stock
+            size="sm"
+            onClick={() => downloadFile("inventory-template.csv", CSV_TEMPLATE, "text/csv")}>
+            <DownloadIcon />
+            Example CSV
           </Button>
-        }
-      />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => downloadFile("inventory-template.json", JSON_TEMPLATE, "application/json")}>
+            <DownloadIcon />
+            Example JSON
+          </Button>
+        </div>
 
-      {/* Step 1 — template + upload */}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            1. Get the example file, fill it in, and upload it
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                downloadFile("inventory-template.csv", CSV_TEMPLATE, "text/csv")
-              }>
-              <DownloadIcon />
-              CSV template
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                downloadFile(
-                  "inventory-template.json",
-                  JSON_TEMPLATE,
-                  "application/json",
-                )
-              }>
-              <DownloadIcon />
-              JSON template
-            </Button>
-          </div>
+        <div className="flex flex-wrap gap-1.5 text-xs">
+          {COLUMNS.map((c) => (
+            <span
+              key={c.key}
+              className={cn(
+                "rounded-full px-2.5 py-1",
+                c.must ? "bg-[#e4f1fe] font-semibold text-[#0b72d0]" : "bg-muted text-muted-foreground",
+              )}>
+              <code className="font-mono">{c.key}</code> · {c.label}
+              {c.must && " (must have)"}
+            </span>
+          ))}
+        </div>
 
-          <p className="text-muted-foreground text-xs">
-            Must have: item name (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">name</code>). Can also have: buying unit, for example kg bag{" "}
-            (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">unit</code>), small unit, for example gram (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">base_unit</code>), how many small
-            units in one buying unit (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">pieces_per_unit</code>), warn me when below{" "}
-            (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">min_quantity</code>), starting amount (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">quantity</code>), stock place
-            (one you already have, or the main one is used) (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">location</code>), and notes{" "}
-            (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">notes</code>).
-          </p>
-
-          <div
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              const file = e.dataTransfer.files?.[0];
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const file = e.dataTransfer.files?.[0];
+            if (file) handleFile(file);
+          }}
+          className="flex flex-col items-center justify-center gap-2 rounded-card bg-[#fdf5d9] px-6 py-8 text-center">
+          <span className="grid size-12 place-items-center rounded-2xl bg-[#b07a00] text-white">
+            <FileUpIcon className="size-6" />
+          </span>
+          <p className="text-sm font-semibold text-foreground">{fileName ?? "Drop a .csv or .json file here"}</p>
+          <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+            <UploadIcon />
+            Choose file
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.json,text/csv,application/json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
               if (file) handleFile(file);
             }}
-            className="border-muted-foreground/25 bg-muted/20 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center">
-            <FileUpIcon className="text-muted-foreground size-8" />
-            <p className="text-sm font-medium">
-              {fileName ?? "Drag a .csv or .json file here"}
-            </p>
-            <p className="text-muted-foreground text-xs">or</p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}>
-              <UploadIcon />
-              Choose file
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".csv,.json,text/csv,application/json"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) handleFile(file);
-              }}
+          />
+        </div>
+
+        {/* Paste instead of a file */}
+        <details className="rounded-2xl bg-muted/40">
+          <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium">Or paste the data</summary>
+          <div className="space-y-2 px-4 pb-4">
+            <div className="flex gap-2">
+              {(["csv", "json"] as const).map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => handleFormatChange(fmt)}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-xs font-semibold transition-colors",
+                    format === fmt ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground",
+                  )}>
+                  {fmt.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            <Textarea
+              value={rawText}
+              onChange={(e) => handleTextChange(e.target.value)}
+              placeholder={format === "csv" ? CSV_TEMPLATE : JSON_TEMPLATE}
+              rows={6}
+              className="font-mono"
             />
           </div>
+        </details>
+      </section>
 
-          {/* Paste fallback */}
-          <details className="bg-card rounded-lg border">
-            <summary className="cursor-pointer px-4 py-2 text-sm font-medium">
-              …or paste data directly
-            </summary>
-            <div className="space-y-2 px-4 pb-4">
-              <div className="flex gap-2">
-                {(["csv", "json"] as const).map((fmt) => (
-                  <button
-                    key={fmt}
-                    type="button"
-                    onClick={() => handleFormatChange(fmt)}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                      format === fmt
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted text-muted-foreground hover:text-foreground"
-                    }`}>
-                    {fmt.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-              <Textarea
-                value={rawText}
-                onChange={(e) => handleTextChange(e.target.value)}
-                placeholder={format === "csv" ? CSV_TEMPLATE : JSON_TEMPLATE}
-                rows={6}
-                className="font-mono"
-              />
-            </div>
-          </details>
-        </CardContent>
-      </Card>
-
-      {/* Step 2 — preview */}
+      {/* Step 2 — check */}
       {result && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-            <CardTitle>2. Check and add</CardTitle>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="gap-1">
-                <CheckCircle2Icon className="size-3 text-success" />
-                {validRows.length} ready
-              </Badge>
+        <section className="space-y-4 rounded-card bg-card p-5 shadow-soft sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <StepTitle n={2} tone={tones.mint} title="Check and add" />
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+              <span className="rounded-full bg-[#e1f6ee] px-3 py-1 text-[#17855c]">{validRows.length} ready</span>
               {warningCount > 0 && (
-                <Badge variant="secondary" className="gap-1">
-                  <AlertTriangleIcon className="size-3 text-warning" />
-                  {warningCount} to check
-                </Badge>
+                <span className="rounded-full bg-[#fdf1d6] px-3 py-1 text-[#a46800]">{warningCount} to check</span>
               )}
               {errorCount > 0 && (
-                <Badge variant="destructive" className="gap-1">
-                  <XCircleIcon className="size-3" />
-                  {errorCount} with problems
-                </Badge>
+                <span className="rounded-full bg-[#fdebef] px-3 py-1 text-[#c23a5b]">{errorCount} with problems</span>
               )}
             </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {result.fatalError ? (
-              <div className="bg-destructive/10 text-destructive flex items-center gap-2 rounded-md p-3 text-sm">
-                <XCircleIcon className="size-4 shrink-0" />
-                {result.fatalError}
+          </div>
+
+          {result.fatalError ? (
+            <div className="flex items-center gap-2 rounded-2xl bg-[#fdebef] p-3 text-sm text-[#c23a5b]">
+              <XCircleIcon className="size-4 shrink-0" />
+              {result.fatalError}
+            </div>
+          ) : (
+            <>
+              {errorCount > 0 && (
+                <p className="text-xs text-muted-foreground">Rows with problems are skipped. Fix them and upload again.</p>
+              )}
+              <div className="max-h-[460px] overflow-auto rounded-2xl bg-muted/30">
+                <Table>
+                  <TableHeader className="sticky top-0">
+                    <TableRow>
+                      <TableHead className="w-10">#</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Unit</TableHead>
+                      <TableHead className="text-right">How many</TableHead>
+                      <TableHead>Location</TableHead>
+                      <TableHead className="text-right">Warn below</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {result.rows.map((row) => (
+                      <RowView key={row.rowNumber} row={row} />
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
-            ) : (
-              <>
-                {errorCount > 0 && (
-                  <p className="text-muted-foreground text-xs">
-                    Rows with problems are skipped. Fix them in your file and upload it again to add them.
-                  </p>
-                )}
-                <div className="max-h-[460px] overflow-auto rounded-md border">
-                  <Table>
-                    <TableHeader className="sticky top-0">
-                      <TableRow>
-                        <TableHead className="w-10">#</TableHead>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Unit</TableHead>
-                        <TableHead className="text-right">How many</TableHead>
-                        <TableHead>Stock place</TableHead>
-                        <TableHead className="text-right">Warn below</TableHead>
-                        <TableHead>Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {result.rows.map((row) => (
-                        <RowView key={row.rowNumber} row={row} />
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
+            </>
+          )}
+        </section>
       )}
 
       {/* Actions */}
@@ -340,19 +301,34 @@ export default function BulkInventoryImportPage() {
           <Button variant="ghost" onClick={reset} disabled={submitting}>
             Clear
           </Button>
-          <Button
-            onClick={handleImport}
-            disabled={submitting || validRows.length === 0}>
-            {submitting ? (
-              <Loader2Icon className="animate-spin" />
-            ) : (
-              <UploadIcon />
-            )}
+          <Button onClick={handleImport} disabled={submitting || validRows.length === 0}>
+            {submitting ? <Loader2Icon className="animate-spin" /> : <UploadIcon />}
             Add all {validRows.length} item{validRows.length === 1 ? "" : "s"}
           </Button>
         </div>
       )}
     </div>
+  );
+}
+
+/** The columns a file may have, in plain words. */
+const COLUMNS = [
+  { key: "name", label: "item name", must: true },
+  { key: "unit", label: "buying unit" },
+  { key: "base_unit", label: "small unit" },
+  { key: "pieces_per_unit", label: "small units in one" },
+  { key: "min_quantity", label: "warn below" },
+  { key: "quantity", label: "starting amount" },
+  { key: "location", label: "location (else the main one)" },
+  { key: "notes", label: "notes" },
+];
+
+function StepTitle({ n, tone, title }: { n: number; tone: Tone; title: string }) {
+  return (
+    <h2 className="flex items-center gap-3 text-base font-semibold text-foreground">
+      <span className={cn("grid size-8 place-items-center rounded-full text-sm text-white", tone.bold)}>{n}</span>
+      {title}
+    </h2>
   );
 }
 
@@ -373,7 +349,7 @@ function RowView({ row }: { row: ParsedInventoryRow }) {
         {row.quantity ?? "—"}
       </TableCell>
       <TableCell className="text-muted-foreground">
-        {row.location || (row.quantity !== null ? "Main place" : "—")}
+        {row.location || (row.quantity !== null ? "Main location" : "—")}
       </TableCell>
       <TableCell className="text-right tabular-nums">{row.min_quantity}</TableCell>
       <TableCell>

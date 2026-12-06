@@ -144,13 +144,13 @@ export default function TransferDetailPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Stock move"
+        title="Item move"
         description={`Move #${uuidToDisplayId(id)}`}
         action={
           <Button asChild variant="outline">
             <Link href="/dashboard/inventory/transfers">
               <ArrowLeftIcon />
-              Back to stock moves
+              Back to moves
             </Link>
           </Button>
         }
@@ -162,7 +162,7 @@ export default function TransferDetailPage({
           <Skeleton className="h-56 lg:col-span-2" />
         </div>
       ) : !transfer ? (
-        <p className="text-muted-foreground text-sm">We couldn&apos;t find this stock move. It may have been deleted.</p>
+        <p className="text-muted-foreground text-sm">We couldn&apos;t find this move. It may have been deleted.</p>
       ) : (
         <div className="grid gap-6 lg:grid-cols-3">
           <Card className="lg:col-span-1">
@@ -265,7 +265,7 @@ export default function TransferDetailPage({
                           <div className="font-medium">{item.item_name ?? "Item"}</div>
                           {item.received_as_name && (
                             <div className="text-primary text-xs">
-                              the other place got <strong>{item.received_as_name}</strong>
+                              the other location got <strong>{item.received_as_name}</strong>
                             </div>
                           )}
                         </TableCell>

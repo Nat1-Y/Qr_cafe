@@ -107,7 +107,7 @@ export const ownerAreas: NavArea[] = [
     // Owners reach the Store from its home card (an overview with coloured
     // sections); staff without the Home page still get it in the side menu.
     title: "Store",
-    blurb: "Items, places and moving stock",
+    blurb: "Items, locations and moves",
     icon: StoreIcon,
     tone: tones.sun,
     home: "/dashboard/store",
@@ -115,8 +115,8 @@ export const ownerAreas: NavArea[] = [
     items: [
       { title: "Inventory", href: "/dashboard/inventory", icon: BoxesIcon, resource: "inventory" },
       { title: "Store locations", href: "/dashboard/inventory/locations", icon: WarehouseIcon, resource: "stock_locations" },
-      { title: "Move stock", href: "/dashboard/inventory/transfers", icon: ArrowLeftRightIcon, resource: "transfers" },
-      { title: "Stock history", href: "/dashboard/inventory/ledger", icon: ScrollTextIcon, resource: "inventory" },
+      { title: "Move items", href: "/dashboard/inventory/transfers", icon: ArrowLeftRightIcon, resource: "transfers" },
+      { title: "Item history", href: "/dashboard/inventory/ledger", icon: ScrollTextIcon, resource: "inventory" },
       { title: "Pack contents", href: "/dashboard/inventory/links", icon: Link2Icon, resource: "inventory" },
     ],
   },

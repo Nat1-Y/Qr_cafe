@@ -11,11 +11,16 @@ import {
 } from "@/components/icons";
 import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
 import type { ResourceId } from "@/lib/permissions";
+import { humanize } from "@/lib/format";
 
-// Colours and the list of sections for the Store pages (overview, inventory,
-// store locations, store management). One place, so every Store screen agrees.
+// Colours, words and the list of sections for the Store pages. One place,
+// so every Store screen looks and speaks the same.
+//
+// Words used everywhere in the Store:
+//   Store · Inventory · item · Store locations / location · Move items ·
+//   Item history · Pack contents · Add many items
 
-/** Colours handed out to items and places, so neighbours look different. */
+/** Colours handed out to items and locations. */
 export const storePalette: Tone[] = [
   tones.peach,
   tones.sea,
@@ -28,16 +33,34 @@ export const storePalette: Tone[] = [
   { tile: "bg-[#ecf6df]", ink: "text-[#4c7f17]", dot: "bg-[#4c7f17]", bold: "bg-[#4f8a14]" },
 ];
 
-/** A steady colour for one thing (same id → same colour on every page). */
-export function toneFor(id: string): Tone {
+function hashOf(id: string) {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return storePalette[h % storePalette.length];
+  return h;
 }
 
-/** Each stock place keeps the same colour on every Store page (by its order). */
+/** A steady colour for one thing (same id → same colour on every page). */
+export function toneFor(id: string): Tone {
+  return storePalette[hashOf(id) % storePalette.length];
+}
+
+/**
+ * One colour per location. The colour comes from the location's own id, so it
+ * stays the same when other locations are added or deleted. When two
+ * locations would get the same colour, the later one takes the next free one.
+ */
 export function placeTones(places: { id: string }[]): Record<string, Tone> {
-  return Object.fromEntries(places.map((p, i) => [p.id, storePalette[(i + 1) % storePalette.length]]));
+  const out: Record<string, Tone> = {};
+  const used = new Set<number>();
+  for (const p of [...places].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    let slot = hashOf(p.id) % storePalette.length;
+    if (used.size < storePalette.length) {
+      while (used.has(slot)) slot = (slot + 1) % storePalette.length;
+    }
+    used.add(slot);
+    out[p.id] = storePalette[slot];
+  }
+  return out;
 }
 
 /** Colours for how much is left. */
@@ -106,7 +129,7 @@ export const manageSection: StoreLink = {
 export const manageTools: StoreLink[] = [
   {
     key: "transfers",
-    title: "Move stock",
+    title: "Move items",
     href: "/dashboard/inventory/transfers",
     icon: ArrowLeftRightIcon,
     tone: tones.sky,
@@ -114,7 +137,7 @@ export const manageTools: StoreLink[] = [
   },
   {
     key: "ledger",
-    title: "Stock history",
+    title: "Item history",
     href: "/dashboard/inventory/ledger",
     icon: ScrollTextIcon,
     tone: tones.rose,
@@ -138,8 +161,30 @@ export const manageTools: StoreLink[] = [
   },
 ];
 
-export const LOCATION_TYPES = [
-  { value: "storage", label: "Store room" },
-  { value: "service", label: "Service area" },
-  { value: "kitchen", label: "Kitchen" },
-];
+/** The location types the server accepts, with their plain names. */
+export const LOCATION_TYPES = ["storage", "prep_station", "retail", "cold_storage"].map((value) => ({
+  value,
+  label: humanize(value),
+}));
+
+/** One colour per kind of change in Item history. */
+export const historyTone: Record<string, Tone> = {
+  sale: tones.rose,
+  order_deduction: tones.rose,
+  waste: tones.rose,
+  sale_reversal: tones.sea,
+  transfer_out: tones.peach,
+  transfer_in: tones.mint,
+  purchase: tones.mint,
+  restock: tones.mint,
+  adjustment: tones.lilac,
+  count: tones.lilac,
+  initial: tones.sky,
+};
+
+/** Status of a move between locations. */
+export const moveStatus: Record<string, { label: string; pill: string }> = {
+  sent: { label: "Not received yet", pill: statusTone.low.pill },
+  received: { label: "Received", pill: statusTone.ok.pill },
+  cancelled: { label: "Cancelled", pill: statusTone.empty.pill },
+};

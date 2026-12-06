@@ -18,7 +18,7 @@ const MODES = [
   { value: "delta" as const, icon: PlusIcon, title: "Add or take away", description: "Add more, or take some away" },
 ];
 
-/** "Change stock amount" for one item at one place. */
+/** "Change amount" for one item at one location. */
 export function AdjustStockDialog({
   adjust,
   placeName,
@@ -46,7 +46,7 @@ export function AdjustStockDialog({
     <Dialog open={adjust !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Change stock amount</DialogTitle>
+          <DialogTitle>Change amount</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <div className="rounded-lg bg-muted/50 p-3 text-sm">
@@ -152,7 +152,7 @@ export function AdjustStockDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={onSave}>{adjust?.mode === "delta" ? "Save stock" : "Save amount"}</Button>
+          <Button onClick={onSave}>Save amount</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -31,8 +31,8 @@ type IngredientRow = {
 
 const STRATEGIES = [
   { value: "by_menu_category", label: "From the section that makes it" },
-  { value: "fixed_location", label: "Always from one stock place" },
-  { value: "default_location", label: "From the main stock place" },
+  { value: "fixed_location", label: "Always from one location" },
+  { value: "default_location", label: "From the main location" },
 ];
 
 let keyCounter = 0;
@@ -249,12 +249,12 @@ export function RecipeDialog({
 
             {strategy === "fixed_location" && (
               <div className="space-y-2">
-                <Label>Stock place</Label>
+                <Label>Location</Label>
                 <select
                   className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
                   value={fixedLocationId}
                   onChange={(e) => setFixedLocationId(e.target.value)}>
-                  <option value="">Pick a stock place</option>
+                  <option value="">Pick a location</option>
                   {locations.map((loc) => (
                     <option key={loc.id} value={String(loc.id)}>
                       {loc.name}

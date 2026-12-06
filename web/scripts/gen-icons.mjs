@@ -48,7 +48,7 @@ const MAP = {
   SlidersHorizontal: "SlidersHorizontal", Smartphone: "DeviceMobile", Soup: "BowlSteam", Star: "Star", Store: "Storefront", Table: "Table",
   Timer: "Timer", Trash2: "Trash", TrendingDown: "TrendDown", TrendingUp: "TrendUp", Truck: "Truck", Upload: "UploadSimple", User: "User",
   UserCog: "UserGear", UserPlus: "UserPlus", Users: "Users", UsersRound: "UsersThree", UtensilsCrossed: "ForkKnife", Utensils: "ForkKnife",
-  Wallet: "Wallet", WalletCards: "Cardholder", Warehouse: "Warehouse", WifiOff: "WifiSlash", Wifi: "WifiHigh", Wine: "Wine", X: "X", XCircle: "XCircle",
+  Snowflake: "Snowflake", Wallet: "Wallet", WalletCards: "Cardholder", Warehouse: "Warehouse", WifiOff: "WifiSlash", Wifi: "WifiHigh", Wine: "Wine", X: "X", XCircle: "XCircle",
   // Used by the desktop till app.
   Activity: "Pulse", Ban: "Prohibit", Circle: "Circle", DownloadCloud: "CloudArrowDown", Edit3: "PencilSimpleLine", Filter: "Funnel", Globe: "Globe",
   GripVertical: "DotsSixVertical", ListOrdered: "ListNumbers", Menu: "List", RotateCw: "ArrowClockwise", Settings2: "Faders", Sparkles: "Sparkle",

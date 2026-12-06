@@ -159,7 +159,7 @@ function InventoryView() {
     }
     try {
       await Inventory.setQuantity(adjust.item.id, result.body);
-      toast.success("Stock saved");
+      toast.success("Amount saved");
       setAdjust(null);
       await reload();
     } catch (e) {
@@ -179,7 +179,7 @@ function InventoryView() {
       return;
     }
     if (!form.location_id) {
-      toast.error("Pick a stock place.");
+      toast.error("Pick a location.");
       return;
     }
     try {
@@ -265,7 +265,7 @@ function InventoryView() {
             <Button variant="outline" asChild>
               <Link href="/dashboard/inventory/transfers">
                 <ArrowLeftRightIcon />
-                Move stock
+                Move items
               </Link>
             </Button>
             <Button onClick={openCreate} disabled={places.length === 0}>
@@ -289,13 +289,13 @@ function InventoryView() {
             tone={tones.rose}
           />
         ) : (
-          <StoreStat label="Stock places" value={places.length} icon={WarehouseIcon} tone={tones.sea} />
+          <StoreStat label="Locations" value={places.length} icon={WarehouseIcon} tone={tones.sea} />
         )}
       </div>
 
       {/* place picker */}
       <div>
-        <div role="tablist" aria-label="Stock place" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <div role="tablist" aria-label="Location" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
           <button type="button" role="tab" aria-selected={!selected} className={chip(!selected, tones.sky)} onClick={() => pickPlace(null)}>
             All places
             <span className={cn("rounded-full px-2 py-0.5 text-xs", !selected ? "bg-white/25" : "bg-white")}>
@@ -366,7 +366,7 @@ function InventoryView() {
       ) : places.length === 0 ? (
         <div className="rounded-card bg-card px-6 py-12 text-center shadow-soft">
           <p className="text-sm text-muted-foreground">
-            No stock places yet.{" "}
+            No locations yet.{" "}
             <Link href="/dashboard/inventory/locations" className="font-semibold text-primary underline-offset-4 hover:underline">
               Add one
             </Link>
@@ -418,7 +418,7 @@ function InventoryView() {
         onSave={submitAdjust}
       />
 
-      {/* New item, with its starting amount at one place */}
+      {/* New item, with its starting amount at one location */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
@@ -435,7 +435,7 @@ function InventoryView() {
               onPiecesChange={(v) => setForm({ ...form, pieces_per_unit: v })}
             />
             <div className="space-y-2">
-              <Label htmlFor="new-item-place">Stock place</Label>
+              <Label htmlFor="new-item-place">Location</Label>
               <select
                 id="new-item-place"
                 value={form.location_id}
