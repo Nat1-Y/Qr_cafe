@@ -142,7 +142,7 @@ export function NavMain() {
   const active = useMemo(() => {
     if (!nav) return "";
     const links =
-      nav.kind === "platform" ? nav.links : [...nav.top, ...nav.areas.flatMap((a) => a.items)];
+      nav.kind === "platform" ? nav.links : [...nav.top, ...nav.menuAreas.flatMap((a) => a.items)];
     return currentHref(pathname, links);
   }, [nav, pathname]);
 
@@ -160,7 +160,7 @@ export function NavMain() {
                   <PlainLink key={l.href} link={l} active={l.href === active} />
                 ))}
                 {nav.top.length > 0 && <li aria-hidden className="h-2" />}
-                {nav.areas.map((a) => (
+                {nav.menuAreas.map((a) => (
                   <AreaRow key={a.title} area={a} active={active} />
                 ))}
               </>

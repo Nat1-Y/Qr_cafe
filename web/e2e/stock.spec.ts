@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Owner's Stock page: add an item to a stock place, then change its amount
+// Owner's Store: add an item to a stock place, then change its amount
 // using the buying unit (1 kg = 1000 g). Needs the QR demo seed.
 
 const OWNER_USER = process.env.E2E_OWNER_USER || "owner";
@@ -20,18 +20,21 @@ test("owner adds a stock item and changes its amount", async ({ page }) => {
 
   // A stock place of its own, so the test never touches real stock.
   const place = `Test store ${Date.now()}`;
-  await page.getByRole("button", { name: "Stock", exact: true }).click();
-  await page.getByRole("link", { name: "Stock places", exact: true }).click();
+  // The Store is not in the side menu for owners: it opens from its home card.
+  await page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "Store" }).click();
+  await page.waitForURL(/\/dashboard\/store$/);
+  const storeTabs = page.getByRole("navigation", { name: "Store", exact: true });
+  await storeTabs.getByRole("link", { name: "Store locations" }).click();
   await page.getByRole("button", { name: "Add stock place" }).click();
   const addPlace = page.getByRole("dialog", { name: "Add stock place" });
   await addPlace.getByRole("textbox").first().fill(place);
   await addPlace.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("cell", { name: place })).toBeVisible();
+  const placeCard = page.getByRole("article", { name: place });
+  await expect(placeCard).toBeVisible();
 
-  await page.getByRole("link", { name: "Stock", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Pick a stock place" })).toBeVisible();
-  await page.getByText(place, { exact: true }).click();
-  await expect(page.getByRole("button", { name: "Back to stock places" })).toBeVisible();
+  // "See items" opens Inventory on that place.
+  await placeCard.getByRole("link", { name: "See items" }).click();
+  await expect(page.getByRole("tab", { name: place })).toHaveAttribute("aria-selected", "true");
 
   // New item: bought by the kg, counted in grams.
   await page.getByRole("button", { name: "New item" }).click();
@@ -45,7 +48,7 @@ test("owner adds a stock item and changes its amount", async ({ page }) => {
   await expect(page.getByText("Item added")).toBeVisible();
 
   // Set the amount to 2 kg → saved as 2000 g.
-  const row = page.getByRole("row").filter({ hasText: name });
+  const row = page.getByRole("article", { name });
   await row.getByRole("button", { name: "Change" }).click();
   const adjust = page.getByRole("dialog");
   await adjust.getByRole("spinbutton").fill("2");

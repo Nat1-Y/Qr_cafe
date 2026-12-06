@@ -19,7 +19,7 @@ function greeting(hour: number) {
 function AreaCard({ area }: { area: NavArea }) {
   return (
     <Link
-      href={area.items[0].href}
+      href={area.home ?? area.items[0].href}
       className={cn(
         "group flex aspect-[4/3] flex-col justify-between rounded-card p-6 outline-none",
         "text-white shadow-soft transition-[transform,box-shadow,filter] duration-300 ease-out",

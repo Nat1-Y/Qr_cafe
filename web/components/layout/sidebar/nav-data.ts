@@ -9,6 +9,7 @@ import {
   SmartphoneIcon,
   BoxesIcon,
   WarehouseIcon,
+  StoreIcon,
   ArrowLeftRightIcon,
   Link2Icon,
   UsersIcon,
@@ -64,6 +65,10 @@ export type NavArea = {
   icon: IconType;
   tone: Tone;
   items: NavLink[];
+  /** Page the home card opens (default: the first page). */
+  home?: string;
+  /** Not in the side menu for people who have the Home page: they open it from its home card. */
+  homeOnly?: boolean;
 };
 
 export const homeLink: NavLink = {
@@ -99,13 +104,17 @@ export const ownerAreas: NavArea[] = [
     ],
   },
   {
-    title: "Stock",
-    blurb: "What you have and where",
-    icon: BoxesIcon,
+    // Owners reach the Store from its home card (an overview with coloured
+    // sections); staff without the Home page still get it in the side menu.
+    title: "Store",
+    blurb: "Items, places and moving stock",
+    icon: StoreIcon,
     tone: tones.sun,
+    home: "/dashboard/store",
+    homeOnly: true,
     items: [
-      { title: "Stock", href: "/dashboard/inventory", icon: BoxesIcon, resource: "inventory" },
-      { title: "Stock places", href: "/dashboard/inventory/locations", icon: WarehouseIcon, resource: "stock_locations" },
+      { title: "Inventory", href: "/dashboard/inventory", icon: BoxesIcon, resource: "inventory" },
+      { title: "Store locations", href: "/dashboard/inventory/locations", icon: WarehouseIcon, resource: "stock_locations" },
       { title: "Move stock", href: "/dashboard/inventory/transfers", icon: ArrowLeftRightIcon, resource: "transfers" },
       { title: "Stock history", href: "/dashboard/inventory/ledger", icon: ScrollTextIcon, resource: "inventory" },
       { title: "Pack contents", href: "/dashboard/inventory/links", icon: Link2Icon, resource: "inventory" },
@@ -168,7 +177,7 @@ export const fbOverviewLink: NavLink = {
 
 export type VisibleNav =
   | { kind: "platform"; links: NavLink[] }
-  | { kind: "business"; top: NavLink[]; areas: NavArea[] };
+  | { kind: "business"; top: NavLink[]; areas: NavArea[]; menuAreas: NavArea[] };
 
 /**
  * What the signed-in person may open. Owners and business admins see it all;
@@ -190,7 +199,11 @@ export function visibleNav(): VisibleNav {
     .map((a) => ({ ...a, items: a.items.filter(allowed) }))
     .filter((a) => a.items.length > 0);
 
-  return { kind: "business", top, areas };
+  // Areas reached from a home card leave the side menu when Home is there.
+  const hasHome = top.includes(homeLink);
+  const menuAreas = areas.filter((a) => !(a.homeOnly && hasHome));
+
+  return { kind: "business", top, areas, menuAreas };
 }
 
 /** True when `pathname` is this link's page or one of its inner pages. */
