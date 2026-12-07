@@ -1,95 +1,108 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { ListIcon, LogOutIcon, PlusIcon, UserIcon } from "@/components/icons";
 
-import StatsCard from "@/components/waiter/StatsCard";
+import BranchBadge from "@/components/waiter/BranchBadge";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
 import { useWaiterData } from "@/components/waiter/dashboard/useWaiterData";
 import { useWaiterStats } from "@/components/waiter/dashboard/useWaiterStats";
-import HeaderBanner from "@/components/waiter/dashboard/HeaderBanner";
-import QuickActions from "@/components/waiter/dashboard/QuickActions";
 import RecentOrdersPanel from "@/components/waiter/dashboard/RecentOrdersPanel";
-import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filter-bar";
+import { todayIso } from "@/components/date-filter-bar";
 import { formatETB } from "@/lib/format";
 import { QrTableOrders } from "@/components/waiter/dashboard/QrTableOrders";
 import { getDeviceToken } from "@/lib/waiter/device";
 import { getWaiterToken } from "@/lib/waiter/auth";
 
+/** Waiter home: hello, one big New order button, QR tables, and today's orders. */
 export default function WaiterDashboardPage() {
   const { user, logout } = useWaiterAuth();
   const router = useRouter();
-  const [statsRange, setStatsRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
+  const [today] = useState(() => ({ from: todayIso(), to: todayIso() }));
   // QR table orders + guest requests, scoped to this device's branch.
   const [qrAuth] = useState(() => ({ deviceToken: getDeviceToken(), bearer: getWaiterToken() }));
 
-  const { loading, dashboardData, attendanceStatus } = useWaiterData(user?.id);
-  const { rangeOrders, stats } = useWaiterStats(
-    dashboardData.myOrders,
-    statsRange,
-  );
-
-  // Attendance has no backend module in the web deployment; surface a friendly
-  // note rather than failing silently.
-  const handleAttendanceUnavailable = () =>
-    toast.message("Start work at the till in the café, not on this phone.");
+  const { loading, dashboardData } = useWaiterData(user?.id);
+  const { rangeOrders, stats } = useWaiterStats(dashboardData.myOrders, today);
 
   const handleLogout = () => {
     logout();
     router.push("/waiter/login");
   };
 
+  const firstName = String(user?.full_name || "").trim().split(/\s+/)[0];
+
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
-        <Skeleton className="h-16 w-64" />
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-24 w-full" />
-          ))}
-        </div>
+      <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-16 w-full rounded-full" />
+        <Skeleton className="h-64 w-full rounded-card" />
       </div>
     );
   }
 
-  const statsCards = [
-    { title: "Orders taken", value: stats.ordersCreated, variant: "default" as const },
-    { title: "Served", value: stats.ordersServed, variant: "success" as const },
-    { title: "Sales", value: formatETB(stats.totalRevenue), variant: "default" as const },
-    { title: "Still to pay", value: formatETB(stats.pendingBalance), variant: "warning" as const },
-  ];
-
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
-      <HeaderBanner
-        userName={user?.full_name}
-        attendanceStatus={attendanceStatus}
-        onClockIn={handleAttendanceUnavailable}
-        onClockOut={handleAttendanceUnavailable}
-        onLogout={handleLogout}
-      />
+    <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
+      {/* Hello, and profile / sign out */}
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground sm:text-title">
+            Hello{firstName ? `, ${firstName}` : ""}
+          </h1>
+          <BranchBadge className="mt-1.5" />
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button variant="ghost" size="icon-lg" asChild aria-label="My profile" title="My profile">
+            <Link href="/waiter/profile">
+              <UserIcon className="size-5" />
+            </Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+            onClick={handleLogout}
+            aria-label="Sign out"
+            title="Sign out">
+            <LogOutIcon className="size-5" />
+          </Button>
+        </div>
+      </header>
 
-      <QuickActions
-        onNewOrder={() => router.push("/waiter/create-order")}
-        onOrderHistory={() => router.push("/waiter/order-history")}
-        onViewMenu={() => router.push("/waiter/create-order")}
-        onMyProfile={() => router.push("/waiter/profile")}
-      />
+      {/* The one main job */}
+      <Button size="charge" className="h-16 w-full text-lg" onClick={() => router.push("/waiter/create-order")}>
+        <PlusIcon className="size-6" />
+        New order
+      </Button>
+
+      {/* Two plain numbers for today */}
+      <div className="grid grid-cols-2 gap-3">
+        <Figure label="My orders today" value={String(stats.ordersCreated)} />
+        <Figure label="Still to pay" value={formatETB(stats.pendingBalance)} />
+      </div>
 
       <QrTableOrders auth={qrAuth} waiterId={user?.id ? String(user.id) : null} />
 
-      <section className="space-y-3">
-        <DateFilterBar onChange={(r) => setStatsRange(r)} />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {statsCards.map((card, index) => (
-            <StatsCard key={index} title={card.title} value={card.value} variant={card.variant} />
-          ))}
-        </div>
-      </section>
-
       <RecentOrdersPanel orders={rangeOrders} />
+
+      <Button variant="outline" size="lg" className="w-full" onClick={() => router.push("/waiter/order-history")}>
+        <ListIcon />
+        See all my orders
+      </Button>
+    </div>
+  );
+}
+
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-card bg-card px-4 py-3 shadow-soft">
+      <p className="text-meta text-muted-foreground">{label}</p>
+      <p className="text-xl leading-tight font-semibold text-foreground">{value}</p>
     </div>
   );
 }

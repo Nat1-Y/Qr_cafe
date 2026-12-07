@@ -20,8 +20,8 @@ export const RecentOrdersPanel: React.FC<RecentOrdersPanelProps> = ({
   return (
     <Card className="gap-0 py-0">
       <div className="border-b border-border px-5 py-4">
-        <h2 className="text-section text-foreground">Recent orders</h2>
-        <p className="text-meta text-muted-foreground">Your latest tables in this range.</p>
+        <h2 className="text-section text-foreground">Today</h2>
+        <p className="text-meta text-muted-foreground">Your latest orders.</p>
       </div>
       {filteredRecentOrders.length > 0 ? (
         <ul className="divide-y divide-border">
@@ -69,7 +69,7 @@ export const RecentOrdersPanel: React.FC<RecentOrdersPanelProps> = ({
             })}
         </ul>
       ) : (
-        <p className="px-5 py-12 text-center text-sm text-muted-foreground">No orders in this range yet.</p>
+        <p className="px-5 py-12 text-center text-sm text-muted-foreground">No orders yet today.</p>
       )}
     </Card>
   );
