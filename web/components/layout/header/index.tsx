@@ -1,12 +1,36 @@
 "use client";
 
-import { PanelLeftIcon } from "@/components/icons";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import { ArrowLeftIcon, PanelLeftIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { BranchSwitcher } from "@/components/layout/branch-switcher";
+import { homeLink, isOn, visibleNav } from "@/components/layout/sidebar/nav-data";
+import { useIsClient } from "@/hooks/use-is-client";
 
-// A quiet row above the page, not a bar: sidebar toggle, branch.
+// "Back" to the Home cards, on every page opened from them. People without
+// the Home page (and the Home page itself) don't get it.
+function BackHome() {
+  const pathname = usePathname();
+  const isClient = useIsClient();
+  if (!isClient || isOn(pathname, homeLink.href)) return null;
+  const nav = visibleNav();
+  if (nav.kind !== "business" || !nav.top.includes(homeLink)) return null;
+
+  return (
+    <Button asChild variant="ghost" size="sm" className="gap-1.5 rounded-full px-3 text-primary hover:text-primary">
+      <Link href={homeLink.href} aria-label="Back to Home">
+        <ArrowLeftIcon className="size-4" aria-hidden />
+        Back
+      </Link>
+    </Button>
+  );
+}
+
+// A quiet row above the page, not a bar: sidebar toggle, back, branch.
 export function SiteHeader() {
   const { toggleSidebar } = useSidebar();
 
@@ -15,6 +39,7 @@ export function SiteHeader() {
       <Button onClick={toggleSidebar} size="icon" variant="ghost" className="-ml-2" aria-label="Open or close the side menu">
         <PanelLeftIcon />
       </Button>
+      <BackHome />
       <BranchSwitcher />
       <div className="ml-auto flex items-center gap-1">
       </div>
