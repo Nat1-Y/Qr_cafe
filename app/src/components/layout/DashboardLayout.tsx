@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '@/application';
-import { Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Receipt, UserCog, Utensils, Wrench, Printer, RefreshCw, QrCode, Store } from "@/components/icons";
+import { ArrowLeft, Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Receipt, UserCog, Utensils, Wrench, Printer, RefreshCw, QrCode, Store } from "@/components/icons";
 import { Wordmark } from '@/components/brand/Wordmark';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -315,6 +315,19 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
         </header>
 
         <main className="flex-1 overflow-y-auto">
+          {/* "Back" to the owner home cards on every other page (same as the web). */}
+          {user?.role === 'admin' && location.pathname !== '/dashboard' && (
+            <div className="px-4 pt-3 md:px-6">
+              <button
+                onClick={() => navigate('/dashboard')}
+                aria-label="Back to Home"
+                className="-ml-1 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden />
+                Back
+              </button>
+            </div>
+          )}
           {children}
         </main>
       </div>
