@@ -14,12 +14,9 @@ import {
   InventoryMovement,
 } from "../types";
 import { printStockTransferReceipts } from "@/utils/receiptPrinter";
-import { getContainer, TOKENS } from "@/bootstrap/container";
-import type { UserFacade } from "@/application/users/user.facade";
 import { friendlyError } from '@/lib/errors';
 import { countLow } from '@/components/store/store-stock';
 
-const usersApi = () => getContainer().resolve<UserFacade>(TOKENS.userFacade);
 
 const defaultFormData: InventoryFormData = {
   name: "",
@@ -33,11 +30,13 @@ const defaultFormData: InventoryFormData = {
   initial_stock: [],
 };
 
-export const useInventoryData = () => {
+/**
+ * `moves: false` skips loading item moves, for pages that never show them.
+ */
+export const useInventoryData = ({ moves = true }: { moves?: boolean } = {}) => {
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transfers, setTransfers] = useState<StockTransfer[]>([]);
-  const [users, setUsers] = useState<any[]>([]);
   const [stockLocations, setStockLocations] = useState<StockLocation[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [editDialog, setEditDialog] = useState(false);
@@ -111,14 +110,13 @@ export const useInventoryData = () => {
   // flashing the spinner over the whole page.
   const hasLoadedRef = useRef(false);
 
-  /** Full refresh — every item, plus moves, users and locations. */
+  /** Full refresh — every item, plus moves (if wanted) and locations. */
   const fetchAll = useCallback(async () => {
     try {
       if (!hasLoadedRef.current) setLoading(true);
-      const [invRes, transferRes, usersRes, locationsRes] = await Promise.all([
+      const [invRes, transferRes, locationsRes] = await Promise.all([
         api.inventory.getAllItems(),
-        api.inventory.getTransfers(transferPage, transferLimit).catch(() => null),
-        usersApi().getAll().catch(() => ({ data: { data: { users: [] } } })),
+        moves ? api.inventory.getTransfers(transferPage, transferLimit).catch(() => null) : Promise.resolve(null),
         api.stockLocations.getAll(true).catch(() => ({ data: { data: { locations: [] } } })),
       ]);
 
@@ -130,12 +128,6 @@ export const useInventoryData = () => {
       setTransferTotalCount(transferData.count ?? 0);
       setTransferTotalPages(transferData.totalPages ?? 1);
       setTransferStats(transferData.stats ?? {});
-
-      setUsers(
-        (usersRes as any)?.data?.data?.users ??
-        (usersRes as any)?.data?.users ??
-        [],
-      );
 
       const rawLocations =
         (locationsRes as any)?.data?.data?.locations ??
@@ -164,18 +156,18 @@ export const useInventoryData = () => {
       setLoading(false);
       hasLoadedRef.current = true;
     }
-  }, [transferPage, transferLimit]);
+  }, [transferPage, transferLimit, moves]);
 
   /**
    * Lightweight refresh — only re-fetches inventory items and transfers.
-   * Used after add/edit/transfer so we don't wait for users & locations
+   * Used after add/edit/transfer so we don't wait for locations
    * (which rarely change) to re-render.
    */
   const fetchInventoryOnly = useCallback(async () => {
     try {
       const [invRes, transferRes] = await Promise.all([
         api.inventory.getAllItems(),
-        api.inventory.getTransfers(transferPage, transferLimit).catch(() => null),
+        moves ? api.inventory.getTransfers(transferPage, transferLimit).catch(() => null) : Promise.resolve(null),
       ]);
       const data = (invRes as any)?.data?.data ?? (invRes as any)?.data ?? {};
       const freshItems = data.items ?? [];
@@ -193,7 +185,7 @@ export const useInventoryData = () => {
       // silently ignore — full data is already on screen
       return null;
     }
-  }, [transferPage, transferLimit]);
+  }, [transferPage, transferLimit, moves]);
 
   useEffect(() => {
     fetchAll();
@@ -562,7 +554,6 @@ export const useInventoryData = () => {
     loading,
     items,
     transfers,
-    users,
     searchTerm,
     setSearchTerm,
     editDialog,

@@ -6,7 +6,7 @@ import useInventoryData from './hooks/useInventoryData';
 import ItemLinksTab from './components/ItemLinksTab';
 
 export const PackContents: React.FC = () => {
-  const { normalizedItems, syncStatus, fetchAll } = useInventoryData();
+  const { normalizedItems, syncStatus, fetchAll } = useInventoryData({ moves: false });
   return (
     <StorePage>
       <PageHeader title="Pack contents" />

@@ -1,12 +1,13 @@
 /**
- * Stock transfer receipts: prints a "Store Copy" (source/remaining) and a
- * "Barista Copy" (destination/new total) for an inventory transfer.
+ * Item move slips: one copy for the place the items left (what is left there)
+ * and one for the place they went to (what is there now).
  */
 import { brandName } from "@/lib/tenant-brand";
 import { getApproximateServerDate } from "@/shared/utils/serverTime";
 import { ReceiptBlock } from "@/utils/receiptImage";
 import { AMHARIC_FONT_STACK, printHTML } from "./html-printer";
-import { escapeHtml, formatQtyBothUnits } from "./format";
+import { escapeHtml } from "./format";
+import { moveSlip, type MoveCopy } from "./store-receipts";
 import { humanize } from "@/lib/format";
 import { uuidToDisplayId } from "@/lib/utils";
 import {
@@ -22,60 +23,14 @@ export async function printStockTransferReceipts(
 ) {
   if (!transfer) return;
 
-  const itemById = new Map<string, any>();
-  (inventoryItems || []).forEach((item) => {
-    itemById.set(String(item.id), item);
-  });
+  const slip = moveSlip(transfer, inventoryItems, stockLocations);
 
-  const locationById = new Map<string, string>();
-  (stockLocations || []).forEach((loc) => {
-    locationById.set(String(loc.id), loc.name || "Location");
-  });
-
-  const getLocationName = (locationId: string | number | null | undefined, fallback: string): string => {
-    if (locationId == null) return fallback;
-    return locationById.get(String(locationId)) || fallback;
-  };
-
-  const lines = Array.isArray(transfer.items) ? transfer.items : [];
   const timestamp = transfer.created_at
     ? new Date(transfer.created_at).toLocaleString()
     : getApproximateServerDate();
   // Short readable number instead of the raw id on the printed slip.
   const rawTransferId = String(transfer.id ?? "");
   const transferId = !rawTransferId ? "—" : /^\d+$/.test(rawTransferId) ? rawTransferId : String(uuidToDisplayId(rawTransferId));
-
-  const toNumber = (value: any) => {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
-  };
-
-  // Quantity currently on hand at a specific location (post-transfer, because the
-  // caller refreshes inventory before printing). Falls back to null when the item
-  // has no recorded stock for that location.
-  const qtyAtLocation = (item: any, locationId: any): number | null => {
-    if (!item || locationId == null) return null;
-    const stockByLocation: any[] = Array.isArray(item?.stock_by_location)
-      ? item.stock_by_location
-      : [];
-    const entry = stockByLocation.find(
-      (s: any) => String(s.location_id) === String(locationId),
-    );
-    return entry ? toNumber(entry.quantity) : null;
-  };
-
-  // Balance left at the source (approver) / now held at the destination (receiver)
-  // after this transfer. Prefer the exact source/destination location; fall back
-  // to the legacy store/barista flat quantities for older data.
-  const resolveCurrentQty = (item: any, role: "store" | "bar"): number => {
-    const locationId =
-      role === "store" ? transfer.from_location_id : transfer.to_location_id;
-    const viaLocation = qtyAtLocation(item, locationId);
-    if (viaLocation != null) return viaLocation;
-    return role === "store"
-      ? toNumber(item?.store_quantity ?? item?.quantity)
-      : toNumber(item?.barista_quantity);
-  };
 
   // 1. Try Native Thermal Printing if it's a Tauri app and printer is selected
   try {
@@ -85,26 +40,20 @@ export async function printStockTransferReceipts(
       if (printerName) {
         // Render each copy as an image so Amharic / Ge'ez inventory item names
         // and notes print correctly (ESC/POS text cannot encode Ethiopic).
-        const buildBlocks = (
-          title: string,
-          role: "store" | "bar",
-        ): ReceiptBlock[] => {
+        const buildBlocks = (copy: MoveCopy): ReceiptBlock[] => {
           const blocks: ReceiptBlock[] = [
             { kind: "title", text: brandName() },
             {
               kind: "text",
-              text: title.toUpperCase(),
+              text: copy.title.toUpperCase(),
               align: "center",
               bold: true,
             },
             { kind: "divider" },
             { kind: "text", text: `Move #: ${transferId}` },
             { kind: "text", text: `Date: ${timestamp}` },
-            {
-              kind: "text",
-              text: `From: ${getLocationName(transfer.from_location_id, transfer.from_location || "store")}`,
-            },
-            { kind: "text", text: `To: ${getLocationName(transfer.to_location_id, transfer.to_location || "barista")}` },
+            { kind: "text", text: `From: ${slip.from}` },
+            { kind: "text", text: `To: ${slip.to}` },
             { kind: "text", text: `Status: ${humanize(transfer.status || "sent")}` },
             { kind: "divider" },
             {
@@ -112,28 +61,18 @@ export async function printStockTransferReceipts(
               widths: [34, 14],
               align: ["left", "right"],
               bold: true,
-              cells: ["Item / Stock", "Qty"],
+              cells: ["Item", "Moved"],
             },
           ];
 
-          lines.forEach((line: any) => {
-            const item = itemById.get(String(line.inventory_item_id));
-            const currentQty = resolveCurrentQty(item, role);
-            const balanceLabel = role === "store" ? "Remaining" : "New total";
-
+          copy.rows.forEach((row) => {
             blocks.push({
               kind: "row",
               widths: [34, 14],
               align: ["left", "right"],
-              cells: [
-                item?.name || "Item",
-                formatQtyBothUnits(Number(line.quantity), item),
-              ],
+              cells: [row.name, row.moved],
             });
-            blocks.push({
-              kind: "text",
-              text: `  (${balanceLabel}: ${formatQtyBothUnits(currentQty, item)})`,
-            });
+            blocks.push({ kind: "text", text: `  (${copy.balanceLabel}: ${row.balance})` });
           });
 
           if (transfer.notes) {
@@ -147,8 +86,9 @@ export async function printStockTransferReceipts(
           return blocks;
         };
 
-        await printReceiptImage(printerName, buildBlocks("Store Copy", "store"));
-        await printReceiptImage(printerName, buildBlocks("Barista Copy", "bar"));
+        for (const copy of slip.copies) {
+          await printReceiptImage(printerName, buildBlocks(copy));
+        }
 
         return; // Success!
       }
@@ -161,46 +101,38 @@ export async function printStockTransferReceipts(
   }
 
   // 2. Fallback: Browser HTML Printing (Improved format)
-  const renderRows = (role: "store" | "bar") =>
-    lines
-      .map((line: any) => {
-        const item = itemById.get(String(line.inventory_item_id));
-        const currentQty = resolveCurrentQty(item, role);
-        const balanceLabel = role === "store" ? "Remaining" : "New total";
-
-        return `
+  const renderRows = (copy: MoveCopy) =>
+    copy.rows
+      .map(
+        (row) => `
       <tr>
-        <td style="padding-top: 4px;"><strong>${escapeHtml(item?.name || "Item")}</strong></td>
-        <td class="num" style="padding-top: 4px;"><strong>${escapeHtml(formatQtyBothUnits(Number(line.quantity), item))}</strong></td>
+        <td style="padding-top: 4px;"><strong>${escapeHtml(row.name)}</strong></td>
+        <td class="num" style="padding-top: 4px;"><strong>${escapeHtml(row.moved)}</strong></td>
       </tr>
       <tr>
-        <td class="muted" style="padding-bottom: 4px; font-style: italic;">&nbsp;&nbsp;${balanceLabel}:</td>
-        <td class="num muted" style="padding-bottom: 4px; font-style: italic;">${escapeHtml(formatQtyBothUnits(currentQty, item))}</td>
+        <td class="muted" style="padding-bottom: 4px; font-style: italic;">&nbsp;&nbsp;${escapeHtml(copy.balanceLabel)}:</td>
+        <td class="num muted" style="padding-bottom: 4px; font-style: italic;">${escapeHtml(row.balance)}</td>
       </tr>
-    `;
-      })
+    `,
+      )
       .join("");
 
-  const renderReceipt = (
-    title: string,
-    role: "store" | "bar",
-    pageBreak = false,
-  ) => `
+  const renderReceipt = (copy: MoveCopy, pageBreak = false) => `
     <section class="ticket" style="${pageBreak ? "page-break-after: always;" : ""}">
       <div style="text-align:center;">
-        <h1 style="font-size: 20px; margin: 0; text-transform: uppercase;">System</h1>
-        <h2 style="font-size: 14px; margin: 4px 0; border: 1px solid #000; display: inline-block; padding: 2px 8px;">${title.toUpperCase()}</h2>
+        <h1 style="font-size: 20px; margin: 0; text-transform: uppercase;">${escapeHtml(brandName())}</h1>
+        <h2 style="font-size: 14px; margin: 4px 0; border: 1px solid #000; display: inline-block; padding: 2px 8px;">${escapeHtml(copy.title.toUpperCase())}</h2>
       </div>
 
       <div class="meta" style="margin-top: 8px;">
-        <div class="pair"><span>Transfer #</span><strong>${escapeHtml(transferId)}</strong></div>
+        <div class="pair"><span>Move #</span><strong>${escapeHtml(transferId)}</strong></div>
         <div class="pair"><span>Date</span><strong>${escapeHtml(timestamp)}</strong></div>
       </div>
 
       <div class="rule"></div>
 
-      <div class="pair"><span>From</span><strong>${escapeHtml(getLocationName(transfer.from_location_id, transfer.from_location || "store"))}</strong></div>
-      <div class="pair"><span>To</span><strong>${escapeHtml(getLocationName(transfer.to_location_id, transfer.to_location || "barista"))}</strong></div>
+      <div class="pair"><span>From</span><strong>${escapeHtml(slip.from)}</strong></div>
+      <div class="pair"><span>To</span><strong>${escapeHtml(slip.to)}</strong></div>
       <div class="pair"><span>Status</span><strong>${escapeHtml(humanize(transfer.status || "sent"))}</strong></div>
 
       <div class="rule"></div>
@@ -209,10 +141,10 @@ export async function printStockTransferReceipts(
         <thead>
           <tr style="border-bottom: 1px solid #000;">
             <th style="text-align: left; font-size: 12px; padding: 4px 0;">ITEM</th>
-            <th style="text-align: right; font-size: 12px; padding: 4px 0;">QTY</th>
+            <th style="text-align: right; font-size: 12px; padding: 4px 0;">MOVED</th>
           </tr>
         </thead>
-        <tbody>${renderRows(role)}</tbody>
+        <tbody>${renderRows(copy)}</tbody>
       </table>
 
       ${transfer.notes
@@ -225,11 +157,10 @@ export async function printStockTransferReceipts(
 
       <div class="rule"></div>
       <div class="signature" style="margin-top: 20px; border-top: 1px solid #ccc; padding-top: 8px; text-align: center; font-size: 12px;">
-        Authorized Signature
+        Signature
       </div>
       <div style="text-align: center; font-size: 10px; margin-top: 10px; color: #666;">
-        Printed via Cafe System
-        Only for internal use
+        For staff use only
       </div>
     </section>
   `;
@@ -268,8 +199,7 @@ export async function printStockTransferReceipts(
 </style>
 </head>
 <body>
-  ${renderReceipt("Store Copy", "store", true)}
-  ${renderReceipt("Barista Copy", "bar")}
+  ${slip.copies.map((copy, i) => renderReceipt(copy, i < slip.copies.length - 1)).join("")}
 </body>
 </html>`;
 

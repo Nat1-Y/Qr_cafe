@@ -3,9 +3,10 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
+import { StoreInput as Input } from '@/components/store/store-cards';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 import { Plus, Trash2, ArrowRight, Package } from "@/components/icons";
 import { NormalizedInventoryItem, StockTransferFormData, MultiTransferLineItem } from '../types';
 import api from '@/application';
@@ -140,7 +141,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
               <select
                 value={transferData.from_location}
                 onChange={e => setTransferData(p => ({ ...p, from_location: e.target.value }))}
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                className="h-10 rounded-field bg-muted/60 px-3.5 text-sm text-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
                 required
               >
                 <option value="">Pick a place</option>
@@ -159,7 +160,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
               <select
                 value={transferData.to_location}
                 onChange={e => setTransferData(p => ({ ...p, to_location: e.target.value }))}
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                className="h-10 rounded-field bg-muted/60 px-3.5 text-sm text-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
                 required
               >
                 <option value="">Pick a place</option>
@@ -173,8 +174,8 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
           </div>
 
           {/* ── Add item row ── */}
-          <div className="rounded-lg border border-dashed border-muted-foreground/40 bg-muted/20 p-3 space-y-3">
-            <p className="text-xs font-medium text-muted-foreground">Add items to move</p>
+          <div className="space-y-3 rounded-2xl bg-highlight/60 p-4">
+            <p className="text-sm font-semibold text-foreground">Add items to move</p>
 
             <div className="grid grid-cols-[1fr_auto_auto_auto] gap-2 items-end">
               {/* Item selector */}
@@ -186,7 +187,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
                     setAddError('');
                     setDraftLine(p => ({ ...p, inventory_item_id: e.target.value }));
                   }}
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+                  className="h-10 rounded-field bg-card px-3.5 text-sm text-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
                 >
                   <option value="">Pick an item</option>
                   {availableItems.map(item => {
@@ -210,17 +211,17 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
                   value={draftLine.quantity}
                   onChange={e => { setAddError(''); setDraftLine(p => ({ ...p, quantity: e.target.value })); }}
                   placeholder="0"
-                  className="h-9"
+                  className="bg-card"
                 />
               </div>
 
               {/* Unit */}
               <div className="space-y-1">
-                <Label>Unit</Label>
+                <Label className="block">Unit</Label>
                 <select
                   value={draftLine.quantity_unit}
                   onChange={e => setDraftLine(p => ({ ...p, quantity_unit: e.target.value as 'base' | 'purchase' }))}
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50"
+                  className="h-10 rounded-field bg-card px-3.5 text-sm text-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50"
                 >
                   <option value="base">{draftItem?.base_unit || 'piece'}</option>
                   <option value="purchase">{draftItem?.unit || 'box'}</option>
@@ -228,7 +229,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
               </div>
 
               {/* Add button */}
-              <Button type="button" size="sm" className="h-9 mt-5" onClick={handleAddLine}>
+              <Button type="button" className="h-10" onClick={handleAddLine}>
                 <Plus />
                 Add
               </Button>
@@ -268,14 +269,14 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
 
               {/* Summary badge */}
               {transferData.from_location && transferData.to_location && (
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
-                  <Badge variant="outline" className="font-normal">{fromLocName}</Badge>
-                  <ArrowRight className="h-3 w-3" />
-                  <Badge variant="outline" className="font-normal">{toLocName}</Badge>
+                <div className="mb-2 flex items-center gap-1.5 text-xs">
+                  <span className="rounded-full bg-muted px-2.5 py-1 font-semibold text-foreground">{fromLocName}</span>
+                  <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                  <span className="rounded-full bg-muted px-2.5 py-1 font-semibold text-foreground">{toLocName}</span>
                 </div>
               )}
 
-              <div className="rounded-md border divide-y">
+              <div className="space-y-2">
                 {transferData.lines.map((line, idx) => {
                   const lineItem = items.find(it => String(it.id) === line.inventory_item_id);
                   const linePpu = Math.max(1, Number(lineItem?.pieces_per_unit || 1));
@@ -286,7 +287,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
                   const overStock = lineBaseQty > Number(lineAvail);
 
                   return (
-                    <div key={idx} className="flex items-center gap-3 px-3 py-2.5">
+                    <div key={idx} className={cn('flex items-center gap-3 rounded-2xl px-3 py-2.5', overStock ? 'bg-destructive-soft' : 'bg-muted/50')}>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-medium truncate">{lineItem?.name ?? 'Unknown'}</span>
@@ -295,7 +296,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
                           )}
                         </div>
                         <div className="text-xs text-muted-foreground mt-0.5">
-                          {lineBaseQty} {lineItem?.base_unit || 'pieces'} base
+                          {lineBaseQty} {lineItem?.base_unit || 'pieces'}
                           {line.quantity_unit === 'purchase' ? ` (${line.quantity} ${lineItem?.unit || 'box'})` : ''}
                           {' · '}You have: {lineAvail} {lineItem?.base_unit || 'pieces'}
                         </div>
@@ -315,12 +316,12 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
                           min="0.01"
                           value={line.quantity}
                           onChange={e => updateLine(idx, { quantity: e.target.value })}
-                          className="h-8 w-20"
+                          className="h-10 w-20 bg-card"
                         />
                         <select
                           value={line.quantity_unit}
                           onChange={e => updateLine(idx, { quantity_unit: e.target.value as 'base' | 'purchase' })}
-                          className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50"
+                          className="h-10 rounded-field bg-card px-3.5 text-sm text-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50"
                         >
                           <option value="base">{lineItem?.base_unit || 'piece'}</option>
                           <option value="purchase">{lineItem?.unit || 'box'}</option>
@@ -329,7 +330,8 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-destructive hover:text-destructive"
+                          aria-label={`Remove ${lineItem?.name ?? 'item'}`}
+                          className="h-10 w-10 text-destructive hover:text-destructive"
                           onClick={() => handleRemoveLine(idx)}
                         >
                           <Trash2 />

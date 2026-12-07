@@ -58,7 +58,7 @@ export const InventoryManagement: React.FC = () => {
     syncStatus,
     movements,
     movementLoading,
-  } = useInventoryData();
+  } = useInventoryData({ moves: false });
 
   // "See items" on a location card opens this page with ?place=<id>.
   const [params, setParams] = useSearchParams();

@@ -16,6 +16,7 @@ import {
   type IconType,
 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { humanize } from '@/lib/format';
 import type { PlaceStats, StockItemLike, StorePlace } from './store-stock';
@@ -52,6 +53,12 @@ const inManagement = (path: string) =>
   path === manageSection.href || manageTools.some((t) => path === t.href || path.startsWith(t.href + '/'));
 
 /** Coloured tabs to move between the Store sections. */
+/** Form field without an outline, for Store dialogs. */
+export const StoreInput = React.forwardRef<HTMLInputElement, React.ComponentProps<typeof Input>>(({ className, ...props }, ref) => (
+  <Input ref={ref} className={cn('border-0 bg-muted/60 shadow-none focus-visible:border-0', className)} {...props} />
+));
+StoreInput.displayName = 'StoreInput';
+
 export function StoreTabs() {
   const { pathname } = useLocation();
   const manage = inManagement(pathname);

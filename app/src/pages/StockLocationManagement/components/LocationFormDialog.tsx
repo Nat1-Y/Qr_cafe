@@ -7,7 +7,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
+import { StoreInput as Input } from '@/components/store/store-cards';
 import { Button } from '@/components/ui/button';
 
 import { Checkbox } from '@/components/ui/checkbox';
@@ -70,7 +70,7 @@ export const LocationFormDialog: React.FC<LocationFormDialogProps> = ({
             <Label htmlFor="location_type">Type</Label>
             <select
               id="location_type"
-              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+              className="h-10 rounded-field bg-muted/60 px-3.5 text-sm text-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
               value={formData.location_type}
               onChange={(e) =>
                 setFormData((prev) => ({
@@ -91,7 +91,7 @@ export const LocationFormDialog: React.FC<LocationFormDialogProps> = ({
             <Label htmlFor="linked_main_category_slug">Section that uses it (optional)</Label>
             <select
               id="linked_main_category_slug"
-              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+              className="h-10 rounded-field bg-muted/60 px-3.5 text-sm text-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
               value={formData.linked_main_category_slug}
               onChange={(e) =>
                 setFormData((prev) => ({

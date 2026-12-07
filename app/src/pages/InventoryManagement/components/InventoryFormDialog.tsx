@@ -1,7 +1,7 @@
 import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
+import { StoreInput as Input } from '@/components/store/store-cards';
 import { Button } from '@/components/ui/button';
 import { InventoryFormData, StockLocation } from '../types';
 
@@ -94,20 +94,20 @@ export const InventoryFormDialog: React.FC<InventoryFormDialogProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label>Buying unit (for example kg bag)</Label>
+              <Label>Buying unit</Label>
               <Input
                 value={formData.unit}
                 onChange={e => setFormData(p => ({ ...p, unit: e.target.value }))}
-                placeholder="box, piece, bag…"
+                placeholder="kg bag, box…"
               />
             </div>
 
             <div className="space-y-2">
-              <Label>Small unit (for example gram)</Label>
+              <Label>Small unit</Label>
               <Input
                 value={formData.base_unit}
                 onChange={e => setFormData(p => ({ ...p, base_unit: e.target.value }))}
-                placeholder="piece"
+                placeholder="gram, piece…"
               />
             </div>
           </div>

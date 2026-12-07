@@ -5,7 +5,8 @@
 import { brandName } from "@/lib/tenant-brand";
 import { ReceiptBlock } from "@/utils/receiptImage";
 import { AMHARIC_FONT_STACK, printHTML } from "./html-printer";
-import { escapeHtml, formatQty } from "./format";
+import { escapeHtml } from "./format";
+import { stockListRows } from "./store-receipts";
 import {
   isTauriRuntime,
   resolveThermalPrinterName,
@@ -29,19 +30,8 @@ export async function printInventoryLocationReceipt(
   const locationName = location.name || "Location";
   const timestamp = new Date().toLocaleString();
 
-  // Filter items that have stock at this location
-  const locationItems = inventoryItems
-    .map((item: any) => {
-      const entry = item.stock_by_location?.find(
-        (s: any) => s.location_id === location.id,
-      );
-      if (!entry) return null;
-      return {
-        ...item,
-        quantity: Number(entry.quantity),
-      };
-    })
-    .filter((item: any) => item !== null);
+  // Same items the Store screen shows for this location.
+  const rows = stockListRows(location, inventoryItems);
 
   // 1. Try Native Thermal Printing if it's a Tauri app and printer is selected
   try {
@@ -62,38 +52,23 @@ export async function printInventoryLocationReceipt(
           { kind: "divider" },
           { kind: "text", text: `Location: ${locationName}` },
           { kind: "text", text: `Date: ${timestamp}` },
-          { kind: "text", text: `Total Items: ${locationItems.length}` },
+          { kind: "text", text: `Items: ${rows.length}` },
           { kind: "divider" },
           {
             kind: "row",
             widths: [30, 10, 8],
             align: ["left", "right", "right"],
             bold: true,
-            cells: ["Item", "Base", "Purchase"],
+            cells: ["Item", "Amount", "Packs"],
           },
         ];
 
-        locationItems.forEach((item: any) => {
-          const piecesPerUnit = Math.max(1, Number(item.pieces_per_unit || 1));
-          const baseUnit = item.base_unit || "pcs";
-          const purchaseUnit = item.unit || "box";
-
-          const baseQty = item.quantity;
-          const purchaseQty = item.quantity / piecesPerUnit;
-
-          const purchaseQtyText = piecesPerUnit > 1 && purchaseUnit !== baseUnit
-            ? `${formatQty(purchaseQty)} ${purchaseUnit}`
-            : "—";
-
+        rows.forEach((row) => {
           blocks.push({
             kind: "row",
             widths: [30, 10, 8],
             align: ["left", "right", "right"],
-            cells: [
-              item.name?.substring(0, 28) || "Item",
-              `${formatQty(baseQty)} ${baseUnit}`,
-              purchaseQtyText,
-            ],
+            cells: [row.name.substring(0, 28), row.amount, row.packs],
           });
         });
 
@@ -114,34 +89,23 @@ export async function printInventoryLocationReceipt(
   }
 
   // 2. Fallback: Browser HTML Printing
-  const renderRows = locationItems
-    .map((item: any) => {
-      const piecesPerUnit = Math.max(1, Number(item.pieces_per_unit || 1));
-      const baseUnit = item.base_unit || "pcs";
-      const purchaseUnit = item.unit || "box";
-
-      const baseQty = item.quantity;
-      const purchaseQty = item.quantity / piecesPerUnit;
-
-      const purchaseQtyText = piecesPerUnit > 1 && purchaseUnit !== baseUnit
-        ? `${escapeHtml(formatQty(purchaseQty))} ${escapeHtml(purchaseUnit)}`
-        : "—";
-
-      return `
+  const renderRows = rows
+    .map(
+      (row) => `
       <tr>
-        <td style="padding: 4px 0;"><strong>${escapeHtml(item.name || "Item")}</strong></td>
-        <td class="num" style="padding: 4px 0;">${escapeHtml(formatQty(baseQty))} ${escapeHtml(baseUnit)}</td>
-        <td class="num" style="padding: 4px 0;">${purchaseQtyText}</td>
+        <td style="padding: 4px 0;"><strong>${escapeHtml(row.name)}</strong></td>
+        <td class="num" style="padding: 4px 0;">${escapeHtml(row.amount)}</td>
+        <td class="num" style="padding: 4px 0;">${escapeHtml(row.packs)}</td>
       </tr>
-    `;
-    })
+    `,
+    )
     .join("");
 
   const html = `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
-<title>Inventory - ${escapeHtml(locationName)}</title>
+<title>Stock list - ${escapeHtml(locationName)}</title>
 <style>
   @page { size: 80mm auto; margin: 0; }
   * { box-sizing: border-box; }
@@ -188,14 +152,14 @@ export async function printInventoryLocationReceipt(
   <div class="ticket">
     <div style="text-align:center;">
       <h1 style="font-size: 18px; margin: 0; text-transform: uppercase;">${escapeHtml(brandName())}</h1>
-      <h2 style="font-size: 14px; margin: 4px 0; font-weight: bold;">INVENTORY REPORT</h2>
+      <h2 style="font-size: 14px; margin: 4px 0; font-weight: bold;">STOCK LIST</h2>
     </div>
 
     <div class="rule"></div>
 
     <div class="pair"><span>Location</span><strong>${escapeHtml(locationName)}</strong></div>
     <div class="pair"><span>Date</span><strong>${escapeHtml(timestamp)}</strong></div>
-    <div class="pair"><span>Total Items</span><strong>${locationItems.length}</strong></div>
+    <div class="pair"><span>Items</span><strong>${rows.length}</strong></div>
 
     <div class="rule"></div>
 
@@ -203,8 +167,8 @@ export async function printInventoryLocationReceipt(
       <thead>
         <tr>
           <th style="width: 55%;">ITEM</th>
-          <th style="width: 25%; text-align: right;">BASE</th>
-          <th style="width: 20%; text-align: right;">PURCHASE</th>
+          <th style="width: 25%; text-align: right;">AMOUNT</th>
+          <th style="width: 20%; text-align: right;">PACKS</th>
         </tr>
       </thead>
       <tbody>${renderRows}</tbody>
@@ -212,8 +176,7 @@ export async function printInventoryLocationReceipt(
 
     <div class="rule"></div>
     <div style="text-align: center; font-size: 10px; margin-top: 10px; color: #666;">
-      Printed via Cafe System
-      ${escapeHtml(locationName)}
+      For staff use only
     </div>
   </div>
 </body>

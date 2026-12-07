@@ -1,7 +1,7 @@
 import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
+import { StoreInput as Input } from '@/components/store/store-cards';
 import { Button } from '@/components/ui/button';
 import { Plus, Minus, RefreshCw } from "@/components/icons";
 import { NormalizedInventoryItem, InventoryQtyData, StockLocation } from '../types';
@@ -87,14 +87,12 @@ export const InventoryQtyDialog: React.FC<InventoryQtyDialogProps> = ({
       icon: RefreshCw,
       title: 'Set the exact amount',
       description: 'Type how much you have now',
-      color: 'bg-info/10 border-info/30 hover:bg-info/15'
     },
     {
       value: 'delta',
       icon: Plus,
       title: 'Add or take away',
       description: 'Add more, or take some away',
-      color: 'bg-success/10 border-success/30 hover:bg-success/15'
     }
   ];
 
@@ -105,7 +103,7 @@ export const InventoryQtyDialog: React.FC<InventoryQtyDialogProps> = ({
           <DialogTitle>Change stock amount</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="bg-muted/50 p-3 rounded-lg">
+          <div className="rounded-2xl bg-muted/50 p-4">
             <p className="text-sm">
               <span className="text-muted-foreground">Item:</span>{' '}
               <span className="font-semibold text-foreground">{selectedItem?.name}</span>
@@ -124,10 +122,10 @@ export const InventoryQtyDialog: React.FC<InventoryQtyDialogProps> = ({
                 return (
                   <label
                     key={option.value}
-                    className={`cursor-pointer border-2 rounded-lg p-4 transition-colors ${
+                    className={`cursor-pointer rounded-2xl p-4 transition-colors ${
                       qtyData.mode === option.value
-                        ? `${option.color} border-current`
-                        : 'bg-muted/30 border-muted hover:bg-muted/50'
+                        ? 'bg-highlight text-highlight-foreground shadow-soft'
+                        : 'bg-muted/50 hover:bg-muted'
                     }`}
                   >
                     <input
@@ -163,7 +161,7 @@ export const InventoryQtyDialog: React.FC<InventoryQtyDialogProps> = ({
                   location: '' // Clear legacy location field when using dynamic locations
                 }));
               }}
-              className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
+              className="h-10 rounded-field bg-muted/60 px-3.5 text-sm text-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
             >
               <option value="">Pick a location</option>
               {stockLocations
@@ -191,7 +189,7 @@ export const InventoryQtyDialog: React.FC<InventoryQtyDialogProps> = ({
                 <select
                   value={currentUnit}
                   onChange={e => handleDeltaChange(qtyData.delta, e.target.value as 'base' | 'purchase')}
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50"
+                  className="h-10 rounded-field bg-muted/60 px-3.5 text-sm text-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50"
                 >
                   <option value="base">{selectedItem?.base_unit || 'piece'}</option>
                   <option value="purchase">{selectedItem?.unit || 'box'}</option>
@@ -208,14 +206,14 @@ export const InventoryQtyDialog: React.FC<InventoryQtyDialogProps> = ({
                 </div>
               </div>
               {currentUnit === 'purchase' && piecesPerUnit > 1 && (
-                <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded">
+                <div className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
                   We will save: <strong>{qtyData.delta || 0} {selectedItem?.base_unit || 'pieces'}</strong>
                   <br />
                   (1 {selectedItem?.unit || 'box'} = {piecesPerUnit} {selectedItem?.base_unit || 'pieces'})
                 </div>
               )}
               {displayDelta !== 0 && (
-                <div className="text-sm p-2 bg-muted/50 rounded">
+                <div className="rounded-xl bg-highlight p-3 text-sm text-highlight-foreground">
                   New amount will be: <strong>{currentStock + (qtyData.delta ? parseFloat(qtyData.delta) : 0)} {selectedItem?.base_unit || 'pieces'}</strong>
                 </div>
               )}
@@ -235,7 +233,7 @@ export const InventoryQtyDialog: React.FC<InventoryQtyDialogProps> = ({
                 <select
                   value={currentUnit}
                   onChange={e => handleQuantityChange(qtyData.quantity, e.target.value as 'base' | 'purchase')}
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50"
+                  className="h-10 rounded-field bg-muted/60 px-3.5 text-sm text-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50"
                 >
                   <option value="base">{selectedItem?.base_unit || 'piece'}</option>
                   <option value="purchase">{selectedItem?.unit || 'box'}</option>
@@ -245,7 +243,7 @@ export const InventoryQtyDialog: React.FC<InventoryQtyDialogProps> = ({
                 This replaces the current amount of {currentStock} {selectedItem?.base_unit || 'pieces'}
               </div>
               {currentUnit === 'purchase' && piecesPerUnit > 1 && (
-                <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded">
+                <div className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
                   We will save: <strong>{qtyData.quantity || 0} {selectedItem?.base_unit || 'pieces'}</strong>
                   <br />
                   (1 {selectedItem?.unit || 'box'} = {piecesPerUnit} {selectedItem?.base_unit || 'pieces'})
