@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '@/application';
-import { Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Package, Receipt, UserCog, Utensils, Wrench, ArrowLeftRight, MapPin, Printer, RefreshCw, QrCode } from "@/components/icons";
+import { Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Receipt, UserCog, Utensils, Wrench, Printer, RefreshCw, QrCode, Store } from "@/components/icons";
 import { Wordmark } from '@/components/brand/Wordmark';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -17,6 +17,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { replaceDepartmentConfigMap } from '@/infrastructure/printing/printer-config';
 import { CashierPrintingProvider } from '@/context/CashierPrintingContext';
+import { isStorePath } from '@/components/store/store-theme';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -36,9 +37,8 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { name: 'Orders', href: '/dashboard/orders', icon: ClipboardList, roles: ['admin', 'cashier'], group: 'Daily work' },
   { name: 'Menu', href: '/dashboard/menu', icon: Utensils, roles: ['admin'], group: 'Daily work' },
   { name: 'Tables', href: '/dashboard/tables', icon: Coffee, roles: ['admin'], group: 'Daily work' },
-  { name: 'Inventory', href: '/dashboard/inventory', icon: Package, roles: ['admin'], group: 'Store' },
-  { name: 'Store locations', href: '/dashboard/inventory/locations', icon: MapPin, roles: ['admin'], group: 'Store' },
-  { name: 'Move items', href: '/dashboard/inventory/transfers', icon: ArrowLeftRight, roles: ['admin'], group: 'Store' },
+  // One link: the Store home holds Inventory, Store locations and the tools.
+  { name: 'Store', href: '/dashboard/store', icon: Store, roles: ['admin'], group: 'Daily work' },
   { name: 'Payments', href: '/dashboard/payments', icon: CreditCard, roles: ['admin', 'cashier'], group: 'Money' },
   { name: 'Expenses', href: '/dashboard/expenses', icon: DollarSign, roles: ['admin'], group: 'Money' },
   { name: 'Items sold', href: '/dashboard/payments-items', icon: Receipt, roles: ['admin'], group: 'Money' },
@@ -140,7 +140,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
 
   const isActive = (href: string) => {
     if (href === '/dashboard') return location.pathname === '/dashboard';
-    if (href === '/dashboard/inventory') return location.pathname === href;
+    if (href === '/dashboard/store') return isStorePath(location.pathname);
     return location.pathname === href || location.pathname.startsWith(href + '/');
   };
 

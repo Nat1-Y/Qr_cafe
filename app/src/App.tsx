@@ -37,6 +37,10 @@ import OrderManagement from './pages/OrderManagement/index';
 import InventoryManagement from './pages/InventoryManagement/index';
 import StockTransferManagement from './pages/StockTransferManagement/index';
 import StockLocationManagement from './pages/StockLocationManagement/index';
+import StoreOverview from './pages/Store/index';
+import StoreManage from './pages/Store/Manage';
+import ItemHistory from './pages/InventoryManagement/ItemHistory';
+import PackContents from './pages/InventoryManagement/PackContents';
 import ExpenseManagement from './pages/ExpenseManagement/index';
 import Reports from './pages/Reports/index';
 import PaymentsItems from './pages/PaymentsItems/index';
@@ -106,6 +110,10 @@ const DashboardRouter = () => {
         <Route path="inventory" element={<ProtectedRoute allowedRoles={['admin']}><InventoryManagement /></ProtectedRoute>} />
         <Route path="inventory/locations" element={<ProtectedRoute allowedRoles={['admin']}><StockLocationManagement /></ProtectedRoute>} />
         <Route path="inventory/transfers" element={<ProtectedRoute allowedRoles={['admin']}><StockTransferManagement /></ProtectedRoute>} />
+        <Route path="inventory/history" element={<ProtectedRoute allowedRoles={['admin']}><ItemHistory /></ProtectedRoute>} />
+        <Route path="inventory/links" element={<ProtectedRoute allowedRoles={['admin']}><PackContents /></ProtectedRoute>} />
+        <Route path="store" element={<ProtectedRoute allowedRoles={['admin']}><StoreOverview /></ProtectedRoute>} />
+        <Route path="store/manage" element={<ProtectedRoute allowedRoles={['admin']}><StoreManage /></ProtectedRoute>} />
         <Route path="reports" element={<ProtectedRoute allowedRoles={['admin']}><Reports /></ProtectedRoute>} />
         <Route path="expenses" element={<ProtectedRoute allowedRoles={['admin']}><ExpenseManagement /></ProtectedRoute>} />
         <Route path="payments-items" element={<ProtectedRoute allowedRoles={['admin']}><PaymentsItems /></ProtectedRoute>} />

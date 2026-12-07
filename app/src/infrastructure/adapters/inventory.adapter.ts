@@ -116,14 +116,52 @@ const inventoryAdapterImpl = {
     return getAllLock;
   },
 
-  getTransfers: async () => {
-    const response = await api.get("/inventory/transfers");
-    const transfers =
-      response?.data?.data?.transfers ?? response?.data?.transfers ?? [];
+  /**
+   * Every item, page by page (the server sends at most one page at a time).
+   * Store totals — running low, items per location — need all of them.
+   */
+  getAllItems: async () => {
+    const all: any[] = [];
+    for (let page = 1; page <= 200; page++) {
+      const response = await api.get("/inventory", { params: { page, limit: 500 } });
+      const data = response?.data?.data ?? response?.data ?? {};
+      const items = Array.isArray(data.items) ? data.items : [];
+      all.push(...items.map(normalizeItem));
+      const totalPages = Number(data.totalPages ?? 1);
+      if (items.length === 0 || page >= totalPages) break;
+    }
+    return successResponse({ items: all, count: all.length });
+  },
+
+  getTransfers: async (page: number = 1, limit: number = 50, status?: string) => {
+    const response = await api.get("/inventory/transfers", {
+      params: { page, limit, ...(status ? { status } : {}) },
+    });
+    const data = response?.data?.data ?? response?.data ?? {};
+    const transfers = data.transfers ?? [];
     const normalized = (Array.isArray(transfers) ? transfers : []).map(
       normalizeTransfer,
     );
-    return successResponse({ transfers: normalized });
+    return successResponse({
+      transfers: normalized,
+      count: data.count ?? normalized.length,
+      totalPages: data.totalPages ?? 1,
+      stats: data.stats ?? {},
+    });
+  },
+
+  /** Every change to every item (newest first), with filters. */
+  getLedger: async (params: Record<string, string | number | undefined>) => {
+    const clean: Record<string, string | number> = {};
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") clean[k] = v;
+    const response = await api.get("/inventory/ledger", { params: clean });
+    const data = response?.data?.data ?? response?.data ?? {};
+    return successResponse({
+      movements: Array.isArray(data.movements) ? data.movements : [],
+      count: Number(data.count ?? 0),
+      totalPages: Number(data.totalPages ?? 0),
+      stats: data.stats ?? {},
+    });
   },
 
   getMovements: async (id: number | string, locationId?: number | string) => {

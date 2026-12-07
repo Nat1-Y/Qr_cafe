@@ -38,6 +38,7 @@ export interface InventoryRow {
   id: string | number;
   name?: string | null;
   unit?: string | null;
+  base_unit?: string | null;
   quantity?: Num;
   store_quantity?: Num;
   min_quantity?: Num;

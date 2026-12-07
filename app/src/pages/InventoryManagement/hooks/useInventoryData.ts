@@ -17,6 +17,7 @@ import { printStockTransferReceipts } from "@/utils/receiptPrinter";
 import { getContainer, TOKENS } from "@/bootstrap/container";
 import type { UserFacade } from "@/application/users/user.facade";
 import { friendlyError } from '@/lib/errors';
+import { countLow } from '@/components/store/store-stock';
 
 const usersApi = () => getContainer().resolve<UserFacade>(TOKENS.userFacade);
 
@@ -65,15 +66,10 @@ export const useInventoryData = () => {
     lines: [],
   });
 
-  // Pagination state
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(50);
-  const [totalCount, setTotalCount] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-
   // Transfer pagination state
   const [transferPage, setTransferPage] = useState(1);
-  const [transferLimit, setTransferLimit] = useState(10);
+  const [transferLimit, setTransferLimit] = useState(24);
+  const [transferStats, setTransferStats] = useState<Record<string, number>>({});
   const [transferTotalCount, setTransferTotalCount] = useState(0);
   const [transferTotalPages, setTransferTotalPages] = useState(1);
 
@@ -115,26 +111,25 @@ export const useInventoryData = () => {
   // flashing the spinner over the whole page.
   const hasLoadedRef = useRef(false);
 
-  /** Full refresh — fetches everything (inventory + transfers + users + locations). */
+  /** Full refresh — every item, plus moves, users and locations. */
   const fetchAll = useCallback(async () => {
     try {
       if (!hasLoadedRef.current) setLoading(true);
       const [invRes, transferRes, usersRes, locationsRes] = await Promise.all([
-        api.inventory.getAll(page, limit, searchTerm),
-        (api.inventory as any).getTransfers?.(transferPage, transferLimit),
+        api.inventory.getAllItems(),
+        api.inventory.getTransfers(transferPage, transferLimit).catch(() => null),
         usersApi().getAll().catch(() => ({ data: { data: { users: [] } } })),
         api.stockLocations.getAll(true).catch(() => ({ data: { data: { locations: [] } } })),
       ]);
 
       const data = (invRes as any)?.data?.data ?? (invRes as any)?.data ?? {};
       setItems(data.items ?? []);
-      setTotalCount(data.count ?? 0);
-      setTotalPages(data.totalPages ?? 1);
 
       const transferData = (transferRes as any)?.data?.data ?? (transferRes as any)?.data ?? {};
       setTransfers(transferData.transfers ?? []);
       setTransferTotalCount(transferData.count ?? 0);
       setTransferTotalPages(transferData.totalPages ?? 1);
+      setTransferStats(transferData.stats ?? {});
 
       setUsers(
         (usersRes as any)?.data?.data?.users ??
@@ -154,21 +149,22 @@ export const useInventoryData = () => {
         id: loc.remoteId ?? loc.remote_id ?? loc.id ?? 0,
         name: loc.name || "",
         slug: loc.slug || "",
-        type: loc.locationType || loc.type || "storage",
+        // The server sends snake_case (location_type, is_active).
+        type: loc.location_type || loc.locationType || loc.type || "storage",
         linked_main_category_slug: loc.linkedMainCategorySlug || loc.linked_main_category_slug,
         is_default: loc.isDefault ?? loc.is_default ?? false,
         display_order: loc.displayOrder ?? loc.display_order ?? 0,
-        active: loc.isActive ?? loc.active ?? true,
+        active: loc.is_active ?? loc.isActive ?? loc.active ?? true,
       }));
 
       setStockLocations(mappedLocations);
     } catch {
-      toast.error("Couldn't load stock. Please try again.");
+      toast.error("Couldn't load the Store. Please try again.");
     } finally {
       setLoading(false);
       hasLoadedRef.current = true;
     }
-  }, [page, limit, searchTerm, transferPage, transferLimit]);
+  }, [transferPage, transferLimit]);
 
   /**
    * Lightweight refresh — only re-fetches inventory items and transfers.
@@ -178,27 +174,26 @@ export const useInventoryData = () => {
   const fetchInventoryOnly = useCallback(async () => {
     try {
       const [invRes, transferRes] = await Promise.all([
-        api.inventory.getAll(page, limit, searchTerm),
-        (api.inventory as any).getTransfers?.(transferPage, transferLimit).catch(() => null),
+        api.inventory.getAllItems(),
+        api.inventory.getTransfers(transferPage, transferLimit).catch(() => null),
       ]);
       const data = (invRes as any)?.data?.data ?? (invRes as any)?.data ?? {};
       const freshItems = data.items ?? [];
       setItems(freshItems);
-      setTotalCount(data.count ?? 0);
-      setTotalPages(data.totalPages ?? 1);
       const transferData = (transferRes as any)?.data?.data ?? (transferRes as any)?.data ?? {};
       const newTransfers = transferData.transfers ?? null;
       if (newTransfers !== null) {
         setTransfers(newTransfers);
         setTransferTotalCount(transferData.count ?? 0);
         setTransferTotalPages(transferData.totalPages ?? 1);
+        setTransferStats(transferData.stats ?? {});
       }
       return freshItems;
     } catch {
       // silently ignore — full data is already on screen
       return null;
     }
-  }, [page, limit, searchTerm, transferPage, transferLimit]);
+  }, [transferPage, transferLimit]);
 
   useEffect(() => {
     fetchAll();
@@ -208,11 +203,6 @@ export const useInventoryData = () => {
   useSyncRefetch(() => {
     fetchAll();
   });
-
-  // Reset page to 1 when search term changes
-  useEffect(() => {
-    setPage(1);
-  }, [searchTerm]);
 
   const normalizedItems = useMemo(() => {
     return (Array.isArray(items) ? items : []).map((it) => {
@@ -232,50 +222,15 @@ export const useInventoryData = () => {
     });
   }, [items]);
 
+  // Search runs here, over every item.
   const filtered = useMemo(() => {
-    // Search is now handled server-side, so filtered is the same as normalizedItems
-    return normalizedItems;
-  }, [normalizedItems]);
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return normalizedItems;
+    return normalizedItems.filter((it) => it.name.toLowerCase().includes(term));
+  }, [normalizedItems, searchTerm]);
 
-  const lowStockCount = useMemo(() => {
-    return filtered.filter((it) => {
-      const min = parseFloat(String(it.min_quantity || 0));
-      const minMode = (it as any).min_quantity_mode || "global";
-      const stockByLocation: any[] = Array.isArray(
-        (it as any).stock_by_location,
-      )
-        ? (it as any).stock_by_location
-        : [];
-      const piecesPerUnit = Math.max(
-        1,
-        parseFloat(String((it as any).pieces_per_unit || 1)) || 1,
-      );
-      const totalQty =
-        stockByLocation.length > 0
-          ? stockByLocation.reduce(
-            (sum, s) => sum + parseFloat(String(s.quantity || 0)),
-            0,
-          ) * piecesPerUnit
-          : parseFloat(String(it.quantity || it.store_quantity || 0)) *
-          piecesPerUnit;
-
-      if (minMode === "per_location" && stockByLocation.length > 0) {
-        const totalMinQty = stockByLocation.reduce(
-          (sum, s) => sum + parseFloat(String(s.min_quantity || 0)),
-          0,
-        );
-        // Compare total stock against the combined per-location minimums.
-        return (
-          Number.isFinite(totalMinQty) &&
-          totalMinQty > 0 &&
-          totalQty < totalMinQty
-        );
-      } else {
-        // Global mode: check total against global min
-        return totalQty < min && min > 0;
-      }
-    }).length;
-  }, [filtered]);
+  // Over every item (not only the ones the search shows).
+  const lowStockCount = useMemo(() => countLow(normalizedItems), [normalizedItems]);
 
   const openAdd = (locationId?: number | null) => {
     setIsAdding(true);
@@ -483,11 +438,11 @@ export const useInventoryData = () => {
     setIsSubmittingForm(true);
     try {
       await api.inventory.updateQuantity(selectedItem.id, payload);
-      toast.success("Stock saved");
+      toast.success("Amount saved");
       setQtyDialog(false);
       fetchInventoryOnly();
     } catch {
-      toast.error("Couldn't save the stock. Please try again.");
+      toast.error("Couldn't save the amount. Please try again.");
     } finally {
       setIsSubmittingForm(false);
     }
@@ -572,11 +527,12 @@ export const useInventoryData = () => {
 
   const fetchTransfersOnly = useCallback(async () => {
     try {
-      const transferRes = await (api.inventory as any).getTransfers?.(transferPage, transferLimit);
+      const transferRes = await api.inventory.getTransfers(transferPage, transferLimit);
       const transferData = (transferRes as any)?.data?.data ?? (transferRes as any)?.data ?? {};
       setTransfers(transferData.transfers ?? []);
       setTransferTotalCount(transferData.count ?? 0);
       setTransferTotalPages(transferData.totalPages ?? 1);
+      setTransferStats(transferData.stats ?? {});
     } catch {
       // silently ignore
     }
@@ -592,10 +548,10 @@ export const useInventoryData = () => {
   };
 
   const deleteItem = async (item: NormalizedInventoryItem) => {
-    if (!window.confirm("Delete this stock item?")) return;
+    if (!window.confirm(`Delete ${item.name}?`)) return;
     try {
       await api.inventory.delete(item.id);
-      toast.success("Deleted");
+      toast.success("Item deleted");
       fetchAll();
     } catch {
       toast.error("Couldn't delete the item. Please try again.");
@@ -648,18 +604,12 @@ export const useInventoryData = () => {
     syncStatus,
     handleManualSync,
     fetchTransfersOnly,
-    // Pagination
-    page,
-    limit,
-    totalCount,
-    totalPages,
-    setPage,
-    setLimit,
     // Transfer pagination
     transferPage,
     transferLimit,
     transferTotalCount,
     transferTotalPages,
+    transferStats,
     setTransferPage,
     setTransferLimit,
   };

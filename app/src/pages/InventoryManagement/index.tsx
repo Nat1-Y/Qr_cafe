@@ -1,23 +1,23 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, RefreshCw, ArrowLeftRight } from "@/components/icons";
+import { useSearchParams } from 'react-router-dom';
+import { AlertTriangle, ArrowLeftRight, Package, Plus, Printer, RefreshCw, Warehouse, XCircle } from '@/components/icons';
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SearchInput } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import OfflineBanner from '@/components/OfflineBanner';
 import useInventoryData from './hooks/useInventoryData';
-import { useLocationStats } from './hooks/useLocationStats';
-import { useQuantityFormatter } from './hooks/useQuantityFormatter';
-import InventoryStats from './components/InventoryStats';
 import InventoryFormDialog from './components/InventoryFormDialog';
 import InventoryQtyDialog from './components/InventoryQtyDialog';
 import StockTransferDialog from './components/StockTransferDialog';
-import StockLocationsTab from './components/StockLocationsTab';
-import ItemLinksTab from './components/ItemLinksTab';
-import LocationsGrid from './components/LocationsGrid';
-import LocationItemsView from './components/LocationItemsView';
 import MovementHistoryDialog from './components/MovementHistoryDialog';
-import OfflineBanner from '@/components/OfflineBanner';
 import { NormalizedInventoryItem } from './types';
 import { printInventoryLocationReceipt } from '@/utils/receiptPrinter';
+import { ItemCard, PlaceChip, StoreNote, StorePage, StoreStat } from '@/components/store/store-cards';
+import { keptAt, minAt, overallMin, qtyAt, toPlace, totalQty, type StorePlace } from '@/components/store/store-stock';
+import { placeTones, plural, toneFor, tones } from '@/components/store/store-theme';
+
+const PAGE = 48;
 
 export const InventoryManagement: React.FC = () => {
   const {
@@ -54,99 +54,65 @@ export const InventoryManagement: React.FC = () => {
     submitForm,
     submitQty,
     submitTransfer,
-    receiveTransfer,
-    printTransferReceipts,
     deleteItem,
-    transfers,
     syncStatus,
     movements,
     movementLoading,
-    page,
-    limit,
-    totalCount,
-    totalPages,
-    setPage,
-    setLimit,
-    transferPage,
-    transferLimit,
-    transferTotalCount,
-    transferTotalPages,
-    setTransferPage,
-    setTransferLimit,
   } = useInventoryData();
 
-  const [selectedLocationId, setSelectedLocationId] = useState<number | null>(null);
-  const [showOnlyInStock, setShowOnlyInStock] = useState(false);
+  // "See items" on a location card opens this page with ?place=<id>.
+  const [params, setParams] = useSearchParams();
+  const placeId = params.get('place');
+  const [onlyInStock, setOnlyInStock] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [shown, setShown] = useState(PAGE);
 
-  const { formatQuantity } = useQuantityFormatter();
-  const locationStats = useLocationStats(stockLocations, normalizedItems);
+  const places = useMemo(() => stockLocations.filter((l) => l.active !== false).map(toPlace), [stockLocations]);
+  const placeTone = useMemo(() => placeTones(places), [places]);
+  const place = places.find((p) => String(p.id) === placeId) ?? null;
+  const hookLocation = stockLocations.find((l) => String(l.id) === placeId) ?? null;
 
-  const selectedLocation = useMemo(() => {
-    return stockLocations.find(l => l.id === selectedLocationId) || null;
-  }, [stockLocations, selectedLocationId]);
+  const pickPlace = (id: string | null) => {
+    setShown(PAGE);
+    const next = new URLSearchParams(params);
+    if (id) next.set('place', id);
+    else next.delete('place');
+    setParams(next, { replace: true });
+  };
 
-  const filteredLocationItems = useMemo(() => {
-    if (selectedLocationId === null) return [];
-    
-    const defaultLocation = stockLocations.find(l => l.is_default);
-    const isDefaultLocation = defaultLocation?.id === selectedLocationId;
-    
-    return filtered.filter(item => {
-      const entry = item.stock_by_location?.find((s: any) => s.location_id === selectedLocationId);
-      const hasStockByLocation = item.stock_by_location && item.stock_by_location.length > 0;
-      
-      // If item has no stock_by_location entries, show it only in the default location
-      if (!hasStockByLocation) {
-        return isDefaultLocation;
-      }
-      
-      // Only show items that have a stock entry for this location
-      if (!entry) return false;
-      
-      const qty = Number(entry.quantity);
-      
-      if (showOnlyInStock) {
-        return qty > 0;
-      }
-      return true;
-    });
-  }, [filtered, selectedLocationId, showOnlyInStock, stockLocations]);
+  const rows = useMemo(() => {
+    let list = place ? filtered.filter((item) => keptAt(item, place)) : filtered;
+    if (onlyInStock) list = list.filter((item) => (place ? qtyAt(item, place.id) : totalQty(item)) > 0);
+    return list;
+  }, [filtered, place, onlyInStock]);
 
-  const handleOpenQty = (item: NormalizedInventoryItem) => {
+  const emptyCount = useMemo(() => normalizedItems.filter((i) => totalQty(i) <= 0).length, [normalizedItems]);
+
+  /** Open "Change amount" for one item in one location. */
+  const changeAt = (item: NormalizedInventoryItem, at: StorePlace) => {
     setSelectedItem(item);
-    const entry = item.stock_by_location?.find((s: any) => s.location_id === selectedLocationId);
-    const currentQty = entry ? Number(entry.quantity) : 0;
-    
     setQtyData({
       mode: 'set',
       location: '',
-      location_id: selectedLocationId,
-      quantity: String(currentQty),
+      location_id: at.id,
+      quantity: String(qtyAt(item, at.id)),
       delta: '',
       quantity_unit: 'base',
     });
     setQtyDialog(true);
   };
 
-  const handleOpenHistory = async (item: NormalizedInventoryItem) => {
+  const showHistory = async (item: NormalizedInventoryItem) => {
     await openHistory(item);
     setHistoryOpen(true);
   };
 
-  const handlePrintInventory = async () => {
-    if (selectedLocation) {
-      await printInventoryLocationReceipt(selectedLocation, normalizedItems);
-    }
-  };
-
   return (
-    <div className="p-4 md:p-8 space-y-6">
+    <StorePage>
       <PageHeader
         title="Inventory"
-        description="Your items and where they are."
         actions={
-          <div className="flex gap-2 flex-wrap">
+          <>
             <Button variant="outline" onClick={fetchAll}>
               <RefreshCw />
               Refresh
@@ -155,102 +121,113 @@ export const InventoryManagement: React.FC = () => {
               <ArrowLeftRight />
               Move items
             </Button>
-            <Button onClick={() => openAdd(selectedLocationId)} disabled={!syncStatus.online}>
+            <Button onClick={() => openAdd((place?.id ?? null) as number | null)} disabled={!syncStatus.online}>
               <Plus />
-              Add item
+              New item
             </Button>
-          </div>
+          </>
         }
       />
 
       <OfflineBanner online={syncStatus.online} />
 
-      <Tabs defaultValue="inventory" className="w-full">
-        <TabsList>
-          <TabsTrigger value="inventory">Items</TabsTrigger>
-          <TabsTrigger value="stock-history">
-            Item history
-          </TabsTrigger>
-          <TabsTrigger value="item-links">Pack contents</TabsTrigger>
-        </TabsList>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StoreStat label="Items" value={normalizedItems.length} icon={Package} tone={tones.peach} />
+        <StoreStat label="Running low" value={lowStockCount} icon={AlertTriangle} tone={tones.sun} />
+        <StoreStat label="Empty" value={emptyCount} icon={XCircle} tone={tones.rose} />
+        <StoreStat label="Locations" value={places.length} icon={Warehouse} tone={tones.sea} />
+      </div>
 
-        {/* ── Tab 1: Inventory ── */}
-        <TabsContent value="inventory" className="mt-4 space-y-6">
-          {selectedLocationId === null ? (
-            <div className="space-y-6">
-              <InventoryStats
-                totalItems={normalizedItems.length}
-                lowStockCount={lowStockCount}
-                baristaItemsCount={normalizedItems.filter(i => Number(i.barista_quantity || 0) > 0).length}
-              />
+      <div role="tablist" aria-label="Locations" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <PlaceChip label="All locations" active={!place} onClick={() => pickPlace(null)} />
+        {places.map((p) => (
+          <PlaceChip
+            key={String(p.id)}
+            label={p.name}
+            tone={placeTone[String(p.id)]}
+            active={String(p.id) === placeId}
+            onClick={() => pickPlace(String(p.id))}
+          />
+        ))}
+      </div>
 
-              <div>
-                <h3 className="text-lg font-semibold mb-1">Pick a location</h3>
-                <p className="text-sm text-muted-foreground">Tap a location to see and change its items.</p>
-              </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchInput
+          value={searchTerm}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setShown(PAGE);
+          }}
+          placeholder="Search items…"
+          wrapperClassName="w-full sm:max-w-xs"
+        />
+        <label className="flex h-10 cursor-pointer items-center gap-2 rounded-full bg-card px-4 text-sm font-medium shadow-soft">
+          <input
+            type="checkbox"
+            checked={onlyInStock}
+            onChange={(e) => setOnlyInStock(e.target.checked)}
+            className="h-4 w-4 accent-[#0b72d0]"
+          />
+          Only in stock
+        </label>
+        {hookLocation && (
+          <Button variant="outline" onClick={() => printInventoryLocationReceipt(hookLocation, normalizedItems)}>
+            <Printer />
+            Print list
+          </Button>
+        )}
+      </div>
 
-              <LocationsGrid
-                stockLocations={stockLocations}
-                locationStats={locationStats}
-                onLocationClick={setSelectedLocationId}
-              />
+      {loading ? (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-64 rounded-card" />
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <StoreNote>
+          {normalizedItems.length === 0
+            ? 'No items yet. Tap "New item" to add one.'
+            : onlyInStock
+              ? 'Nothing is in stock here.'
+              : 'No items match.'}
+        </StoreNote>
+      ) : (
+        <>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {rows.slice(0, shown).map((item) => {
+              const lines = place
+                ? undefined
+                : places
+                    .filter((p) => keptAt(item, p) && (item.stock_by_location?.length ?? 0) > 0)
+                    .map((p) => ({ place: p, tone: placeTone[String(p.id)], qty: qtyAt(item, p.id) }));
+              return (
+                <ItemCard
+                  key={item.id}
+                  item={item}
+                  tone={place ? placeTone[String(place.id)] : toneFor(item.id)}
+                  qty={place ? qtyAt(item, place.id) : totalQty(item)}
+                  min={place ? minAt(item, place) : overallMin(item)}
+                  places={lines}
+                  onChange={() => (place ? changeAt(item, place) : openQty(item))}
+                  onChangeAt={(p) => changeAt(item, p)}
+                  onHistory={() => showHistory(item)}
+                  onEdit={syncStatus.online ? () => openEdit(item) : undefined}
+                  onDelete={syncStatus.online ? () => deleteItem(item) : undefined}
+                />
+              );
+            })}
+          </div>
+          {rows.length > shown && (
+            <div className="flex justify-center">
+              <Button variant="outline" onClick={() => setShown((n) => n + PAGE)}>
+                Show more ({plural(rows.length - shown, 'item')} left)
+              </Button>
             </div>
-          ) : (
-            <LocationItemsView
-              selectedLocation={selectedLocation}
-              selectedLocationId={selectedLocationId}
-              showOnlyInStock={showOnlyInStock}
-              setShowOnlyInStock={setShowOnlyInStock}
-              filteredLocationItems={filteredLocationItems}
-              searchTerm={searchTerm}
-              setSearchTerm={setSearchTerm}
-              loading={loading}
-              formatQuantity={formatQuantity}
-              onBack={() => setSelectedLocationId(null)}
-              onUpdateQty={handleOpenQty}
-              onHistory={handleOpenHistory}
-              onEdit={openEdit}
-              onDelete={deleteItem}
-              onPrint={handlePrintInventory}
-              page={page}
-              limit={limit}
-              totalCount={totalCount}
-              totalPages={totalPages}
-              setPage={setPage}
-              setLimit={setLimit}
-            />
           )}
-        </TabsContent>
+        </>
+      )}
 
-        {/* ── Tab 2: Stock & History ── */}
-        <TabsContent value="stock-history" className="mt-4">
-          <StockLocationsTab
-            items={normalizedItems}
-            stockLocations={stockLocations}
-            transfers={transfers}
-            onReceive={receiveTransfer}
-            onPrintReceipts={printTransferReceipts}
-            onRefresh={fetchAll}
-            transferPage={transferPage}
-            transferLimit={transferLimit}
-            transferTotalCount={transferTotalCount}
-            transferTotalPages={transferTotalPages}
-            setTransferPage={setTransferPage}
-            setTransferLimit={setTransferLimit}
-          />
-        </TabsContent>
-
-        {/* ── Tab 3: Item Links (one-to-many transfer relations) ── */}
-        <TabsContent value="item-links" className="mt-4">
-          <ItemLinksTab
-            items={normalizedItems}
-            online={syncStatus.online}
-            onChanged={fetchAll}
-          />
-        </TabsContent>
-      </Tabs>
-
-      {/* ── Dialogs ── */}
       <InventoryFormDialog
         editDialog={editDialog}
         setEditDialog={setEditDialog}
@@ -290,7 +267,7 @@ export const InventoryManagement: React.FC = () => {
         itemName={selectedItem?.name || ''}
         locations={stockLocations}
       />
-    </div>
+    </StorePage>
   );
 };
 

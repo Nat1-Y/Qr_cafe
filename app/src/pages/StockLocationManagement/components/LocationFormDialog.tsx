@@ -20,7 +20,7 @@ import {
 interface LocationFormDialogProps {
   dialogOpen: boolean;
   setDialogOpen: (open: boolean) => void;
-  selectedLocation: { id: string } | null;
+  selectedLocation: { id: string; is_default?: boolean } | null;
   formData: StockLocationFormData;
   setFormData: React.Dispatch<React.SetStateAction<StockLocationFormData>>;
   mainCategories: Array<{ name: string; slug: string }>;
@@ -67,19 +67,6 @@ export const LocationFormDialog: React.FC<LocationFormDialogProps> = ({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="location_slug">Short name</Label>
-            <Input
-              id="location_slug"
-              value={formData.slug}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, slug: nameToSlug(e.target.value) }))
-              }
-              placeholder="e.g. kitchen-walk-in"
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
             <Label htmlFor="location_type">Type</Label>
             <select
               id="location_type"
@@ -121,7 +108,7 @@ export const LocationFormDialog: React.FC<LocationFormDialogProps> = ({
               ))}
             </select>
             <p className="text-xs text-muted-foreground">
-              Orders from this section use stock from this place.
+              Orders from this section take items from here.
             </p>
           </div>
 
@@ -129,6 +116,7 @@ export const LocationFormDialog: React.FC<LocationFormDialogProps> = ({
             <Checkbox
               id="is_default"
               checked={formData.is_default}
+              disabled={!!selectedLocation?.is_default}
               onCheckedChange={(checked) =>
                 setFormData((prev) => ({ ...prev, is_default: !!checked }))
               }
@@ -142,6 +130,7 @@ export const LocationFormDialog: React.FC<LocationFormDialogProps> = ({
             <Checkbox
               id="location_is_active"
               checked={formData.is_active}
+              disabled={!!selectedLocation?.is_default}
               onCheckedChange={(checked) =>
                 setFormData((prev) => ({ ...prev, is_active: !!checked }))
               }

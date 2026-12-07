@@ -130,16 +130,19 @@ export const useStockLocationData = () => {
     }
 
     const slug = formData.slug.trim() || nameToSlug(formData.name);
-    const payload = {
+    // The server reads snake_case names (camelCase ones were ignored, so
+    // type, main, active and section never saved). "Main" is only sent when
+    // it is newly ticked: the server moves it from the old main location.
+    const payload: Record<string, unknown> = {
       name: formData.name.trim(),
       slug,
       description: formData.description || null,
-      locationType: formData.location_type,
-      isDefault: formData.is_default,
-      isActive: formData.is_active,
-      displayOrder: Number(formData.display_order) || 0,
-      linkedMainCategorySlug: formData.linked_main_category_slug || null,
+      location_type: formData.location_type,
+      is_active: formData.is_active,
+      display_order: Number(formData.display_order) || 0,
+      linked_main_category_slug: formData.linked_main_category_slug || null,
     };
+    if (formData.is_default && !selectedLocation?.is_default) payload.is_default = true;
 
     try {
       setSaving(true);

@@ -29,7 +29,7 @@ export const MANAGEMENT_CENTER_ITEMS = [
   {
     label: "Store",
     desc: "Items and locations",
-    path: "/dashboard/inventory",
+    path: "/dashboard/store",
   },
   {
     label: "Settings",

@@ -9,7 +9,9 @@ export class InventoryFacade {
   ) {}
 
   getAll = (page?: number, limit?: number, search?: string) => this.adapter.getAll(page, limit, search);
-  getTransfers = () => this.adapter.getTransfers();
+  getAllItems = () => this.adapter.getAllItems();
+  getTransfers = (page?: number, limit?: number, status?: string) => this.adapter.getTransfers(page, limit, status);
+  getLedger = (params: Record<string, string | number | undefined>) => this.adapter.getLedger(params);
   getMovements = (id: number | string, locationId?: number | string) =>
     this.adapter.getMovements(id, locationId);
   updateQuantity = (id: number | string, data: unknown) =>

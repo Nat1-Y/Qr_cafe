@@ -62,7 +62,7 @@ export const useAdminDashboardData = () => {
           api.orders.getAll({ exclude_organization: "1" }),
           api.payments.getAll(),
           api.tables.getAll(),
-          api.inventory.getAll(),
+          api.inventory.getAllItems(),
         ])) as any[];
 
         const usersData = getPayloadArray(usersResult, "users");
@@ -70,9 +70,12 @@ export const useAdminDashboardData = () => {
         const ordersData = getPayloadArray(ordersResult, "orders");
         const paymentsData = getPayloadArray(paymentsResult, "payments");
         const tablesData = getPayloadArray(tablesResult, "tables");
-        const inventoryData =
-          getPayloadArray(inventoryResult, "inventory") ||
-          getPayloadArray(inventoryResult, "items");
+        // getPayloadArray gives [] (not null) for a missing field, so ask for
+        // "items" (what the server sends) and only fall back when it's empty.
+        const inventoryItemsData = getPayloadArray(inventoryResult, "items");
+        const inventoryData = inventoryItemsData?.length
+          ? inventoryItemsData
+          : getPayloadArray(inventoryResult, "inventory");
 
         // Process data and build new state
         setDashboardData((prev) => {
