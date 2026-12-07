@@ -25,9 +25,7 @@ export async function printStockTransferReceipts(
 
   const slip = moveSlip(transfer, inventoryItems, stockLocations);
 
-  const timestamp = transfer.created_at
-    ? new Date(transfer.created_at).toLocaleString()
-    : getApproximateServerDate();
+  const timestamp = (transfer.created_at ? new Date(transfer.created_at) : getApproximateServerDate()).toLocaleString();
   // Short readable number instead of the raw id on the printed slip.
   const rawTransferId = String(transfer.id ?? "");
   const transferId = !rawTransferId ? "—" : /^\d+$/.test(rawTransferId) ? rawTransferId : String(uuidToDisplayId(rawTransferId));

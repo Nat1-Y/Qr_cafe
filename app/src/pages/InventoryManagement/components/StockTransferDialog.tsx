@@ -39,11 +39,14 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
   const [locations, setLocations] = useState<any[]>([]);
   const [draftLine, setDraftLine] = useState<MultiTransferLineItem>(emptyLine());
   const [addError, setAddError] = useState('');
+  const [itemQuery, setItemQuery] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
     if (!transferDialog) return;
     setDraftLine(emptyLine());
     setAddError('');
+    setItemQuery('');
     api.stockLocations.getAll(false).then((res: any) => {
       const locs = res?.data?.data?.locations ?? res?.data?.locations ?? [];
       const normalized = (Array.isArray(locs) ? locs : [])
@@ -87,6 +90,24 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
     return entry ? entry.quantity : 0;
   };
 
+  const fromLocName = locations.find(l => String(l.id) === transferData.from_location)?.name ?? '—';
+  const toLocName = locations.find(l => String(l.id) === transferData.to_location)?.name ?? '—';
+
+  // Search box for the item: name match, items that are here first, A to Z.
+  const query = itemQuery.trim().toLowerCase();
+  const matches = availableItems
+    .filter(it => !query || it.name.toLowerCase().includes(query))
+    .map(it => ({ item: it, have: Number(getStockAtLocation(it, fromLocationId)) || 0 }))
+    .sort((a, b) => Number(b.have > 0) - Number(a.have > 0) || a.item.name.localeCompare(b.item.name))
+    .slice(0, 50);
+
+  const pickItem = (item: NormalizedInventoryItem) => {
+    setAddError('');
+    setItemQuery(item.name);
+    setPickerOpen(false);
+    setDraftLine(p => ({ ...p, inventory_item_id: String(item.id) }));
+  };
+
   const draftItem = items.find(it => String(it.id) === draftLine.inventory_item_id);
   const draftPiecesPerUnit = Math.max(1, Number(draftItem?.pieces_per_unit || 1));
   const draftBaseQty =
@@ -97,15 +118,16 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
 
   const handleAddLine = () => {
     setAddError('');
-    if (!draftLine.inventory_item_id) { setAddError('Pick an item.'); return; }
+    if (!draftLine.inventory_item_id) { setAddError('Search for an item and pick it from the list.'); return; }
     const qty = parseFloat(draftLine.quantity);
     if (!Number.isFinite(qty) || qty <= 0) { setAddError('Enter an amount.'); return; }
     if (draftBaseQty > Number(draftAvailable)) {
-      setAddError(`Only ${draftAvailable} ${draftItem?.base_unit || 'pieces'} left in the "from" place`);
+      setAddError(`${fromLocName} only has ${draftAvailable} ${draftItem?.base_unit || 'pieces'}.`);
       return;
     }
     setTransferData(p => ({ ...p, lines: [...p.lines, { ...draftLine }] }));
     setDraftLine(emptyLine());
+    setItemQuery('');
   };
 
   const handleRemoveLine = (idx: number) => {
@@ -118,9 +140,6 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
       lines: p.lines.map((l, i) => i === idx ? { ...l, ...patch } : l),
     }));
   };
-
-  const fromLocName = locations.find(l => String(l.id) === transferData.from_location)?.name ?? '—';
-  const toLocName = locations.find(l => String(l.id) === transferData.to_location)?.name ?? '—';
 
   return (
     <Dialog open={transferDialog} onOpenChange={setTransferDialog}>
@@ -177,32 +196,65 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
           <div className="space-y-3 rounded-2xl bg-highlight/60 p-4">
             <p className="text-sm font-semibold text-foreground">Add items to move</p>
 
-            <div className="grid grid-cols-[1fr_auto_auto_auto] gap-2 items-end">
-              {/* Item selector */}
-              <div className="space-y-1">
-                <Label>Item</Label>
-                <select
-                  value={draftLine.inventory_item_id}
-                  onChange={e => {
-                    setAddError('');
-                    setDraftLine(p => ({ ...p, inventory_item_id: e.target.value }));
-                  }}
-                  className="h-10 rounded-field bg-card px-3.5 text-sm text-foreground outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 w-full"
-                >
-                  <option value="">Pick an item</option>
-                  {availableItems.map(item => {
-                    const avail = getStockAtLocation(item, fromLocationId);
-                    return (
-                      <option key={item.id} value={item.id}>
-                        {item.name} ({avail} {item.base_unit || 'pcs'})
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
+            {/* Item search */}
+            <div className="space-y-1">
+              <Label htmlFor="move-item-search">Item</Label>
+              <Input
+                id="move-item-search"
+                role="combobox"
+                aria-expanded={pickerOpen}
+                aria-controls="move-item-list"
+                autoComplete="off"
+                value={itemQuery}
+                placeholder="Search items…"
+                onFocus={() => setPickerOpen(true)}
+                onBlur={() => setPickerOpen(false)}
+                onChange={e => {
+                  setAddError('');
+                  setItemQuery(e.target.value);
+                  setPickerOpen(true);
+                  setDraftLine(p => ({ ...p, inventory_item_id: '' }));
+                }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && pickerOpen && matches.length > 0) {
+                    e.preventDefault();
+                    pickItem(matches[0].item);
+                  } else if (e.key === 'Escape' && pickerOpen) {
+                    e.stopPropagation();
+                    setPickerOpen(false);
+                  }
+                }}
+                className="bg-card"
+              />
+              {pickerOpen && (
+                <ul id="move-item-list" role="listbox" aria-label="Items" className="max-h-56 overflow-y-auto rounded-2xl bg-card p-1 shadow-soft">
+                  {matches.length === 0 ? (
+                    <li className="px-3 py-2 text-sm text-muted-foreground">No items found</li>
+                  ) : (
+                    matches.map(({ item, have }) => (
+                      <li key={item.id} role="option" aria-selected={String(item.id) === draftLine.inventory_item_id}>
+                        <button
+                          type="button"
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={() => pickItem(item)}
+                          className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-muted"
+                        >
+                          <span className="truncate font-medium text-foreground">{item.name}</span>
+                          <span className={cn('shrink-0 text-xs', have > 0 ? 'text-muted-foreground' : 'text-[#c23a5b]')}>
+                            {have} {item.base_unit || 'pcs'}
+                          </span>
+                        </button>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex items-end gap-2">
 
               {/* Quantity */}
-              <div className="space-y-1 w-24">
+              <div className="min-w-0 flex-1 space-y-1">
                 <Label>How many</Label>
                 <Input
                   type="number"
@@ -238,7 +290,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
             {/* Inline preview for draft item */}
             {draftItem && draftLine.quantity && (
               <p className="text-xs text-muted-foreground">
-                Will move <strong>{Number.isFinite(draftBaseQty) ? draftBaseQty : 0} {draftItem.base_unit || 'pieces'}</strong>. You have: <strong>{draftAvailable}</strong> {draftItem.base_unit || 'pieces'}.
+                Moving <strong>{Number.isFinite(draftBaseQty) ? draftBaseQty : 0} {draftItem.base_unit || 'pieces'}</strong>. {fromLocName} has <strong>{draftAvailable}</strong> {draftItem.base_unit || 'pieces'}.
               </p>
             )}
             {draftItem?.transfer_link && (
@@ -292,13 +344,13 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-medium truncate">{lineItem?.name ?? 'Unknown'}</span>
                           {overStock && (
-                            <Badge variant="destructive">More than you have</Badge>
+                            <Badge variant="destructive">More than {fromLocName} has</Badge>
                           )}
                         </div>
                         <div className="text-xs text-muted-foreground mt-0.5">
                           {lineBaseQty} {lineItem?.base_unit || 'pieces'}
                           {line.quantity_unit === 'purchase' ? ` (${line.quantity} ${lineItem?.unit || 'box'})` : ''}
-                          {' · '}You have: {lineAvail} {lineItem?.base_unit || 'pieces'}
+                          {' · '}{fromLocName} has {lineAvail} {lineItem?.base_unit || 'pieces'}
                         </div>
                         {lineItem?.transfer_link && (
                           <div className="text-xs text-primary mt-0.5">
