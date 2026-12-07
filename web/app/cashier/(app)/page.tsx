@@ -5,8 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { LogOut, RefreshCw, UserCog, Users, X, Building2, QrCode } from "@/components/icons";
-import { Card } from "@/components/ui/card";
+import { Building2, EllipsisVerticalIcon, Eye, EyeOff, LogOut, QrCode, UserCog, Users, X } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,7 +17,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import StatsCard from "@/components/waiter/StatsCard";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatETB } from "@/lib/format";
 import { useCashierAuth } from "@/components/cashier/auth-context";
@@ -41,7 +46,6 @@ import { cancelOrder, paymentsResultMessage, takePayment, takePayments } from "@
 import { useCancelPinRequired, useDeptLabels } from "@/components/cashier/queue/hooks";
 import { QueueOrderRow } from "@/components/cashier/queue/QueueOrderRow";
 import { ChargeBody } from "@/components/cashier/queue/ChargeBody";
-import { RecentPaymentsCard } from "@/components/cashier/queue/RecentPaymentsCard";
 import { CancelOrderDialog } from "@/components/cashier/queue/CancelOrderDialog";
 import { SettleManyDialog } from "@/components/cashier/queue/SettleManyDialog";
 
@@ -55,21 +59,13 @@ export default function CashierQueuePage() {
   const isAttached = departments.length > 0;
   const departmentsKey = useMemo(() => departments.join(","), [departments]);
 
-  // Per-role history lookback (days back; null/absent = unlimited). A 0-day
-  // cashier only ever sees today, so the "yesterday" tab is hidden for them.
-  const lookbackDays = user?.history_lookback_days ?? null;
-  const allowYesterday = lookbackDays == null || lookbackDays >= 1;
-  const rangeOptions = allowYesterday ? (["today", "yesterday"] as const) : (["today"] as const);
-
   const deptLabels = useDeptLabels();
   const cancelPinRequired = useCancelPinRequired();
 
   const [orders, setOrders] = useState<QueueOrder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [processing, setProcessing] = useState<Set<string>>(new Set());
 
-  const [range, setRange] = useState<"today" | "yesterday">("today");
   const [payments, setPayments] = useState<any[]>([]);
 
   const [confirmTarget, setConfirmTarget] = useState<SettleTask | null>(null);
@@ -81,6 +77,25 @@ export default function CashierQueuePage() {
   const submittingRef = useRef(false);
   const [cancelTarget, setCancelTarget] = useState<QueueOrder | null>(null);
   const [addItemsTarget, setAddItemsTarget] = useState<QueueOrder | null>(null);
+
+  // Hide the money numbers (kept on this device).
+  const [showNumbers, setShowNumbers] = useState(true);
+  useEffect(() => {
+    try {
+      setShowNumbers(localStorage.getItem("cashier_numbers_visible") !== "false");
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const toggleNumbers = () =>
+    setShowNumbers((prev) => {
+      try {
+        localStorage.setItem("cashier_numbers_visible", String(!prev));
+      } catch {
+        /* ignore */
+      }
+      return !prev;
+    });
 
   // ── Table selector ─────────────────────────────────────────────────────────
   const [selectedTable, setSelectedTable] = useState<number | null>(null);
@@ -99,7 +114,6 @@ export default function CashierQueuePage() {
   // ── Queue ──────────────────────────────────────────────────────────────────
   const loadQueue = useCallback(
     async (showSpinner = false) => {
-      if (showSpinner) setRefreshing(true);
       try {
         const res: any = await cashierServices.orders.getCashierQueue(
           departmentsKey ? departmentsKey.split(",") : [],
@@ -111,7 +125,6 @@ export default function CashierQueuePage() {
         if (showSpinner) toast.error(friendlyError(err, "Couldn't load orders. Please try again."));
       } finally {
         setLoading(false);
-        if (showSpinner) setRefreshing(false);
       }
     },
     [departmentsKey],
@@ -142,9 +155,7 @@ export default function CashierQueuePage() {
 
   // ── Recent payments (date-windowed ledger) ─────────────────────────────────
   const loadPayments = useCallback(async () => {
-    // Guard against a stale "yesterday" range for a today-only cashier.
-    const effectiveRange = range === "yesterday" && !allowYesterday ? "today" : range;
-    const day = effectiveRange === "today" ? localDay(0) : localDay(1);
+    const day = localDay(0);
     try {
       const res: any = await cashierServices.payments.history({
         date_from: day,
@@ -165,7 +176,7 @@ export default function CashierQueuePage() {
     } catch {
       setPayments([]);
     }
-  }, [range, isAttached, departments, allowYesterday]);
+  }, [isAttached, departments]);
 
   const paymentsRef = useRef(loadPayments);
   paymentsRef.current = loadPayments;
@@ -173,7 +184,7 @@ export default function CashierQueuePage() {
     paymentsRef.current();
     const t = setInterval(() => paymentsRef.current(), POLL_MS * 2);
     return () => clearInterval(t);
-  }, [range, departmentsKey]);
+  }, [departmentsKey]);
 
   // ── Derived stats ──────────────────────────────────────────────────────────
   const stats = useMemo(() => {
@@ -182,11 +193,6 @@ export default function CashierQueuePage() {
     const pending = settleTotal(buildSettleTasks(orders, isAttached));
     return { count: paid.length, revenue, pending };
   }, [payments, orders, isAttached]);
-
-  const refreshAll = useCallback(() => {
-    loadQueue(true);
-    loadPayments();
-  }, [loadQueue, loadPayments]);
 
   // ── Table selector ─────────────────────────────────────────────────────────
   // Distinct table numbers present in the live queue, each with its order count.
@@ -322,7 +328,7 @@ export default function CashierQueuePage() {
     router.replace("/cashier/login");
   }, [logout, router]);
 
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const firstName = String(user?.full_name || user?.username || "").trim().split(/\s+/)[0];
 
   const confirmKey = confirmTarget ? settleKey(confirmTarget) : null;
   const confirmTitle = confirmTarget
@@ -339,161 +345,150 @@ export default function CashierQueuePage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
-      {/* Header row: who is on the till, where to go */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      {/* Top: hello, two numbers, and a More menu for the other pages */}
+      <header className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
-          <p className="eyebrow mb-1">{user?.full_name || user?.username || "Cashier"}</p>
-          <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground sm:text-title">Till</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {today} · {orders.length} waiting for payment
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {isAttached ? (
-              departments.map((d) => (
+          <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground sm:text-title">
+            Hello{firstName ? `, ${firstName}` : ""}
+          </h1>
+          {isAttached ? (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {departments.map((d) => (
                 <Badge key={d} variant="default">
                   {prettyDept(d, deptLabels)}
                 </Badge>
-              ))
-            ) : (
-              <Badge variant="muted">All sections</Badge>
-            )}
-          </div>
+              ))}
+            </div>
+          ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={refreshAll} disabled={refreshing}>
-            <RefreshCw className={refreshing ? "animate-spin" : undefined} />
-            Refresh
+        <div className="flex items-center gap-2">
+          <Figure label="To pay" value={showNumbers ? formatETB(stats.pending) : HIDDEN} />
+          <Figure label="Money in today" value={showNumbers ? formatETB(stats.revenue) : HIDDEN} />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleNumbers}
+            aria-label={showNumbers ? "Hide numbers" : "Show numbers"}
+            title={showNumbers ? "Hide numbers" : "Show numbers"}>
+            {showNumbers ? <EyeOff /> : <Eye />}
           </Button>
-          <Button variant="ghost" asChild>
-            <Link href="/cashier/employees">
-              <Users />
-              Waiters
-            </Link>
-          </Button>
-          <Button variant="ghost" asChild>
-            <Link href="/cashier/customer-orders">
-              <QrCode />
-              Customer orders
-            </Link>
-          </Button>
-          <Button variant="ghost" asChild>
-            <Link href="/cashier/organizations">
-              <Building2 />
-              Company accounts
-            </Link>
-          </Button>
-          <Button variant="ghost" size="icon" asChild aria-label="Profile">
-            <Link href="/cashier/profile">
-              <UserCog />
-            </Link>
-          </Button>
-          <Button variant="ghost" size="icon" onClick={onLogout} aria-label="Sign out" title="Sign out">
-            <LogOut />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">
+                <EllipsisVerticalIcon />
+                More
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem asChild>
+                <Link href="/cashier/employees">
+                  <Users />
+                  Waiters
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/cashier/customer-orders">
+                  <QrCode />
+                  Customer orders
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/cashier/organizations">
+                  <Building2 />
+                  Company accounts
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/cashier/profile">
+                  <UserCog />
+                  My profile
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onLogout}>
+                <LogOut />
+                Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-      </div>
+      </header>
 
       {/* Guest requests from QR tables; new QR orders chime and refresh the queue */}
       <QrStaffAlerts auth={staffAuth} onNewQrOrder={() => loadRef.current(false)} />
 
-      {/* KPI row */}
-      <section className="space-y-3">
-        <div
-          role="tablist"
-          aria-label="Day"
-          className="inline-flex h-10 items-center gap-0.5 rounded-full border border-border bg-card p-1">
-          {rangeOptions.map((r) => (
-            <button
-              key={r}
-              type="button"
-              role="tab"
-              aria-selected={range === r}
-              onClick={() => setRange(r)}
-              className={
-                range === r
-                  ? "h-8 rounded-full bg-highlight px-4 text-sm font-semibold text-highlight-foreground"
-                  : "h-8 rounded-full px-4 text-sm font-semibold text-muted-foreground hover:text-foreground"
-              }>
-              {r === "today" ? "Today" : "Yesterday"}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <StatsCard title="Payments taken" value={stats.count} />
-          <StatsCard title="Money in" value={formatETB(stats.revenue)} variant="success" />
-          <StatsCard title="Waiting to be paid" value={formatETB(stats.pending)} />
-        </div>
-      </section>
-
-      {/* Live orders (60%), current order and recent payments (40%) */}
+      {/* Orders to pay (left) and the payment panel (right) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-        <Card className="gap-0 overflow-hidden py-0">
-          <div className="space-y-3 border-b border-border px-5 py-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-section text-foreground">Waiting for payment</h2>
-                <p className="text-meta text-muted-foreground">Orders sent by waiters, newest first.</p>
-              </div>
-              <span className="shrink-0 rounded-full bg-highlight px-2.5 py-0.5 text-eyebrow text-highlight-foreground">
-                {orders.length} {orders.length === 1 ? "order" : "orders"}
-              </span>
-            </div>
-            {tableSummaries.length > 0 ? (
-              <select
-                value={selectedTable == null ? "" : String(selectedTable)}
-                onChange={(e) => setSelectedTable(e.target.value ? Number(e.target.value) : null)}
-                aria-label="Show one table"
-                className="h-10 rounded-full border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full sm:w-56">
-                <option value="">All tables</option>
-                {tableSummaries.map((t) => (
-                  <option key={t.table_number} value={t.table_number}>
-                    Table {t.table_number} ({t.count} {t.count === 1 ? "order" : "orders"})
-                  </option>
-                ))}
-              </select>
-            ) : null}
+        <section className="space-y-4" aria-label="To pay">
+          <div className="flex items-center gap-2">
+            <h2 className="text-section text-foreground">To pay</h2>
+            <span className="rounded-full bg-highlight px-2.5 py-0.5 text-eyebrow text-highlight-foreground">
+              {orders.length}
+            </span>
           </div>
 
+          {tableSummaries.length > 1 ? (
+            <div role="tablist" aria-label="Tables" className="flex flex-wrap gap-2">
+              <TableChip active={selectedTable == null} onClick={() => setSelectedTable(null)}>
+                All tables
+              </TableChip>
+              {tableSummaries.map((t) => (
+                <TableChip
+                  key={t.table_number}
+                  active={selectedTable === t.table_number}
+                  onClick={() => setSelectedTable(selectedTable === t.table_number ? null : t.table_number)}>
+                  Table {t.table_number}
+                  <span className="opacity-70">· {t.count}</span>
+                </TableChip>
+              ))}
+            </div>
+          ) : null}
+
           {selectedTable != null ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-highlight/30 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-primary p-5 text-primary-foreground shadow-soft">
               <div>
-                <p className="font-semibold text-foreground">Table {selectedTable}</p>
-                <p className="text-meta text-muted-foreground">
+                <p className="text-lg font-semibold">Table {selectedTable}</p>
+                <p className="text-meta opacity-85">
                   {filteredOrders.length} {filteredOrders.length === 1 ? "order" : "orders"} ·{" "}
                   {formatETB(tableSettleTotal)} to pay{isAttached ? " for your section" : ""}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="ghost" size="icon-sm" onClick={() => setSelectedTable(null)} aria-label="Show all tables">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-primary-foreground hover:bg-white/15"
+                  onClick={() => setSelectedTable(null)}
+                  aria-label="Show all tables">
                   <X />
                 </Button>
                 <Button
+                  className="bg-white text-primary shadow-none hover:bg-white/90"
                   disabled={tableSettleTasks.length === 0 || settlingTable}
                   onClick={() => {
                     setConfirmMethod("cash");
                     setSettleTableOpen(true);
                   }}>
-                  Confirm all for Table {selectedTable}
+                  Pay all for Table {selectedTable}
                 </Button>
               </div>
             </div>
           ) : null}
 
           {loading ? (
-            <div className="space-y-3 p-5">
-              {[...Array(3)].map((_, i) => (
-                <Skeleton key={i} className="h-16 w-full" />
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              {[...Array(4)].map((_, i) => (
+                <Skeleton key={i} className="h-44 w-full rounded-card" />
               ))}
             </div>
           ) : filteredOrders.length === 0 ? (
-            <p className="px-5 py-12 text-center text-sm text-muted-foreground">
-              {selectedTable != null
-                ? `Nothing waiting on Table ${selectedTable}.`
-                : "Nothing waiting. New orders show up here."}
-            </p>
+            <div className="rounded-card bg-card px-6 py-14 text-center shadow-soft">
+              <p className="text-section text-foreground">Nothing to pay</p>
+              <p className="mt-1 text-sm text-muted-foreground">New orders show up here by themselves.</p>
+            </div>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               {filteredOrders.map((order) => (
                 <QueueOrderRow
                   key={order.id}
@@ -510,42 +505,36 @@ export default function CashierQueuePage() {
               ))}
             </ul>
           )}
-        </Card>
+        </section>
 
-        <div className="space-y-6 lg:sticky lg:top-6">
-          {/* Current order: docked on wide screens */}
-          <Card className="hidden gap-0 overflow-hidden py-0 lg:block">
-            <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-              <div className="min-w-0">
-                <p className="eyebrow">Current order</p>
-                <h2 className="truncate text-section text-foreground">{confirmTarget ? confirmTitle : "No order picked"}</h2>
-                {confirmTarget ? <p className="text-meta text-muted-foreground">{confirmHint}</p> : null}
-              </div>
-              {confirmTarget ? (
-                <Button variant="ghost" size="icon-sm" onClick={() => setConfirmTarget(null)} aria-label="Close current order">
-                  <X />
-                </Button>
-              ) : null}
-            </div>
+        {/* Payment panel: docked on wide screens */}
+        <div className="hidden lg:sticky lg:top-6 lg:block">
+          <div className="rounded-card bg-card shadow-soft">
             {confirmTarget ? (
-              <div className="space-y-5 px-5 py-4">
-                {chargeBody}
-                <Button size="charge" className="w-full" onClick={doConfirm} disabled={confirmBusy}>
-                  {confirmKey && processing.has(confirmKey) ? "Confirming…" : "Confirm"}
-                </Button>
-              </div>
+              <>
+                <div className="flex items-start justify-between gap-3 px-5 pt-5">
+                  <div className="min-w-0">
+                    <h2 className="truncate text-section text-foreground">{confirmTitle}</h2>
+                    <p className="text-meta text-muted-foreground">{confirmHint}</p>
+                  </div>
+                  <Button variant="ghost" size="icon-sm" onClick={() => setConfirmTarget(null)} aria-label="Close">
+                    <X />
+                  </Button>
+                </div>
+                <div className="space-y-5 p-5">
+                  {chargeBody}
+                  <Button size="charge" className="w-full" onClick={doConfirm} disabled={confirmBusy}>
+                    {confirmKey && processing.has(confirmKey) ? "Saving…" : "Confirm payment"}
+                  </Button>
+                </div>
+              </>
             ) : (
-              <p className="px-5 py-10 text-center text-sm text-muted-foreground">
-                Tap Confirm on an order to take payment here.
-              </p>
+              <div className="px-6 py-10 text-center">
+                <p className="font-semibold text-foreground">Take a payment</p>
+                <p className="mt-1 text-sm text-muted-foreground">Tap an order on the left.</p>
+              </div>
             )}
-          </Card>
-
-          <RecentPaymentsCard
-            payments={payments}
-            dayLabel={range === "today" ? "today" : "yesterday"}
-            deptLabels={deptLabels}
-          />
+          </div>
         </div>
       </div>
 
@@ -553,7 +542,6 @@ export default function CashierQueuePage() {
       <Dialog open={!!confirmTarget && !isWide} onOpenChange={(o) => !o && setConfirmTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <p className="eyebrow">Current order</p>
             <DialogTitle className="text-[22px] leading-tight">{confirmTitle}</DialogTitle>
             <DialogDescription>{confirmHint}</DialogDescription>
           </DialogHeader>
@@ -563,7 +551,7 @@ export default function CashierQueuePage() {
               Cancel
             </Button>
             <Button onClick={doConfirm} disabled={confirmBusy}>
-              Confirm
+              Confirm payment
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -572,7 +560,7 @@ export default function CashierQueuePage() {
       <SettleManyDialog
         open={settleTableOpen}
         onClose={() => setSettleTableOpen(false)}
-        eyebrow="Confirm all"
+        eyebrow="Pay all"
         title={`Table ${selectedTable}`}
         description={
           <>
@@ -605,5 +593,41 @@ export default function CashierQueuePage() {
         onSaved={() => loadQueue(true)}
       />
     </div>
+  );
+}
+
+const HIDDEN = "••••••";
+
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-card px-4 py-2 shadow-soft">
+      <p className="text-meta text-muted-foreground">{label}</p>
+      <p className="text-lg leading-tight font-semibold text-foreground">{value}</p>
+    </div>
+  );
+}
+
+function TableChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={
+        active
+          ? "inline-flex h-9 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-glow"
+          : "inline-flex h-9 items-center gap-1 rounded-full bg-card px-4 text-sm font-semibold text-foreground shadow-soft hover:text-primary"
+      }>
+      {children}
+    </button>
   );
 }

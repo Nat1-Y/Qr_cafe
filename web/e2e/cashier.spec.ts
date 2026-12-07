@@ -49,20 +49,17 @@ test("waiter sends an order, cashier takes the payment", async ({ browser }) => 
   await till.getByRole("button", { name: new RegExp(CASHIER) }).click();
   await till.getByRole("textbox", { name: "Password" }).fill(CASHIER_PASS);
   await till.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(till.getByRole("heading", { name: "Till", level: 1 })).toBeVisible();
+  await expect(till.getByRole("heading", { name: /^Hello/, level: 1 })).toBeVisible();
 
-  // Show only this table, then take the payment from the docked panel.
-  await till.getByRole("combobox", { name: "Show one table" }).selectOption(table);
+  // Find this table's order, then take the payment from the docked panel.
   const row = till.getByRole("listitem").filter({ hasText: `Table ${table}` }).filter({ hasText: "Shiro" }).first();
   await expect(row).toContainText("235 ETB");
-  await row.getByRole("button", { name: "Confirm", exact: true }).click();
+  await row.getByRole("button", { name: "Take payment", exact: true }).click();
 
   await expect(till.getByRole("heading", { name: new RegExp(`· Table ${table}$`) })).toBeVisible();
   await till.getByRole("radio", { name: "Card" }).click();
-  await till.getByRole("button", { name: "Confirm", exact: true }).last().click();
+  await till.getByRole("button", { name: "Confirm payment", exact: true }).last().click();
 
   await expect(till.getByText(/paid — 235 ETB/)).toBeVisible();
-  const payments = till.locator("li").filter({ hasText: "Card" }).filter({ hasText: "235 ETB" });
-  await expect(payments.first()).toBeVisible();
   await cashierCtx.close();
 });

@@ -1,5 +1,4 @@
 "use client";
-import { Clock } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
 import { QrOrderBadges } from "@/components/staff/QrStaffAlerts";
@@ -15,7 +14,7 @@ import {
 } from "@/lib/cashier/queue";
 import { ItemLines } from "./ItemLines";
 
-/** One order waiting for payment on the Till. */
+/** One order waiting for payment on the Till: a simple card with one big button. */
 export function QueueOrderRow({
   order,
   bySection,
@@ -41,100 +40,96 @@ export function QueueOrderRow({
 }) {
   const dues = order.department_dues ?? [];
   const cancelling = processing.has(`cancel:${order.id}`);
-  const addItems = canAddItems(order) ? (
-    <Button size="sm" variant="ghost" onClick={() => onAddItems(order)}>
-      Add items
-    </Button>
-  ) : null;
+  const title = order.table_number != null ? `Table ${order.table_number}` : `#${order.order_number ?? "—"}`;
+  const meta = [
+    order.table_number != null ? `#${order.order_number ?? "—"}` : null,
+    order.employee_name || (order.source === "qr" ? "QR order" : null),
+    timeAgo(order.created_at),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const smallActions = (
+    <div className="flex flex-wrap items-center gap-1">
+      {canAddItems(order) ? (
+        <Button size="sm" variant="ghost" onClick={() => onAddItems(order)}>
+          Add items
+        </Button>
+      ) : null}
+      <Button
+        size="sm"
+        variant="ghost"
+        className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+        disabled={cancelling}
+        onClick={() => onCancel(order)}>
+        Cancel order
+      </Button>
+    </div>
+  );
 
   return (
     <li
       className={cn(
-        "space-y-3 px-5 py-4 transition-colors hover:bg-row-hover",
-        selected && "bg-highlight/40 hover:bg-highlight/40",
+        "flex flex-col gap-3 rounded-card bg-card p-5 shadow-soft ring-2 transition-shadow",
+        selected ? "ring-primary" : "ring-transparent",
       )}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold text-foreground">
-            #{order.order_number ?? "—"}
-            {order.table_number != null ? ` · Table ${order.table_number}` : ""}
-          </p>
+          <p className="text-lg leading-tight font-semibold text-foreground">{title}</p>
+          <p className="mt-0.5 text-meta text-muted-foreground">{meta}</p>
           <QrOrderBadges order={order} onAccept={() => onAcceptQr(order)} />
-          <p className="mt-0.5 flex flex-wrap items-center gap-1 text-meta text-muted-foreground">
-            {order.source === "qr"
-              ? `${order.employee_name ? `Waiter: ${order.employee_name}` : "No waiter"} · ordered by QR`
-              : order.employee_name || "Waiter"}
-            <span aria-hidden>·</span>
-            <Clock className="size-3" />
-            {timeAgo(order.created_at)}
-          </p>
         </div>
-        <span className="shrink-0 font-semibold text-foreground">{formatETB(order.total_amount)}</span>
+        <span className="shrink-0 text-xl leading-tight font-semibold text-foreground">
+          {formatETB(order.total_amount)}
+        </span>
       </div>
 
       {bySection ? (
-        <>
-          {dues.length === 0 ? (
-            <p className="text-meta text-muted-foreground">Nothing to pay for your section.</p>
-          ) : (
-            dues.map((due) => {
-              const busy = processing.has(`${order.id}:${due.department}`);
-              return (
-                <div key={due.department} className="space-y-2 border-l-2 border-border pl-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-foreground">
-                      {prettyDept(due.department, deptLabels)}
-                    </span>
-                    {due.settled ? (
-                      <StatusBadge kind="payment" status="paid" />
-                    ) : (
-                      <span className="text-sm font-semibold text-foreground">{formatETB(due.subtotal)}</span>
-                    )}
-                  </div>
-                  <ItemLines items={itemsForDept(order.items, due.department)} />
-                  {!due.settled ? (
-                    <Button size="sm" disabled={busy} onClick={() => onConfirm({ kind: "department", order, due })}>
-                      {busy ? "Confirming…" : "Confirm"}
-                    </Button>
-                  ) : null}
+        dues.length === 0 ? (
+          <p className="text-meta text-muted-foreground">Nothing to pay for your section.</p>
+        ) : (
+          dues.map((due) => {
+            const busy = processing.has(`${order.id}:${due.department}`);
+            return (
+              <div key={due.department} className="space-y-2 rounded-2xl bg-muted/50 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-foreground">
+                    {prettyDept(due.department, deptLabels)}
+                  </span>
+                  {due.settled ? (
+                    <StatusBadge kind="payment" status="paid" />
+                  ) : (
+                    <span className="text-sm font-semibold text-foreground">{formatETB(due.subtotal)}</span>
+                  )}
                 </div>
-              );
-            })
-          )}
-          <div className="flex flex-wrap gap-2">
-            {addItems}
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-              disabled={cancelling}
-              onClick={() => onCancel(order)}>
-              Cancel order
-            </Button>
-          </div>
-        </>
+                <ItemLines items={itemsForDept(order.items, due.department)} />
+                {!due.settled ? (
+                  <Button
+                    size="lg"
+                    className="w-full"
+                    disabled={busy}
+                    onClick={() => onConfirm({ kind: "department", order, due })}>
+                    {busy ? "Saving…" : "Take payment"}
+                  </Button>
+                ) : null}
+              </div>
+            );
+          })
+        )
       ) : (
         <>
           <ItemLines items={order.items ?? []} />
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-              disabled={cancelling}
-              onClick={() => onCancel(order)}>
-              Cancel
-            </Button>
-            {addItems}
-            <Button
-              size="sm"
-              disabled={processing.has(order.id)}
-              onClick={() => onConfirm({ kind: "whole", order })}>
-              {processing.has(order.id) ? "Confirming…" : "Confirm"}
-            </Button>
-          </div>
+          <Button
+            size="lg"
+            className="w-full"
+            disabled={processing.has(order.id)}
+            onClick={() => onConfirm({ kind: "whole", order })}>
+            {processing.has(order.id) ? "Saving…" : "Take payment"}
+          </Button>
         </>
       )}
+
+      {smallActions}
     </li>
   );
 }
