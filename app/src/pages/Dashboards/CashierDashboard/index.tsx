@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/AuthContext';
-import { Eye, EyeOff, Hourglass, ReceiptText, Wallet } from "@/components/icons";
+import { Wallet } from "@/components/icons";
 import { tones } from '@/lib/tones';
 
 // Hooks
@@ -15,12 +15,9 @@ import {
 
 // Components
 import { HeaderBanner } from './components/HeaderBanner';
-import { MoneyTile, QuickActions, type MoneyTileData } from './components/TillTiles';
 import { PrintFailureBanner } from './components/PrintFailureBanner';
 import { QrAssistAlerts } from '@/components/qr/QrOrderBits';
-import { DateFilterBar } from './components/DateFilterBar';
 import { OrdersForPaymentPanel } from './components/OrdersForPaymentPanel';
-import { RecentPaymentsPanel } from './components/RecentPaymentsPanel';
 import { useEffect } from 'react';
 import { ModalSection } from './components/ModalSection';
 import SettleAllPaymentsModal from './modals/SettleAllPaymentsModal';
@@ -36,7 +33,6 @@ const CashierDashboard = () => {
   // consume that single shared instance.
   const {
     qzStatus,
-    testQzPrint,
     printOrderImmediately,
     pollUnprintedOrders,
     stuckPrintOrders,
@@ -121,10 +117,6 @@ const CashierDashboard = () => {
 
   // Stats calculations
   const {
-    statsRange,
-    setStatsRange,
-    customStatsDate,
-    setCustomStatsDate,
     businessUnit,
     selectedMenuItemId,
     tableNumberFilter,
@@ -135,8 +127,6 @@ const CashierDashboard = () => {
     getOrderSubtotalForUnitAndMenuItem,
     orderMatchesBusinessUnit,
     getPaymentAmountForSelection,
-    statsRangeLabel,
-    filteredRecentPayments,
     pendingOrdersTotalBirr,
     todayStats
   } = useCashierStats({
@@ -221,34 +211,7 @@ const CashierDashboard = () => {
   const confirmSettleTable = () => handleSettleOrders(visibleOrders, paymentMethod);
 
 
-  // Stats cards data
   const HIDDEN_STATS_PLACEHOLDER = '••••••';
-  // "Today's" -> "Today", "This Week's" -> "This week"
-  const rangeText = statsRangeLabel.replace(/'s$/i, '').toLowerCase();
-  const rangeHint = rangeText.charAt(0).toUpperCase() + rangeText.slice(1);
-  const statsCards: MoneyTileData[] = [
-    {
-      label: 'Waiting to be paid',
-      hint: 'Right now',
-      value: showStatsValues ? formatCurrency(pendingOrdersTotalBirr || 0) : HIDDEN_STATS_PLACEHOLDER,
-      icon: Hourglass,
-      tone: tones.red,
-    },
-    {
-      label: 'Money in',
-      hint: rangeHint,
-      value: showStatsValues ? formatCurrency(todayStats.totalRevenue) : HIDDEN_STATS_PLACEHOLDER,
-      icon: Wallet,
-      tone: tones.mint,
-    },
-    {
-      label: 'Payments taken',
-      hint: rangeHint,
-      value: showStatsValues ? todayStats.paymentsProcessed : HIDDEN_STATS_PLACEHOLDER,
-      icon: ReceiptText,
-      tone: tones.sky,
-    },
-  ];
 
   // Wide screens dock the charge panel beside the queue instead of a dialog.
   const isWide = useMediaQuery('(min-width: 1024px)');
@@ -257,15 +220,7 @@ const CashierDashboard = () => {
   if (loading) {
     return (
       <div className="mx-auto max-w-[1400px] space-y-8 p-4 md:p-8 lg:p-10">
-        <Skeleton className="h-24 w-80" />
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-            {[1, 2, 3].map(i => (
-              <Skeleton key={i} className="h-[164px] w-full rounded-card" />
-            ))}
-          </div>
-          <Skeleton className="h-[164px] w-full rounded-card" />
-        </div>
+        <Skeleton className="h-16 w-full max-w-xl" />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <Skeleton className="h-96 w-full rounded-card" />
           <Skeleton className="h-72 w-full rounded-card" />
@@ -291,27 +246,11 @@ const CashierDashboard = () => {
         userName={user?.full_name || user?.name || user?.username}
         qzStatus={qzStatus}
         syncStatus={syncStatus}
-        waitingCount={visibleOrders.length}
-        actions={
-          <>
-            <DateFilterBar
-              statsRange={statsRange}
-              setStatsRange={setStatsRange}
-              customStatsDate={customStatsDate}
-              setCustomStatsDate={setCustomStatsDate}
-            />
-            <button
-              type="button"
-              onClick={toggleStatsVisibility}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-card px-4 text-sm font-semibold text-muted-foreground shadow-soft transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring"
-              aria-label={showStatsValues ? 'Hide numbers' : 'Show numbers'}
-              title={showStatsValues ? 'Hide numbers' : 'Show numbers'}
-            >
-              {showStatsValues ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              <span>{showStatsValues ? 'Hide numbers' : 'Show numbers'}</span>
-            </button>
-          </>
-        }
+        onManualSync={handleManualSync}
+        toPay={showStatsValues ? formatCurrency(pendingOrdersTotalBirr || 0) : HIDDEN_STATS_PLACEHOLDER}
+        moneyIn={showStatsValues ? formatCurrency(todayStats.totalRevenue) : HIDDEN_STATS_PLACEHOLDER}
+        showNumbers={showStatsValues}
+        onToggleNumbers={toggleStatsVisibility}
       />
 
       {/* Persistent alert for orders stuck failing to print */}
@@ -322,16 +261,6 @@ const CashierDashboard = () => {
 
       {/* Guest requests from QR tables ("Call waiter", "Ask for the bill") */}
       <QrAssistAlerts />
-
-      {/* Money at a glance (bold tiles) and everyday shortcuts */}
-      <section aria-label="At a glance" className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-          {statsCards.map((card) => (
-            <MoneyTile key={card.label} {...card} />
-          ))}
-        </div>
-        <QuickActions syncStatus={syncStatus} onManualSync={handleManualSync} onTestPrint={testQzPrint} />
-      </section>
 
       {/* Live orders (60%) and the current order / payment (40%) */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
@@ -382,28 +311,13 @@ const CashierDashboard = () => {
                   <Wallet className="size-6" />
                 </span>
                 <div>
-                  <p className="font-semibold text-foreground">Current order</p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">Pick an order on the left to confirm it.</p>
+                  <p className="font-semibold text-foreground">Take a payment</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">Tap an order on the left.</p>
                 </div>
               </div>
             )
           )}
 
-          <RecentPaymentsPanel
-            payments={filteredRecentPayments}
-            loading={loading}
-            expandedPaymentIds={expandedRecentPaymentIds}
-            loadingOrderIds={loadingRecentPaymentOrderIds}
-            orderDetailsById={orderDetailsById}
-            orderIndex={orderIndex}
-            businessUnit={businessUnit}
-            selectedMenuItemId={selectedMenuItemId}
-            formatCurrency={formatCurrency}
-            getOrderUnitBreakdown={getOrderUnitBreakdown}
-            getItemSubtotalBirr={getItemSubtotalBirr}
-            getPaymentAmountForSelection={getPaymentAmountForSelection}
-            toggleRecentPaymentDetails={toggleRecentPaymentDetails}
-          />
         </div>
       </div>
 

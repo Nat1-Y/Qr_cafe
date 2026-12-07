@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ReceiptText, RefreshCw, X } from "@/components/icons";
 import { Button } from '@/components/ui/button';
-import { SearchInput } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn, formatOrderNumber, getOrderPlacerLabel, getOrderCreator } from '@/lib/utils';
+import { cn, formatOrderNumber, getOrderCreator } from '@/lib/utils';
 import { QrOrderBadges } from '@/components/qr/QrOrderBits';
 import { tones } from '@/lib/tones';
 
@@ -69,30 +68,6 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
 }) => {
   const navigate = useNavigate();
 
-  // Text box for jumping straight to a table by number instead of scrolling
-  // the dropdown. Kept as separate state (not bound directly to
-  // `tableNumberFilter`) so a partial, not-yet-matching keystroke (e.g. "1"
-  // while typing "12") isn't wiped out by the dashboard's "stale filter"
-  // effect, which clears `tableNumberFilter` the instant it stops matching
-  // any order. The filter itself is only ever applied on an exact match.
-  const [tableSearch, setTableSearch] = useState(tableNumberFilter);
-  useEffect(() => {
-    setTableSearch(tableNumberFilter);
-  }, [tableNumberFilter]);
-
-  const handleTableSearchChange = (value: string) => {
-    setTableSearch(value);
-    const trimmed = value.trim();
-    if (!trimmed) {
-      setTableNumberFilter('');
-      return;
-    }
-    const match = tableSummaries.find(
-      (t) => t.table_number.toLowerCase() === trimmed.toLowerCase(),
-    );
-    if (match) setTableNumberFilter(match.table_number);
-  };
-
   // Only the order's creator may add items — except cashiers (and all-access
   // roles), who manage the whole payment queue and in practice are looking at
   // orders a *waiter* created. Mirrors the backend's own exemption. In
@@ -144,31 +119,15 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
 
   return (
     <section className="space-y-4" aria-label="Waiting for payment">
-      {/* Title, count and table search */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-section text-foreground">Waiting for payment</h2>
-            <span className="rounded-full bg-highlight px-2.5 py-0.5 text-eyebrow text-highlight-foreground">
-              {orders.length} {orders.length === 1 ? 'order' : 'orders'}
-            </span>
-          </div>
-          <p className="mt-0.5 text-sm text-muted-foreground">Served orders, newest first.</p>
-        </div>
-        {tableSummaries.length > 0 && (
-          <SearchInput
-            inputMode="numeric"
-            placeholder="Table #"
-            aria-label="Find a table"
-            value={tableSearch}
-            onChange={(e) => handleTableSearchChange(e.target.value)}
-            wrapperClassName="w-36"
-          />
-        )}
+      <div className="flex items-center gap-2">
+        <h2 className="text-section text-foreground">To pay</h2>
+        <span className="rounded-full bg-highlight px-2.5 py-0.5 text-eyebrow text-highlight-foreground">
+          {orders.length}
+        </span>
       </div>
 
       {/* One chip per table that has orders waiting */}
-      {tableSummaries.length > 0 && (
+      {tableSummaries.length > 1 && (
         <div role="tablist" aria-label="Tables" className="flex flex-wrap gap-2">
           <TableChip active={!tableNumberFilter} onClick={() => setTableNumberFilter('')}>
             All tables
@@ -211,7 +170,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
               onClick={onOpenSettleTable}
             >
               {settlingBatch ? <RefreshCw className="animate-spin" /> : null}
-              Confirm all for Table {tableNumberFilter}
+              Pay all for Table {tableNumberFilter}
             </Button>
           </div>
         </div>
@@ -223,7 +182,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
             <ReceiptText className="size-8" />
           </span>
           <p className="text-section text-foreground">Nothing waiting</p>
-          <p className="text-sm text-muted-foreground">New orders show up here.</p>
+          <p className="text-sm text-muted-foreground">New orders show up here by themselves.</p>
         </div>
       ) : (
         <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -252,57 +211,50 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
               <li
                 key={order.id}
                 className={cn(
-                  'flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft ring-2 transition-[box-shadow,transform] duration-200',
-                  isSelected ? 'ring-primary' : 'ring-transparent motion-safe:hover:-translate-y-0.5',
+                  'flex flex-col gap-3 rounded-card bg-card p-5 shadow-soft ring-2 transition-[box-shadow,transform] duration-200',
+                  isSelected ? 'ring-primary' : 'ring-transparent',
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-foreground">{formatOrderNumber(order)}</p>
-                      {order.table_number ? (
-                        <span className={cn('rounded-full px-2.5 py-0.5 text-eyebrow', tones.sky.tile, tones.sky.ink)}>
-                          Table {order.table_number}
-                        </span>
-                      ) : null}
-                    </div>
+                    <p className="text-lg font-semibold leading-tight text-foreground">
+                      {order.table_number ? `Table ${order.table_number}` : formatOrderNumber(order)}
+                    </p>
+                    <p className="mt-0.5 text-meta text-muted-foreground">
+                      {[order.table_number ? formatOrderNumber(order) : null, staff || creator?.name, new Date(order.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
                     <QrOrderBadges order={order} />
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-lg font-semibold leading-tight text-foreground">{formatCurrency(unitSubtotal)}</p>
+                    <p className="text-xl font-semibold leading-tight text-foreground">{formatCurrency(unitSubtotal)}</p>
                     {showFull && <p className="text-meta text-muted-foreground">of {formatCurrency(full)}</p>}
                   </div>
                 </div>
 
                 {summary && <p className="line-clamp-2 text-sm text-foreground/80">{summary}</p>}
 
-                <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-                  <p className="min-w-0 flex-1 text-meta text-muted-foreground">
-                    {staff ? `${getOrderPlacerLabel(order)}: ${staff}` : null}
-                    {creator ? `${staff ? ' · ' : ''}Placed by ${creator.label}: ${creator.name}` : null}
-                    {staff || creator ? ' · ' : ''}
-                    {new Date(order.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </p>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {canAddItems(order) && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={isBlockingPaymentUi}
-                        onClick={() => goAddItems(order)}
-                      >
-                        Add items
-                      </Button>
-                    )}
+                <div className="mt-auto flex items-center gap-2">
+                  <Button
+                    size="lg"
+                    className="flex-1"
+                    variant={isSelected ? 'default' : 'soft'}
+                    disabled={isBlockingPaymentUi || isProcessingThis}
+                    onClick={() => onConfirmPayment(order)}
+                  >
+                    {isProcessingThis ? 'Saving…' : 'Take payment'}
+                  </Button>
+                  {canAddItems(order) && (
                     <Button
-                      size="sm"
-                      variant={isSelected ? 'default' : 'soft'}
-                      disabled={isBlockingPaymentUi || isProcessingThis}
-                      onClick={() => onConfirmPayment(order)}
+                      size="lg"
+                      variant="ghost"
+                      disabled={isBlockingPaymentUi}
+                      onClick={() => goAddItems(order)}
                     >
-                      {isProcessingThis ? 'Confirming…' : 'Confirm'}
+                      Add items
                     </Button>
-                  </div>
+                  )}
                 </div>
               </li>
             );
