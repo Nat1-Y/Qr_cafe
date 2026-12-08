@@ -13,7 +13,7 @@ interface InventoryPanelProps {
 }
 
 // Total on-hand and minimum across locations, matching the inventory page.
-function levels(item: InventoryRow) {
+export function levels(item: InventoryRow) {
   const stockByLocation: StockLevelRow[] = Array.isArray(item?.stock_by_location) ? item.stock_by_location : [];
   const piecesPerUnit = Math.max(1, Number(item?.pieces_per_unit || 1) || 1);
   const totalQty = stockByLocation.length > 0

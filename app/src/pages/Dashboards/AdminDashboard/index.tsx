@@ -1,231 +1,125 @@
 import React, { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  DollarSign,
-  Clipboard,
+  BarChart3,
+  ClipboardList,
+  Coffee,
   CreditCard,
-  Activity,
-} from "@/components/icons";
+  Store,
+  Users,
+  Utensils,
+  Wrench,
+  type IconType,
+} from '@/components/icons';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAuth } from '@/context/AuthContext';
+import BranchBadge from '@/components/common/BranchBadge';
 import { useAdminDashboardData } from './hooks/useAdminDashboardData';
-import { useDateRange } from './hooks/useDateRange';
-import { useOrderFiltering } from './hooks/useOrderFiltering';
-import { WelcomeBanner } from './components/WelcomeBanner';
-import { DashboardFilters } from './components/DashboardFilters';
-import { StatsCardsGrid } from './components/StatsCardsGrid';
-import { ManagementCenter } from './components/ManagementCenter';
-import { InventoryPanel } from './components/InventoryPanel';
-import { OrderStreamPanel } from './components/OrderStreamPanel';
-import { RevenuePanel } from './components/RevenuePanel';
-import { RevenueChart } from './components/RevenueChart';
-import { TopItems } from './components/TopItems';
-
-import { getMenuItemDepartment } from './utils';
-import { StatsCardData } from './types';
-import ZReport from '@/pages/Reports/ZReport';
+import { levels } from './components/InventoryPanel';
 import { formatETB } from '@/lib/format';
+import { tones, type Tone } from '@/lib/tones';
+import { cn } from '@/lib/utils';
 
+/** The main places, as big colour cards. Everything else is in the side menu. */
+const PLACES: Array<{ label: string; path: string; icon: IconType; tone: Tone }> = [
+  { label: 'Orders', path: '/dashboard/orders', icon: ClipboardList, tone: tones.sky },
+  { label: 'Payments', path: '/dashboard/payments', icon: CreditCard, tone: tones.mint },
+  { label: 'Menu', path: '/dashboard/menu', icon: Utensils, tone: tones.peach },
+  { label: 'Store', path: '/dashboard/store', icon: Store, tone: tones.sea },
+  { label: 'Staff', path: '/dashboard/employees', icon: Users, tone: tones.lilac },
+  { label: 'Reports', path: '/dashboard/reports', icon: BarChart3, tone: tones.sun },
+  { label: 'Tables', path: '/dashboard/tables', icon: Coffee, tone: tones.rose },
+  { label: 'Settings', path: '/dashboard/settings/data-management', icon: Wrench, tone: tones.sky },
+];
+
+function greeting(hour: number) {
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+/** Owner home on the till: hello, three numbers for today, and the main places. */
 const AdminDashboard = () => {
+  const { user } = useAuth() as any;
+  const navigate = useNavigate();
   const { loading, dashboardData } = useAdminDashboardData();
-  const [businessUnit, setBusinessUnit] = React.useState('all');
-  const [selectedMenuItemId, setSelectedMenuItemId] = React.useState('all');
 
-  const dateRange = useDateRange('today');
-
-  React.useEffect(() => {
-    setSelectedMenuItemId('all');
-  }, [businessUnit]);
-
-  const menuItemsForSelectedUnit = useMemo(() => {
-    const menuItemsSafe = Array.isArray(dashboardData.menuItems)
-      ? dashboardData.menuItems
-      : [];
-
-    return businessUnit === 'all'
-      ? []
-      : menuItemsSafe
-        .filter((it: any) => getMenuItemDepartment(it) === businessUnit)
-        .slice()
-        .sort((a: any, b: any) =>
-          String(a?.name || '').localeCompare(String(b?.name || ''))
-        );
-  }, [dashboardData.menuItems, businessUnit]);
-
-  const filtering = useOrderFiltering(
-    dashboardData,
-    businessUnit,
-    selectedMenuItemId,
-    dateRange.withinRange
+  const lowCount = useMemo(
+    () => (Array.isArray(dashboardData.inventoryItems) ? dashboardData.inventoryItems : []).filter((i: any) => levels(i).isLow).length,
+    [dashboardData.inventoryItems],
   );
 
-  const useGlobalTotals = businessUnit === 'all' && selectedMenuItemId === 'all';
-
-  const statsCards: StatsCardData[] = useMemo(() => {
-    return [
-
-      {
-        title:
-          dateRange.timeRange === 'today'
-            ? "Today's orders"
-            : dateRange.timeRange === 'all'
-              ? 'Total orders'
-              : `${dateRange.timeRangeLabel} orders`,
-        value: useGlobalTotals
-          ? (dateRange.timeRange === 'today'
-            ? dashboardData.stats.todayOrders
-            : dateRange.timeRange === 'all'
-              ? dashboardData.allOrders.length
-              : (filtering.ordersInRange?.length || 0))
-          : (filtering.ordersInRange?.length || 0),
-        icon: <Clipboard className="w-5 h-5" />,
-        variant: 'default'
-      },
-      {
-        title:
-          dateRange.timeRange === 'today'
-            ? "Money in today"
-            : dateRange.timeRange === 'all'
-              ? 'Total money in'
-              : `${dateRange.timeRangeLabel} money in`,
-        value:
-          dateRange.timeRange === 'today'
-            ? formatETB(
-              useGlobalTotals
-                ? dashboardData.stats.todayRevenue
-                : filtering.rangePaidTotal
-            )
-            : dateRange.timeRange === 'all'
-              ? formatETB(dashboardData.stats.allTimeRevenue)
-              : formatETB(filtering.rangePaidTotal),
-        icon: <DollarSign className="w-5 h-5" />,
-        variant: 'success'
-      },
-      {
-        title: 'Paid',
-        value: formatETB(
-          dateRange.timeRange === 'all' && useGlobalTotals
-            ? dashboardData.stats.paidTotal
-            : filtering.rangePaidTotal
-        ),
-        icon: <CreditCard className="w-5 h-5" />,
-        variant: 'default'
-      },
-      {
-        title: 'Not paid yet',
-        value: formatETB(
-          dateRange.timeRange === 'all' && useGlobalTotals
-            ? dashboardData.stats.unpaidTotal
-            : filtering.rangeUnpaidTotal
-        ),
-        icon: <Activity className="w-5 h-5" />,
-        variant: 'warning'
-      }
-    ];
-  }, [
-    dashboardData.stats,
-    filtering,
-    useGlobalTotals,
-    dateRange.timeRange,
-    dateRange.timeRangeLabel
-  ]);
-
-  if (loading) {
-    return (
-      <div className="p-4 md:p-8 space-y-6">
-        <Skeleton className="h-24 w-full rounded-card" />
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          {[...Array(10)].map((_, i) => (
-            <Skeleton key={i} className="h-20 w-full" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const name = String(user?.full_name || user?.username || '').trim().split(/\s+/)[0];
+  const { stats } = dashboardData;
 
   return (
-    <div className="p-4 md:p-8 space-y-6">
-      <WelcomeBanner context={`${filtering.ordersInRange?.length || 0} orders in ${dateRange.timeRange === 'today' ? 'today' : 'this range'}`} />
+    <div className="mx-auto max-w-5xl space-y-8 p-4 md:p-8">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[26px] font-medium leading-tight tracking-[-0.025em] text-foreground sm:text-title">
+          {greeting(new Date().getHours())}
+          {name ? `, ${name}` : ''}
+        </h1>
+        <BranchBadge />
+      </header>
 
-      <DashboardFilters
-        businessUnit={businessUnit}
-        setBusinessUnit={setBusinessUnit}
-        selectedMenuItemId={selectedMenuItemId}
-        setSelectedMenuItemId={setSelectedMenuItemId}
-        menuItems={menuItemsForSelectedUnit}
-        timeRange={dateRange.timeRange}
-        setTimeRange={dateRange.setTimeRange}
-        customMode={dateRange.customMode}
-        setCustomMode={dateRange.setCustomMode}
-        customDate={dateRange.customDate}
-        setCustomDate={dateRange.setCustomDate}
-        customStartDate={dateRange.customStartDate}
-        setCustomStartDate={dateRange.setCustomStartDate}
-        customEndDate={dateRange.customEndDate}
-        setCustomEndDate={dateRange.setCustomEndDate}
-        customRangeText={dateRange.customRangeText}
-      />
-
-      <Tabs defaultValue="overview" className="space-y-5">
-        <div className="max-w-full overflow-x-auto">
-          <TabsList>
-            <TabsTrigger value="overview">Summary</TabsTrigger>
-            <TabsTrigger value="inventory">Store</TabsTrigger>
-            <TabsTrigger value="reports">End of day report</TabsTrigger>
-            <TabsTrigger value="management">Shortcuts</TabsTrigger>
-          </TabsList>
+      {/* Three plain numbers for today */}
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-24 w-full rounded-card" />
+          ))}
         </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Figure label="Money in today" value={formatETB(stats.todayRevenue)} />
+          <Figure label="Orders today" value={String(stats.todayOrders)} />
+          <Figure label="Not paid yet" value={formatETB(stats.unpaidTotal)} />
+        </div>
+      )}
 
-        <TabsContent value="overview" className="space-y-6">
-          <StatsCardsGrid cards={statsCards} />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className="lg:col-span-2">
-              <RevenueChart
-                payments={filtering.paymentsInRangeDedupedFiltered}
-                getPaymentAmount={filtering.getPaymentAmount}
-                byHour={dateRange.timeRange === 'today' || (dateRange.timeRange === 'custom' && dateRange.customMode === 'single')}
-              />
-            </div>
-            <TopItems orders={filtering.ordersInRange} />
-          </div>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className="lg:col-span-2">
-              <OrderStreamPanel
-                orders={filtering.recentOrdersInRange}
-                getOrderSubtotal={(order) =>
-                  filtering.getOrderSubtotalForUnitAndMenuItem(
-                    order,
-                    businessUnit === 'all' ? null : businessUnit,
-                    selectedMenuItemId,
-                    {}
-                  )
-                }
-              />
-            </div>
-            <InventoryPanel items={dashboardData.inventoryItems} compact />
-          </div>
-        </TabsContent>
+      {/* Only when something needs the owner */}
+      {!loading && lowCount > 0 && (
+        <button
+          type="button"
+          onClick={() => navigate('/dashboard/store')}
+          className="flex w-full items-center justify-between gap-3 rounded-card bg-[#fdf5d9] px-5 py-4 text-left text-[#9a6c00] transition-colors hover:bg-[#fbefc4]"
+        >
+          <span className="font-semibold">
+            {lowCount} {lowCount === 1 ? 'item is' : 'items are'} running low
+          </span>
+          <span className="text-sm font-semibold">Open Store</span>
+        </button>
+      )}
 
-        <TabsContent value="inventory" className="space-y-6">
-          <InventoryPanel items={dashboardData.inventoryItems} />
-        </TabsContent>
-
-        <TabsContent value="reports" className="space-y-6">
-          <ZReport />
-        </TabsContent>
-
-        <TabsContent value="finance" className="space-y-6">
-          <RevenuePanel
-            payments={filtering.recentPaymentsInRange}
-            getPaymentAmount={filtering.getPaymentAmount}
-          />
-        </TabsContent>
-
-        <TabsContent value="management" className="space-y-6">
-          <ManagementCenter />
-        </TabsContent>
-      </Tabs>
+      <nav aria-label="Places" className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+        {PLACES.map((p) => (
+          <button
+            key={p.path}
+            type="button"
+            onClick={() => navigate(p.path)}
+            className={cn(
+              'flex aspect-[4/3] flex-col justify-between rounded-card p-5 text-left text-white shadow-soft outline-none',
+              'transition-[transform,filter] duration-300 hover:brightness-110 motion-safe:hover:-translate-y-0.5',
+              'focus-visible:ring-4 focus-visible:ring-ring',
+              p.tone.bold,
+            )}
+          >
+            <span className="grid size-12 place-items-center rounded-2xl bg-white/20">
+              <p.icon className="size-6" />
+            </span>
+            <span className="text-lg font-semibold leading-tight">{p.label}</span>
+          </button>
+        ))}
+      </nav>
     </div>
   );
 };
+
+const Figure: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <div className="rounded-card bg-card px-5 py-4 shadow-soft">
+    <p className="text-sm text-muted-foreground">{label}</p>
+    <p className="mt-1 text-kpi leading-tight text-foreground">{value}</p>
+  </div>
+);
 
 export default AdminDashboard;
