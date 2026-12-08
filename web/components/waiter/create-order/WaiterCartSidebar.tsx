@@ -99,10 +99,11 @@ function OrderLine({
             aria-expanded={noteOpen}
             aria-label="Note for the kitchen"
             className={cn(
-              "ml-auto flex size-11 items-center justify-center rounded-full transition-colors",
+              "ml-auto inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors",
               item.note ? "bg-highlight text-highlight-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}>
             <MessageSquareTextIcon className="size-5" />
+            Note
           </button>
         ) : null}
       </div>
@@ -173,22 +174,9 @@ export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
       )}>
       {/* Where the order goes + how many */}
       <div className={cn("flex shrink-0 items-center justify-between gap-3 px-5 pt-5 pb-3", isMobile && "pr-14")}>
-        {isAddMode ? (
-          <p className="text-section text-foreground">Add to the order</p>
-        ) : (
-          <button
-            type="button"
-            onClick={onOpenTablePicker}
-            className={cn(
-              "inline-flex h-11 min-w-0 items-center gap-2 rounded-full px-4 text-base font-semibold transition-colors",
-              tableLabel
-                ? "bg-muted/70 text-foreground hover:bg-highlight"
-                : "bg-highlight text-highlight-foreground hover:bg-primary hover:text-primary-foreground",
-            )}>
-            <MapPin className="size-5 shrink-0" />
-            <span className="truncate">{tableLabel ?? "Pick a table"}</span>
-          </button>
-        )}
+        <p className="min-w-0 truncate text-section text-foreground">
+          {isAddMode ? "Add to the order" : tableLabel ? `Order for ${tableLabel}` : "Your order"}
+        </p>
         {totalItems > 0 ? (
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
             {totalItems}
@@ -203,7 +191,7 @@ export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
             <span className="breath flex size-14 items-center justify-center rounded-full bg-highlight text-highlight-foreground">
               <Plus className="size-6" />
             </span>
-            <p className="text-base text-muted-foreground">Tap + on the menu</p>
+            <p className="text-base text-muted-foreground">Tap an item to add it</p>
           </div>
         ) : (
           <ul className="divide-y divide-border/70">

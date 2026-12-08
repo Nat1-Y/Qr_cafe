@@ -1,13 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { HouseIcon, ListIcon, LogOutIcon, MapPin, SearchIcon, X } from "@/components/icons";
-import Logo from "@/components/layout/logo";
+import { HouseIcon, MapPin, SearchIcon, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 interface WaiterHeaderProps {
-  onLogout: () => void;
-  onNavigateToHistory: () => void;
   onNavigateToDashboard: () => void;
   /** "Table 4", "Takeaway", or null when nothing is picked. */
   tableLabel: string | null;
@@ -21,10 +18,8 @@ interface WaiterHeaderProps {
 const ICON_BTN =
   "flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-card hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring sm:size-12";
 
-/** One calm bar: logo, where the order goes, search, and three quiet icons. */
+/** One calm bar: Home, where the order goes, and search. */
 export const WaiterHeader: React.FC<WaiterHeaderProps> = ({
-  onLogout,
-  onNavigateToHistory,
   onNavigateToDashboard,
   tableLabel,
   tableNeeded = false,
@@ -76,7 +71,13 @@ export const WaiterHeader: React.FC<WaiterHeaderProps> = ({
       ) : null}
 
       <div className={cn("flex w-full min-w-0 items-center gap-2 sm:gap-3", searchOpen && "hidden sm:flex")}>
-        <Logo className="size-11 shrink-0 sm:size-14" />
+        <button
+          type="button"
+          onClick={onNavigateToDashboard}
+          className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full px-3 text-base font-semibold text-foreground transition-colors outline-none hover:bg-card focus-visible:ring-4 focus-visible:ring-ring sm:px-4">
+          <HouseIcon className="size-5" />
+          Home
+        </button>
 
         <button
           type="button"
@@ -99,20 +100,6 @@ export const WaiterHeader: React.FC<WaiterHeaderProps> = ({
         <nav className="flex shrink-0 items-center">
           <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search the menu" className={cn(ICON_BTN, "sm:hidden")}>
             <SearchIcon className="size-5" />
-          </button>
-          <button type="button" onClick={onNavigateToHistory} aria-label="My orders" title="My orders" className={ICON_BTN}>
-            <ListIcon className="size-5" />
-          </button>
-          <button type="button" onClick={onNavigateToDashboard} aria-label="Home" title="Home" className={ICON_BTN}>
-            <HouseIcon className="size-5" />
-          </button>
-          <button
-            type="button"
-            onClick={onLogout}
-            aria-label="Sign out"
-            title="Sign out"
-            className={cn(ICON_BTN, "hover:bg-destructive-soft hover:text-destructive")}>
-            <LogOutIcon className="size-5" />
           </button>
         </nav>
       </div>

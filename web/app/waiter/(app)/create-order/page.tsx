@@ -51,7 +51,6 @@ export default function CreateOrderPage() {
     updateItemNote,
     calculateTotal,
     handleSubmitOrder,
-    handleLogout,
     formatCurrency,
     forceTableSelection,
     showAvailability,
@@ -125,8 +124,6 @@ export default function CreateOrderPage() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <WaiterHeader
-        onLogout={handleLogout}
-        onNavigateToHistory={() => router.push("/waiter/order-history")}
         onNavigateToDashboard={() => router.push("/waiter")}
         tableLabel={tableLabel}
         tableNeeded={tableRequirementUnmet && hasItems}

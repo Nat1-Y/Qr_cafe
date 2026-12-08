@@ -35,7 +35,7 @@ test("waiter sends an order, cashier takes the payment", async ({ browser }) => 
   await waiter.getByRole("button", { name: "Add Shiro" }).click();
   await waiter.getByRole("button", { name: "Add Spris", exact: true }).click();
   // 180 + 55
-  await waiter.getByRole("button", { name: "2 235 ETB" }).click();
+  await waiter.getByRole("button", { name: /^2 235 ETB/ }).click();
   await waiter.getByRole("button", { name: "Place order" }).click();
   await expect(waiter.getByRole("heading", { name: "Check your order" })).toBeVisible();
   await waiter.getByRole("button", { name: "Yes, send order" }).click();

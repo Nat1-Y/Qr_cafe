@@ -30,6 +30,7 @@ export const MobileCartDialog: React.FC<MobileCartDialogProps> = ({ open, onOpen
             {totalQuantity}
           </span>
           <span className="flex-1 text-left text-[17px] font-semibold">{cart.formatCurrency(cart.calculateTotal())}</span>
+          <span className="text-base font-semibold">See order</span>
           <ChevronUp className="size-5 opacity-80" />
         </button>
       </div>
