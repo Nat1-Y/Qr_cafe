@@ -27,6 +27,9 @@ const STAFF_ALLOWED_HEADERS = [
 export function configureApp(app: INestApplication) {
   const express = app as NestExpressApplication;
   express.disable("x-powered-by");
+  // Express 5 parses query strings "simple" by default; keep the nested
+  // (?a[b]=1) parsing the API has always had.
+  express.set("query parser", "extended");
   // Standard protective headers (no sniffing, no framing, HTTPS only, …).
   // This is a JSON API: it serves no pages, so the page-content policy is left
   // to the web app, and pictures (logos, menu photos) stay loadable from it.

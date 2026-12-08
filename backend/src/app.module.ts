@@ -65,6 +65,6 @@ import { jwtSecret } from "./common/config/secrets";
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(TenantMiddleware).forRoutes("*");
+    consumer.apply(TenantMiddleware).forRoutes("{*splat}");
   }
 }

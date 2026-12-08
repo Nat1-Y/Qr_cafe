@@ -355,7 +355,7 @@ export class AuthController {
   // Your own profile, or — with the staff permission — a colleague's.
   @RequirePermission("staff")
   @AllowSelf("userId")
-  @Get("profile/:userId?")
+  @Get("profile{/:userId}")
   async getProfile(@Param("userId") userId: string) {
     if (!userId) throw new UnauthorizedException("Please sign in again.");
     const user = await this.usersService.findById(userId);

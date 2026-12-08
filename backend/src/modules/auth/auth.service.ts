@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { JwtService } from "@nestjs/jwt";
+import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
 import { UsersService } from "../users/users.service";
 
 @Injectable()
@@ -23,7 +23,7 @@ export class AuthService {
     user: any,
     impersonatedBy?: { id: string; username: string },
     /** How long the sign-in lasts. Default: the module's 8 hours. */
-    expiresIn?: string,
+    expiresIn?: JwtSignOptions["expiresIn"],
   ) {
     // Platform super admins have no business and may cross tenants; owners act on
     // any branch of their business; everyone else is pinned to a single branch.
