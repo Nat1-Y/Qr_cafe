@@ -57,6 +57,7 @@ export const RecipeTab: React.FC<RecipeTabProps> = ({
   const [ingredients, setIngredients] = useState<IngredientRow[]>([]);
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [formError, setFormError] = useState('');
 
   // Hydrate from existing recipe
   useEffect(() => {
@@ -109,20 +110,30 @@ export const RecipeTab: React.FC<RecipeTabProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Amounts are whole small units (g, ml, piece), as the server keeps them.
     const validIngredients = ingredients.filter(
-      (i) => i.inventory_item_id !== '' && Number(i.quantity) > 0
+      (i) => i.inventory_item_id !== '' && Math.round(Number(i.quantity)) >= 1
     );
+    if (strategy === 'fixed_location' && !fixedLocationId) {
+      setFormError('Pick the store location for this recipe.');
+      return;
+    }
+    if (validIngredients.length === 0) {
+      setFormError('Add at least one store item with an amount of 1 or more.');
+      return;
+    }
+    setFormError('');
     setSaving(true);
     try {
       await onSave({
         name: recipeName || menuItemName,
         yield_quantity: Math.max(1, parseInt(yieldQty, 10) || 1),
         deduct_strategy: strategy,
-        deduct_from_location_id: strategy === 'fixed_location' && fixedLocationId ? Number(fixedLocationId) : null,
+        deduct_from_location_id: strategy === 'fixed_location' && fixedLocationId ? fixedLocationId : null,
         is_active: isActive,
         ingredients: validIngredients.map((i, idx) => ({
           inventory_item_id: i.inventory_item_id,
-          quantity: Math.round(parseFloat(i.quantity) * 1000) / 1000,
+          quantity: Math.round(Number(i.quantity)),
           waste_factor: i.waste_factor || '1.000',
           is_optional: i.is_optional,
           notes: i.notes || null,
@@ -198,7 +209,7 @@ export const RecipeTab: React.FC<RecipeTabProps> = ({
                 <SelectValue placeholder="Pick a location" />
               </SelectTrigger>
               <SelectContent>
-                {stockLocations.map((loc: any) => (
+                {stockLocations.filter((loc: any) => loc.is_active !== false).map((loc: any) => (
                   <SelectItem key={loc.id} value={String(loc.id)}>{loc.name}</SelectItem>
                 ))}
               </SelectContent>
@@ -279,7 +290,8 @@ export const RecipeTab: React.FC<RecipeTabProps> = ({
                     <Input
                       type="number"
                       min="1"
-                      placeholder="e.g. 250"
+                      step="1"
+                      placeholder="Example: 250"
                       value={ing.quantity}
                       onChange={(e) => updateIngredient(ing.key, 'quantity', e.target.value)}
                       className="h-7"
@@ -312,6 +324,10 @@ export const RecipeTab: React.FC<RecipeTabProps> = ({
             ))}
           </div>
         </div>
+
+        {formError && (
+          <p className="text-sm text-destructive" role="alert">{formError}</p>
+        )}
 
         {/* Action buttons */}
         <div className="flex gap-2 pt-1">
