@@ -44,6 +44,9 @@ export const RESOURCES = [
   "payment_methods",
   "roles",
   "devices",
+  // The cafe cleaning list: see it and tap Done. Changing the list is for
+  // the owner and managers only (HousekeepingService).
+  "housekeeping",
 ] as const;
 export type Resource = (typeof RESOURCES)[number];
 

@@ -48,7 +48,8 @@ export type ResourceId =
   | "settings"
   | "payment_methods"
   | "roles"
-  | "devices";
+  | "devices"
+  | "housekeeping";
 
 // Each resource and the dashboard routes it guards. `routes` are matched
 // longest-prefix-first so nested pages resolve to the most specific resource.
@@ -78,6 +79,9 @@ export const RESOURCES: { id: ResourceId; label: string; routes: string[] }[] = 
   { id: "roles", label: "Roles", routes: ["/dashboard/settings/roles"] },
   { id: "devices", label: "Devices", routes: ["/dashboard/settings/devices"] },
   { id: "settings", label: "Settings", routes: ["/dashboard/settings"] },
+  // The cafe cleaning list. Everyone with it can tap Done; only the owner and
+  // managers can change the list (the server checks that).
+  { id: "housekeeping", label: "Housekeeping", routes: ["/dashboard/housekeeping"] },
 ];
 
 export const RESOURCE_IDS = RESOURCES.map((r) => r.id);
@@ -199,6 +203,8 @@ export function landingRoute(role?: string | null): string {
   if (role === "super_admin") return "/dashboard/overview";
   if (role === "owner" || role === "business_admin") return "/dashboard/home";
   if (role === "fb_manager" && can("menu")) return "/dashboard/fb";
+  // Cleaning staff go straight to their list.
+  if (role === "housekeeping" && can("housekeeping")) return "/dashboard/housekeeping";
   for (const r of RESOURCES) {
     // Skip capability-only resources (no route of their own, e.g. cancel-orders).
     if (r.routes[0] && can(r.id, "read")) return r.routes[0];

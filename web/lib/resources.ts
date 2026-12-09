@@ -234,6 +234,28 @@ export const Debts = {
   removeEntry: (entryId: string) => apiFetch(`/debts/entries/${entryId}`, del).then((d) => d.data),
 };
 
+// Housekeeping: the cafe cleaning list. Staff tap Done; the owner and
+// managers change the list.
+export type HowOften = "day" | "week";
+export const Housekeeping = {
+  /** The list with what is done today (and this week for weekly jobs). */
+  today: () => apiFetch("/housekeeping").then((d) => d.data),
+  /** The last `days` days (branch time, newest first): done and missed jobs. */
+  history: (days: number) =>
+    apiFetch(`/housekeeping/history${qs({ days })}`).then((d) => d.data),
+  addJob: (b: { name: string; place?: string; how_often: HowOften }) =>
+    apiFetch("/housekeeping/jobs", j(b)).then((d) => d.data.job),
+  addStarter: () => apiFetch("/housekeeping/jobs/starter", j({})).then((d) => d.data as { added: number }),
+  updateJob: (id: string, b: { name?: string; place?: string; how_often?: HowOften }) =>
+    apiFetch(`/housekeeping/jobs/${id}`, put(b)).then((d) => d.data.job),
+  moveJob: (id: string, direction: "up" | "down") =>
+    apiFetch(`/housekeeping/jobs/${id}/move`, put({ direction })).then((d) => d.data),
+  removeJob: (id: string) => apiFetch(`/housekeeping/jobs/${id}`, del),
+  done: (id: string, note?: string) =>
+    apiFetch(`/housekeeping/jobs/${id}/done`, j({ note })).then((d) => d.data.done),
+  undo: (doneId: string) => apiFetch(`/housekeeping/done/${doneId}`, del),
+};
+
 const qs = (params?: Record<string, any>) => {
   if (!params) return "";
   const entries = Object.entries(params).filter(

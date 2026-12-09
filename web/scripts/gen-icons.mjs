@@ -28,7 +28,7 @@ const MAP = {
   ArrowDown: "ArrowDown", ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", ArrowUp: "ArrowUp",
   ArrowLeftRight: "ArrowsLeftRight", ArrowUpRight: "ArrowUpRight", AtSign: "At", Banknote: "Money",
   BarChart2: "ChartBar", BarChart3: "ChartBar", Beef: "CookingPot", Beer: "BeerStein", Bell: "Bell", BellRing: "BellRinging",
-  Bike: "Moped", BookOpen: "BookOpen", Boxes: "Package", Building2: "Buildings", CakeSlice: "Cake", Calculator: "Calculator",
+  Bike: "Moped", BookOpen: "BookOpen", Broom: "Broom", Boxes: "Package", Building2: "Buildings", CakeSlice: "Cake", Calculator: "Calculator",
   Calendar: "CalendarBlank", CalendarRange: "CalendarDots", Camera: "Camera", CheckCircle: "CheckCircle", CheckCircle2: "CheckCircle",
   CircleCheck: "CheckCircle", Check: "Check", ChefHat: "ChefHat", ChevronDown: "CaretDown", ChevronLeft: "CaretLeft",
   ChevronRight: "CaretRight", ChevronUp: "CaretUp", ChevronsUpDown: "CaretUpDown", Citrus: "OrangeSlice",

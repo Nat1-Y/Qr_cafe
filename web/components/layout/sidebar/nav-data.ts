@@ -27,6 +27,7 @@ import {
   SendIcon,
   TrendingUpIcon,
   CalculatorIcon,
+  BroomIcon,
   type IconType,
 } from "@/components/icons";
 import { getUser } from "@/lib/auth";
@@ -127,6 +128,16 @@ export const ownerAreas: NavArea[] = [
     items: [
       { title: "Menu", href: "/dashboard/menu", icon: UtensilsCrossedIcon, resource: "menu" },
       { title: "Guest menu", href: "/dashboard/menu/guest", icon: SmartphoneIcon, resource: "menu" },
+    ],
+  },
+  {
+    // The cafe cleaning list: staff tap Done, the owner sees who did what.
+    title: "Housekeeping",
+    blurb: "Cleaning jobs for today",
+    icon: BroomIcon,
+    tone: tones.sea,
+    items: [
+      { title: "Housekeeping", href: "/dashboard/housekeeping", icon: BroomIcon, resource: "housekeeping" },
     ],
   },
   {
