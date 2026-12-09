@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { createElement } from 'react';
 import { ChefHat, Pencil, Trash2 } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { formatETB } from '@/lib/format';
 import type { LocalRecipe } from '@/db/types';
 import { MenuItem } from '../types';
-import { CategoryPicture, categoryOf, categoryTone } from './menu-look';
+import { categoryOf, categoryPicture, categoryTone } from './menu-look';
 
 /**
  * One dish or drink on the Menu page. Everything you can do to it is on the
@@ -140,6 +140,11 @@ export function MenuItemCardSkeleton() {
       <div className="h-[60px] bg-muted/40" />
     </div>
   );
+}
+
+/** The little picture for a category, drawn at the size given. */
+export function CategoryPicture({ name, className }: { name: string | null | undefined; className?: string }) {
+  return createElement(categoryPicture(name), { className });
 }
 
 export default MenuItemCard;

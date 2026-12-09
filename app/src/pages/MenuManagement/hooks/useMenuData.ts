@@ -322,9 +322,6 @@ export const useMenuData = () => {
     }
   };
 
-    reader.readAsDataURL(file);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const priceInt = parseInt(formData.price, 10);

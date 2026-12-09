@@ -1,4 +1,3 @@
-import { createElement } from 'react';
 import {
   BeefIcon,
   BeerIcon,
@@ -60,11 +59,6 @@ export function categoryPicture(name: string | null | undefined): IconType {
   const term = (name || '').toLowerCase();
   for (const [test, icon] of PICTURES) if (test.test(term)) return icon;
   return Utensils;
-}
-
-/** The little picture for a category, drawn at the size given. */
-export function CategoryPicture({ name, className }: { name: string | null | undefined; className?: string }) {
-  return createElement(categoryPicture(name), { className });
 }
 
 /** Same letters, any case, no extra spaces: for search. */
