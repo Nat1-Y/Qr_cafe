@@ -7,12 +7,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/segmented";
 
-/** The only three date choices anywhere in the app: today, one day you pick, or a date range. */
-export type DateFilterPreset = "today" | "custom" | "range";
+/**
+ * Date choices: today, one day you pick, or a date range. The quiet (inline)
+ * look also offers yesterday, this week (from Monday) and this month.
+ */
+export type DateFilterPreset = "today" | "yesterday" | "week" | "month" | "custom" | "range";
 export type DateRange = { from?: string; to?: string };
 
 export const DATE_PRESETS: { value: DateFilterPreset; label: string }[] = [
   { value: "today", label: "Today" },
+  { value: "custom", label: "Custom" },
+  { value: "range", label: "Date range" },
+];
+
+const QUICK_PRESETS: { value: DateFilterPreset; label: string }[] = [
+  { value: "today", label: "Today" },
+  { value: "yesterday", label: "Yesterday" },
+  { value: "week", label: "This week" },
+  { value: "month", label: "This month" },
   { value: "custom", label: "Custom" },
   { value: "range", label: "Date range" },
 ];
@@ -27,13 +39,38 @@ export const isoDay = (d: Date) => {
 
 export const todayIso = () => isoDay(new Date());
 
+/** The from/to days of the quick choices, counted from `now` (week starts Monday). */
+function quickRange(preset: DateFilterPreset, now: Date): DateRange | null {
+  const day = (d: Date) => isoDay(d);
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const d = now.getDate();
+  if (preset === "today") return { from: day(now), to: day(now) };
+  if (preset === "yesterday") {
+    const t = day(new Date(y, m, d - 1));
+    return { from: t, to: t };
+  }
+  if (preset === "week") {
+    const back = (now.getDay() + 6) % 7; // days since Monday
+    return { from: day(new Date(y, m, d - back)), to: day(now) };
+  }
+  if (preset === "month") return { from: day(new Date(y, m, 1)), to: day(now) };
+  return null;
+}
+
 const niceDay = (iso: string) =>
   iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "...";
+
+const shortDay = (iso: string) =>
+  iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "...";
 
 /** Text for a resolved range: "Today", "3 Nov 2026" or "1 Nov 2026 to 7 Nov 2026". */
 export function rangeLabel(preset: DateFilterPreset, from?: string, to?: string) {
   if (preset === "today") return "Today";
-  if (preset === "custom") return niceDay(from ?? "");
+  if (preset === "yesterday") return `Yesterday, ${shortDay(from ?? "")}`;
+  if (preset === "week") return `This week, ${shortDay(from ?? "")} to ${shortDay(to ?? "")}`;
+  if (preset === "month") return `This month, ${shortDay(from ?? "")} to ${shortDay(to ?? "")}`;
+  if (preset === "custom" || from === to) return niceDay(from ?? "");
   return `${niceDay(from ?? "")} to ${niceDay(to ?? "")}`;
 }
 
@@ -66,7 +103,8 @@ export function DateFilterBar({
   const [rangeTo, setRangeTo] = useState(today);
 
   const range = useMemo<DateRange>(() => {
-    if (preset === "today") return { from: today, to: today };
+    const quick = quickRange(preset, new Date(`${today}T12:00:00`));
+    if (quick) return quick;
     if (preset === "custom") return { from: customDate, to: customDate };
     // Swap if the end day is before the start day.
     return rangeFrom && rangeTo && rangeTo < rangeFrom
@@ -84,18 +122,18 @@ export function DateFilterBar({
   }, [range, preset, label]);
 
   if (inline) {
-    const box = "h-10 w-auto rounded-full";
+    const box = "h-10 w-auto rounded-full bg-card shadow-soft border-0";
     return (
-      <div className={`flex flex-wrap items-center gap-2 ${className}`}>
-        <Segmented aria-label="Date" value={preset} onChange={setPreset} options={DATE_PRESETS} />
+      <div className={`flex min-w-0 flex-wrap items-center gap-2 ${className}`}>
+        <Segmented aria-label="Date" value={preset} onChange={setPreset} options={QUICK_PRESETS} />
         {preset === "custom" && (
-          <Input type="date" aria-label="Day" value={customDate} onChange={(e) => setCustomDate(e.target.value)} className={box} />
+          <Input type="date" aria-label="Day" max={today} value={customDate} onChange={(e) => setCustomDate(e.target.value)} className={box} />
         )}
         {preset === "range" && (
-          <div className="flex items-center gap-2">
-            <Input type="date" aria-label="From" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} className={box} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Input type="date" aria-label="From" max={today} value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} className={box} />
             <span className="text-sm text-muted-foreground">to</span>
-            <Input type="date" aria-label="To" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} className={box} />
+            <Input type="date" aria-label="To" max={today} value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} className={box} />
           </div>
         )}
       </div>

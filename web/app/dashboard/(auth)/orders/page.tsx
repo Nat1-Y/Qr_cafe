@@ -94,6 +94,7 @@ export default function OrdersPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [show, setShow] = useState<Show>("all");
+  const [period, setPeriod] = useState("Today");
   const [dateFrom, setDateFrom] = useState<string | undefined>();
   const [dateTo, setDateTo] = useState<string | undefined>();
   const [sort, setSort] = useState<SortState | null>(null);
@@ -327,7 +328,7 @@ export default function OrdersPage() {
     <div className="space-y-6">
       <PageHeader
         title="Orders"
-        description="Every order at this branch."
+        description={period}
         action={
           <Button asChild>
             <Link href="/dashboard/orders/new">
@@ -340,7 +341,16 @@ export default function OrdersPage() {
 
       <StatCards cards={statCards} loading={loading} className="grid gap-3 sm:grid-cols-3" />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="space-y-3">
+        <DateFilterBar
+          inline
+          onChange={(range, meta) => {
+            setPage(0);
+            setDateFrom(range.from);
+            setDateTo(range.to);
+            setPeriod(meta.label);
+          }}
+        />
         <Segmented
           aria-label="Show"
           value={show}
@@ -349,15 +359,6 @@ export default function OrdersPage() {
             setShow(v);
           }}
           options={SHOW_OPTIONS}
-        />
-        <DateFilterBar
-          inline
-          className="lg:ml-auto"
-          onChange={(range) => {
-            setPage(0);
-            setDateFrom(range.from);
-            setDateTo(range.to);
-          }}
         />
       </div>
 
