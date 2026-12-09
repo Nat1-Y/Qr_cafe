@@ -55,7 +55,11 @@ export class UsersService {
           if (role) updates.role = role;
           if (item.username) updates.username = item.username;
           if (item.password) updates.password_hash = await hash(item.password, saltRounds);
-          if (item.pin) updates.pin_hash = await hash(String(item.pin), saltRounds);
+          if (item.pin) {
+            updates.pin_hash = await hash(String(item.pin), saltRounds);
+            // A new PIN is also the password (see register()).
+            if (!updates.password_hash) updates.password_hash = updates.pin_hash;
+          }
 
           await tx
             .update(users)
@@ -67,10 +71,11 @@ export class UsersService {
           // account gets a random password nobody knows: it can't be used
           // until a manager sets a real one. There is no shared default.
           const pin_hash = item.pin ? await hash(String(item.pin), saltRounds) : null;
+          // A PIN-only account gets its PIN as its password too (see register()).
           const password_hash =
             item.password || !pin_hash
               ? await hash(item.password ? String(item.password) : randomBytes(24).toString("hex"), saltRounds)
-              : null;
+              : pin_hash;
           const [created] = await tx
             .insert(users)
             .values({
@@ -441,7 +446,8 @@ export class UsersService {
     );
     const [updated] = await db
       .update(users)
-      .set({ pin_hash: newHash, updated_at: new Date() })
+      // The PIN is also the password, so it keeps working on every sign-in screen.
+      .set({ pin_hash: newHash, password_hash: newHash, updated_at: new Date() })
       .where(eq(users.id, id))
       .returning();
 
@@ -478,9 +484,11 @@ export class UsersService {
         throw new Error("PIN must be 4 numbers.");
       }
       updates.pin_hash = await hash(opts.pin, saltRounds);
+      // A new PIN is also the password, so it works on every sign-in screen.
+      if (!updates.password_hash) updates.password_hash = updates.pin_hash;
     }
     if (!updates.password_hash && !updates.pin_hash) {
-      throw new Error("Enter a password or a 4-number PIN.");
+      throw new Error("Enter a 4-number PIN.");
     }
 
     const [updated] = await db
@@ -593,12 +601,18 @@ export class UsersService {
     }
 
 
+    if (pin && !/^\d{4}$/.test(String(pin))) {
+      throw new Error("PIN must be 4 numbers.");
+    }
     const saltRounds = parseInt(process.env.BCRYPT_SALT_ROUNDS || "10", 10);
-    const password_hash = password ? await hash(String(password), saltRounds) : null;
     const pin_hash = pin ? await hash(String(pin), saltRounds) : null;
+    // Staff sign in with a PIN only. A PIN-only account gets its PIN as its
+    // password too, so every sign-in screen (till, web cashier, dashboard)
+    // takes the same 4 numbers.
+    const password_hash = password ? await hash(String(password), saltRounds) : pin_hash;
 
     if (!password_hash && !pin_hash) {
-      throw new Error("Enter a password or a PIN.");
+      throw new Error("Enter a 4-number PIN.");
     }
 
     const [created] = await db

@@ -200,7 +200,7 @@ export default function CashierLoginPage() {
           </div>
 
           <div className={shake ? "cp-shake space-y-2" : "space-y-2"}>
-            <Label htmlFor="cashier-password">Password</Label>
+            <Label htmlFor="cashier-password">PIN</Label>
             <div className="relative">
               <Input
                 id="cashier-password"
@@ -216,7 +216,7 @@ export default function CashierLoginPage() {
                 type="button"
                 onClick={() => setShowPassword((s) => !s)}
                 tabIndex={-1}
-                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-label={showPassword ? "Hide PIN" : "Show PIN"}
                 className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
                 {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>

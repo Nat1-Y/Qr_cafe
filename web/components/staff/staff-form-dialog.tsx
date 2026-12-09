@@ -1,0 +1,230 @@
+"use client";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Loader2 } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Users } from "@/lib/resources";
+import { CONFIGURABLE_ROLES } from "@/lib/permissions";
+import { friendlyError } from "@/lib/errors";
+import { cn } from "@/lib/utils";
+
+/** The roles most places use, shown first in the role picker. */
+const COMMON_ROLES = ["cafe_waiter", "cashier", "kitchen_staff", "barista", "admin"];
+
+export const ROLE_CHOICES = [
+  ...COMMON_ROLES.map((v) => CONFIGURABLE_ROLES.find((r) => r.value === v)).filter(
+    (r): r is (typeof CONFIGURABLE_ROLES)[number] => !!r,
+  ),
+  ...CONFIGURABLE_ROLES.filter((r) => !COMMON_ROLES.includes(r.value)),
+];
+
+/** A sign-in name made from the full name: "Abebe Kebede" → "abebe". */
+function signInNameFrom(fullName: string) {
+  const first = fullName.trim().split(/\s+/)[0] ?? "";
+  return first.toLowerCase().replace(/[^a-z0-9ሀ-፿]/g, "");
+}
+
+function randomPin() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+export type StaffRow = {
+  id: string;
+  name?: string | null;
+  full_name?: string | null;
+  username: string | null;
+  phone?: string | null;
+  role: string;
+  is_active: boolean;
+};
+
+/**
+ * Add a staff member, or change their name and phone. Everyone signs in with
+ * a 4-number PIN; there is no password to pick.
+ */
+export function StaffFormDialog({
+  open,
+  onOpenChange,
+  editing,
+  defaultRole = "cafe_waiter",
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The person to edit, or null to add someone new. */
+  editing: StaffRow | null;
+  defaultRole?: string;
+  onSaved: () => Promise<void> | void;
+}) {
+  const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
+  const [usernameTouched, setUsernameTouched] = useState(false);
+  const [role, setRole] = useState(defaultRole);
+  const [pin, setPin] = useState("");
+  const [phone, setPhone] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setFullName(editing?.full_name || editing?.name || "");
+    setUsername(editing?.username || "");
+    setUsernameTouched(!!editing);
+    setRole(
+      editing?.role ||
+        (ROLE_CHOICES.some((r) => r.value === defaultRole) ? defaultRole : "cafe_waiter"),
+    );
+    setPin("");
+    setPhone(editing?.phone || "");
+  }, [open, editing, defaultRole]);
+
+  async function save() {
+    const name = fullName.trim();
+    const signIn = username.trim();
+    if (!name) return toast.error("Enter their name.");
+    if (!signIn) return toast.error("Enter a sign-in name.");
+    if (!editing && !/^\d{4}$/.test(pin)) return toast.error("PIN must be 4 numbers.");
+
+    setSaving(true);
+    try {
+      if (editing) {
+        await Users.update(editing.id, { full_name: name, username: signIn, phone: phone.trim() });
+        toast.success("Saved");
+      } else {
+        await Users.create({
+          full_name: name,
+          username: signIn,
+          role,
+          pin,
+          phone: phone.trim() || undefined,
+        });
+        toast.success(`${name} added. Their PIN is ${pin}.`);
+      }
+      onOpenChange(false);
+      await onSaved();
+    } catch (e: any) {
+      toast.error(friendlyError(e, "Couldn't save. Please try again."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{editing ? "Edit staff" : "Add staff"}</DialogTitle>
+          <DialogDescription>
+            {editing
+              ? "Change their name or phone. To change the role or PIN, use “PIN and role”."
+              : "They sign in with their name and a 4-number PIN."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-5 py-1">
+          <div className="space-y-2">
+            <Label>Name</Label>
+            <Input
+              autoFocus
+              autoComplete="off"
+              placeholder="For example Abebe Kebede"
+              value={fullName}
+              onChange={(e) => {
+                setFullName(e.target.value);
+                if (!usernameTouched) setUsername(signInNameFrom(e.target.value));
+              }}
+            />
+          </div>
+
+          {!editing && (
+            <div className="space-y-2">
+              <Label>Job</Label>
+              <div className="flex flex-wrap gap-2">
+                {ROLE_CHOICES.map((r) => (
+                  <button
+                    key={r.value}
+                    type="button"
+                    onClick={() => setRole(r.value)}
+                    className={cn(
+                      "rounded-full px-3.5 py-1.5 text-sm font-semibold transition",
+                      role === r.value
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-foreground hover:bg-muted/70",
+                    )}>
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!editing && (
+            <div className="space-y-2">
+              <Label>4-number PIN</Label>
+              <div className="flex gap-2">
+                <Input
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={4}
+                  autoComplete="off"
+                  name="staff-new-pin"
+                  placeholder="0000"
+                  className="w-32 text-center font-mono text-lg tracking-[0.5em]"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                />
+                <Button type="button" variant="ghost" onClick={() => setPin(randomPin())}>
+                  Make one for me
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Sign-in name</Label>
+              <Input
+                autoComplete="off"
+                value={username}
+                onChange={(e) => {
+                  setUsernameTouched(true);
+                  setUsername(e.target.value.replace(/\s/g, ""));
+                }}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Phone (optional)</Label>
+              <Input
+                type="tel"
+                autoComplete="off"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={save} disabled={saving}>
+            {saving ? <Loader2 className="animate-spin" /> : null}
+            {editing ? "Save" : "Add"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

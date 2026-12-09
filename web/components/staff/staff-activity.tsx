@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Users, DollarSign, TrendingDown, Eye } from "@/components/icons";
 
@@ -50,7 +51,14 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const getEmployeeId = (order: any): string | null => {
+export const isCancelledOrder = (order: any) =>
+  String(order?.status || "").trim().toLowerCase() === "cancelled";
+
+export const isPaidOrder = (order: any) =>
+  String(order?.payment_status || "").trim().toLowerCase() === "paid" ||
+  String(order?.status || "").trim().toLowerCase() === "paid";
+
+const getEmployeeId =(order: any): string | null => {
   const candidate = order?.employee_id ?? order?.waiter_id ?? order?.created_by_id;
   if (candidate == null) return null;
   const id = String(candidate).trim();
@@ -127,13 +135,17 @@ export function StaffActivity() {
           last_order_at: null,
         };
 
-        existing.orders_total += num(order.total_amount);
-        existing.orders_count += 1;
-        if (String(order.payment_status || "").trim().toLowerCase() === "paid") {
-          existing.paid_total += num(order.total_amount);
-          existing.payments_count += 1;
-        } else {
-          existing.unpaid_total += num(order.total_amount);
+        // A cancelled order was never sold and is never owed: keep it in the
+        // order list but out of every money total.
+        if (!isCancelledOrder(order)) {
+          existing.orders_total += num(order.total_amount);
+          existing.orders_count += 1;
+          if (isPaidOrder(order)) {
+            existing.paid_total += num(order.total_amount);
+            existing.payments_count += 1;
+          } else {
+            existing.unpaid_total += num(order.total_amount);
+          }
         }
 
         if (order.created_at) {
@@ -220,7 +232,7 @@ export function StaffActivity() {
 
           <div className="w-full space-y-2 sm:w-auto">
             <Label>Date range</Label>
-            <DateFilterBar
+            <DateFilterBar
               viewingPrefix="Showing:"
               onChange={(range) => {
                 setDateFrom(range.from ?? "");
@@ -283,7 +295,14 @@ export function StaffActivity() {
                       className="cursor-pointer"
                       onClick={() => setSelectedId(e.employee_id)}
                       data-state={e.employee_id === selectedId ? "selected" : undefined}>
-                      <TableCell className="font-medium">{e.employee_name}</TableCell>
+                      <TableCell className="font-medium">
+                        <Link
+                          href={`/dashboard/staff/${e.employee_id}`}
+                          onClick={(ev) => ev.stopPropagation()}
+                          className="hover:text-primary hover:underline">
+                          {e.employee_name}
+                        </Link>
+                      </TableCell>
                       <TableCell className="text-right">{formatETB(e.orders_total)}</TableCell>
                       <TableCell className="text-right font-medium text-success">
                         {formatETB(e.paid_total)}
@@ -343,11 +362,9 @@ export function StaffActivity() {
                       <TableCell>
                         <Badge
                           variant={
-                            String(o.payment_status || "").toLowerCase() === "paid"
-                              ? "success"
-                              : "secondary"
+                            isCancelledOrder(o) ? "muted" : isPaidOrder(o) ? "success" : "secondary"
                           }>
-                          {String(o.payment_status || "").toLowerCase() === "paid" ? "Paid" : "Not paid yet"}
+                          {isCancelledOrder(o) ? "Cancelled" : isPaidOrder(o) ? "Paid" : "Not paid yet"}
                         </Badge>
                       </TableCell>
                       <TableCell>

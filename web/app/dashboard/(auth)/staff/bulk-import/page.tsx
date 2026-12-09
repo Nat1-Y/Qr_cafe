@@ -198,8 +198,8 @@ export default function BulkStaffImportPage() {
             <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">cashier</code>, <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">kitchen_staff</code>, <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">cafe_waiter</code>,{" "}
             <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">barista</code>, <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">host</code>, <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">storekeeper</code>,{" "}
             <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">accountant</code>, <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">housekeeping</code>; phone (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">phone</code>),
-            password (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">password</code>), 4-number PIN (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">pin</code>), and can sign in{" "}
-            (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">is_active</code>). If there is no password or PIN, we set a starting password.
+            4-number PIN (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">pin</code>), and can sign in{" "}
+            (<code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">is_active</code>). Everyone signs in with their PIN. If there is no PIN, give them one later with “PIN and job”.
           </p>
 
           <div
@@ -355,7 +355,7 @@ export default function BulkStaffImportPage() {
 function RowView({ row }: { row: ParsedStaffRow }) {
   const hasError = row.errors.length > 0;
   const hasWarning = row.warnings.length > 0;
-  const auth = row.pin ? "PIN" : row.password ? "Password" : "Starting password";
+  const auth = row.pin ? "PIN" : row.password ? "Password" : "No PIN yet";
   return (
     <TableRow className={hasError ? "bg-destructive/5" : undefined}>
       <TableCell className="text-muted-foreground">

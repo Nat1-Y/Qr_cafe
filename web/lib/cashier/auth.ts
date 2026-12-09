@@ -44,7 +44,7 @@ export async function cashierLogin(
   if (!res.ok) {
     let message =
       res.status === 401
-        ? "Wrong name or password. Please try again."
+        ? "Wrong name or PIN. Please try again."
         : (messageForStatus(res.status) ?? "Couldn't sign in. Please try again.");
     try {
       const body = await res.json();
