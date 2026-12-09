@@ -84,6 +84,8 @@ export const ownerAreas: NavArea[] = [
     blurb: "Orders, payments and tables",
     icon: ReceiptTextIcon,
     tone: tones.sky,
+    // The home card opens a page with two big cards: Orders and Money in.
+    home: "/dashboard/daily",
     items: [
       { title: "Orders", href: "/dashboard/orders", icon: ReceiptTextIcon, resource: "orders" },
       { title: "Payments", href: "/dashboard/payments", icon: CreditCardIcon, resource: "payments" },

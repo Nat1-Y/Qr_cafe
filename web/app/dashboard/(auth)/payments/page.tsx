@@ -2,14 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  EyeIcon,
-  WalletIcon,
-  BanknoteIcon,
-  ClockIcon,
-  CalculatorIcon,
-  TriangleAlertIcon,
-} from "@/components/icons";
+import { EyeIcon, TriangleAlertIcon } from "@/components/icons";
+import { Segmented } from "@/components/segmented";
+import { DateFilterBar } from "@/components/date-filter-bar";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -91,6 +86,15 @@ const columns: Column<Payment>[] = [
 
 const PAGE_SIZE = 25;
 
+// One quiet switch instead of separate Status and Problems lists.
+type Show = "all" | "paid" | "cancelled" | "mismatch";
+const SHOW_OPTIONS: { value: Show; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "paid", label: "Paid" },
+  { value: "cancelled", label: "Cancelled" },
+  { value: "mismatch", label: "Amount didn't match" },
+];
+
 export default function PaymentsPage() {
   const [rows, setRows] = useState<Payment[]>([]);
   const [count, setCount] = useState(0);
@@ -100,8 +104,7 @@ export default function PaymentsPage() {
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [flag, setFlag] = useState("");
+  const [show, setShow] = useState<Show>("all");
   const [dateFrom, setDateFrom] = useState<string | undefined>();
   const [dateTo, setDateTo] = useState<string | undefined>();
   const [sort, setSort] = useState<SortState | null>(null);
@@ -118,8 +121,8 @@ export default function PaymentsPage() {
     setLoading(true);
     const params: Record<string, any> = { page: page + 1, limit: PAGE_SIZE };
     if (debouncedSearch) params.search = debouncedSearch;
-    if (status) params.status = status;
-    if (flag === "amount_mismatch") params.amount_mismatch = "true";
+    if (show === "paid" || show === "cancelled") params.status = show;
+    if (show === "mismatch") params.amount_mismatch = "true";
     // Customer phone payments live on their own page (Customer payments).
     params.channel = "staff";
     if (dateFrom) params.date_from = dateFrom;
@@ -136,7 +139,7 @@ export default function PaymentsPage() {
       })
       .catch((e: any) => toast.error(friendlyError(e)))
       .finally(() => setLoading(false));
-  }, [page, debouncedSearch, status, flag, dateFrom, dateTo, sort]);
+  }, [page, debouncedSearch, show, dateFrom, dateTo, sort]);
 
   useEffect(() => {
     reload();
@@ -146,46 +149,58 @@ export default function PaymentsPage() {
   const cards: StatCard[] = useMemo(() => {
     const collected = serverStats.collected ?? 0;
     const paidCount = serverStats.paid_count ?? 0;
-    return [
-      { label: "Total payments", value: serverStats.total_payments ?? 0, icon: WalletIcon },
+    const mismatch = serverStats.mismatch_count ?? 0;
+    const list: StatCard[] = [
       {
-        label: "Paid",
+        label: "Money in",
         value: formatETB(collected),
         hint: `${paidCount} paid`,
-        icon: BanknoteIcon,
         valueClass: "text-success",
       },
-      {
-        label: "Not paid yet",
-        value: serverStats.pending ?? 0,
-        hint: "Waiting to be confirmed",
-        icon: ClockIcon,
-        valueClass: "text-destructive",
-      },
-      {
-        label: "Average payment",
-        value: formatETB(serverStats.avg ?? 0),
-        hint: "Paid only",
-        icon: CalculatorIcon,
-      },
-      {
-        label: "Amount didn't match",
-        value: serverStats.mismatch_count ?? 0,
-        hint: "Till amount was not the order total",
-        icon: TriangleAlertIcon,
-        valueClass:
-          (serverStats.mismatch_count ?? 0) > 0
-            ? "text-warning"
-            : undefined,
-      },
+      { label: "Payments", value: serverStats.total_payments ?? 0 },
+      { label: "Average payment", value: formatETB(serverStats.avg ?? 0), hint: "Paid only" },
     ];
+    // Only shown when there is a problem to look at.
+    if (mismatch > 0)
+      list.push({
+        label: "Amount didn't match",
+        value: mismatch,
+        hint: "Till amount was not the order total",
+        valueClass: "text-warning",
+      });
+    return list;
   }, [serverStats]);
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Payments" description="Money your staff took. Customers who paid by phone are on Customer payments." />
+      <PageHeader title="Money in" description="Money your staff took. Phone payments are on Customer payments." />
 
-      <StatCards cards={cards} loading={loading} />
+      <StatCards
+        cards={cards}
+        loading={loading}
+        className={cards.length > 3 ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-4" : "grid gap-3 sm:grid-cols-3"}
+      />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented
+          aria-label="Show"
+          value={show}
+          onChange={(v) => {
+            setPage(0);
+            setShow(v);
+          }}
+          options={SHOW_OPTIONS}
+        />
+        <DateFilterBar
+          inline
+          className="lg:ml-auto"
+          onChange={(range) => {
+            setPage(0);
+            setDateFrom(range.from);
+            setDateTo(range.to);
+          }}
+        />
+      </div>
 
       <DataTable<Payment>
         columns={columns}
@@ -198,39 +213,11 @@ export default function PaymentsPage() {
           pageSize: PAGE_SIZE,
           onPageChange: setPage,
           onSearchChange: setSearch,
-          onFilterChange: (key, value) => {
-            setPage(0);
-            if (key === "status") setStatus(value);
-            if (key === "flag") setFlag(value);
-          },
-          onRangeChange: (_key, range) => {
-            setPage(0);
-            setDateFrom(range.from);
-            setDateTo(range.to);
-          },
           onSortChange: (s) => {
             setPage(0);
             setSort(s);
           },
         }}
-        filters={[
-          {
-            key: "status",
-            label: "Status",
-            options: [
-              { value: "paid", label: "Paid" },
-              { value: "cancelled", label: "Cancelled" },
-            ],
-          },
-          {
-            key: "flag",
-            label: "Problems",
-            options: [
-              { value: "amount_mismatch", label: "Amount didn't match" },
-            ],
-          },
-        ]}
-        dateFilters={[{ key: "paid_at", label: "Date", getDate: (r) => paymentDate(r) }]}
         rowActions={(r) => (
           <Button asChild variant="outline" size="sm">
             <Link href={`/dashboard/payments/${r.id}`}>

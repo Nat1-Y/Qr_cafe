@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/segmented";
 
 /** The only three date choices anywhere in the app: today, one day you pick, or a date range. */
 export type DateFilterPreset = "today" | "custom" | "range";
@@ -47,12 +48,15 @@ export function DateFilterBar({
   onChange,
   viewingPrefix = "Showing:",
   showViewingBadge = true,
+  inline = false,
   className = "",
 }: {
   defaultPreset?: DateFilterPreset;
   onChange: (range: DateRange, meta: { preset: DateFilterPreset; label: string }) => void;
   viewingPrefix?: string;
   showViewingBadge?: boolean;
+  /** Quiet look: one pill switch with the day boxes beside it, no card. */
+  inline?: boolean;
   className?: string;
 }) {
   const [preset, setPreset] = useState<DateFilterPreset>(defaultPreset);
@@ -78,6 +82,25 @@ export function DateFilterBar({
     // to be a state setter (or equivalent) rather than a memoized callback.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range, preset, label]);
+
+  if (inline) {
+    const box = "h-10 w-auto rounded-full";
+    return (
+      <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+        <Segmented aria-label="Date" value={preset} onChange={setPreset} options={DATE_PRESETS} />
+        {preset === "custom" && (
+          <Input type="date" aria-label="Day" value={customDate} onChange={(e) => setCustomDate(e.target.value)} className={box} />
+        )}
+        {preset === "range" && (
+          <div className="flex items-center gap-2">
+            <Input type="date" aria-label="From" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} className={box} />
+            <span className="text-sm text-muted-foreground">to</span>
+            <Input type="date" aria-label="To" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} className={box} />
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={className}>

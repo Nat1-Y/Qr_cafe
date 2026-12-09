@@ -8,9 +8,10 @@ import {
   ReceiptTextIcon,
   TrendingUpIcon,
   ClockIcon,
-  HourglassIcon,
   XCircleIcon,
 } from "@/components/icons";
+import { Segmented } from "@/components/segmented";
+import { DateFilterBar } from "@/components/date-filter-bar";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,16 @@ type Order = {
 
 const PAGE_SIZE = 25;
 
+// One quiet switch instead of separate Status and Payment lists.
+type Show = "all" | "waiting" | "unpaid" | "paid" | "cancelled";
+const SHOW_OPTIONS: { value: Show; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "waiting", label: "Waiting" },
+  { value: "unpaid", label: "Not paid" },
+  { value: "paid", label: "Paid" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [count, setCount] = useState(0);
@@ -82,8 +93,7 @@ export default function OrdersPage() {
   const [page, setPage] = useState(0); // 0-based
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [paid, setPaid] = useState("");
+  const [show, setShow] = useState<Show>("all");
   const [dateFrom, setDateFrom] = useState<string | undefined>();
   const [dateTo, setDateTo] = useState<string | undefined>();
   const [sort, setSort] = useState<SortState | null>(null);
@@ -112,8 +122,9 @@ export default function OrdersPage() {
       exclude_organization: "1",
     };
     if (debouncedSearch) params.search = debouncedSearch;
-    if (status) params.status = status;
-    if (paid) params.paid = paid;
+    if (show === "waiting") params.status = "pending";
+    if (show === "cancelled") params.status = "cancelled";
+    if (show === "paid" || show === "unpaid") params.paid = show;
     if (dateFrom) params.date_from = dateFrom;
     if (dateTo) params.date_to = dateTo;
     if (sort) {
@@ -132,7 +143,7 @@ export default function OrdersPage() {
       })
       .catch((e) => toast.error(friendlyError(e)))
       .finally(() => setLoading(false));
-  }, [page, debouncedSearch, status, paid, dateFrom, dateTo, sort]);
+  }, [page, debouncedSearch, show, dateFrom, dateTo, sort]);
 
   useEffect(() => {
     reload();
@@ -224,12 +235,6 @@ export default function OrdersPage() {
         hint: "Orders not paid yet",
         icon: ClockIcon,
         valueClass: "text-destructive",
-      },
-      {
-        label: "Waiting",
-        value: serverStats.pending ?? 0,
-        hint: "Not done yet",
-        icon: HourglassIcon,
       },
     ],
     [serverStats],
@@ -333,7 +338,28 @@ export default function OrdersPage() {
         }
       />
 
-      <StatCards cards={statCards} loading={loading} />
+      <StatCards cards={statCards} loading={loading} className="grid gap-3 sm:grid-cols-3" />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented
+          aria-label="Show"
+          value={show}
+          onChange={(v) => {
+            setPage(0);
+            setShow(v);
+          }}
+          options={SHOW_OPTIONS}
+        />
+        <DateFilterBar
+          inline
+          className="lg:ml-auto"
+          onChange={(range) => {
+            setPage(0);
+            setDateFrom(range.from);
+            setDateTo(range.to);
+          }}
+        />
+      </div>
 
       <DataTable<Order>
         columns={columns}
@@ -347,45 +373,11 @@ export default function OrdersPage() {
           pageSize: PAGE_SIZE,
           onPageChange: setPage,
           onSearchChange: setSearch,
-          onFilterChange: (key, value) => {
-            setPage(0);
-            if (key === "status") setStatus(value);
-            else if (key === "payment") setPaid(value);
-          },
-          onRangeChange: (_key, range) => {
-            setPage(0);
-            setDateFrom(range.from);
-            setDateTo(range.to);
-          },
           onSortChange: (s) => {
             setPage(0);
             setSort(s);
           },
         }}
-        filters={[
-          {
-            key: "status",
-            label: "Status",
-            options: [
-              { value: "pending", label: "Waiting" },
-              { value: "completed", label: "Done" },
-              { value: "paid", label: "Paid" },
-              { value: "cancelled", label: "Cancelled" },
-            ],
-          },
-          {
-            key: "payment",
-            label: "Payment",
-            options: [
-              { value: "paid", label: "Paid" },
-              { value: "unpaid", label: "Not paid yet" },
-            ],
-            match: (o, v) => (v === "paid" ? isPaid(o) : !isPaid(o)),
-          },
-        ]}
-        dateFilters={[
-          { key: "created_at", label: "Date", getDate: (o) => o.created_at },
-        ]}
         rowActions={(o) => (
           <div className="flex items-center justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setViewing(o)}>
