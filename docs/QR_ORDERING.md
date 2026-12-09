@@ -71,7 +71,7 @@ pnpm build && pnpm start -p 3100 -H 0.0.0.0   # http://localhost:3100
 | Who | Where | Sign in |
 | --- | --- | --- |
 | Owner | `/login` | `owner` / `owner123` |
-| Cashier | `/cashier` | setup code `BUNADEMO2026`, then Selam / `cashier123` |
+| Cashier | `/cashier` | setup code `BUNADEMO2026`, then Selam / PIN `1234` |
 | Waiter | `/waiter` | setup code `BUNADEMO2026`, then Dawit / PIN `1234` |
 
 To try it on a phone, open `http://<your-LAN-IP>:3100/c/<token>` (the IP must

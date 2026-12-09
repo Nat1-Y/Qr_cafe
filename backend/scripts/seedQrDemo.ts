@@ -40,6 +40,9 @@ async function ensureUser(u: {
 }) {
   const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.username, u.username)).limit(1);
   if (existing) return;
+  // Staff sign in with their PIN only, so (like the Staff page) the PIN is
+  // their password too.
+  const pinHash = u.pin ? await bcrypt.hash(u.pin, 10) : null;
   await db.insert(users).values({
     business_id: DEFAULT_BUSINESS_ID,
     branch_id: u.branchScoped ? DEFAULT_BRANCH_ID : null,
@@ -47,8 +50,8 @@ async function ensureUser(u: {
     name: u.name,
     first_name: u.name,
     role: u.role,
-    password_hash: u.password ? await bcrypt.hash(u.password, 10) : null,
-    pin_hash: u.pin ? await bcrypt.hash(u.pin, 10) : null,
+    password_hash: pinHash ?? (u.password ? await bcrypt.hash(u.password, 10) : null),
+    pin_hash: pinHash,
     is_active: true,
   });
 }
@@ -140,8 +143,8 @@ async function main() {
     .where(eq(branches.id, DEFAULT_BRANCH_ID));
 
   await ensureUser({ username: "owner", name: "Owner", role: "owner", password: "owner123", branchScoped: false });
-  await ensureUser({ username: "cashier", name: "Selam", role: "cashier", password: "cashier123", pin: "1234", branchScoped: true });
-  await ensureUser({ username: "waiter", name: "Dawit", role: "cafe_waiter", password: "waiter123", pin: "1234", branchScoped: true });
+  await ensureUser({ username: "cashier", name: "Selam", role: "cashier", pin: "1234", branchScoped: true });
+  await ensureUser({ username: "waiter", name: "Dawit", role: "cafe_waiter", pin: "1234", branchScoped: true });
 
   await seedMenu();
   await seedTables();
@@ -176,7 +179,7 @@ async function main() {
 
   console.log("\nQR demo ready — branch \"Fikre Kunspagna\"\n");
   console.log("  Owner dashboard  :", `${WEB}/login`, " (owner / owner123)");
-  console.log("  Web cashier      :", `${WEB}/cashier`, ` (setup code ${ENROLLMENT_CODE}, then Selam / cashier123)`);
+  console.log("  Web cashier      :", `${WEB}/cashier`, ` (setup code ${ENROLLMENT_CODE}, then Selam / PIN 1234)`);
   console.log("  Waiter app       :", `${WEB}/waiter`, ` (setup code ${ENROLLMENT_CODE}, then Dawit / PIN 1234)`);
   console.log("  Guest QR link    :", `${WEB}/c/${cafe.token}`, " (one code for the whole café; guests pick their table)");
   console.log("");

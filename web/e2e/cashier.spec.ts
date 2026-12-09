@@ -8,7 +8,7 @@ const SETUP_CODE = process.env.E2E_SETUP_CODE || "BUNADEMO2026";
 const WAITER = process.env.E2E_WAITER || "Dawit";
 const WAITER_PIN = process.env.E2E_WAITER_PIN || "1234";
 const CASHIER = process.env.E2E_CASHIER || "Selam";
-const CASHIER_PASS = process.env.E2E_CASHIER_PASS || "cashier123";
+const CASHIER_PIN = process.env.E2E_CASHIER_PIN || "1234";
 
 test.skip(!process.env.E2E_GUEST_URL, "Needs the QR demo seed (set E2E_GUEST_URL)");
 
@@ -47,7 +47,7 @@ test("waiter sends an order, cashier takes the payment", async ({ browser }) => 
   const till = await cashierCtx.newPage();
   await enroll(till, "/cashier");
   await till.getByRole("button", { name: new RegExp(CASHIER) }).click();
-  await till.getByRole("textbox", { name: "Password" }).fill(CASHIER_PASS);
+  await till.getByLabel("PIN", { exact: true }).fill(CASHIER_PIN);
   await till.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(till.getByRole("heading", { name: /^Hello/, level: 1 })).toBeVisible();
 
