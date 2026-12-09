@@ -27,10 +27,27 @@ export class RecipesController {
     };
   }
 
+  /**
+   * The recipe of one menu item (or null), plus the store location its stock
+   * comes from right now — the same place orders use.
+   */
   @Get("menu-item/:menuItemId")
   async getByMenuItem(@Param("menuItemId") menuItemId: string) {
     const recipe = await this.recipesService.findByMenuItemId(menuItemId);
-    return { status: "success", data: { recipe } };
+    const stock_source = await this.recipesService.stockSourceFor(menuItemId, recipe);
+    return { status: "success", data: { recipe, stock_source } };
+  }
+
+  /** Make or replace the recipe of one menu item. */
+  @Put("menu-item/:menuItemId")
+  async saveForMenuItem(@Param("menuItemId") menuItemId: string, @Body() body: any) {
+    const recipe = await this.recipesService.saveForMenuItem(menuItemId, body ?? {});
+    const stock_source = await this.recipesService.stockSourceFor(menuItemId, recipe);
+    return {
+      status: "success",
+      message: "Recipe saved",
+      data: { recipe, stock_source },
+    };
   }
 
   @Get(":id")

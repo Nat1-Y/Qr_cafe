@@ -169,10 +169,29 @@ export const Users = {
     apiFetch(`/users/${id}/cashier-departments`, put({ departments })),
 };
 
+/** Where a recipe's stock comes from (the same place orders use it up). */
+export type RecipeStockSource = {
+  location_id: string;
+  location_name: string;
+  /** picked = chosen on the recipe · section = the item's section location · main = main location */
+  reason: "picked" | "section" | "main";
+} | null;
+
 export const Recipes = {
+  // Every recipe of the branch with its ingredients (one request).
+  list: () => apiFetch("/recipes").then((d) => d.data.recipes ?? []),
   // The backend returns a single recipe (with ingredients) per menu item, or null.
   forMenuItem: (menuItemId: string) =>
     apiFetch(`/recipes/menu-item/${menuItemId}`).then((d) => d.data.recipe),
+  // The recipe (or null) plus where its stock comes from right now.
+  detailForMenuItem: (menuItemId: string) =>
+    apiFetch(`/recipes/menu-item/${menuItemId}`).then((d) => ({
+      recipe: d.data.recipe,
+      stockSource: (d.data.stock_source ?? null) as RecipeStockSource,
+    })),
+  // Make or replace the recipe of one menu item.
+  saveForMenuItem: (menuItemId: string, b: any) =>
+    apiFetch(`/recipes/menu-item/${menuItemId}`, put(b)).then((d) => d.data.recipe),
   create: (b: any) => apiFetch("/recipes", j(b)),
   update: (id: string, b: any) => apiFetch(`/recipes/${id}`, put(b)),
   remove: (id: string) => apiFetch(`/recipes/${id}`, del),

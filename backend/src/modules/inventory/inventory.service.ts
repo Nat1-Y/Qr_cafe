@@ -25,6 +25,7 @@ import { requireBranchId, tenantInsert } from "../../common/tenant/tenant-contex
 import { parseDateBoundInZone, resolveBranchTimezone } from "../../common/time/branch-timezone";
 import { SettingsService } from "../settings/settings.service";
 import { RolePermissionsService } from "../role-permissions/role-permissions.service";
+import { ingredientNeed, resolveRecipeLocation } from "../recipes/recipe-location";
 
 const numberOrZero = (value: any) => {
   const parsed = Number(value);
@@ -1816,27 +1817,9 @@ export class InventoryService {
       .select()
       .from(stockLocations)
       .where(eq(stockLocations.branch_id, branchId));
-    const defaultLoc =
-      locationsList.find((l) => l.is_default) || locationsList[0];
-
-    const resolveLocationId = (recipe: any, menuItem: any) => {
-      if (
-        recipe.deduct_strategy === "fixed_location" &&
-        recipe.deduct_from_location_id
-      ) {
-        return recipe.deduct_from_location_id;
-      }
-      if (
-        recipe.deduct_strategy === "by_menu_category" &&
-        menuItem.main_category
-      ) {
-        const matched = locationsList.find(
-          (l) => l.linked_main_category_slug === menuItem.main_category,
-        );
-        if (matched) return matched.id;
-      }
-      return defaultLoc?.id;
-    };
+    // Same rule as orders use (see recipes/recipe-location.ts).
+    const resolveLocationId = (recipe: any, menuItem: any) =>
+      resolveRecipeLocation(recipe, menuItem, locationsList)?.location.id;
 
     const requirementsMap = new Map<
       string,
@@ -1882,10 +1865,8 @@ export class InventoryService {
       if (!locId) continue;
 
       for (const ingredient of ingredients) {
-        const wasteFactor = Number(ingredient.waste_factor || "1.000");
-        const requiredQty =
-          (qtyOrdered * ingredient.quantity * wasteFactor) /
-          recipe.yield_quantity;
+        const requiredQty = ingredientNeed(qtyOrdered, ingredient, recipe.yield_quantity);
+        if (requiredQty <= 0) continue;
         const key = `${ingredient.inventory_item_id}_${locId}`;
 
         const existing = requirementsMap.get(key) || {
@@ -1893,7 +1874,7 @@ export class InventoryService {
           location_id: locId,
           quantity: 0,
         };
-        existing.quantity += Math.ceil(requiredQty);
+        existing.quantity += requiredQty;
         requirementsMap.set(key, existing);
       }
     }
@@ -1988,27 +1969,9 @@ export class InventoryService {
       .select()
       .from(stockLocations)
       .where(eq(stockLocations.branch_id, branchId));
-    const defaultLoc =
-      locationsList.find((l) => l.is_default) || locationsList[0];
-
-    const resolveLocationId = (recipe: any, menuItem: any) => {
-      if (
-        recipe.deduct_strategy === "fixed_location" &&
-        recipe.deduct_from_location_id
-      ) {
-        return recipe.deduct_from_location_id;
-      }
-      if (
-        recipe.deduct_strategy === "by_menu_category" &&
-        menuItem?.main_category
-      ) {
-        const matched = locationsList.find(
-          (l) => l.linked_main_category_slug === menuItem.main_category,
-        );
-        if (matched) return matched.id;
-      }
-      return defaultLoc?.id;
-    };
+    // Same rule as orders use (see recipes/recipe-location.ts).
+    const resolveLocationId = (recipe: any, menuItem: any) =>
+      resolveRecipeLocation(recipe, menuItem, locationsList)?.location.id;
 
     const menuItemIds = recipeRows.map((r) => r.menu_item_id);
     const menuRows = menuItemIds.length

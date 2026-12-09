@@ -9,6 +9,7 @@ import { recipeIngredients } from "../../db/tables/recipe-ingredients.table";
 import { stockLocations } from "../../db/tables/stock-locations.table";
 import { stockMovements } from "../../db/tables/stock-movements.table";
 import { requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
+import { ingredientNeed, resolveRecipeLocation } from "../recipes/recipe-location";
 
 
 type OrderLine = {
@@ -35,11 +36,6 @@ const asNumber = (value: any, fallback = 0) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 };
-
-const asText = (value: any) =>
-  String(value || "")
-    .trim()
-    .toLowerCase();
 
 @Injectable()
 export class OrderInventoryService {
@@ -159,44 +155,13 @@ export class OrderInventoryService {
       }
     }
 
-    // Branch-wide constant — fetched once for the whole batch instead of
-    // once per item.
-    const [defaultLocation] = await tx
+    // Every location of the branch, fetched once for the whole batch (a
+    // branch has only a few). resolveRecipeLocation picks from these with the
+    // same rule the stock check and "how many can we make" use.
+    const locationRows = await tx
       .select()
       .from(stockLocations)
-      .where(
-        and(eq(stockLocations.is_default, true), eq(stockLocations.branch_id, branchId)),
-      )
-      .limit(1);
-
-    const categorySlugs = [
-      ...new Set(
-        menuItemRows
-          .map((row: any) => asText(row.main_category))
-          .filter((slug: string) => Boolean(slug)),
-      ),
-    ];
-    const linkedLocationRows = categorySlugs.length
-      ? await tx
-          .select()
-          .from(stockLocations)
-          .where(
-            and(
-              eq(stockLocations.is_active, true),
-              eq(stockLocations.branch_id, branchId),
-              inArray(stockLocations.linked_main_category_slug, categorySlugs),
-            ),
-          )
-      : [];
-    const linkedLocationBySlug = new Map<string, any>();
-    for (const row of linkedLocationRows) {
-      // Non-null at runtime: filtered above via inArray against categorySlugs,
-      // which already excludes blanks.
-      const slug = row.linked_main_category_slug as string;
-      if (!linkedLocationBySlug.has(slug)) {
-        linkedLocationBySlug.set(slug, row);
-      }
-    }
+      .where(eq(stockLocations.branch_id, branchId));
 
     const referencedRecipeIds = [
       ...new Set(
@@ -230,15 +195,12 @@ export class OrderInventoryService {
         continue;
       }
 
-      const linkedLocation = menuItem?.main_category
-        ? linkedLocationBySlug.get(asText(menuItem.main_category))
-        : undefined;
+      const ingredients = ingredientsByRecipeId.get(recipe.id) ?? [];
+      // A recipe with no ingredients uses nothing up.
+      if (ingredients.length === 0) continue;
 
-      const resolvedLocationId =
-        recipe.deduct_strategy === "fixed_location" &&
-        recipe.deduct_from_location_id
-          ? recipe.deduct_from_location_id
-          : (linkedLocation?.id ?? defaultLocation?.id ?? null);
+      const resolved = resolveRecipeLocation(recipe, menuItem, locationRows);
+      const resolvedLocationId = resolved?.location.id ?? null;
 
       if (!resolvedLocationId) {
         throw new ConflictException({
@@ -258,13 +220,9 @@ export class OrderInventoryService {
         });
       }
 
-      const ingredients = ingredientsByRecipeId.get(recipe.id) ?? [];
       for (const ingredient of ingredients) {
-        const yieldQty = Math.max(1, asNumber(recipe.yield_quantity, 1));
-        const wasteFactor = Number(ingredient.waste_factor ?? 1) || 1;
-        const requiredQty = Math.ceil(
-          (quantity * asNumber(ingredient.quantity) * wasteFactor) / yieldQty,
-        );
+        const requiredQty = ingredientNeed(quantity, ingredient, recipe.yield_quantity);
+        if (requiredQty <= 0) continue;
 
         requirements.push({
           inventory_item_id: ingredient.inventory_item_id,
@@ -274,6 +232,7 @@ export class OrderInventoryService {
           recipe_id: recipe.id,
           menu_item_id: menuItemId,
           item_name: menuItem?.name,
+          location_name: resolved?.location.name ?? undefined,
         });
       }
     }

@@ -1,514 +1,413 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { PlusIcon, PencilIcon, Trash2Icon, UtensilsCrossedIcon, UploadIcon, SmartphoneIcon } from "@/components/icons";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
+import { Layers as LayersIcon, PlusIcon, SmartphoneIcon, UploadIcon, UtensilsIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SearchInput } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DataTable, type Column } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";
-import { Menu } from "@/lib/resources";
-import { formatETB } from "@/lib/format";
-import { RecipeDialog } from "@/components/menu/recipe-dialog";
+import { Menu, Recipes } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
+import { cn } from "@/lib/utils";
+import { CategoryPicture, MenuItemCard, MenuItemCardSkeleton } from "@/components/menu/menu-item-card";
+import { ItemDialog } from "@/components/menu/item-dialog";
+import { RecipeDialog } from "@/components/menu/recipe-dialog";
+import { GroupsDialog } from "@/components/menu/groups-dialog";
+import {
+  NO_CATEGORY,
+  categoryTone,
+  searchText,
+  type MenuCategory,
+  type MenuItem,
+  type MenuSection,
+  type RecipeInfo,
+} from "@/components/menu/menu-theme";
 
-type Item = {
-  id: string;
-  name: string;
-  price: string | null;
-  // The actual menu category (e.g. "Hot Drinks", "Pastries").
-  category: string | null;
-  // The printing/kitchen department this item routes to (e.g. "barista").
-  main_category: string | null;
-  type: string | null;
-  is_available: boolean;
-  // Quick-select notes waiters/cashiers can attach to this item on an order.
-  predefined_notes?: string[];
-};
-// A "main category" row — i.e. a printing/kitchen department.
-type Department = { id: string; name: string; slug: string };
-// A real menu category — used to filter the menu in the waiter/cashier screens.
-type Category = { id: string; name: string; slug: string };
+const ALL = "__all__";
 
 export default function MenuPage() {
-  const router = useRouter();
-  const [items, setItems] = useState<Item[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [items, setItems] = useState<MenuItem[]>([]);
+  const [sections, setSections] = useState<MenuSection[]>([]);
+  const [categories, setCategories] = useState<MenuCategory[]>([]);
+  const [recipes, setRecipes] = useState<Record<string, RecipeInfo>>({});
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState<Item | null>(null);
-  const [open, setOpen] = useState(false);
-  const [recipeItem, setRecipeItem] = useState<Item | null>(null);
-  const [deptName, setDeptName] = useState("");
-  const [catName, setCatName] = useState("");
-  const [noteInput, setNoteInput] = useState("");
 
-  function load() {
-    setLoading(true);
-    return Promise.all([Menu.items(), Menu.departments(), Menu.categories()])
-      .then(([i, d, c]) => {
-        setItems(i);
-        setDepartments(d);
-        setCategories(c);
-      })
-      .catch((e) => toast.error(friendlyError(e)))
-      .finally(() => setLoading(false));
-  }
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string>(ALL);
+
+  const [editing, setEditing] = useState<MenuItem | null>(null);
+  const [itemOpen, setItemOpen] = useState(false);
+  // A new key each time the item form opens, so it starts fresh.
+  const [itemKey, setItemKey] = useState(0);
+  const [recipeItem, setRecipeItem] = useState<{ id: string; name: string } | null>(null);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const [toDelete, setToDelete] = useState<MenuItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const loadRecipes = useCallback(
+    () =>
+      Recipes.list()
+        .then((rows: { menu_item_id: string; is_active?: boolean; ingredients?: unknown[] }[]) => {
+          const map: Record<string, RecipeInfo> = {};
+          for (const r of rows) {
+            map[String(r.menu_item_id)] = {
+              ingredients: (r.ingredients ?? []).length,
+              active: r.is_active !== false,
+            };
+          }
+          setRecipes(map);
+        })
+        .catch(() => setRecipes({})),
+    [],
+  );
+
+  const load = useCallback(
+    () =>
+      Promise.all([Menu.items(), Menu.departments(), Menu.categories(), loadRecipes()])
+        .then(([i, d, c]) => {
+          setItems(i);
+          setSections(d);
+          setCategories(c);
+        })
+        .catch((e) => toast.error(friendlyError(e)))
+        .finally(() => setLoading(false)),
+    [loadRecipes],
+  );
+
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
+
+  const sectionName = useCallback(
+    (slug: string | null) => sections.find((s) => s.slug === slug)?.name ?? undefined,
+    [sections],
+  );
+
+  // How many items each category has (items with no category count as NO_CATEGORY).
+  const countByCategory = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const it of items) {
+      const key = it.category?.trim() || NO_CATEGORY;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  }, [items]);
+
+  // Category order: the owner's list first, then any other names, then "No category".
+  const categoryOrder = useMemo(() => {
+    const names = categories.map((c) => c.name);
+    const extra = Object.keys(countByCategory)
+      .filter((n) => n !== NO_CATEGORY && !names.includes(n))
+      .sort((a, b) => a.localeCompare(b));
+    const all = [...names, ...extra];
+    if (countByCategory[NO_CATEGORY]) all.push(NO_CATEGORY);
+    return all;
+  }, [categories, countByCategory]);
+
+  const shown = useMemo(() => {
+    const term = searchText(query);
+    return items
+      .filter((it) => picked === ALL || (it.category?.trim() || NO_CATEGORY) === picked)
+      .filter(
+        (it) =>
+          !term ||
+          searchText(it.name).includes(term) ||
+          searchText(it.category).includes(term),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [items, picked, query]);
+
+  // With "All" and no search, the menu is shown in category groups.
+  const groups = useMemo(() => {
+    if (picked !== ALL || query.trim()) return null;
+    return categoryOrder
+      .map((name) => ({
+        name,
+        items: shown.filter((it) => (it.category?.trim() || NO_CATEGORY) === name),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [picked, query, categoryOrder, shown]);
 
   function openNew() {
-    setEditing({
-      id: "",
-      name: "",
-      price: "",
-      category: "",
-      main_category: departments[0]?.slug ?? "",
-      type: "cafe",
-      is_available: true,
-      predefined_notes: [],
-    });
-    setNoteInput("");
-    setOpen(true);
+    setEditing(null);
+    setItemKey((k) => k + 1);
+    setItemOpen(true);
   }
 
-  function addPredefinedNote() {
-    if (!editing) return;
-    const value = noteInput.trim().slice(0, 100);
-    if (!value) return;
-    const current = editing.predefined_notes ?? [];
-    if (current.some((n) => n.toLowerCase() === value.toLowerCase())) {
-      setNoteInput("");
-      return;
-    }
-    setEditing({ ...editing, predefined_notes: [...current, value] });
-    setNoteInput("");
+  function openEdit(it: MenuItem) {
+    setEditing({ ...it, predefined_notes: it.predefined_notes ?? [] });
+    setItemKey((k) => k + 1);
+    setItemOpen(true);
   }
 
-  function removePredefinedNote(note: string) {
-    if (!editing) return;
-    setEditing({
-      ...editing,
-      predefined_notes: (editing.predefined_notes ?? []).filter((n) => n !== note),
-    });
-  }
-
-  async function save() {
-    if (!editing) return;
-    const body = {
-      name: editing.name,
-      price: editing.price ? Number(editing.price) : null,
-      // Real menu category and printing department are kept distinct.
-      category: editing.category?.trim() || null,
-      main_category: editing.main_category || null,
-      type: editing.type || "cafe",
-      is_available: editing.is_available,
-      predefined_notes: editing.predefined_notes ?? [],
-    };
+  async function confirmDelete() {
+    if (!toDelete) return;
+    setDeleting(true);
     try {
-      if (editing.id) await Menu.update(editing.id, body);
-      else await Menu.create(body);
-      toast.success("Saved");
-      setOpen(false);
+      await Menu.remove(toDelete.id);
+      toast.success(`${toDelete.name} deleted`);
+      setToDelete(null);
       await load();
-    } catch (e: any) {
+    } catch (e) {
       toast.error(friendlyError(e));
+    } finally {
+      setDeleting(false);
     }
   }
 
-  async function remove(id: string) {
-    if (!confirm("Delete this item?")) return;
-    try {
-      await Menu.remove(id);
-      toast.success("Deleted");
-      await load();
-    } catch (e: any) {
-      toast.error(friendlyError(e));
-    }
-  }
+  const card = (it: MenuItem) => (
+    <MenuItemCard
+      key={it.id}
+      item={it}
+      sectionName={sectionName(it.main_category)}
+      recipe={recipes[it.id]}
+      onEdit={() => openEdit(it)}
+      onRecipe={() => setRecipeItem({ id: it.id, name: it.name })}
+      onDelete={() => setToDelete(it)}
+    />
+  );
 
-  async function toggle(id: string) {
-    try {
-      await Menu.toggle(id);
-      await load();
-    } catch (e: any) {
-      toast.error(friendlyError(e));
-    }
-  }
-
-  async function addDepartment() {
-    if (!deptName.trim()) return;
-    try {
-      await Menu.createDepartment({ name: deptName.trim() });
-      setDeptName("");
-      toast.success("Section added");
-      await load();
-    } catch (e: any) {
-      toast.error(friendlyError(e));
-    }
-  }
-
-  async function addCategory() {
-    if (!catName.trim()) return;
-    try {
-      await Menu.createCategory({ name: catName.trim() });
-      setCatName("");
-      toast.success("Category added");
-      await load();
-    } catch (e: any) {
-      toast.error(friendlyError(e));
-    }
-  }
-
-  async function removeCategory(id: string) {
-    if (!confirm("Delete this category? Items keep the category name they have now.")) return;
-    try {
-      await Menu.removeCategory(id);
-      toast.success("Category deleted");
-      await load();
-    } catch (e: any) {
-      toast.error(friendlyError(e));
-    }
-  }
-
-  const deptLabel = (slug: string | null) =>
-    departments.find((d) => d.slug === slug)?.name || slug || "—";
-
-  const itemColumns: Column<Item>[] = [
-    { key: "name", label: "Name", className: "font-medium" },
-    {
-      key: "category",
-      label: "Category",
-      className: "text-muted-foreground",
-      searchValue: (it) => it.category || "",
-      render: (it) => it.category || "—",
-    },
-    {
-      key: "main_category",
-      label: "Section",
-      className: "text-muted-foreground",
-      searchValue: (it) => deptLabel(it.main_category),
-      render: (it) => deptLabel(it.main_category),
-    },
-    {
-      key: "price",
-      label: "Price",
-      sortable: true,
-      sortValue: (it) => it.price,
-      render: (it) => formatETB(it.price),
-    },
-    {
-      key: "is_available",
-      label: "Available",
-      render: (it) => (
-        <Switch checked={!!it.is_available} onCheckedChange={() => toggle(it.id)} />
-      ),
-    },
-  ];
-
-  const departmentColumns: Column<Department>[] = [
-    { key: "name", label: "Name", className: "font-medium" },
-  ];
-
-  const categoryColumns: Column<Category>[] = [
-    { key: "name", label: "Name", className: "font-medium" },
-  ];
+  const grid = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Menu"
-        description="What you sell, its categories, and which section prints it."
+        description={loading ? "Loading…" : `${items.length} item${items.length === 1 ? "" : "s"} on your menu`}
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={() => router.push("/dashboard/menu/guest")}>
-              <SmartphoneIcon />
-              Guest menu &amp; photos
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => router.push("/dashboard/menu/bulk-import")}>
-              <UploadIcon />
-              Add many
-            </Button>
-            <Button onClick={openNew}>
-              <PlusIcon />
-              New item
-            </Button>
-          </div>
+          <Button size="lg" onClick={openNew}>
+            <PlusIcon />
+            Add item
+          </Button>
         }
       />
 
-      <Tabs defaultValue="items">
-        <TabsList>
-          <TabsTrigger value="items">Items</TabsTrigger>
-          <TabsTrigger value="categories">Categories</TabsTrigger>
-          <TabsTrigger value="departments">Sections</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="items">
-          <DataTable<Item>
-            columns={itemColumns}
-            rows={items}
-            loading={loading}
-            searchKeys={["name", "category"]}
-            searchPlaceholder="Search items…"
-            emptyMessage="No menu items yet. Add your first item."
-            filters={[
-              {
-                key: "category",
-                label: "Category",
-                options: categories.map((c) => ({ value: c.name, label: c.name })),
-                match: (it, v) => it.category === v,
-              },
-              {
-                key: "main_category",
-                label: "Section",
-                options: departments.map((d) => ({ value: d.slug, label: d.name })),
-                match: (it, v) => it.main_category === v,
-              },
-              {
-                key: "is_available",
-                label: "Can order",
-                options: [
-                  { value: "available", label: "Available" },
-                  { value: "unavailable", label: "Not available" },
-                ],
-                match: (it, v) =>
-                  v === "available" ? !!it.is_available : !it.is_available,
-              },
-            ]}
-            rowActions={(it) => (
-              <>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  title="Recipe"
-                  onClick={() => setRecipeItem(it)}>
-                  <UtensilsCrossedIcon />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => {
-                    setEditing({ ...it, predefined_notes: it.predefined_notes ?? [] });
-                    setNoteInput("");
-                    setOpen(true);
-                  }}>
-                  <PencilIcon />
-                </Button>
-                <Button variant="ghost" size="icon" onClick={() => remove(it.id)}>
-                  <Trash2Icon className="text-destructive" />
-                </Button>
-              </>
-            )}
+      {/* Search, then the category choices */}
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <SearchInput
+            wrapperClassName="sm:max-w-md"
+            className="h-12 text-base"
+            placeholder="Find an item…"
+            aria-label="Find an item"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
           />
-        </TabsContent>
+          <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
+            <Button variant="ghost" onClick={() => setGroupsOpen(true)}>
+              <LayersIcon />
+              Categories
+            </Button>
+            <Button variant="ghost" asChild>
+              <Link href="/dashboard/menu/guest">
+                <SmartphoneIcon />
+                Guest menu &amp; photos
+              </Link>
+            </Button>
+            <Button variant="ghost" asChild>
+              <Link href="/dashboard/menu/bulk-import">
+                <UploadIcon />
+                Add many
+              </Link>
+            </Button>
+          </div>
+        </div>
 
-        <TabsContent value="categories" className="space-y-4">
-          <Card>
-            <CardContent className="pt-6 space-y-2">
-              <p className="text-sm text-muted-foreground">
-                Categories group items on the menu (for example Hot drinks, Pastries). Waiters and cashiers use them to find items fast.
-              </p>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="New category name"
-                  value={catName}
-                  onChange={(e) => setCatName(e.target.value)}
-                />
-                <Button onClick={addCategory}>
-                  <PlusIcon />
-                  Add
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-          <DataTable<Category>
-            columns={categoryColumns}
-            rows={categories}
-            loading={loading}
-            searchKeys={["name", "slug"]}
-            searchPlaceholder="Search categories…"
-            emptyMessage="No categories yet."
-            rowActions={(c) => (
-              <Button variant="ghost" size="icon" onClick={() => removeCategory(c.id)}>
-                <Trash2Icon className="text-destructive" />
-              </Button>
-            )}
-          />
-        </TabsContent>
+        {!loading && items.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Show category">
+            <CategoryChip chosen={picked === ALL} count={items.length} onClick={() => setPicked(ALL)}>
+              All
+            </CategoryChip>
+            {categoryOrder.map((name) => (
+              <CategoryChip
+                key={name}
+                name={name}
+                chosen={picked === name}
+                count={countByCategory[name] ?? 0}
+                onClick={() => setPicked(picked === name ? ALL : name)}>
+                {name}
+              </CategoryChip>
+            ))}
+          </div>
+        )}
+      </div>
 
-        <TabsContent value="departments" className="space-y-4">
-          <Card>
-            <CardContent className="pt-6 space-y-2">
-              <p className="text-sm text-muted-foreground">
-                Sections decide which printer an order prints on (for example Barista, Kitchen). You pick a section for each item.
-              </p>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="New section name"
-                  value={deptName}
-                  onChange={(e) => setDeptName(e.target.value)}
-                />
-                <Button onClick={addDepartment}>
-                  <PlusIcon />
-                  Add
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-          <DataTable<Department>
-            columns={departmentColumns}
-            rows={departments}
-            loading={loading}
-            searchKeys={["name", "slug"]}
-            searchPlaceholder="Search sections"
-            emptyMessage="No sections yet."
-          />
-        </TabsContent>
-      </Tabs>
+      {loading ? (
+        <div className={grid}>
+          {Array.from({ length: 6 }, (_, i) => (
+            <MenuItemCardSkeleton key={i} />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <EmptyMenu onAdd={openNew} />
+      ) : shown.length === 0 ? (
+        <div className="rounded-card bg-card/70 px-6 py-14 text-center shadow-soft">
+          <p className="text-lg font-semibold text-foreground">No item found</p>
+          <p className="mt-1 text-sm text-muted-foreground">Check the spelling, or pick “All”.</p>
+          <Button
+            variant="outline"
+            className="mt-5"
+            onClick={() => {
+              setQuery("");
+              setPicked(ALL);
+            }}>
+            Show all items
+          </Button>
+        </div>
+      ) : groups ? (
+        <div className="space-y-10">
+          {groups.map((g) => (
+            <CategoryGroup key={g.name} name={g.name} count={g.items.length}>
+              <div className={grid}>{g.items.map(card)}</div>
+            </CategoryGroup>
+          ))}
+        </div>
+      ) : (
+        <div className={grid}>{shown.map(card)}</div>
+      )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{editing?.id ? "Edit item" : "New item"}</DialogTitle>
-          </DialogHeader>
-          {editing && (
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label>Name</Label>
-                <Input
-                  value={editing.name}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Price (ETB)</Label>
-                  <Input
-                    type="number"
-                    value={editing.price ?? ""}
-                    onChange={(e) => setEditing({ ...editing, price: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>Section (where it prints)</Label>
-                  <select
-                    className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
-                    value={editing.main_category ?? ""}
-                    onChange={(e) =>
-                      setEditing({ ...editing, main_category: e.target.value })
-                    }>
-                    <option value="">—</option>
-                    {departments.map((d) => (
-                      <option key={d.slug} value={d.slug}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label>Category</Label>
-                <select
-                  className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"
-                  value={editing.category ?? ""}
-                  onChange={(e) =>
-                    setEditing({ ...editing, category: e.target.value })
-                  }>
-                  <option value="">—</option>
-                  {/* Existing category that isn't in the managed list yet. */}
-                  {editing.category &&
-                    !categories.some((c) => c.name === editing.category) && (
-                      <option value={editing.category}>{editing.category}</option>
-                    )}
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-muted-foreground">
-                  Change this list in the Categories tab.
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label>Quick notes</Label>
-                <div className="flex gap-2">
-                  <Input
-                    value={noteInput}
-                    onChange={(e) => setNoteInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        addPredefinedNote();
-                      }
-                    }}
-                    maxLength={100}
-                    placeholder="Example: No sugar, extra hot"
-                  />
-                  <Button type="button" variant="outline" onClick={addPredefinedNote}>
-                    Add
-                  </Button>
-                </div>
-                {(editing.predefined_notes?.length ?? 0) > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {editing.predefined_notes!.map((note) => (
-                      <span
-                        key={note}
-                        className="bg-muted inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium">
-                        {note}
-                        <button
-                          type="button"
-                          onClick={() => removePredefinedNote(note)}
-                          className="text-muted-foreground hover:text-destructive"
-                          aria-label={`Remove ${note}`}>
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <p className="text-muted-foreground text-xs">
-                  Waiters and cashiers can tap these when they add this item to an order.
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <Switch
-                  checked={editing.is_available}
-                  onCheckedChange={(v) => setEditing({ ...editing, is_available: v })}
-                />
-                <Label>Available</Label>
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={save}>Save</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ItemDialog
+        key={itemKey}
+        open={itemOpen}
+        onOpenChange={setItemOpen}
+        item={editing}
+        defaultCategory={picked !== ALL && picked !== NO_CATEGORY ? picked : undefined}
+        categories={categories}
+        sections={sections}
+        onCategoryAdded={() => Menu.categories().then(setCategories).catch(() => {})}
+        onSaved={(saved, isNew) => {
+          load();
+          if (isNew && saved.id) {
+            toast(`Want ${saved.name} to use store items?`, {
+              action: { label: "Add recipe", onClick: () => setRecipeItem(saved) },
+            });
+          }
+        }}
+      />
 
       <RecipeDialog
+        key={recipeItem?.id ?? "none"}
         menuItem={recipeItem}
         open={!!recipeItem}
         onOpenChange={(v) => !v && setRecipeItem(null)}
+        onSaved={loadRecipes}
       />
+
+      <GroupsDialog
+        open={groupsOpen}
+        onOpenChange={setGroupsOpen}
+        categories={categories}
+        sections={sections}
+        countByCategory={countByCategory}
+        onChanged={load}
+      />
+
+      <Dialog open={!!toDelete} onOpenChange={(v) => !v && setToDelete(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete {toDelete?.name}?</DialogTitle>
+            <DialogDescription>
+              It leaves the menu, and its recipe and guest photo go too. Old orders stay as they are.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" size="lg" onClick={() => setToDelete(null)}>
+              Keep it
+            </Button>
+            <Button
+              size="lg"
+              className="bg-destructive text-white shadow-none hover:bg-destructive/90"
+              disabled={deleting}
+              onClick={confirmDelete}>
+              {deleting ? "Deleting…" : "Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function CategoryChip({
+  name,
+  chosen,
+  count,
+  onClick,
+  children,
+}: {
+  /** Category name, for its colour (none = "All"). */
+  name?: string;
+  chosen: boolean;
+  count: number;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  const tone = name ? categoryTone(name) : null;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={chosen}
+      className={cn(
+        "inline-flex h-11 items-center gap-2 rounded-full pr-2 pl-4 text-sm font-semibold outline-none transition-colors",
+        "focus-visible:ring-4 focus-visible:ring-ring",
+        chosen
+          ? cn("text-white shadow-soft", tone ? tone.bold : "bg-primary")
+          : "bg-card text-foreground shadow-soft hover:bg-primary/[0.05]",
+      )}>
+      {tone && !chosen && <span className={cn("size-2.5 rounded-full", tone.dot)} aria-hidden />}
+      {children}
+      <span
+        className={cn(
+          "grid h-7 min-w-7 place-items-center rounded-full px-2 text-xs tabular-nums",
+          chosen ? "bg-white/25" : "bg-muted text-muted-foreground",
+        )}>
+        {count}
+      </span>
+    </button>
+  );
+}
+
+function CategoryGroup({ name, count, children }: { name: string; count: number; children: React.ReactNode }) {
+  const tone = categoryTone(name);
+  return (
+    <section aria-label={name} className="space-y-4">
+      <div className="flex items-center gap-3">
+        <span className={cn("grid size-10 place-items-center rounded-2xl", tone.tile)}>
+          <CategoryPicture name={name} className={cn("size-5", tone.ink)} />
+        </span>
+        <h2 className="text-xl font-semibold text-foreground">{name}</h2>
+        <span className="text-sm text-muted-foreground">{count}</span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function EmptyMenu({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div className="flex flex-col items-center rounded-card bg-card/70 px-6 py-16 text-center shadow-soft">
+      <span className="breath grid size-20 place-items-center rounded-full bg-[#e4f1fe]">
+        <UtensilsIcon className="size-9 text-[#0b72d0]" />
+      </span>
+      <p className="mt-5 text-xl font-semibold text-foreground">Your menu is empty</p>
+      <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+        Add the first thing you sell. It takes a few seconds.
+      </p>
+      <Button size="lg" className="mt-6" onClick={onAdd}>
+        <PlusIcon />
+        Add item
+      </Button>
     </div>
   );
 }
