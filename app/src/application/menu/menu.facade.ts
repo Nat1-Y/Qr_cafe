@@ -18,6 +18,7 @@ export class MenuFacade {
   getCategories = (params?: unknown, forceSync?: boolean) =>
     this.adapter.getCategories(params, forceSync);
   getMainCategories = (params?: unknown) => this.adapter.getMainCategories(params);
+  createCategory = (data: { name: string }) => this.adapter.createCategory(data);
   createMainCategory = (data: { name: string }) =>
     this.adapter.createMainCategory(data);
 

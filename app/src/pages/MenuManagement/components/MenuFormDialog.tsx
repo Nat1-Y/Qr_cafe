@@ -29,6 +29,8 @@ interface MenuFormDialogProps {
   availableCategories: string[];
   mainCategories: Array<{ name: string; slug: string }>;
   onAddMainCategory: (name: string) => Promise<{ name: string; slug: string } | null>;
+  /** Adds a category to the Categories list and picks it. */
+  onAddCategory: (name: string) => Promise<void>;
 }
 
 const sectionLabel = (entry: { name: string; slug: string }) =>
@@ -145,6 +147,7 @@ export const MenuFormDialog: React.FC<MenuFormDialogProps> = ({
   availableCategories,
   mainCategories,
   onAddMainCategory,
+  onAddCategory,
 }) => {
   const [newNote, setNewNote] = React.useState('');
   const notes = formData.predefined_notes ?? [];
@@ -159,9 +162,8 @@ export const MenuFormDialog: React.FC<MenuFormDialogProps> = ({
     setNewNote('');
   };
 
-  // A new category name the owner just typed shows next to the others.
-  const categoryNames = [...availableCategories];
-  if (formData.category && !categoryNames.includes(formData.category)) categoryNames.push(formData.category);
+  // Only the categories from the Categories list.
+  const categoryNames = availableCategories;
 
   return (
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -215,7 +217,7 @@ export const MenuFormDialog: React.FC<MenuFormDialogProps> = ({
                   {name}
                 </Choice>
               ))}
-              <AddNew label="New category" placeholder="Example: Juice" onAdd={(name) => set({ category: name })} />
+              <AddNew label="New category" placeholder="Example: Juice" onAdd={onAddCategory} />
             </div>
           </div>
 

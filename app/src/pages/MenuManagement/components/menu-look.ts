@@ -26,8 +26,19 @@ import { toneFor, type Tone } from '@/components/store/store-theme';
 
 export const NO_CATEGORY = 'No category';
 
-/** The category an item is shown under. */
-export const categoryOf = (item: { category?: string | null }) => String(item.category || '').trim() || NO_CATEGORY;
+/**
+ * The name as written in the owner's Categories list, or null when it is not
+ * in that list. The menu only uses the listed categories (same as the web).
+ */
+export function listedCategory(name: string | null | undefined, list: string[]): string | null {
+  const key = String(name ?? '').trim().toLowerCase();
+  if (!key) return null;
+  return list.find((n) => n.trim().toLowerCase() === key) ?? null;
+}
+
+/** The category an item is shown under: a listed category, else "No category". */
+export const categoryOf = (item: { category?: string | null }, list: string[]) =>
+  listedCategory(item.category, list) ?? NO_CATEGORY;
 
 /** A steady colour for a category (same name → same colour as on the web). */
 export const categoryTone = (name: string | null | undefined): Tone =>

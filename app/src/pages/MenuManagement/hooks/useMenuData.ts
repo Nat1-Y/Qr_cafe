@@ -7,6 +7,7 @@ import { useSyncRefetch } from "@/hooks/useSyncRefetch";
 import { MenuItem, MenuFormData, SyncStatus } from "../types";
 import { DEFAULT_FORM } from "../constants";
 import { getItemCategories, isFasting, slugifyCategory } from "../utils";
+import { listedCategory } from "../components/menu-look";
 import type { LocalRecipe, LocalRecipeIngredient } from "@/db/types";
 import { friendlyError } from '@/lib/errors';
 
@@ -15,6 +16,8 @@ export const useMenuData = () => {
   const isAdmin = user?.role === "admin";
   const [loading, setLoading] = useState(true);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  // The owner's Categories list (same list as the web Menu page).
+  const [categoryList, setCategoryList] = useState<string[]>([]);
   const [mainCategories, setMainCategories] = useState<
     Array<{ name: string; slug: string }>
   >([]);
@@ -120,13 +123,31 @@ export const useMenuData = () => {
     }
   };
 
+  const fetchCategories = async () => {
+    try {
+      const response = await api.menu.getCategories(undefined, true);
+      const payload = (response as any)?.data;
+      const rows = payload?.data?.categories || payload?.categories || [];
+      if (!Array.isArray(rows)) return;
+      setCategoryList(
+        Array.from(
+          new Set(rows.map((c: any) => String(c?.name || "").trim()).filter(Boolean)),
+        ) as string[],
+      );
+    } catch {
+      // Keep the list we have.
+    }
+  };
+
   useEffect(() => {
     fetchMenu();
+    fetchCategories();
   }, []);
 
   // Refresh once background hydration / reconnect / manual sync completes.
   useSyncRefetch(() => {
     fetchMenu();
+    fetchCategories();
     fetchRecipes();
   });
 
@@ -228,24 +249,37 @@ export const useMenuData = () => {
   };
 
   const shouldShowSubCat = isFasting(formData.category);
-  // The category names on the menu (what an item's `category` says).
-  const availableCategories = useMemo(
-    () =>
-      Array.from(
-        new Set(menuItems.map((item) => String(item.category || "").trim()).filter(Boolean)),
-      ).sort((x, y) => x.localeCompare(y)),
-    [menuItems],
-  );
+  // Only the categories from the owner's Categories list.
+  const availableCategories = categoryList;
+
+  // Add a category to the Categories list, then pick it.
+  const handleAddCategory = async (name: string) => {
+    const normalizedName = String(name || "").trim();
+    if (!normalizedName) return;
+    const existing = listedCategory(normalizedName, categoryList);
+    if (existing) {
+      setFormData((prev) => ({ ...prev, category: existing }));
+      return;
+    }
+    try {
+      await api.menu.createCategory({ name: normalizedName });
+      setCategoryList((prev) => [...prev, normalizedName]);
+      setFormData((prev) => ({ ...prev, category: normalizedName }));
+      toast.success("Category added");
+    } catch (e: any) {
+      toast.error(friendlyError(e, "Couldn't add the category. Please try again."));
+    }
+  };
 
   const openAdd = useCallback((category = "") => {
     setSelectedItem(null);
     setFormData({
       ...DEFAULT_FORM,
-      category,
+      category: listedCategory(category, categoryList) ?? "",
       main_category: mainCategories[0]?.slug || DEFAULT_FORM.main_category,
     });
     setDialogOpen(true);
-  }, [mainCategories]);
+  }, [mainCategories, categoryList]);
 
   const openEdit = useCallback(
     (item: MenuItem) => {
@@ -256,7 +290,8 @@ export const useMenuData = () => {
         price: Number.isFinite(Number(item.price))
           ? String(parseInt(String(item.price), 10))
           : String(item.price || ""),
-        category: String(item.category || "").trim(),
+        // Only a category from the Categories list can be picked.
+        category: listedCategory(item.category, categoryList) ?? "",
         main_category:
           item.main_category ||
           mainCategories[0]?.slug ||
@@ -281,7 +316,7 @@ export const useMenuData = () => {
       });
       setDialogOpen(true);
     },
-    [mainCategories],
+    [mainCategories, categoryList],
   );
 
   const handleAddMainCategory = async (name: string) => {
@@ -408,6 +443,7 @@ export const useMenuData = () => {
     openEdit,
     handleSubmit,
     handleAddMainCategory,
+    handleAddCategory,
     deleteItem,
     fetchMenu,
     // Recipe state

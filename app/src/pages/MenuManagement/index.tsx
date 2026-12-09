@@ -20,7 +20,7 @@ import { useMenuData } from './hooks/useMenuData';
 import MenuFormDialog from './components/MenuFormDialog';
 import { CategoryPicture, MenuItemCard, MenuItemCardSkeleton } from './components/MenuItemCard';
 import { RecipeDialog } from './components/RecipeDialog';
-import { NO_CATEGORY, categoryOf, categoryTone, searchText } from './components/menu-look';
+import { NO_CATEGORY, categoryOf, categoryTone, listedCategory, searchText } from './components/menu-look';
 import { MenuItem } from './types';
 
 const ALL = '__all__';
@@ -44,6 +44,7 @@ const MenuManagement = () => {
     openEdit,
     handleSubmit,
     handleAddMainCategory,
+    handleAddCategory,
     deleteItem,
     recipesMap,
     inventoryItems,
@@ -66,26 +67,27 @@ const MenuManagement = () => {
     return s ? s.name.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()) : undefined;
   };
 
-  // How many items each category has.
+  // How many items each listed category has.
   const countByCategory = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const it of menuItems) counts[categoryOf(it)] = (counts[categoryOf(it)] ?? 0) + 1;
+    for (const it of menuItems) {
+      const key = categoryOf(it, availableCategories);
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
     return counts;
-  }, [menuItems]);
+  }, [menuItems, availableCategories]);
 
-  // Category order: A→Z, then "No category".
+  // Only the categories from the Categories list, then "No category".
   const categoryOrder = useMemo(() => {
-    const names = Object.keys(countByCategory)
-      .filter((n) => n !== NO_CATEGORY)
-      .sort((a, b) => a.localeCompare(b));
+    const names = [...availableCategories];
     if (countByCategory[NO_CATEGORY]) names.push(NO_CATEGORY);
     return names;
-  }, [countByCategory]);
+  }, [availableCategories, countByCategory]);
 
   const shown = useMemo(() => {
     const term = searchText(query);
     return menuItems
-      .filter((it) => picked === ALL || categoryOf(it) === picked)
+      .filter((it) => picked === ALL || categoryOf(it, availableCategories) === picked)
       .filter(
         (it) =>
           !term ||
@@ -95,15 +97,15 @@ const MenuManagement = () => {
           searchText(it.barcode).includes(term),
       )
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [menuItems, picked, query]);
+  }, [menuItems, picked, query, availableCategories]);
 
   // With "All" and no search, the menu is shown in category groups.
   const groups = useMemo(() => {
     if (picked !== ALL || query.trim()) return null;
     return categoryOrder
-      .map((name) => ({ name, items: shown.filter((it) => categoryOf(it) === name) }))
+      .map((name) => ({ name, items: shown.filter((it) => categoryOf(it, availableCategories) === name) }))
       .filter((g) => g.items.length > 0);
-  }, [picked, query, categoryOrder, shown]);
+  }, [picked, query, categoryOrder, shown, availableCategories]);
 
   // Menu changes go straight to the server, so they need the internet.
   const needOnline = (then: () => void) => () => {
@@ -130,7 +132,7 @@ const MenuManagement = () => {
   const card = (it: MenuItem) => (
     <MenuItemCard
       key={it.id}
-      item={it}
+      item={{ ...it, category: listedCategory(it.category, availableCategories) ?? '' }}
       sectionName={sectionName(it.main_category)}
       recipe={recipesMap[it.id] ?? null}
       onEdit={needOnline(() => {
@@ -248,6 +250,7 @@ const MenuManagement = () => {
         availableCategories={availableCategories}
         mainCategories={mainCategories}
         onAddMainCategory={handleAddMainCategory}
+        onAddCategory={handleAddCategory}
       />
 
       <RecipeDialog

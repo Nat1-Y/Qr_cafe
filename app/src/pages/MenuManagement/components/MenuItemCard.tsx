@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { formatETB } from '@/lib/format';
 import type { LocalRecipe } from '@/db/types';
 import { MenuItem } from '../types';
-import { categoryOf, categoryPicture, categoryTone } from './menu-look';
+import { NO_CATEGORY, categoryPicture, categoryTone } from './menu-look';
 
 /**
  * One dish or drink on the Menu page. Everything you can do to it is on the
@@ -26,7 +26,8 @@ export function MenuItemCard({
   onRecipe: () => void;
   onDelete: () => void;
 }) {
-  const category = categoryOf(item);
+  // The page passes only a listed category (or none).
+  const category = String(item.category || '').trim() || NO_CATEGORY;
   const tone = categoryTone(category);
   const hasRecipe = !!recipe && (recipe.ingredients?.length ?? 0) > 0 && recipe.is_active !== false;
 

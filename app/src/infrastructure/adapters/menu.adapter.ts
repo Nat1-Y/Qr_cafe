@@ -585,6 +585,15 @@ const menuAdapterImpl = {
       config: {} as any,
     };
   },
+  // Add a menu category to the owner's Categories list (needs the internet).
+  createCategory: async (data: { name: string }) => {
+    if (!isOnline()) {
+      return Promise.reject(
+        new Error("No internet. Connect to change the menu."),
+      );
+    }
+    return api.post("/menu/categories", data);
+  },
   getMainCategories: async (params?: any) => {
     if (isOnline()) {
       try {
