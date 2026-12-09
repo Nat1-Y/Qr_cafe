@@ -110,12 +110,12 @@ export const ownerAreas: NavArea[] = [
   {
     // Sales minus the cost percents (Rent 5%, Salaries 15%, ...) for each day.
     title: "Profit",
-    blurb: "Sales minus your costs",
+    blurb: "Sales minus expenses, every day",
     icon: TrendingUpIcon,
     tone: tones.mint,
     items: [
-      { title: "Profit", href: "/dashboard/expenses/profit", icon: TrendingUpIcon, resource: "expenses" },
-      { title: "Cost percents", href: "/dashboard/expenses/percents", icon: CalculatorIcon, resource: "expenses" },
+      { title: "Profit", href: "/dashboard/expenses/profit", icon: TrendingUpIcon, ownerOnly: true },
+      { title: "Expense percents", href: "/dashboard/expenses/percents", icon: CalculatorIcon, ownerOnly: true },
       { title: "Expenses", href: "/dashboard/expenses", icon: BanknoteIcon, resource: "expenses" },
     ],
   },

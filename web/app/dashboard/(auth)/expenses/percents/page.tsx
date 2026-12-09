@@ -13,7 +13,8 @@ import { tones } from "@/components/layout/sidebar/nav-data";
 import { Profit, type CostPercents, type PercentRule } from "@/lib/profit";
 import { formatETB } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
-import { can } from "@/lib/permissions";
+import { isAllAccessRole } from "@/lib/permissions";
+import { getUser } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { useIsClient } from "@/hooks/use-is-client";
 
@@ -38,17 +39,19 @@ const niceDay = (day: string) => {
   return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 };
 
-// Cost percents: the list taken from each day's sales to show profit.
+// Expense percents: the list taken from each day's sales to show profit.
 // Example on the right shows what the list means for 100,000 birr of sales.
 export default function CostPercentsPage() {
   const isClient = useIsClient();
-  const canEdit = isClient && can("expenses", "update");
+  // Profit and its percents are for the owner only.
+  const canEdit = isClient && isAllAccessRole(getUser()?.role);
 
   const [saved, setSaved] = useState<CostPercents | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (!isAllAccessRole(getUser()?.role)) return;
     Profit.percents()
       .then((p) => {
         setSaved(p);
@@ -122,8 +125,8 @@ export default function CostPercentsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 pt-2">
       <PageHeader
-        title="Cost percents"
-        description="Each day, these percents are taken from that day's sales. What is left is your profit."
+        title="Expense percents"
+        description="Each day, these percents are taken from that day's total sales. What is left is your profit."
         action={
           <Button variant="outline" asChild>
             <Link href="/dashboard/expenses/profit">
@@ -134,21 +137,25 @@ export default function CostPercentsPage() {
         }
       />
 
-      {!saved ? (
+      {isClient && !canEdit ? (
+        <p className="rounded-card bg-card px-6 py-14 text-center text-muted-foreground shadow-soft">
+          Only the owner can see and change the expense percents.
+        </p>
+      ) : !saved ? (
         <Skeleton className="h-96 rounded-card" />
       ) : (
         <div className="grid items-start gap-5 lg:grid-cols-[1fr_20rem]">
           {/* The list */}
           <div className="rounded-card bg-card p-5 shadow-soft sm:p-6">
             <div className="mb-1 grid grid-cols-[1fr_6.5rem_2.5rem] gap-2 px-1 text-sm font-semibold text-muted-foreground">
-              <span>Cost name</span>
+              <span>Expense type</span>
               <span>Percent</span>
               <span />
             </div>
 
             {rows.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                No costs. Your profit will be the same as your sales.
+                No expenses. Your profit will be the same as your total sales.
               </p>
             ) : (
               <ul className="space-y-2">
@@ -200,7 +207,7 @@ export default function CostPercentsPage() {
             {canEdit && (
               <Button variant="ghost" className="mt-3 text-primary" onClick={addRow} disabled={rows.length >= 30}>
                 <PlusIcon />
-                Add a cost
+                Add an expense
               </Button>
             )}
 
@@ -209,11 +216,11 @@ export default function CostPercentsPage() {
                 "mt-4 flex items-center justify-between rounded-card px-4 py-3",
                 over ? tones.rose.tile : tones.sky.tile,
               )}>
-              <span className={cn("text-sm font-semibold", over ? tones.rose.ink : tones.sky.ink)}>All costs together</span>
+              <span className={cn("text-sm font-semibold", over ? tones.rose.ink : tones.sky.ink)}>All expenses together</span>
               <span className={cn("text-xl font-bold tabular-nums", over ? tones.rose.ink : tones.sky.ink)}>{pct(total)}</span>
             </div>
             <p className="mt-2 px-1 text-sm text-muted-foreground">
-              You keep <b className="text-foreground">{pct(Math.max(100 - total, 0))}</b> of every sale as profit.
+              Your profit margin: <b className="text-foreground">{pct(Math.max(100 - total, 0))}</b> of every sale.
             </p>
 
             {canEdit && (
@@ -240,7 +247,7 @@ export default function CostPercentsPage() {
           {/* Example: what this list means for 100,000 birr */}
           <aside className="space-y-4">
             <div className="rounded-card bg-card p-5 shadow-soft">
-              <p className="text-sm font-medium text-muted-foreground">Example: a day with sales of</p>
+              <p className="text-sm font-medium text-muted-foreground">Example: a day with total sales of</p>
               <p className="text-2xl font-bold text-primary tabular-nums">{formatETB(EXAMPLE_SALES)}</p>
               <ul className="mt-3 space-y-1.5 text-sm">
                 {rows
@@ -248,7 +255,7 @@ export default function CostPercentsPage() {
                   .map((r) => (
                     <li key={r.key} className="flex justify-between gap-3">
                       <span className="truncate text-muted-foreground">
-                        {r.name.trim() || "New cost"} {pct(num(r.percent))}
+                        {r.name.trim() || "New expense"} {pct(num(r.percent))}
                       </span>
                       <span className="shrink-0 tabular-nums">− {formatETB((EXAMPLE_SALES * num(r.percent)) / 100)}</span>
                     </li>

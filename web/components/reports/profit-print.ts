@@ -17,6 +17,9 @@ export function longDay(day: string) {
   });
 }
 
+/** Profit margin: profit as a percent of total sales (0 when no sales). */
+export const margin = (profit: number, sales: number) => (sales > 0 ? Math.round((profit / sales) * 10000) / 100 : 0);
+
 /** Days to show: none after today (they have no sales yet). */
 export const shownDays = (r: ProfitReport) => r.days.filter((d) => d.date <= r.today);
 
@@ -27,27 +30,29 @@ export function printProfit(report: ProfitReport, title: string, business: strin
     `<tr class="${cls}"><td>${esc(label)}</td><td class="n">${esc(value)}</td></tr>`;
 
   const summary = [
-    row("Sales (paid)", formatETB(t.sales), "big"),
+    row("Total sales", formatETB(t.sales), "big"),
     ...t.costs.map((c) => row(`${c.name} ${c.percent}%`, `− ${formatETB(c.amount)}`)),
     t.written_expenses > 0 ? row("Other money spent (written down)", `− ${formatETB(t.written_expenses)}`) : "",
-    row("Your profit", formatETB(t.profit), "big total"),
+    row("Total expenses", `− ${formatETB(t.percent_costs + t.written_expenses)}`),
+    row("Profit", formatETB(t.profit), "big total"),
+    row("Profit margin", `${margin(t.profit, t.sales)}%`, "big"),
   ].join("");
 
   const dayRows =
-    days.length > 1
-      ? `<h2>Day by day</h2>
-        <table class="days"><thead><tr><th>Day</th><th class="n">Orders</th><th class="n">Sales</th><th class="n">Costs</th><th class="n">Profit</th></tr></thead><tbody>
+    days.length > 0
+      ? `<h2>Every day</h2>
+        <table class="days"><thead><tr><th>Day</th><th class="n">Orders</th><th class="n">Total sales</th><th class="n">Expenses</th><th class="n">Profit</th><th class="n">Margin</th></tr></thead><tbody>
         ${days
           .map(
             (d) =>
               `<tr><td>${esc(longDay(d.date))}</td><td class="n">${d.orders}</td><td class="n">${esc(formatETB(d.sales))}</td><td class="n">${esc(
                 formatETB(d.percent_costs + d.written_expenses),
-              )}</td><td class="n"><b>${esc(formatETB(d.profit))}</b></td></tr>`,
+              )}</td><td class="n"><b>${esc(formatETB(d.profit))}</b></td><td class="n">${margin(d.profit, d.sales)}%</td></tr>`,
           )
           .join("")}
         <tr class="total"><td>Total</td><td class="n">${t.orders}</td><td class="n">${esc(formatETB(t.sales))}</td><td class="n">${esc(
           formatETB(t.percent_costs + t.written_expenses),
-        )}</td><td class="n">${esc(formatETB(t.profit))}</td></tr>
+        )}</td><td class="n">${esc(formatETB(t.profit))}</td><td class="n">${margin(t.profit, t.sales)}%</td></tr>
         </tbody></table>`
       : "";
 
@@ -68,7 +73,7 @@ export function printProfit(report: ProfitReport, title: string, business: strin
 <p class="sub">${esc(business ? `${business} · ` : "")}${esc(title)}</p>
 <table>${summary}</table>
 ${dayRows}
-<p class="note">Sales = orders paid and not cancelled. Costs are the percents you set, taken from each day's sales.${
+<p class="note">Total sales = orders paid and not cancelled. Expenses are the percents you set, taken from each day's total sales. Profit margin = profit ÷ total sales.${
     t.unpaid > 0 ? ` Not paid yet (not counted): ${esc(formatETB(t.unpaid))}.` : ""
   } Printed ${esc(new Date().toLocaleString("en-GB"))}.</p>
 <script>window.onload=function(){window.print();}</script>
@@ -95,14 +100,16 @@ export function downloadProfitCsv(report: ProfitReport) {
   };
   const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
-  const header = ["Day", "Orders", "Sales (paid)", ...names.map((n) => `${n}`), "Written-down expenses", "Profit"];
+  const header = ["Day", "Orders", "Total sales", ...names, "Written-down expenses", "Total expenses", "Profit", "Profit margin %"];
   const lines = days.map((d) => [
     d.date,
     d.orders,
     money(d.sales),
     ...names.map((n) => money(d.costs.find((c) => c.name === n)?.amount ?? 0)),
     money(d.written_expenses),
+    money(d.percent_costs + d.written_expenses),
     money(d.profit),
+    margin(d.profit, d.sales),
   ]);
   const t = report.totals;
   lines.push([
@@ -111,7 +118,9 @@ export function downloadProfitCsv(report: ProfitReport) {
     money(t.sales),
     ...names.map((n) => money(days.reduce((s, d) => s + (d.costs.find((c) => c.name === n)?.amount ?? 0), 0))),
     money(t.written_expenses),
+    money(t.percent_costs + t.written_expenses),
     money(t.profit),
+    margin(t.profit, t.sales),
   ]);
 
   // The BOM makes Excel read Amharic names correctly.

@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable } from "@nestjs/common";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { systemSettings } from "../../db/tables/system-settings.table";
-import { requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
+import { getTenant, requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
+import { isAllAccessRole } from "../../common/permissions/permissions.constants";
 import {
   resolveBranchTimezone,
   todayInZone,
@@ -37,6 +38,13 @@ const n = (v: unknown) => Number(v ?? 0) || 0;
 
 @Injectable()
 export class ExpenseProfitService {
+  /** Profit and its percents are for the owner (and business admins) only. */
+  private assertOwner() {
+    if (!isAllAccessRole(getTenant()?.role)) {
+      throw new ForbiddenException("Only the owner can see profit.");
+    }
+  }
+
   private async readStore(branchId: string): Promise<{ store: PercentStore; saved: boolean }> {
     const [row] = await db
       .select({ value: systemSettings.value })
@@ -48,6 +56,7 @@ export class ExpenseProfitService {
 
   /** The list that counts today, and when it started. */
   async getPercents() {
+    this.assertOwner();
     const branchId = requireBranchId();
     const tz = await resolveBranchTimezone(branchId);
     const today = todayInZone(tz);
@@ -65,6 +74,7 @@ export class ExpenseProfitService {
   }
 
   async savePercents(input: unknown) {
+    this.assertOwner();
     let rules;
     try {
       rules = cleanRules(input);
@@ -91,6 +101,7 @@ export class ExpenseProfitService {
 
   /** Profit for each local day from `from` to `to` (YYYY-MM-DD, both included), and the totals. */
   async profit(fromRaw?: string, toRaw?: string) {
+    this.assertOwner();
     const branchId = requireBranchId();
     const tz = await resolveBranchTimezone(branchId);
     const today = todayInZone(tz);

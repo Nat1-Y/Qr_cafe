@@ -175,7 +175,7 @@ export default function ExpensesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Expenses"
-        description="Write down money you spend that is not in your cost percents."
+        description="Write down money you spend that is not in your expense percents."
         action={
           <Button onClick={openCreate}>
             <PlusIcon />
@@ -197,7 +197,7 @@ export default function ExpensesPage() {
         <span className="min-w-0 flex-1">
           <span className={cn("block font-semibold", tones.mint.ink)}>See your profit</span>
           <span className="block text-sm text-muted-foreground">
-            Sales minus your cost percents and the money you write down here.
+            Total sales minus your expense percents and the money you write down here.
           </span>
         </span>
         <ChevronRightIcon className={cn("size-5 shrink-0", tones.mint.ink)} />
