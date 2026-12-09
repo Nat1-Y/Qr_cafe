@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { EyeIcon, TriangleAlertIcon } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
-import { DateFilterBar } from "@/components/date-filter-bar";
+import { DateFilterBar, periodFromParams } from "@/components/date-filter-bar";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -95,7 +96,17 @@ const SHOW_OPTIONS: { value: Show; label: string }[] = [
   { value: "mismatch", label: "Amount didn't match" },
 ];
 
+// Reading ?date= (sent by the Daily work cards) needs a Suspense boundary.
 export default function PaymentsPage() {
+  return (
+    <Suspense>
+      <PaymentsView />
+    </Suspense>
+  );
+}
+
+function PaymentsView() {
+  const dates = periodFromParams(useSearchParams());
   const [rows, setRows] = useState<Payment[]>([]);
   const [count, setCount] = useState(0);
   const [serverStats, setServerStats] = useState<Record<string, number>>({});
@@ -188,6 +199,7 @@ export default function PaymentsPage() {
       <div className="space-y-3">
         <DateFilterBar
           inline
+          {...dates}
           onChange={(range, meta) => {
             setPage(0);
             setDateFrom(range.from);

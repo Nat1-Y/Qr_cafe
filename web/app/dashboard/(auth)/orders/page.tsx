@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   EyeIcon,
@@ -11,7 +12,7 @@ import {
   XCircleIcon,
 } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
-import { DateFilterBar } from "@/components/date-filter-bar";
+import { DateFilterBar, periodFromParams } from "@/components/date-filter-bar";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -75,7 +76,17 @@ const SHOW_OPTIONS: { value: Show; label: string }[] = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
+// Reading ?date= (sent by the Daily work cards) needs a Suspense boundary.
 export default function OrdersPage() {
+  return (
+    <Suspense>
+      <OrdersView />
+    </Suspense>
+  );
+}
+
+function OrdersView() {
+  const dates = periodFromParams(useSearchParams());
   const [orders, setOrders] = useState<Order[]>([]);
   const [count, setCount] = useState(0);
   const [serverStats, setServerStats] = useState<Record<string, number>>({});
@@ -344,6 +355,7 @@ export default function OrdersPage() {
       <div className="space-y-3">
         <DateFilterBar
           inline
+          {...dates}
           onChange={(range, meta) => {
             setPage(0);
             setDateFrom(range.from);

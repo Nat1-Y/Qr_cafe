@@ -39,6 +39,32 @@ export const isoDay = (d: Date) => {
 
 export const todayIso = () => isoDay(new Date());
 
+const ALL_PRESETS = QUICK_PRESETS.map((p) => p.value);
+const isDay = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/** The chosen dates as link text, e.g. "date=week" or "date=range&from=…&to=…". */
+export function periodQuery(preset: DateFilterPreset, range: DateRange) {
+  const q = new URLSearchParams({ date: preset });
+  if ((preset === "custom" || preset === "range") && range.from && range.to) {
+    q.set("from", range.from);
+    q.set("to", range.to);
+  }
+  return q.toString();
+}
+
+/** Read the dates back from a link (unknown values fall back to Today). */
+export function periodFromParams(sp: { get: (k: string) => string | null }) {
+  const raw = sp.get("date") as DateFilterPreset | null;
+  const preset: DateFilterPreset = raw && ALL_PRESETS.includes(raw) ? raw : "today";
+  const from = sp.get("from");
+  const to = sp.get("to");
+  return {
+    defaultPreset: preset,
+    defaultFrom: isDay(from) ? from! : undefined,
+    defaultTo: isDay(to) ? to! : undefined,
+  };
+}
+
 /** The from/to days of the quick choices, counted from `now` (week starts Monday). */
 function quickRange(preset: DateFilterPreset, now: Date): DateRange | null {
   const day = (d: Date) => isoDay(d);
@@ -82,6 +108,8 @@ export function rangeLabel(preset: DateFilterPreset, from?: string, to?: string)
  */
 export function DateFilterBar({
   defaultPreset = "today",
+  defaultFrom,
+  defaultTo,
   onChange,
   viewingPrefix = "Showing:",
   showViewingBadge = true,
@@ -89,6 +117,9 @@ export function DateFilterBar({
   className = "",
 }: {
   defaultPreset?: DateFilterPreset;
+  /** Start days for Custom / Date range (yyyy-mm-dd). */
+  defaultFrom?: string;
+  defaultTo?: string;
   onChange: (range: DateRange, meta: { preset: DateFilterPreset; label: string }) => void;
   viewingPrefix?: string;
   showViewingBadge?: boolean;
@@ -98,9 +129,9 @@ export function DateFilterBar({
 }) {
   const [preset, setPreset] = useState<DateFilterPreset>(defaultPreset);
   const today = useMemo(() => todayIso(), []);
-  const [customDate, setCustomDate] = useState(today);
-  const [rangeFrom, setRangeFrom] = useState(today);
-  const [rangeTo, setRangeTo] = useState(today);
+  const [customDate, setCustomDate] = useState(defaultFrom ?? today);
+  const [rangeFrom, setRangeFrom] = useState(defaultFrom ?? today);
+  const [rangeTo, setRangeTo] = useState(defaultTo ?? defaultFrom ?? today);
 
   const range = useMemo<DateRange>(() => {
     const quick = quickRange(preset, new Date(`${today}T12:00:00`));
