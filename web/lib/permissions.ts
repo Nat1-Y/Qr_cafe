@@ -71,7 +71,7 @@ export const RESOURCES: { id: ResourceId; label: string; routes: string[] }[] = 
   // disciplinary penalties from the Staff → Penalties tab. Empty routes so it
   // renders as a toggle row in the roles editor without its own nav entry.
   { id: "staff_penalty", label: "Staff warnings & fines", routes: [] },
-  { id: "customers", label: "Company accounts", routes: ["/dashboard/customers"] },
+  { id: "customers", label: "Company accounts & debts", routes: ["/dashboard/customers", "/dashboard/debts"] },
   { id: "reports", label: "Reports", routes: ["/dashboard/reports"] },
   { id: "expenses", label: "Expenses", routes: ["/dashboard/expenses"] },
   { id: "payment_methods", label: "Payment types", routes: ["/dashboard/settings/payment-methods"] },

@@ -96,6 +96,15 @@ export const ownerAreas: NavArea[] = [
     ],
   },
   {
+    title: "Debts",
+    blurb: "Who owes you money",
+    icon: WalletIcon,
+    tone: tones.rose,
+    items: [
+      { title: "Debts", href: "/dashboard/debts", icon: WalletIcon, resource: "customers" },
+    ],
+  },
+  {
     title: "Menu",
     blurb: "Food, drinks and prices",
     icon: UtensilsCrossedIcon,

@@ -11,7 +11,7 @@ import {
 import { ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { OrganizationService } from "./organization.service";
 import { OrganizationRequestDto } from "./dto/organization.dto";
-import { AddOrgPaymentDto, AddOrgTransactionDto } from "./dto/org-credit.dto";
+import { AddOrgPaymentDto, AddOrgTransactionDto, TakeDebtPaymentDto } from "./dto/org-credit.dto";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
 
 @ApiTags("organizations")
@@ -30,6 +30,22 @@ export class OrganizationController {
       status: "success",
       data: { organizations, count: organizations.length },
     };
+  }
+
+  // Before ":id" so "debts" isn't read as a company id.
+  @ApiOperation({ summary: "What each company owes (Debts page)" })
+  @ApiQuery({ name: "since", required: false, description: "Count payments from this ISO time" })
+  @Get("debts")
+  async getDebts(@Query("since") since?: string) {
+    const data = await this.organizationService.getDebts(since);
+    return { status: "success", data };
+  }
+
+  @ApiOperation({ summary: "Take a debt payment and mark open orders paid, oldest first (owner)" })
+  @Post(":id/debt-payment")
+  async takeDebtPayment(@Param("id") id: string, @Body() body: TakeDebtPaymentDto) {
+    const data = await this.organizationService.takeDebtPayment(id, body);
+    return { status: "success", message: "Payment saved", data };
   }
 
   @ApiOperation({ summary: "Get a single organization" })

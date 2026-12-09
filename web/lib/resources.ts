@@ -216,6 +216,12 @@ export const Organizations = {
     apiFetch(`/organizations/${id}/transactions${qs(params)}`).then((d) => d.data),
   addTransaction: (id: string, b: any) =>
     apiFetch(`/organizations/${id}/transactions`, j(b)),
+  /** What each company owes. `since`: count payments from this ISO time. */
+  debts: (since?: string) =>
+    apiFetch(`/organizations/debts${qs({ since })}`).then((d) => d.data),
+  /** Take money for a debt; open orders get marked paid, oldest first. */
+  takeDebtPayment: (id: string, b: { amount: number; notes?: string }) =>
+    apiFetch(`/organizations/${id}/debt-payment`, j(b)).then((d) => d.data),
 };
 
 const qs = (params?: Record<string, any>) => {

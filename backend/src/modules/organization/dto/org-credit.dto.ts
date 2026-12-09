@@ -37,3 +37,11 @@ export class AddOrgTransactionDto {
   })
   services!: OrgCreditServiceItemDto[];
 }
+
+export class TakeDebtPaymentDto {
+  @ApiProperty({ description: "Money the company paid now (0 = only use credit already on the account)" })
+  amount!: number;
+
+  @ApiPropertyOptional({ description: "Optional note, e.g. who paid" })
+  notes?: string;
+}
