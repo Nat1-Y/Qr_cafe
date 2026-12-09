@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PencilIcon, PlusIcon, Trash2Icon } from "@/components/icons";
+import Link from "next/link";
+import { ChevronRightIcon, PencilIcon, PlusIcon, Trash2Icon, TrendingUpIcon } from "@/components/icons";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -17,11 +18,12 @@ import {
 } from "@/components/ui/dialog";
 import { DataTable, type Column } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";
-import { ProfitSummary } from "@/components/reports/profit-summary";
-import { Expenses, Orders, Payments } from "@/lib/resources";
+import { Expenses } from "@/lib/resources";
 import { formatETB, shortDate, humanize } from "@/lib/format";
 import { EXPENSE_CATEGORIES, categoryLabel, expenseAmount, ymd } from "@/lib/profit";
 import { friendlyError } from "@/lib/errors";
+import { tones } from "@/components/layout/sidebar/nav-data";
+import { cn } from "@/lib/utils";
 
 type Expense = {
   id: string;
@@ -44,8 +46,6 @@ const emptyForm = () => ({
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [orders, setOrders] = useState<any[]>([]);
-  const [payments, setPayments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Record<string, any>>(emptyForm());
@@ -54,16 +54,8 @@ export default function ExpensesPage() {
   async function reload() {
     setLoading(true);
     try {
-      const [exp, ord, pay] = await Promise.all([
-        Expenses.list(),
-        // Organization orders settle on their own credit ledger, not as cash
-        // sales — never count them toward this page's revenue totals.
-        Orders.list({ exclude_organization: "1" }).catch(() => []),
-        Payments.history().catch(() => []),
-      ]);
+      const exp = await Expenses.list();
       setExpenses(Array.isArray(exp) ? exp : []);
-      setOrders(Array.isArray(ord) ? ord : []);
-      setPayments(Array.isArray(pay) ? pay : []);
     } catch (e: any) {
       toast.error(friendlyError(e, "Couldn't load expenses. Please try again."));
     } finally {
@@ -183,7 +175,7 @@ export default function ExpensesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Expenses"
-        description="Write down what the cafe spends, and see profit (paid sales minus expenses)."
+        description="Write down money you spend that is not in your cost percents."
         action={
           <Button onClick={openCreate}>
             <PlusIcon />
@@ -192,7 +184,24 @@ export default function ExpensesPage() {
         }
       />
 
-      <ProfitSummary orders={orders} payments={payments} expenses={expenses} />
+      {/* Profit lives on its own page: sales minus cost percents minus these. */}
+      <Link
+        href="/dashboard/expenses/profit"
+        className={cn(
+          "flex items-center gap-4 rounded-card p-4 outline-none transition-opacity hover:opacity-90 focus-visible:ring-4 focus-visible:ring-ring sm:p-5",
+          tones.mint.tile,
+        )}>
+        <span className={cn("grid size-11 shrink-0 place-items-center rounded-2xl text-white", tones.mint.bold)}>
+          <TrendingUpIcon className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={cn("block font-semibold", tones.mint.ink)}>See your profit</span>
+          <span className="block text-sm text-muted-foreground">
+            Sales minus your cost percents and the money you write down here.
+          </span>
+        </span>
+        <ChevronRightIcon className={cn("size-5 shrink-0", tones.mint.ink)} />
+      </Link>
 
       <DataTable<Expense>
         columns={columns}

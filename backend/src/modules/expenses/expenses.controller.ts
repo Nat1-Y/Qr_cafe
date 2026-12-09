@@ -10,13 +10,17 @@ import {
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { ExpensesService } from "./expenses.service";
+import { ExpenseProfitService } from "./expense-profit.service";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
 
 @ApiTags("expenses")
 @RequirePermission("expenses")
 @Controller("expenses")
 export class ExpensesController {
-  constructor(private readonly expensesService: ExpensesService) {}
+  constructor(
+    private readonly expensesService: ExpensesService,
+    private readonly profitService: ExpenseProfitService,
+  ) {}
 
   @Get()
   async getAll(
@@ -32,6 +36,24 @@ export class ExpensesController {
   async getSummary(@Query("from") from?: string, @Query("to") to?: string) {
     const summary = await this.expensesService.summary({ from, to });
     return { status: "success", data: summary };
+  }
+
+  // Cost percents (Rent 5%, Salaries 15%, ...) taken from each day's sales.
+  @Get("percents")
+  async getPercents() {
+    return { status: "success", data: await this.profitService.getPercents() };
+  }
+
+  @Put("percents")
+  async savePercents(@Body() body: any) {
+    const data = await this.profitService.savePercents(body?.rules);
+    return { status: "success", message: "Percents saved", data };
+  }
+
+  // Profit for each day: paid sales − cost percents − expenses written down.
+  @Get("profit")
+  async getProfit(@Query("from") from?: string, @Query("to") to?: string) {
+    return { status: "success", data: await this.profitService.profit(from, to) };
   }
 
   @Get(":id")

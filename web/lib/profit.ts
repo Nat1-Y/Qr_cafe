@@ -1,5 +1,6 @@
 // Profit = paid order revenue − expenses, over a date range. Reuses the
 // paid-order detection from reports.ts so "sales" matches the Reports page.
+import { apiFetch } from "./api";
 import {
   isVoidedOrderStatus,
   makeIsPaidOrder,
@@ -155,4 +156,59 @@ export const monthRange = (): { from: string; to: string } => {
     from: ymd(new Date(now.getFullYear(), now.getMonth(), 1)),
     to: ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
   };
+};
+
+// ── Cost percents and daily profit (server works out the numbers) ────────
+
+export type PercentRule = { id: string; name: string; percent: number };
+
+export type CostPercents = {
+  rules: PercentRule[];
+  total_percent: number;
+  /** Day the current list started counting, or null for the starting list. */
+  since: string | null;
+  is_starting_list: boolean;
+  starting_list: PercentRule[];
+  today: string;
+};
+
+export type CostLine = PercentRule & { amount: number };
+
+export type DayProfit = {
+  date: string;
+  orders: number;
+  sales: number;
+  unpaid: number;
+  costs: CostLine[];
+  percent_total: number;
+  percent_costs: number;
+  written_expenses: number;
+  profit: number;
+};
+
+export type ProfitReport = {
+  from: string;
+  to: string;
+  today: string;
+  days: DayProfit[];
+  totals: {
+    orders: number;
+    sales: number;
+    unpaid: number;
+    costs: CostLine[];
+    percent_costs: number;
+    written_expenses: number;
+    profit: number;
+    days_with_sales: number;
+    average_profit: number;
+    best_day: { date: string; profit: number; sales: number } | null;
+  };
+};
+
+export const Profit = {
+  percents: (): Promise<CostPercents> => apiFetch("/expenses/percents").then((d) => d.data),
+  savePercents: (rules: Array<{ id?: string; name: string; percent: number | string }>): Promise<CostPercents> =>
+    apiFetch("/expenses/percents", { method: "PUT", body: JSON.stringify({ rules }) }).then((d) => d.data),
+  report: (from: string, to: string): Promise<ProfitReport> =>
+    apiFetch(`/expenses/profit?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`).then((d) => d.data),
 };

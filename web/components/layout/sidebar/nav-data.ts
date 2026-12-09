@@ -25,6 +25,8 @@ import {
   SlidersHorizontalIcon,
   SettingsIcon,
   SendIcon,
+  TrendingUpIcon,
+  CalculatorIcon,
   type IconType,
 } from "@/components/icons";
 import { getUser } from "@/lib/auth";
@@ -106,6 +108,18 @@ export const ownerAreas: NavArea[] = [
     ],
   },
   {
+    // Sales minus the cost percents (Rent 5%, Salaries 15%, ...) for each day.
+    title: "Profit",
+    blurb: "Sales minus your costs",
+    icon: TrendingUpIcon,
+    tone: tones.mint,
+    items: [
+      { title: "Profit", href: "/dashboard/expenses/profit", icon: TrendingUpIcon, resource: "expenses" },
+      { title: "Cost percents", href: "/dashboard/expenses/percents", icon: CalculatorIcon, resource: "expenses" },
+      { title: "Expenses", href: "/dashboard/expenses", icon: BanknoteIcon, resource: "expenses" },
+    ],
+  },
+  {
     title: "Menu",
     blurb: "Food, drinks and prices",
     icon: UtensilsCrossedIcon,
@@ -144,12 +158,11 @@ export const ownerAreas: NavArea[] = [
   },
   {
     title: "Reports",
-    blurb: "Sales and what you spend",
+    blurb: "Sales reports",
     icon: BarChart3Icon,
     tone: tones.lilac,
     items: [
       { title: "Reports", href: "/dashboard/reports", icon: BarChart3Icon, resource: "reports" },
-      { title: "Expenses", href: "/dashboard/expenses", icon: BanknoteIcon, resource: "expenses" },
     ],
   },
   {
