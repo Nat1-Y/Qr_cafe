@@ -3,13 +3,11 @@ import { createHash } from "crypto";
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { menuItems } from "../../db/tables/menu-items.table";
-import { menuItemCategories } from "../../db/tables/menu-item-categories.table";
 import { categories } from "../../db/tables/categories.table";
-import { mainCategories } from "../../db/tables/main-categories.table";
 import { order_items } from "../../db/tables/order-items.table";
 import { orders } from "../../db/tables/orders.table";
 import { InventoryService } from "../inventory/inventory.service";
-import { menuMainCategory, menuUnitPrice } from "../../common/ordering/order-line";
+import { menuUnitPrice } from "../../common/ordering/order-line";
 import { requireBranchId } from "../../common/tenant/tenant-context";
 import { BranchImagesService } from "./branch-images.service";
 
@@ -88,16 +86,13 @@ const slugify = (value: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/(^-|-$)/g, "");
 
-const titleCase = (value: string) =>
-  String(value || "")
-    .replace(/[_-]+/g, " ")
-    .trim()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-
 /** Only plain http(s)/relative URLs go in the payload; inline data: images are served separately. */
 export function isInlineImage(url: unknown): boolean {
   return typeof url === "string" && url.startsWith("data:");
 }
+
+/** Key of the group for items whose category is not in the Categories list. */
+const OTHER_KEY = "_other";
 
 const metaOf = (item: ItemRow) => (item.meta ?? null) as ItemMeta;
 const isHidden = (item: ItemRow) => metaOf(item)?.qr_hidden === true;
@@ -243,16 +238,15 @@ export class CustomerMenuService {
   }
 
   /**
-   * Café items grouped by section (department, where they print), in the
-   * café's order. Each section is one group on the guest menu. Within it the
-   * café's recommended items come first, then by category order, then A–Z.
+   * Café items grouped by the owner's Categories list, in its order (the same
+   * list the owner Menu page and the till use). Each category is one group on
+   * the guest menu. Items whose category is not in the list go under "Other"
+   * at the end. Within a group the café's recommended items come first, then A–Z.
    */
   private async collect(branchId: string, opts: { includeUnavailable: boolean }) {
     const rows = await db
-      .select({ item: menuItems, category: categories })
+      .select()
       .from(menuItems)
-      .leftJoin(menuItemCategories, eq(menuItems.id, menuItemCategories.menu_item_id))
-      .leftJoin(categories, eq(menuItemCategories.category_id, categories.id))
       .where(
         and(
           eq(menuItems.branch_id, branchId),
@@ -262,59 +256,35 @@ export class CustomerMenuService {
       )
       .orderBy(asc(menuItems.name));
 
-    const sectionRows = await db
-      .select({ slug: mainCategories.slug, name: mainCategories.name, order: mainCategories.display_order })
-      .from(mainCategories)
-      .where(and(eq(mainCategories.branch_id, branchId), eq(mainCategories.is_active, true)));
-    const sectionMeta = new Map(sectionRows.map((r) => [r.slug, r]));
+    const listed = await db
+      .select({ id: categories.id, name: categories.name, slug: categories.slug })
+      .from(categories)
+      .where(eq(categories.branch_id, branchId))
+      .orderBy(asc(categories.type), asc(categories.display_order), asc(categories.name));
 
-    // Collapse the item x category join into one entry per item.
-    type Acc = { item: ItemRow; group: { name: string; order: number } | null };
-    const byId = new Map<string, Acc>();
-    for (const row of rows) {
-      const acc = byId.get(row.item.id) ?? { item: row.item, group: null };
-      const c = row.category;
-      if (c && c.is_active && c.type !== "tag") {
-        const candidate = { name: c.name, order: c.display_order ?? 0 };
-        if (!acc.group || candidate.order < acc.group.order) acc.group = candidate;
-      }
-      byId.set(row.item.id, acc);
+    // The list in order; the first row wins when two share a name.
+    const groups = new Map<string, { key: string; name: string; items: ItemRow[] }>();
+    for (const c of listed) {
+      const name = c.name.trim();
+      const id = name.toLowerCase();
+      if (name && !groups.has(id)) groups.set(id, { key: c.slug || slugify(name), name, items: [] });
+    }
+    const other = { key: OTHER_KEY, name: "Other", items: [] as ItemRow[] };
+
+    for (const item of rows) {
+      const id = String(item.category ?? "").trim().toLowerCase();
+      (groups.get(id) ?? other).items.push(item);
     }
 
-    // Guests see one tab per section (department): its name is the category on
-    // the guest menu. Within a section, items keep their category's order.
-    type Entry = { item: ItemRow; order: number };
-    const sections = new Map<string, { name: string; order: number; items: Entry[] }>();
-    for (const { item, group } of byId.values()) {
-      const main = menuMainCategory(item);
-      const sectionKey = slugify(main) || "other";
-      const meta = sectionMeta.get(sectionKey);
-      const section =
-        sections.get(sectionKey) ?? { name: meta?.name || titleCase(main), order: meta?.order ?? 1000, items: [] };
-      sections.set(sectionKey, section);
-      section.items.push({ item, order: group?.order ?? 1000 });
-    }
-
-    return [...sections.entries()]
-      .sort((a, b) => a[1].order - b[1].order || a[1].name.localeCompare(b[1].name))
-      .map(([key, s]) => ({
-        key,
-        name: s.name,
-        groups: [
-          {
-            key,
-            name: s.name,
-            items: s.items
-              .sort(
-                (a, b) =>
-                  Number(isRecommended(b.item)) - Number(isRecommended(a.item)) ||
-                  a.order - b.order ||
-                  a.item.name.localeCompare(b.item.name),
-              )
-              .map((e) => e.item),
-          },
-        ],
-      }));
+    return [...groups.values(), other]
+      .filter((g) => g.items.length > 0)
+      .map((g) => {
+        const items = g.items.sort(
+          (a, b) =>
+            Number(isRecommended(b)) - Number(isRecommended(a)) || a.name.localeCompare(b.name),
+        );
+        return { key: g.key, name: g.name, groups: [{ key: g.key, name: g.name, items }] };
+      });
   }
 
   private async popularIds(branchId: string): Promise<Set<string>> {

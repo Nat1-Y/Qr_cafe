@@ -90,12 +90,13 @@ export async function seedBranch(
     ...extra,
   });
   const macchiato = item("Macchiato", "60.00", "barista", {
+    category: "Hot drinks",
     description: "Espresso with a little foam",
     prep_time_minutes: 5,
     meta: { predefined_notes: ["No sugar", "Extra hot"] },
   });
-  const tea = item("Spris tea", "35.00", "barista");
-  const firfir = item("Firfir", "150.00", "kitchen", { description: "Injera with spiced sauce" });
+  const tea = item("Spris tea", "35.00", "barista", { category: "Hot drinks" });
+  const firfir = item("Firfir", "150.00", "kitchen", { category: "Breakfast", description: "Injera with spiced sauce" });
   const juice = item("Avocado juice", "45.50", "juice");
   const hidden = item("Old special", "90.00", "kitchen", { is_available: false });
   await db.insert(menuItems).values([macchiato, tea, firfir, juice, hidden]);

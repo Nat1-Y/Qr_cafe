@@ -193,9 +193,9 @@ describe("menu", () => {
   it("is grouped, guest-safe and cacheable", async () => {
     const res = await http().get(`/api/public/c/${A.cafeToken}/menu`).expect(200);
     const menu = res.body.data;
-    expect(menu.sections.map((s: { name: string }) => s.name)).toEqual(["Drinks", "Food", "Juice"]);
+    expect(menu.sections.map((s: { name: string }) => s.name)).toEqual(["Hot drinks", "Breakfast", "Other"]);
     const drinks = menu.sections[0];
-    expect(drinks.groups[0].name).toBe("Drinks");
+    expect(drinks.groups[0].name).toBe("Hot drinks");
     const macchiato = drinks.groups[0].items.find((i: { name: string }) => i.name === "Macchiato");
     expect(macchiato).toEqual({
       id: A.items.macchiato,
