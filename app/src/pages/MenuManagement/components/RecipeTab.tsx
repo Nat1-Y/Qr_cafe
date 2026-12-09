@@ -15,7 +15,7 @@ interface RecipeTabProps {
     name: string;
     yield_quantity: number;
     deduct_strategy: string;
-    deduct_from_location_id?: number | null;
+    deduct_from_location_id?: string | null;
     is_active: boolean;
     ingredients: Partial<LocalRecipeIngredient>[];
   }) => Promise<void>;
