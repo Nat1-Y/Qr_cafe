@@ -1,14 +1,21 @@
 import React from 'react';
-import toast from 'react-hot-toast';
+import { Check, Plus, X } from '@/components/icons';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 import { MenuItem, MenuFormData } from '../types';
-import { RecipeTab } from './RecipeTab';
-import type { LocalRecipe, LocalRecipeIngredient } from '@/db/types';
+import { FASTING_SUB } from '../constants';
+import { categoryTone } from './menu-look';
 
 interface MenuFormDialogProps {
   dialogOpen: boolean;
@@ -16,26 +23,117 @@ interface MenuFormDialogProps {
   selectedItem: MenuItem | null;
   formData: MenuFormData;
   setFormData: React.Dispatch<React.SetStateAction<MenuFormData>>;
-  handleImageChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleSubmit: (e: React.FormEvent) => void;
+  /** Fasting items also need a kind (Break fast, Lunch, Extra). */
+  shouldShowSubCat: boolean;
   availableCategories: string[];
   mainCategories: Array<{ name: string; slug: string }>;
   onAddMainCategory: (name: string) => Promise<{ name: string; slug: string } | null>;
-  // Recipe props (only required when editing)
-  existingRecipe?: LocalRecipe | null;
-  inventoryItems?: any[];
-  stockLocations?: any[];
-  onSaveRecipe?: (payload: {
-    name: string;
-    yield_quantity: number;
-    deduct_strategy: string;
-    deduct_from_location_id?: string | null;
-    is_active: boolean;
-    ingredients: Partial<LocalRecipeIngredient>[];
-  }) => Promise<void>;
-  onDeleteRecipe?: () => Promise<void>;
 }
 
+const sectionLabel = (entry: { name: string; slug: string }) =>
+  String(entry?.name || entry?.slug || '')
+    .trim()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+/** A big, tappable choice. */
+function Choice({
+  chosen,
+  onClick,
+  dot,
+  children,
+}: {
+  chosen: boolean;
+  onClick: () => void;
+  dot?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={chosen}
+      className={cn(
+        'inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold outline-none transition-colors',
+        'focus-visible:ring-4 focus-visible:ring-ring',
+        chosen ? 'bg-primary text-primary-foreground shadow-glow' : 'bg-muted/70 text-foreground hover:bg-primary/[0.08]',
+      )}
+    >
+      {chosen ? <Check className="size-4" /> : dot && <span className={cn('size-2.5 rounded-full', dot)} />}
+      {children}
+    </button>
+  );
+}
+
+/** A "+ New …" button that turns into a small box to type the name. */
+function AddNew({
+  label,
+  placeholder,
+  onAdd,
+}: {
+  label: string;
+  placeholder: string;
+  onAdd: (name: string) => Promise<void> | void;
+}) {
+  const [value, setValue] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+
+  const add = async () => {
+    const name = (value ?? '').trim();
+    if (!name) return;
+    setBusy(true);
+    try {
+      await onAdd(name);
+      setValue(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (value === null) {
+    return (
+      <button
+        type="button"
+        onClick={() => setValue('')}
+        className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-primary outline-none hover:bg-primary/[0.07] focus-visible:ring-4 focus-visible:ring-ring"
+      >
+        <Plus className="size-4" />
+        {label}
+      </button>
+    );
+  }
+  return (
+    <div className="flex w-full gap-2 sm:w-auto">
+      <Input
+        autoFocus
+        className="h-11 sm:w-52"
+        placeholder={placeholder}
+        value={value}
+        maxLength={100}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            add();
+          }
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            setValue(null);
+          }
+        }}
+      />
+      <Button type="button" className="h-11" onClick={add} disabled={busy}>
+        {busy ? 'Adding…' : 'Add'}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Add or change one menu item: name, price, category, the section that makes
+ * it, quick notes. The same layout as the web owner Menu.
+ */
 export const MenuFormDialog: React.FC<MenuFormDialogProps> = ({
   dialogOpen,
   setDialogOpen,
@@ -43,312 +141,185 @@ export const MenuFormDialog: React.FC<MenuFormDialogProps> = ({
   formData,
   setFormData,
   handleSubmit,
+  shouldShowSubCat,
   availableCategories,
   mainCategories,
   onAddMainCategory,
-  existingRecipe,
-  inventoryItems = [],
-  stockLocations = [],
-  onSaveRecipe,
-  onDeleteRecipe,
 }) => {
-  const [newMainCategoryName, setNewMainCategoryName] = React.useState('');
-  const [addingMainCategory, setAddingMainCategory] = React.useState(false);
   const [newNote, setNewNote] = React.useState('');
-  const predefinedNotes = formData.predefined_notes ?? [];
+  const notes = formData.predefined_notes ?? [];
+  const set = (patch: Partial<MenuFormData>) => setFormData((p) => ({ ...p, ...patch }));
 
-  const addPredefinedNote = () => {
+  const addNote = () => {
     const value = newNote.trim().slice(0, 100);
     if (!value) return;
-    if (predefinedNotes.some((note) => note.toLowerCase() === value.toLowerCase())) {
-      setNewNote('');
-      return;
+    if (!notes.some((n) => n.toLowerCase() === value.toLowerCase())) {
+      set({ predefined_notes: [...notes, value] });
     }
-    setFormData((p) => ({ ...p, predefined_notes: [...(p.predefined_notes ?? []), value] }));
     setNewNote('');
   };
 
-  const removePredefinedNote = (note: string) => {
-    setFormData((p) => ({
-      ...p,
-      predefined_notes: (p.predefined_notes ?? []).filter((n) => n !== note),
-    }));
-  };
-  const suggestedCategories = availableCategories.filter(Boolean);
-  const [categoryMode, setCategoryMode] = React.useState<'existing' | 'custom'>(
-    suggestedCategories.includes(formData.category) ? 'existing' : 'custom',
-  );
-  const prevDialogOpenRef = React.useRef(dialogOpen);
-
-  React.useEffect(() => {
-    if (dialogOpen && !prevDialogOpenRef.current) {
-      setCategoryMode(suggestedCategories.includes(formData.category) ? 'existing' : 'custom');
-    }
-    prevDialogOpenRef.current = dialogOpen;
-  }, [dialogOpen, suggestedCategories, formData.category]);
-
-  const formatMainCategoryLabel = (entry: { name: string; slug: string }) => {
-    const raw = String(entry?.name || entry?.slug || '').trim();
-    if (!raw) return '';
-    return raw.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
-  };
-
-  const handleCreateMainCategory = async () => {
-    const name = newMainCategoryName.trim();
-    if (!name) {
-      toast.error('New section name');
-      return;
-    }
-    setAddingMainCategory(true);
-    try {
-      const created = await onAddMainCategory(name);
-      if (created) setNewMainCategoryName('');
-    } finally {
-      setAddingMainCategory(false);
-    }
-  };
-
-  const isEditing = Boolean(selectedItem);
-  const showRecipeTab = isEditing && Boolean(onSaveRecipe);
-
-  const detailsForm = (
-    <form id="menu-item-form" onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-2">
-        <Label>Name</Label>
-        <Input
-          value={formData.name}
-          onChange={(e) => setFormData((p) => ({ ...p, name: e.target.value }))}
-          required
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label>Price (birr)</Label>
-        <Input
-          value={formData.price}
-          onChange={(e) => setFormData((p) => ({ ...p, price: e.target.value.replace(/[^\d]/g, '') }))}
-          inputMode="numeric"
-          required
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label>Section (where it prints)</Label>
-        <Select
-          value={formData.main_category || mainCategories[0]?.slug || 'barista'}
-          onValueChange={(value) => setFormData((p) => ({ ...p, main_category: value }))}
-        >
-          <SelectTrigger>
-            <SelectValue placeholder="Pick a section" />
-          </SelectTrigger>
-          <SelectContent>
-            {mainCategories.map((entry) => (
-              <SelectItem key={entry.slug} value={entry.slug}>
-                {formatMainCategoryLabel(entry)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <p className="text-xs text-muted-foreground">
-          This decides which printer the order prints on.
-        </p>
-
-        <div className="flex gap-2">
-          <Input
-            value={newMainCategoryName}
-            onChange={(e) => setNewMainCategoryName(e.target.value)}
-            placeholder="Add a new section"
-          />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleCreateMainCategory}
-            disabled={addingMainCategory}
-          >
-            {addingMainCategory ? 'Adding…' : 'Add'}
-          </Button>
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="main_category">Category</Label>
-          {suggestedCategories.length > 0 && (
-            <span className="text-xs font-medium text-muted-foreground">
-              Pick one or type a new one
-            </span>
-          )}
-        </div>
-        <div className="flex gap-2 rounded-card bg-muted/40 p-1">
-          <button
-            type="button"
-            onClick={() => setCategoryMode('existing')}
-            className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${categoryMode === 'existing'
-                ? 'bg-background text-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-              }`}
-          >
-            Already on the menu
-          </button>
-          <button
-            type="button"
-            onClick={() => setCategoryMode('custom')}
-            className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${categoryMode === 'custom'
-                ? 'bg-background text-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-              }`}
-          >
-            New
-          </button>
-        </div>
-
-        {categoryMode === 'existing' && suggestedCategories.length > 0 ? (
-          <Select
-            value={suggestedCategories.includes(formData.category) ? formData.category : suggestedCategories[0]}
-            onValueChange={(value) => setFormData((p) => ({ ...p, category: value }))}
-          >
-            <SelectTrigger className="h-10">
-              <SelectValue placeholder="Pick a category" />
-            </SelectTrigger>
-            <SelectContent>
-              {suggestedCategories.map((category) => (
-                <SelectItem key={category} value={category}>
-                  {category}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : (
-          <Input
-            id="main_category"
-            value={formData.category}
-            onChange={(e) => setFormData((p) => ({ ...p, category: e.target.value }))}
-            placeholder="Type a new category"
-            required
-          />
-        )}
-
-        <p className="text-xs text-muted-foreground">
-          These are the categories already on your menu.
-        </p>
-      </div>
-
-      <div className="space-y-2">
-        <Label>Tags / extra categories</Label>
-        <Input
-          value={formData.tags}
-          onChange={(e) => setFormData((p) => ({ ...p, tags: e.target.value }))}
-          placeholder="Cold drinks, popular, new"
-        />
-        <p className="text-xs text-muted-foreground">
-          Put a comma between tags.
-        </p>
-      </div>
-
-      <div className="space-y-2">
-        <Label>Quick notes</Label>
-        <div className="flex gap-2">
-          <Input
-            value={newNote}
-            onChange={(e) => setNewNote(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                addPredefinedNote();
-              }
-            }}
-            maxLength={100}
-            placeholder="Example: No sugar, extra hot"
-          />
-          <Button type="button" variant="outline" onClick={addPredefinedNote}>
-            Add
-          </Button>
-        </div>
-        {predefinedNotes.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {predefinedNotes.map((note) => (
-              <span
-                key={note}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/50 px-2.5 py-1 text-xs font-medium text-foreground"
-              >
-                {note}
-                <button
-                  type="button"
-                  onClick={() => removePredefinedNote(note)}
-                  className="text-muted-foreground/70 transition-colors hover:text-destructive"
-                  aria-label={`Remove ${note}`}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-        <p className="text-xs text-muted-foreground">
-          Waiters and cashiers can tap these when they add this item to an order.
-        </p>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          id="is_available"
-          checked={formData.is_available}
-          onChange={(e) => setFormData((p) => ({ ...p, is_available: e.target.checked }))}
-          className="rounded"
-        />
-        <Label htmlFor="is_available" className="cursor-pointer">
-          Can be ordered
-        </Label>
-      </div>
-
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-          Cancel
-        </Button>
-        <Button type="submit">{selectedItem ? 'Save changes' : 'Add item'}</Button>
-      </DialogFooter>
-    </form>
-  );
+  // A new category name the owner just typed shows next to the others.
+  const categoryNames = [...availableCategories];
+  if (formData.category && !categoryNames.includes(formData.category)) categoryNames.push(formData.category);
 
   return (
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{selectedItem ? 'Edit menu item' : 'Add menu item'}</DialogTitle>
+          <DialogTitle>{selectedItem ? 'Change item' : 'Add an item'}</DialogTitle>
+          <DialogDescription>
+            {selectedItem ? 'Change what you need, then tap Save.' : 'Write the name and price, then pick a category.'}
+          </DialogDescription>
         </DialogHeader>
 
-        {showRecipeTab ? (
-          <Tabs defaultValue="details" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 mb-4">
-              <TabsTrigger value="details">Details</TabsTrigger>
-              <TabsTrigger value="recipe" className="relative">
-                Recipe
-                {!existingRecipe && (
-                  <span className="ml-1.5 h-1.5 w-1.5 rounded-full bg-warning inline-block" />
-                )}
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="details">
-              {detailsForm}
-            </TabsContent>
-
-            <TabsContent value="recipe">
-              <RecipeTab
-                menuItemId={String(selectedItem!.id)}
-                menuItemName={selectedItem!.name}
-                existingRecipe={existingRecipe ?? null}
-                inventoryItems={inventoryItems}
-                stockLocations={stockLocations}
-                onSave={onSaveRecipe!}
-                onDelete={onDeleteRecipe ?? (() => Promise.resolve())}
+        <form id="menu-item-form" onSubmit={handleSubmit} className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
+            <div className="space-y-2">
+              <Label htmlFor="item-name">Name</Label>
+              <Input
+                id="item-name"
+                autoFocus={!selectedItem}
+                className="h-12 text-[17px]"
+                placeholder="Example: Macchiato"
+                value={formData.name}
+                maxLength={200}
+                onChange={(e) => set({ name: e.target.value })}
+                required
               />
-            </TabsContent>
-          </Tabs>
-        ) : (
-          detailsForm
-        )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="item-price">Price (birr)</Label>
+              <Input
+                id="item-price"
+                className="h-12 text-[17px] tabular-nums"
+                inputMode="numeric"
+                placeholder="0"
+                value={formData.price}
+                onChange={(e) => set({ price: e.target.value.replace(/[^\d]/g, '') })}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <Label>Category</Label>
+            <div className="flex flex-wrap gap-2">
+              {categoryNames.map((name) => (
+                <Choice
+                  key={name}
+                  chosen={formData.category === name}
+                  dot={categoryTone(name).dot}
+                  onClick={() => set({ category: formData.category === name ? '' : name })}
+                >
+                  {name}
+                </Choice>
+              ))}
+              <AddNew label="New category" placeholder="Example: Juice" onAdd={(name) => set({ category: name })} />
+            </div>
+          </div>
+
+          {shouldShowSubCat && (
+            <div className="space-y-2.5">
+              <Label>Kind</Label>
+              <div className="flex flex-wrap gap-2">
+                {FASTING_SUB.map((kind) => (
+                  <Choice key={kind} chosen={formData.sub_category === kind} onClick={() => set({ sub_category: kind })}>
+                    {kind}
+                  </Choice>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-2.5">
+            <Label>Made at (where the order prints)</Label>
+            <div className="flex flex-wrap gap-2">
+              {mainCategories.map((s) => (
+                <Choice key={s.slug} chosen={formData.main_category === s.slug} onClick={() => set({ main_category: s.slug })}>
+                  {sectionLabel(s)}
+                </Choice>
+              ))}
+              <AddNew
+                label="New section"
+                placeholder="Example: Kitchen"
+                onAdd={async (name) => {
+                  await onAddMainCategory(name);
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <Label htmlFor="item-note">Quick notes (optional)</Label>
+            <div className="flex gap-2">
+              <Input
+                id="item-note"
+                className="h-11"
+                value={newNote}
+                maxLength={100}
+                placeholder="Example: No sugar"
+                onChange={(e) => setNewNote(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addNote();
+                  }
+                }}
+              />
+              <Button type="button" variant="outline" className="h-11" onClick={addNote}>
+                Add
+              </Button>
+            </div>
+            {notes.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {notes.map((note) => (
+                  <span key={note} className="inline-flex h-9 items-center gap-1 rounded-full bg-muted/70 pl-3.5 pr-1.5 text-sm font-medium">
+                    {note}
+                    <button
+                      type="button"
+                      onClick={() => set({ predefined_notes: notes.filter((n) => n !== note) })}
+                      className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      aria-label={`Remove ${note}`}
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">Waiters can tap these when they order this item.</p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="item-tags">Tags (optional)</Label>
+            <Input
+              id="item-tags"
+              className="h-11"
+              value={formData.tags}
+              onChange={(e) => set({ tags: e.target.value })}
+              placeholder="Example: Cold drinks, popular, new"
+            />
+            <p className="text-xs text-muted-foreground">Put a comma between tags.</p>
+          </div>
+
+          <label className="flex items-center justify-between gap-4 rounded-2xl bg-muted/45 px-4 py-3">
+            <span>
+              <span className="block font-semibold text-foreground">Can be ordered</span>
+              <span className="text-xs text-muted-foreground">Turn off when it is sold out.</span>
+            </span>
+            <Switch checked={formData.is_available} onCheckedChange={(v) => set({ is_available: v })} />
+          </label>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" size="lg" onClick={() => setDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="lg">
+              {selectedItem ? 'Save' : 'Add item'}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

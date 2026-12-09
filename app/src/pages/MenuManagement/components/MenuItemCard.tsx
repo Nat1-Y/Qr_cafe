@@ -1,127 +1,145 @@
 import React from 'react';
-import { ToggleRight, ToggleLeft, Edit3, Trash2, ChefHat } from "@/components/icons";
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { MenuItem } from '../types';
-import type { LocalRecipe } from '@/db/types';
+import { ChefHat, Pencil, Trash2 } from '@/components/icons';
+import { cn } from '@/lib/utils';
 import { formatETB } from '@/lib/format';
+import type { LocalRecipe } from '@/db/types';
+import { MenuItem } from '../types';
+import { CategoryPicture, categoryOf, categoryTone } from './menu-look';
 
-interface MenuItemCardProps {
-  item: MenuItem;
-  isAdmin: boolean;
-  normCat: (cat: string) => string;
-  onToggleAvailability: (id: string) => void;
-  onOpenEdit: (item: MenuItem) => void;
-  onDeleteItem: (id: string) => void;
-  recipe?: LocalRecipe | null;
-}
-
-export const MenuItemCard: React.FC<MenuItemCardProps> = ({
+/**
+ * One dish or drink on the Menu page. Everything you can do to it is on the
+ * card itself: Edit, Recipe, Delete. Looks the same as the web owner Menu.
+ */
+export function MenuItemCard({
   item,
-  isAdmin,
-  normCat,
-  onToggleAvailability,
-  onOpenEdit,
-  onDeleteItem,
+  sectionName,
   recipe,
-}) => {
-  const hasRecipe = Boolean(recipe);
-  const ingredientCount = recipe?.ingredients?.length ?? 0;
+  onEdit,
+  onRecipe,
+  onDelete,
+}: {
+  item: MenuItem;
+  /** Name of the section that makes it (for example "Barista"). */
+  sectionName?: string;
+  recipe?: LocalRecipe | null;
+  onEdit: () => void;
+  onRecipe: () => void;
+  onDelete: () => void;
+}) {
+  const category = categoryOf(item);
+  const tone = categoryTone(category);
+  const hasRecipe = !!recipe && (recipe.ingredients?.length ?? 0) > 0 && recipe.is_active !== false;
 
   return (
-    <Card className="overflow-hidden flex flex-col transition-shadow">
-      <CardContent className="p-4 flex flex-col flex-1">
-        <div className="flex items-start justify-between gap-2 mb-2">
-          <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-sm leading-tight truncate">{item.name}</h3>
-            <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
-              {item.description || 'No description'}
-            </p>
-          </div>
-          {isAdmin && (
-            <button
-              onClick={() => onToggleAvailability(item.id)}
-              className="shrink-0 mt-0.5"
-            >
-              {item.is_available ? (
-                <ToggleRight className="h-6 w-6 text-success" />
-              ) : (
-                <ToggleLeft className="h-6 w-6 text-muted-foreground" />
+    <article
+      aria-label={item.name}
+      className="group flex flex-col overflow-hidden rounded-card bg-card shadow-soft transition-[transform,box-shadow] duration-300 ease-out motion-safe:hover:-translate-y-0.5"
+    >
+      {/* Tap the top to edit: the biggest target on the card. */}
+      <button
+        type="button"
+        onClick={onEdit}
+        aria-label={`Edit ${item.name}`}
+        className="flex flex-1 items-start gap-4 p-5 text-left outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <span className={cn('grid size-14 shrink-0 place-items-center rounded-2xl', tone.tile)}>
+          <CategoryPicture name={item.category || item.name} className={cn('size-7', tone.ink)} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[17px] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
+            {item.name}
+          </span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+            <span className={cn('inline-block size-2 rounded-full', tone.dot)} aria-hidden />
+            <span>{category}</span>
+            {sectionName && (
+              <>
+                <span aria-hidden>·</span>
+                <span>{sectionName}</span>
+              </>
+            )}
+          </span>
+          <span className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xl font-semibold tabular-nums text-foreground">
+              {item.price != null && item.price !== '' ? formatETB(item.price) : 'No price'}
+            </span>
+            <span className="flex flex-wrap gap-1.5">
+              {!item.is_available && (
+                <span className="inline-flex h-7 items-center rounded-full bg-[#fdebef] px-3 text-xs font-semibold text-[#c23a5b]">
+                  Not available
+                </span>
               )}
-            </button>
-          )}
-        </div>
+              {hasRecipe ? (
+                <span className="inline-flex h-7 items-center rounded-full bg-[#e1f6ee] px-3 text-xs font-semibold text-[#17855c]">
+                  Uses store items
+                </span>
+              ) : (
+                <span className="inline-flex h-7 items-center rounded-full bg-muted px-3 text-xs font-medium text-muted-foreground">
+                  No recipe
+                </span>
+              )}
+            </span>
+          </span>
+        </span>
+      </button>
 
-        <div className="flex items-center gap-1.5 mb-3 flex-wrap">
-          <Badge
-            variant={normCat(item.category) === 'barista' ? 'info' : 'success'}
-           
-          >
-            {normCat(item.category)}
-          </Badge>
-          {(item.sub_category || item.category) && (
-            <Badge variant="secondary">
-              {item.sub_category || item.category}
-            </Badge>
-          )}
-          <Badge
-            variant={item.is_available ? 'success' : 'destructive'}
-            className="ml-auto"
-          >
-            {item.is_available ? 'Available' : 'Not available'}
-          </Badge>
-
-          {/* Recipe status badge (admin only) */}
-          {isAdmin && (
-            hasRecipe ? (
-              <Badge
-                variant="outline"
-                className="border-success/50 text-success gap-1"
-                title={`Recipe: ${ingredientCount} ingredient${ingredientCount === 1 ? "" : "s"}`}
-              >
-                <ChefHat className="h-2.5 w-2.5" />
-                {ingredientCount} ing.
-              </Badge>
-            ) : (
-              <Badge
-                variant="outline"
-                className="border-warning/50 text-warning gap-1"
-                title="No recipe, so stock is not used up by orders"
-              >
-                <ChefHat className="h-2.5 w-2.5" />
-                No recipe
-              </Badge>
-            )
-          )}
-        </div>
-
-        <div className="flex items-center justify-between mt-auto pt-3 border-t border-border">
-          <span className="font-semibold text-lg">{formatETB(item.price)}</span>
-          {isAdmin && (
-            <div className="flex gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                onClick={() => onOpenEdit(item)}
-              >
-                <Edit3 className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-destructive hover:text-destructive"
-                onClick={() => onDeleteItem(item.id)}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+      <footer className="grid grid-cols-3 gap-1 bg-muted/40 p-2">
+        <CardAction onClick={onEdit} label="Edit">
+          <Pencil />
+        </CardAction>
+        <CardAction onClick={onRecipe} label="Recipe">
+          <ChefHat />
+        </CardAction>
+        <CardAction onClick={onDelete} label="Delete" danger>
+          <Trash2 />
+        </CardAction>
+      </footer>
+    </article>
   );
-};
+}
+
+function CardAction({
+  onClick,
+  label,
+  danger,
+  children,
+}: {
+  onClick: () => void;
+  label: string;
+  danger?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold outline-none',
+        'transition-colors focus-visible:ring-4 focus-visible:ring-ring [&_svg]:size-[18px]',
+        danger ? 'text-destructive hover:bg-destructive/10' : 'text-foreground hover:bg-primary/[0.07] hover:text-primary',
+      )}
+    >
+      {children}
+      {label}
+    </button>
+  );
+}
+
+/** Grey card shapes while the menu loads. */
+export function MenuItemCardSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-card bg-card shadow-soft" aria-hidden>
+      <div className="flex gap-4 p-5">
+        <div className="size-14 animate-pulse rounded-2xl bg-muted" />
+        <div className="flex-1 space-y-2.5 pt-1">
+          <div className="h-4 w-2/3 animate-pulse rounded-full bg-muted" />
+          <div className="h-3 w-1/3 animate-pulse rounded-full bg-muted" />
+          <div className="h-5 w-1/4 animate-pulse rounded-full bg-muted" />
+        </div>
+      </div>
+      <div className="h-[60px] bg-muted/40" />
+    </div>
+  );
+}
 
 export default MenuItemCard;
