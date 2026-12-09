@@ -26,6 +26,7 @@ import { GroupsDialog } from "@/components/menu/groups-dialog";
 import {
   NO_CATEGORY,
   categoryTone,
+  listedCategory,
   searchText,
   type MenuCategory,
   type MenuItem,
@@ -93,23 +94,25 @@ export default function MenuPage() {
     [sections],
   );
 
-  // How many items each category has (items with no category count as NO_CATEGORY).
+  // An item's group: its category from the Categories list, else NO_CATEGORY.
+  const groupOf = useCallback(
+    (it: MenuItem) => listedCategory(it.category, categories) ?? NO_CATEGORY,
+    [categories],
+  );
+
+  // How many items each listed category has.
   const countByCategory = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const it of items) {
-      const key = it.category?.trim() || NO_CATEGORY;
+      const key = groupOf(it);
       counts[key] = (counts[key] ?? 0) + 1;
     }
     return counts;
-  }, [items]);
+  }, [items, groupOf]);
 
-  // Category order: the owner's list first, then any other names, then "No category".
+  // Only the categories from the Categories list, then "No category".
   const categoryOrder = useMemo(() => {
-    const names = categories.map((c) => c.name);
-    const extra = Object.keys(countByCategory)
-      .filter((n) => n !== NO_CATEGORY && !names.includes(n))
-      .sort((a, b) => a.localeCompare(b));
-    const all = [...names, ...extra];
+    const all = categories.map((c) => c.name);
     if (countByCategory[NO_CATEGORY]) all.push(NO_CATEGORY);
     return all;
   }, [categories, countByCategory]);
@@ -117,7 +120,7 @@ export default function MenuPage() {
   const shown = useMemo(() => {
     const term = searchText(query);
     return items
-      .filter((it) => picked === ALL || (it.category?.trim() || NO_CATEGORY) === picked)
+      .filter((it) => picked === ALL || groupOf(it) === picked)
       .filter(
         (it) =>
           !term ||
@@ -125,7 +128,7 @@ export default function MenuPage() {
           searchText(it.category).includes(term),
       )
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [items, picked, query]);
+  }, [items, picked, query, groupOf]);
 
   // With "All" and no search, the menu is shown in category groups.
   const groups = useMemo(() => {
@@ -133,10 +136,10 @@ export default function MenuPage() {
     return categoryOrder
       .map((name) => ({
         name,
-        items: shown.filter((it) => (it.category?.trim() || NO_CATEGORY) === name),
+        items: shown.filter((it) => groupOf(it) === name),
       }))
       .filter((g) => g.items.length > 0);
-  }, [picked, query, categoryOrder, shown]);
+  }, [picked, query, categoryOrder, shown, groupOf]);
 
   function openNew() {
     setEditing(null);
@@ -168,7 +171,7 @@ export default function MenuPage() {
   const card = (it: MenuItem) => (
     <MenuItemCard
       key={it.id}
-      item={it}
+      item={{ ...it, category: listedCategory(it.category, categories) }}
       sectionName={sectionName(it.main_category)}
       recipe={recipes[it.id]}
       onEdit={() => openEdit(it)}

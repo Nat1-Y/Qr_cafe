@@ -46,6 +46,19 @@ export type RecipeInfo = { ingredients: number; active: boolean };
 
 export const NO_CATEGORY = "No category";
 
+/**
+ * The item's category as written in the owner's Categories list, or null when
+ * the name is not in that list. The menu only uses the listed categories.
+ */
+export function listedCategory(
+  name: string | null | undefined,
+  categories: Pick<MenuCategory, "name">[],
+): string | null {
+  const key = (name ?? "").trim().toLowerCase();
+  if (!key) return null;
+  return categories.find((c) => c.name.trim().toLowerCase() === key)?.name ?? null;
+}
+
 /** A steady colour for a category (same name → same colour everywhere). */
 export const categoryTone = (name: string | null | undefined): Tone =>
   toneFor((name || NO_CATEGORY).trim().toLowerCase());

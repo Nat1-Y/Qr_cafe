@@ -18,7 +18,7 @@ import {
 import { Menu } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
-import { categoryTone, type MenuCategory, type MenuItem, type MenuSection } from "./menu-theme";
+import { categoryTone, listedCategory, type MenuCategory, type MenuItem, type MenuSection } from "./menu-theme";
 
 type Draft = {
   name: string;
@@ -28,10 +28,16 @@ type Draft = {
   notes: string[];
 };
 
-const toDraft = (item: MenuItem | null, sections: MenuSection[], category?: string): Draft => ({
+const toDraft = (
+  item: MenuItem | null,
+  sections: MenuSection[],
+  categories: MenuCategory[],
+  category?: string,
+): Draft => ({
   name: item?.name ?? "",
   price: item?.price != null ? String(Number(item.price)) : "",
-  category: item?.category ?? category ?? "",
+  // Only a category from the Categories list can be picked.
+  category: listedCategory(item ? item.category : category, categories) ?? "",
   main_category: item?.main_category ?? sections[0]?.slug ?? "",
   notes: item?.predefined_notes ?? [],
 });
@@ -93,7 +99,7 @@ export function ItemDialog({
 }) {
   // The page gives this dialog a new key each time it opens, so the form
   // always starts from the item (and later list reloads never wipe typing).
-  const [draft, setDraft] = useState<Draft>(() => toDraft(item, sections, defaultCategory));
+  const [draft, setDraft] = useState<Draft>(() => toDraft(item, sections, categories, defaultCategory));
   const [noteInput, setNoteInput] = useState("");
   const [newCategory, setNewCategory] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -165,9 +171,8 @@ export function ItemDialog({
     }
   }
 
-  // An old category name that is not in the list any more still shows.
+  // Only the categories from the Categories list.
   const categoryNames = categories.map((c) => c.name);
-  if (draft.category && !categoryNames.includes(draft.category)) categoryNames.push(draft.category);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
