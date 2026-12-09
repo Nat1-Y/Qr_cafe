@@ -212,3 +212,12 @@ export const Profit = {
   report: (from: string, to: string): Promise<ProfitReport> =>
     apiFetch(`/expenses/profit?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`).then((d) => d.data),
 };
+
+/**
+ * The profit pages need a server from December 2026 or later. An older server
+ * answers "not found" (404) for them, so say what to do instead.
+ */
+export const SERVER_TOO_OLD =
+  "The server is still on the old version. Update (redeploy) the server, then try again.";
+
+export const isServerTooOld = (e: unknown) => (e as { status?: number } | null)?.status === 404;

@@ -22,7 +22,7 @@ import { StoreStat } from "@/components/store/store-cards";
 import { tones } from "@/components/layout/sidebar/nav-data";
 import { DateFilterBar, type DateRange } from "@/components/date-filter-bar";
 import { downloadProfitCsv, longDay, margin, printProfit, shownDays } from "@/components/reports/profit-print";
-import { Profit, type CostLine, type DayProfit, type ProfitReport } from "@/lib/profit";
+import { Profit, SERVER_TOO_OLD, isServerTooOld, type CostLine, type DayProfit, type ProfitReport } from "@/lib/profit";
 import { getUser } from "@/lib/auth";
 import { isAllAccessRole } from "@/lib/permissions";
 import { formatETB } from "@/lib/format";
@@ -63,6 +63,7 @@ function ProfitReportView() {
   const [retry, setRetry] = useState(0);
   // Which load failed ("from|to|try"), so a new choice starts clean.
   const [failedFor, setFailedFor] = useState<string | null>(null);
+  const [tooOld, setTooOld] = useState(false);
 
   const { from, to } = range;
   const failed = failedFor === `${from}|${to}|${retry}`;
@@ -75,7 +76,8 @@ function ProfitReportView() {
       .catch((e) => {
         if (!live) return;
         setFailedFor(`${from}|${to}|${retry}`);
-        toast.error(friendlyError(e, "Couldn't load the profit. Please try again."));
+        setTooOld(isServerTooOld(e));
+        if (!isServerTooOld(e)) toast.error(friendlyError(e, "Couldn't load the profit. Please try again."));
       });
     // A newer choice wins over an answer that comes back late.
     return () => {
@@ -153,6 +155,7 @@ function ProfitReportView() {
       {failed && !ready ? (
         <div className="flex flex-col items-center gap-3 rounded-card bg-card px-6 py-10 text-center shadow-soft">
           <p className="font-semibold">We couldn&apos;t load the profit.</p>
+          {tooOld && <p className="max-w-md text-sm text-muted-foreground">{SERVER_TOO_OLD}</p>}
           <Button variant="outline" onClick={() => setRetry((n) => n + 1)}>
             Try again
           </Button>

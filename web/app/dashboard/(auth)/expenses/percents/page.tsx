@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { tones } from "@/components/layout/sidebar/nav-data";
-import { Profit, type CostPercents, type PercentRule } from "@/lib/profit";
+import { Profit, SERVER_TOO_OLD, isServerTooOld, type CostPercents, type PercentRule } from "@/lib/profit";
 import { formatETB } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { isAllAccessRole } from "@/lib/permissions";
@@ -49,6 +49,7 @@ export default function CostPercentsPage() {
   const [saved, setSaved] = useState<CostPercents | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isAllAccessRole(getUser()?.role)) return;
@@ -57,7 +58,13 @@ export default function CostPercentsPage() {
         setSaved(p);
         setRows(toRows(p.rules));
       })
-      .catch((e) => toast.error(friendlyError(e, "Couldn't load the percents. Please try again.")));
+      .catch((e) => {
+        if (isServerTooOld(e)) setLoadError(SERVER_TOO_OLD);
+        else {
+          setLoadError("We couldn't load the percents. Refresh the page to try again.");
+          toast.error(friendlyError(e, "Couldn't load the percents. Please try again."));
+        }
+      });
   }, []);
 
   const total = useMemo(() => Math.round(rows.reduce((s, r) => s + num(r.percent), 0) * 100) / 100, [rows]);
@@ -116,7 +123,7 @@ export default function CostPercentsPage() {
       setRows(toRows(p.rules));
       toast.success("Percents saved. They count from today.");
     } catch (e) {
-      toast.error(friendlyError(e, "Couldn't save the percents. Please try again."));
+      toast.error(isServerTooOld(e) ? SERVER_TOO_OLD : friendlyError(e, "Couldn't save the percents. Please try again."));
     } finally {
       setSaving(false);
     }
@@ -141,6 +148,8 @@ export default function CostPercentsPage() {
         <p className="rounded-card bg-card px-6 py-14 text-center text-muted-foreground shadow-soft">
           Only the owner can see and change the expense percents.
         </p>
+      ) : !saved && loadError ? (
+        <p className="rounded-card bg-card px-6 py-14 text-center text-muted-foreground shadow-soft">{loadError}</p>
       ) : !saved ? (
         <Skeleton className="h-96 rounded-card" />
       ) : (
