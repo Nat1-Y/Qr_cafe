@@ -901,3 +901,37 @@ CREATE INDEX "telegram_links_business_idx" ON "telegram_links" USING btree ("bus
 CREATE INDEX "telegram_links_chat_idx" ON "telegram_links" USING btree ("chat_id");
 CREATE UNIQUE INDEX "telegram_links_person_idx" ON "telegram_links" USING btree ("user_id");
 CREATE INDEX "telegram_sent_created_idx" ON "telegram_sent" USING btree ("created_at");
+
+-- 0028_debts
+CREATE TABLE "debt_entries" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"business_id" uuid NOT NULL,
+	"branch_id" uuid NOT NULL,
+	"person_id" uuid NOT NULL,
+	"kind" varchar(10) NOT NULL,
+	"amount" numeric(12, 2) NOT NULL,
+	"note" text,
+	"entry_date" timestamp DEFAULT now() NOT NULL,
+	"created_by" uuid,
+	"created_at" timestamp DEFAULT now() NOT NULL
+);
+CREATE TABLE "debt_people" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"business_id" uuid NOT NULL,
+	"branch_id" uuid NOT NULL,
+	"name" varchar(120) NOT NULL,
+	"phone" varchar(30),
+	"note" text,
+	"is_active" boolean DEFAULT true NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+ALTER TABLE "debt_entries" ADD CONSTRAINT "debt_entries_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "debt_entries" ADD CONSTRAINT "debt_entries_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "debt_entries" ADD CONSTRAINT "debt_entries_person_id_debt_people_id_fk" FOREIGN KEY ("person_id") REFERENCES "public"."debt_people"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "debt_entries" ADD CONSTRAINT "debt_entries_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+ALTER TABLE "debt_people" ADD CONSTRAINT "debt_people_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "debt_people" ADD CONSTRAINT "debt_people_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE cascade ON UPDATE no action;
+CREATE INDEX "debt_entries_person_idx" ON "debt_entries" USING btree ("person_id");
+CREATE INDEX "debt_entries_branch_date_idx" ON "debt_entries" USING btree ("branch_id","entry_date");
+CREATE INDEX "debt_people_branch_idx" ON "debt_people" USING btree ("branch_id");

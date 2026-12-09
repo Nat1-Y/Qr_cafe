@@ -19,6 +19,7 @@ import { DevicesModule } from "./modules/devices/devices.module";
 import { BranchesModule } from "./modules/branches/branches.module";
 import { PlatformModule } from "./modules/platform/platform.module";
 import { ExpensesModule } from "./modules/expenses/expenses.module";
+import { DebtsModule } from "./modules/debts/debts.module";
 import { StaffPenaltiesModule } from "./modules/staff-penalties/staff-penalties.module";
 import { RolePermissionsModule } from "./modules/role-permissions/role-permissions.module";
 import { DataCleanupModule } from "./modules/data-cleanup/data-cleanup.module";
@@ -53,6 +54,7 @@ import { jwtSecret } from "./common/config/secrets";
     BranchesModule,
     PlatformModule,
     ExpensesModule,
+    DebtsModule,
     StaffPenaltiesModule,
     RolePermissionsModule,
     DataCleanupModule,

@@ -45,3 +45,4 @@ export * from "./branch-images.table";
 export * from "./business-branding.table";
 export * from "./platform-settings.table";
 export * from "./telegram.table";
+export * from "./debts.table";

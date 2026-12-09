@@ -96,12 +96,13 @@ export const ownerAreas: NavArea[] = [
     ],
   },
   {
+    // People who take now and pay later (እዳ). Owner only.
     title: "Debts",
     blurb: "Who owes you money",
     icon: WalletIcon,
     tone: tones.rose,
     items: [
-      { title: "Debts", href: "/dashboard/debts", icon: WalletIcon, resource: "customers" },
+      { title: "Debts", href: "/dashboard/debts", icon: WalletIcon, ownerOnly: true },
     ],
   },
   {

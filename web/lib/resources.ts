@@ -216,12 +216,22 @@ export const Organizations = {
     apiFetch(`/organizations/${id}/transactions${qs(params)}`).then((d) => d.data),
   addTransaction: (id: string, b: any) =>
     apiFetch(`/organizations/${id}/transactions`, j(b)),
-  /** What each company owes. `since`: count payments from this ISO time. */
-  debts: (since?: string) =>
-    apiFetch(`/organizations/debts${qs({ since })}`).then((d) => d.data),
-  /** Take money for a debt; open orders get marked paid, oldest first. */
-  takeDebtPayment: (id: string, b: { amount: number; notes?: string }) =>
-    apiFetch(`/organizations/${id}/debt-payment`, j(b)).then((d) => d.data),
+};
+
+// Debts (እዳ): people who take now and pay later. Owner only.
+export const Debts = {
+  /** Everyone with what they owe. `since`: count payments from this ISO time. */
+  list: (since?: string) => apiFetch(`/debts${qs({ since })}`).then((d) => d.data),
+  person: (id: string) => apiFetch(`/debts/people/${id}`).then((d) => d.data),
+  addPerson: (b: { name: string; phone?: string; note?: string }) =>
+    apiFetch("/debts/people", j(b)).then((d) => d.data.person),
+  updatePerson: (id: string, b: { name?: string; phone?: string; note?: string }) =>
+    apiFetch(`/debts/people/${id}`, put(b)).then((d) => d.data.person),
+  removePerson: (id: string) => apiFetch(`/debts/people/${id}`, del),
+  /** kind "debt" = they took; "payment" = they paid back. date: YYYY-MM-DD. */
+  addEntry: (id: string, b: { kind: "debt" | "payment"; amount: number; note?: string; date?: string }) =>
+    apiFetch(`/debts/people/${id}/entries`, j(b)).then((d) => d.data),
+  removeEntry: (entryId: string) => apiFetch(`/debts/entries/${entryId}`, del).then((d) => d.data),
 };
 
 const qs = (params?: Record<string, any>) => {
