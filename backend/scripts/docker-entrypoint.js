@@ -18,7 +18,7 @@ const MIGRATIONS_FOLDER = path.join(__dirname, '..', 'drizzle');
 
 async function waitForDb(url) {
   for (let attempt = 1; ; attempt++) {
-    const client = new Client({ connectionString: url });
+    const client = new Client({ connectionString: url, application_name: APP_NAME });
     try {
       await client.connect();
       return client;
@@ -121,6 +121,102 @@ async function baselineUnmanagedDb(client) {
   await client.query('COMMIT');
 }
 
+// A migration that links a new table to users/branches/businesses needs a
+// short lock on those tables. If another session (a stuck request in the old
+// server, a database tool left open) sits in an unfinished transaction that
+// touched them, the migration waits forever, the new container never starts
+// and the deploy is rolled back (Dec 2026: every deploy from 0028 on).
+//
+// Worse, when Coolify then kills that container, Postgres keeps the killed
+// start-up's half-done update waiting in the lock queue (a waiting session
+// does not notice its client is gone), and the next deploy queues behind it.
+//
+// So, before updating: close sessions that have sat idle inside a transaction
+// for minutes (nothing will ever finish them), sessions that have waited for
+// a lock for minutes, and earlier start-ups of this script. Never wait for a
+// lock without a limit, and say who is in the way.
+const STUCK_TX_SECONDS = Number(process.env.DB_STUCK_TX_SECONDS) || 120;
+const LOCK_WAIT = process.env.DB_MIGRATION_LOCK_TIMEOUT || '15s';
+const MIGRATION_TRIES = 3;
+const APP_NAME = 'qrcafe-migrate';
+
+async function endStuckTransactions(client) {
+  const { rows } = await client.query(
+    `SELECT pid, usename, application_name, client_addr::text AS addr, state,
+            extract(epoch FROM now() - coalesce(xact_start, state_change))::int AS open_secs,
+            left(query, 120) AS last_query
+       FROM pg_stat_activity
+      WHERE datname = current_database()
+        AND pid <> pg_backend_pid()
+        AND (
+              application_name = $2
+           OR (state IN ('idle in transaction', 'idle in transaction (aborted)')
+               AND now() - state_change > make_interval(secs => $1))
+           OR (state = 'active' AND wait_event_type = 'Lock'
+               AND now() - xact_start > make_interval(secs => $1))
+        )`,
+    [STUCK_TX_SECONDS, APP_NAME],
+  );
+  for (const r of rows) {
+    console.log(
+      `[db] closing a stuck session (pid ${r.pid}, user ${r.usename}, ` +
+        `app "${r.application_name}", from ${r.addr}, ${r.state}, transaction ` +
+        `open ${r.open_secs}s, last query: ${r.last_query})`,
+    );
+    try {
+      await client.query('SELECT pg_terminate_backend($1)', [r.pid]);
+    } catch (err) {
+      console.log(`[db] could not close pid ${r.pid}: ${err.message}`);
+    }
+  }
+  if (rows.length) await new Promise((r) => setTimeout(r, 1000));
+}
+
+async function logOpenTransactions(client) {
+  const { rows } = await client.query(
+    `SELECT pid, usename, application_name, client_addr::text AS addr, state,
+            extract(epoch FROM now() - xact_start)::int AS open_secs,
+            left(query, 120) AS last_query
+       FROM pg_stat_activity
+      WHERE datname = current_database()
+        AND pid <> pg_backend_pid()
+        AND xact_start IS NOT NULL
+      ORDER BY xact_start`,
+  );
+  for (const r of rows) {
+    console.log(
+      `[db]   open transaction: pid ${r.pid}, user ${r.usename}, app ` +
+        `"${r.application_name}", from ${r.addr}, ${r.state}, open ` +
+        `${r.open_secs}s, last query: ${r.last_query}`,
+    );
+  }
+}
+
+async function migrateWithoutHanging(client) {
+  await client.query(`SET lock_timeout = '${LOCK_WAIT.replace(/'/g, '')}'`);
+  // Postgres 14+: notice within 5s if this container is killed mid-update, so
+  // a dead start-up never stays in the lock queue. Older servers: skip.
+  await client.query("SET client_connection_check_interval = '5s'").catch(() => {});
+  for (let attempt = 1; ; attempt++) {
+    await endStuckTransactions(client);
+    console.log('[db] applying pending migrations');
+    try {
+      await migrate(drizzle(client), { migrationsFolder: MIGRATIONS_FOLDER });
+      break;
+    } catch (err) {
+      // 55P03 = lock_not_available (lock_timeout reached)
+      const code = err.code || (err.cause && err.cause.code);
+      if (code !== '55P03' || attempt >= MIGRATION_TRIES) throw err;
+      console.log(
+        `[db] another database session is holding a table the update needs ` +
+          `(try ${attempt} of ${MIGRATION_TRIES}); trying again`,
+      );
+      await logOpenTransactions(client);
+    }
+  }
+  await client.query('RESET lock_timeout');
+}
+
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set');
@@ -158,8 +254,7 @@ async function main() {
 
     await baselineUnmanagedDb(client);
 
-    console.log('[db] applying pending migrations');
-    await migrate(drizzle(client), { migrationsFolder: MIGRATIONS_FOLDER });
+    await migrateWithoutHanging(client);
     console.log('[db] ready');
   } finally {
     await client.end();

@@ -7,7 +7,14 @@ config();
 const connectionString =
   process.env.DATABASE_URL || "";
 
-export const pool = new Pool({ connectionString, keepAlive: true });
+// A transaction left open (a request that hangs mid-way) keeps its table locks
+// and blocks the next deploy's database update. Postgres ends any of ours that
+// sit idle inside a transaction for 2 minutes.
+export const pool = new Pool({
+  connectionString,
+  keepAlive: true,
+  idle_in_transaction_session_timeout: 120_000,
+});
 
 // node-postgres emits 'error' on the Pool when an *idle* pooled client hits a
 // network-level error (e.g. the remote host or a NAT/firewall silently drops
