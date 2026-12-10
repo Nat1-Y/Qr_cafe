@@ -11,6 +11,8 @@ import { BranchImagesService } from "./branch-images.service";
 import { GuestCheckoutService } from "./guest-checkout.service";
 import { CheckoutReconciler } from "./checkout-reconciler.service";
 import { MockGatewayController } from "./mock-gateway.controller";
+import { TransferCheckoutController } from "./transfer-checkout.controller";
+import { TransferCheckoutService } from "./transfer-checkout.service";
 import { CustomerAccessService } from "./customer-access.service";
 import { CustomerSessionService } from "./customer-session.service";
 import { CustomerMenuService } from "./customer-menu.service";
@@ -22,11 +24,12 @@ import { RateLimiter } from "./rate-limiter";
 // plus the owner's controls for the guest page (settings, logo, guest menu).
 @Module({
   imports: [OrderModule, InventoryModule, PaymentModule, MenuModule, BrandingModule],
-  controllers: [CustomerController, QrSettingsController, GuestMenuController, MockGatewayController],
+  controllers: [CustomerController, QrSettingsController, GuestMenuController, MockGatewayController, TransferCheckoutController],
   providers: [
     CustomerAccessService,
     BranchImagesService,
     GuestCheckoutService,
+    TransferCheckoutService,
     CheckoutReconciler,
     CustomerSessionService,
     CustomerMenuService,

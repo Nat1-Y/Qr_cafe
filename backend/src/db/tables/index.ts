@@ -47,3 +47,4 @@ export * from "./platform-settings.table";
 export * from "./telegram.table";
 export * from "./debts.table";
 export * from "./housekeeping.table";
+export * from "./transfer-receipts.table";

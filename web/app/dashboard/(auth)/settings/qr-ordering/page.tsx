@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { CafeQrCard } from "@/components/tables/CafeQrCard";
 import { GuestPageCard } from "@/components/guest-page/GuestPageCard";
+import { TransferAccountsCard } from "@/components/guest-page/TransferAccountsCard";
 import { QrOrdering } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import type { QrSettings, QrSettingsResponse } from "@/lib/qr";
@@ -204,14 +205,14 @@ export default function QrOrderingSettingsPage() {
                 {!data.payments.ready ? (
                   <p className="flex gap-2 rounded-xl bg-warning-soft px-3.5 py-3 text-sm text-warning">
                     <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
-                    No online payment is set up yet, so guests can&rsquo;t order from their phones. The platform team switches on
-                    Chapa or EthSwitch for your café.
+                    No way to pay is set up yet, so guests can&rsquo;t order from their phones. Add your telebirr number or CBE
+                    account under Pay by transfer, or the platform team switches on Chapa or EthSwitch for your café.
                   </p>
                 ) : data.payments.test_only ? (
                   <p className="flex gap-2 rounded-xl bg-warning-soft px-3.5 py-3 text-sm text-warning">
                     <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
                     Test payments only: guests see a test payment page and no real money is taken. Don&rsquo;t take real
-                    orders until Chapa or EthSwitch is switched on.
+                    orders until you add an account under Pay by transfer, or Chapa or EthSwitch is switched on.
                   </p>
                 ) : data.payments.options.some((o) => o.id !== "counter") ? (
                   <p className="text-sm text-muted-foreground">
@@ -220,6 +221,11 @@ export default function QrOrderingSettingsPage() {
                 ) : null}
               </CardContent>
             </Card>
+
+            <TransferAccountsCard
+              accounts={data.transfer_accounts}
+              onSaved={(transfer_accounts, payments) => setData({ ...data, transfer_accounts, payments })}
+            />
 
             <Card>
               <CardHeader>

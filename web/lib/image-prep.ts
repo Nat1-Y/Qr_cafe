@@ -9,10 +9,13 @@ export type ImageShape =
   /** Menu photo: fills a 4:3 frame (cropped from the middle). */
   | { kind: "photo"; width: number; height: number }
   /** Logo: the whole picture fits inside a square, on a transparent background. */
-  | { kind: "logo"; size: number };
+  | { kind: "logo"; size: number }
+  /** A payment receipt screenshot: all of it, uncropped, small enough to upload but still readable. */
+  | { kind: "receipt"; maxSide: number };
 
 export const PHOTO_SHAPE: ImageShape = { kind: "photo", width: 1000, height: 750 };
 export const LOGO_SHAPE: ImageShape = { kind: "logo", size: 512 };
+export const RECEIPT_SHAPE: ImageShape = { kind: "receipt", maxSide: 1600 };
 
 export class ImagePrepError extends Error {}
 
@@ -67,6 +70,12 @@ export async function prepareImage(file: File, shape: ImageShape): Promise<Blob>
       canvas.width = Math.max(1, Math.round(Math.min(shape.width, sw)));
       canvas.height = Math.max(1, Math.round(canvas.width / ratio));
       ctx.drawImage(img.source, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
+    } else if (shape.kind === "receipt") {
+      // The whole receipt, never enlarged: its numbers must stay readable.
+      const scale = Math.min(1, shape.maxSide / Math.max(img.width, img.height));
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      ctx.drawImage(img.source, 0, 0, canvas.width, canvas.height);
     } else {
       // Contain: the whole logo, centred, with a little breathing room so the
       // round frame on the guest page doesn't clip its corners.
@@ -84,7 +93,7 @@ export async function prepareImage(file: File, shape: ImageShape): Promise<Blob>
     // encode it fall back (JPEG for photos, PNG for logos).
     const webp = await toBlob(canvas, "image/webp", 0.82);
     if (webp && webp.type === "image/webp") return webp;
-    const fallback = await toBlob(canvas, shape.kind === "photo" ? "image/jpeg" : "image/png", 0.85);
+    const fallback = await toBlob(canvas, shape.kind === "logo" ? "image/png" : "image/jpeg", 0.85);
     if (!fallback) throw new ImagePrepError("We couldn't use that picture. Try another one.");
     return fallback;
   } finally {

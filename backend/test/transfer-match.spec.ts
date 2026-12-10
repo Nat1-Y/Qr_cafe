@@ -1,0 +1,199 @@
+import {
+  cbeAccountMatches,
+  cbeDateCandidates,
+  matchCbe,
+  matchTelebirr,
+  nameMatches,
+  normalisePhone,
+  parseBirr,
+  parseTelebirrDate,
+  telebirrAccountMatches,
+  type MatchInput,
+} from "../src/modules/payment/transfer/match";
+import { parseTelebirrReceipt, type TelebirrReceipt } from "../src/modules/payment/transfer/telebirr";
+import { parseCbeInput, parseCbePdfText, type CbeReceipt } from "../src/modules/payment/transfer/cbe";
+import { transferAccountWrites } from "../src/modules/payment/transfer/transfer-accounts";
+
+const accounts = {
+  telebirrPhone: "0911223344",
+  telebirrName: "Abebe Kebede",
+  cbeAccount: "1000123455678",
+  cbeName: "Abebe Kebede Cafe",
+};
+const startedAt = new Date("2026-12-10T10:00:00Z"); // 13:00 in Addis Ababa
+const input: MatchInput = { totalBirr: 450, accounts, startedAt, now: new Date("2026-12-10T10:20:00Z") };
+
+const telebirr = (over: Partial<TelebirrReceipt> = {}): TelebirrReceipt => ({
+  payerName: "Sara Tesfaye",
+  payerTelebirrNo: "2519****8877",
+  creditedPartyName: "Abebe Kebede",
+  creditedPartyAccountNo: "2519****3344",
+  transactionStatus: "Completed",
+  receiptNo: "CHU8KX3A1B",
+  paymentDate: "10-12-2026 13:05:10",
+  settledAmount: "450.00 Birr",
+  totalPaidAmount: "452.00 Birr",
+  bankName: "",
+  ...over,
+});
+
+const cbe = (over: Partial<CbeReceipt> = {}): CbeReceipt => ({
+  payer: "Sara Tesfaye",
+  payerAccount: "1****9911",
+  receiver: "Abebe Kebede Cafe",
+  receiverAccount: "1****5678",
+  amount: 1450,
+  dateText: "12/10/2026, 1:07:00 PM",
+  reference: "FT26344ABCDE",
+  reason: "Order",
+  ...over,
+});
+
+describe("transfer: small helpers", () => {
+  it("reads amounts with thousands separators (the original code read 1,500 as 1)", () => {
+    expect(parseBirr("1,500.00 Birr")).toBe(1500);
+    expect(parseBirr("")).toBeNull();
+  });
+  it("normalises phone numbers", () => {
+    expect(normalisePhone("0911 22 33 44")).toBe("251911223344");
+    expect(normalisePhone("+251911223344")).toBe("251911223344");
+    expect(normalisePhone("911223344")).toBe("251911223344");
+  });
+  it("matches masked telebirr numbers, fail-closed", () => {
+    expect(telebirrAccountMatches("2519****3344", "0911223344")).toBe(true);
+    expect(telebirrAccountMatches("09****3344", "0911223344")).toBe(true);
+    expect(telebirrAccountMatches("251911223344", "0911223344")).toBe(true);
+    expect(telebirrAccountMatches("2519****9999", "0911223344")).toBe(false);
+    expect(telebirrAccountMatches("2517****3344", "0911223344")).toBe(false);
+    expect(telebirrAccountMatches("", "0911223344")).toBe(false);
+  });
+  it("matches masked CBE accounts, fail-closed", () => {
+    expect(cbeAccountMatches("1****5678", "1000123455678")).toBe(true);
+    expect(cbeAccountMatches("1000123455678", "1000123455678")).toBe(true);
+    expect(cbeAccountMatches("2****5678", "1000123455678")).toBe(false);
+    expect(cbeAccountMatches("1****5679", "1000123455678")).toBe(false);
+    expect(cbeAccountMatches("1****5678", "")).toBe(false);
+  });
+  it("checks names loosely, and only when the café set one", () => {
+    expect(nameMatches("ABEBE KEBEDE", "Abebe Kebede")).toBe(true);
+    expect(nameMatches("Someone Else", "Abebe Kebede")).toBe(false);
+    expect(nameMatches("Anyone", "")).toBe(true);
+  });
+  it("reads dates as Ethiopian time", () => {
+    expect(parseTelebirrDate("10-12-2026 13:05:10")?.toISOString()).toBe("2026-12-10T10:05:10.000Z");
+    expect(parseTelebirrDate("nonsense")).toBeNull();
+    expect(cbeDateCandidates("12/10/2026, 1:07:00 PM").map((d) => d.toISOString())).toEqual([
+      "2026-12-10T10:07:00.000Z",
+      "2026-10-12T10:07:00.000Z",
+    ]);
+    expect(cbeDateCandidates("2026-12-10T13:07:00")[0].toISOString()).toBe("2026-12-10T10:07:00.000Z");
+  });
+});
+
+describe("transfer: telebirr receipts", () => {
+  it("accepts a completed payment of the full amount to the café", () => {
+    const r = matchTelebirr("chu8kx3a1b", telebirr(), input);
+    expect(r).toMatchObject({ ok: true, reference: "CHU8KX3A1B", amount: 450 });
+  });
+  it("accepts paying a little more", () => {
+    expect(matchTelebirr("CHU8KX3A1B", telebirr({ settledAmount: "500.00 Birr" }), input).ok).toBe(true);
+  });
+  it.each([
+    ["less than the order", { settledAmount: "449.00 Birr" }, /receipt is for 449.00/],
+    ["another receiver", { creditedPartyAccountNo: "2519****0000" }, /didn't go to the café's telebirr number/],
+    ["no receiver shown", { creditedPartyAccountNo: "" }, /didn't go to the café's telebirr number/],
+    ["a different name", { creditedPartyName: "Someone Else" }, /telebirr account/],
+    ["not completed", { transactionStatus: "Failed" }, /isn't completed/],
+    ["paid to a bank", { bankName: "Commercial Bank of Ethiopia" }, /bank account/],
+    ["an old receipt", { paymentDate: "09-12-2026 09:00:00" }, /before you placed/],
+    ["no date", { paymentDate: "" }, /date/],
+    ["a different number", { receiptNo: "ZZZ8KX3A1B" }, /doesn't match/],
+  ])("refuses %s", (_label, over, reason) => {
+    const r = matchTelebirr("CHU8KX3A1B", telebirr(over), input);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toMatch(reason);
+  });
+  it("refuses when the café has no telebirr number", () => {
+    expect(matchTelebirr("CHU8KX3A1B", telebirr(), { ...input, accounts: { ...accounts, telebirrPhone: "" } }).ok).toBe(false);
+  });
+  it("reads telebirr's receipt page", () => {
+    const html = `<table>
+      <tr><td>የከፋይ ስም/Payer Name</td><td class="x">Sara Tesfaye</td></tr>
+      <tr><td>የከፋይ ቴሌብር ቁ./Payer telebirr no.</td><td>2519****8877</td></tr>
+      <tr><td>የገንዘብ ተቀባይ ስም/Credited Party name</td><td>Abebe Kebede</td></tr>
+      <tr><td>የገንዘብ ተቀባይ ቴሌብር ቁ./Credited party account no</td><td>2519****3344</td></tr>
+      <tr><td>የክፍያው ሁኔታ/transaction status</td><td>Completed</td></tr>
+      <tr><td class="receipttableTd receipttableTd2">CHU8KX3A1B</td><td class="receipttableTd">10-12-2026 13:05:10</td>
+          <td>የተከፈለው መጠን/Settled Amount</td><td class="receipttableTd receipttableTd2">1,450.00 Birr</td></tr>
+    </table>`;
+    const r = parseTelebirrReceipt(html);
+    expect(r).toMatchObject({
+      payerName: "Sara Tesfaye",
+      creditedPartyAccountNo: "2519****3344",
+      transactionStatus: "Completed",
+      receiptNo: "CHU8KX3A1B",
+      paymentDate: "10-12-2026 13:05:10",
+      settledAmount: "1,450.00 Birr",
+      bankName: "",
+    });
+    expect(matchTelebirr("CHU8KX3A1B", r, { ...input, totalBirr: 1450 }).ok).toBe(true);
+  });
+});
+
+describe("transfer: CBE receipts", () => {
+  it("accepts a payment of the full amount to the café's account", () => {
+    expect(matchCbe(cbe(), "FT26344ABCDE", { ...input, totalBirr: 1450 })).toMatchObject({ ok: true, amount: 1450 });
+  });
+  it.each([
+    ["less than the order", { amount: 100 }, /receipt is for 100.00/],
+    ["another account", { receiverAccount: "1****0000" }, /CBE account/],
+    ["another name", { receiver: "Other Person" }, /CBE account/],
+    ["an old receipt", { dateText: "1/5/2026, 9:00:00 AM" }, /before you placed/],
+    ["no date", { dateText: null }, /date/],
+  ])("refuses %s", (_label, over, reason) => {
+    const r = matchCbe(cbe(over as Partial<CbeReceipt>), "FT26344ABCDE", { ...input, totalBirr: 1450 });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toMatch(reason);
+  });
+  it("refuses a receipt for a different reference", () => {
+    expect(matchCbe(cbe(), "FT00000XXXXX", { ...input, totalBirr: 1450 }).ok).toBe(false);
+  });
+  it("reads what guests type or paste", () => {
+    expect(parseCbeInput("ft26344abcde")).toEqual({ kind: "legacy", reference: "FT26344ABCDE", suffix: null });
+    expect(parseCbeInput("FT26344ABCDE55678123")).toEqual({ kind: "legacy", reference: "FT26344ABCDE", suffix: "55678123" });
+    expect(parseCbeInput("https://apps.cbe.com.et:100/?id=FT26344ABCDE55678123")).toEqual({
+      kind: "legacy",
+      reference: "FT26344ABCDE",
+      suffix: "55678123",
+    });
+    expect(parseCbeInput("https://mbreciept.cbe.com.et/abc123def456ghi789")).toEqual({ kind: "new", token: "abc123def456ghi789" });
+    expect(parseCbeInput("https://evil.example.com/?id=FT26344ABCDE55678123")).toBeNull();
+    expect(parseCbeInput("hello")).toBeNull();
+  });
+  it("reads the PDF receipt's text", () => {
+    const text = `Payer SARA TESFAYE Account 1****9911 Receiver ABEBE KEBEDE CAFE Account 1****5678
+      Payment Date & Time 12/10/2026, 1:07:00 PM Reference No. (VAT Invoice No) FT26344ABCDE
+      Reason / Type of service Order Transferred Amount 1,450.00 ETB`;
+    expect(parseCbePdfText(text)).toMatchObject({
+      payer: "Sara Tesfaye",
+      receiver: "Abebe Kebede Cafe",
+      receiverAccount: "1****5678",
+      amount: 1450,
+      reference: "FT26344ABCDE",
+      dateText: "12/10/2026, 1:07:00 PM",
+    });
+    expect(parseCbePdfText("nothing useful")).toBeNull();
+  });
+});
+
+describe("transfer: the café's accounts", () => {
+  it("stores the telebirr number in one form and checks the CBE account", () => {
+    expect(transferAccountWrites({ transferAccounts: { telebirrPhone: "+251 911 22 33 44", cbeAccount: "1000-1234-55678" } })).toEqual([
+      ["transfer_telebirr_phone", "0911223344"],
+      ["transfer_cbe_account", "1000123455678"],
+    ]);
+    expect(() => transferAccountWrites({ transferAccounts: { telebirrPhone: "12345" } })).toThrow();
+    expect(() => transferAccountWrites({ transferAccounts: { cbeAccount: "abc" } })).toThrow();
+    expect(transferAccountWrites({})).toEqual([]);
+  });
+});

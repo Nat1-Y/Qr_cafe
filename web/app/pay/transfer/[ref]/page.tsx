@@ -1,0 +1,316 @@
+"use client";
+
+import { use, useEffect, useRef, useState } from "react";
+import {
+  ArrowLeftIcon,
+  CameraIcon,
+  CheckCircle2Icon,
+  CheckIcon,
+  CopyIcon,
+  Loader2Icon,
+  ShieldCheckIcon,
+  XCircleIcon,
+} from "@/components/icons";
+import { BigButton } from "@/components/customer/bits";
+import { GuestApiError, transferPayment, type TransferDetails, type TransferMethod } from "@/lib/customer/api";
+import { ImagePrepError, RECEIPT_SHAPE, prepareImage } from "@/lib/image-prep";
+import { cn } from "@/lib/utils";
+
+const METHOD: Record<TransferMethod, { name: string; accountLabel: string; refLabel: string; refHint: string; placeholder: string }> = {
+  telebirr: {
+    name: "telebirr",
+    accountLabel: "telebirr number",
+    refLabel: "Transaction number",
+    refHint: "It's on your telebirr receipt and in the confirmation SMS: 10 letters and numbers.",
+    placeholder: "e.g. CHU8KX3A1B",
+  },
+  cbe: {
+    name: "CBE",
+    accountLabel: "CBE account",
+    refLabel: "Reference or receipt link",
+    refHint: "The reference on your CBE receipt starts with FT. You can also paste the receipt link.",
+    placeholder: "e.g. FT26344ABCDE",
+  },
+};
+
+const money = (n: number, currency: string) =>
+  `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency === "ETB" ? "Birr" : currency}`;
+
+function errorText(e: unknown, fallback: string): string {
+  if (e instanceof GuestApiError) {
+    if (e.isNetwork) return "No internet. Check your connection and try again.";
+    if (e.message) return e.message;
+  }
+  return fallback;
+}
+
+/**
+ * Paying a QR order by transfer to the café's own telebirr or CBE account:
+ * send the money, attach the receipt, type the transaction number. The
+ * server looks the number up with the bank and only then places the order
+ * (see backend transfer-checkout.service.ts).
+ */
+export default function TransferPaymentPage({ params }: { params: Promise<{ ref: string }> }) {
+  const { ref } = use(params);
+  const [details, setDetails] = useState<TransferDetails | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [method, setMethod] = useState<TransferMethod | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [hasPhoto, setHasPhoto] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [reference, setReference] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [paid, setPaid] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    transferPayment
+      .details(ref)
+      .then((d) => {
+        setDetails(d);
+        setMethod(d.methods[0]?.id ?? null);
+        setHasPhoto(d.has_photo);
+        // Already paid (e.g. the guest came back here): straight back to the café.
+        if (d.status === "succeeded" && d.return_url) window.location.replace(d.return_url);
+      })
+      .catch((e: unknown) =>
+        setLoadError(e instanceof GuestApiError && e.status === 404 ? "This payment link isn't valid." : "Couldn't load this payment. Please try again."),
+      );
+  }, [ref]);
+
+  useEffect(() => () => void (photoUrl && URL.revokeObjectURL(photoUrl)), [photoUrl]);
+
+  const current = details?.methods.find((m) => m.id === method) ?? null;
+  const info = method ? METHOD[method] : null;
+
+  const copyAccount = async () => {
+    if (!current) return;
+    try {
+      await navigator.clipboard.writeText(current.account);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Copy isn't allowed here; the number is on screen to type.
+    }
+  };
+
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    setUploading(true);
+    try {
+      const image = await prepareImage(file, RECEIPT_SHAPE);
+      await transferPayment.photo(ref, image);
+      setPhotoUrl(URL.createObjectURL(image));
+      setHasPhoto(true);
+    } catch (e) {
+      setError(e instanceof ImagePrepError ? e.message : errorText(e, "Couldn't attach the photo. Please try again."));
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  const check = async () => {
+    if (!method || !reference.trim()) return;
+    setError(null);
+    setChecking(true);
+    try {
+      const r = await transferPayment.verify(ref, method, reference.trim());
+      if (r.status === "succeeded") {
+        setPaid(true);
+        const back = r.return_url ?? details?.return_url;
+        if (back) setTimeout(() => window.location.replace(back), 1300);
+      } else {
+        setError("We couldn't confirm this payment yet. Please try again.");
+      }
+    } catch (e) {
+      setError(errorText(e, "We couldn't check your payment. Please try again."));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const goBack = () => {
+    if (details?.return_url) window.location.replace(details.return_url);
+    else history.back();
+  };
+
+  return (
+    <div className="min-h-dvh text-foreground [font-feature-settings:'tnum']">
+      <main className="mx-auto max-w-md px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+        {loadError ? (
+          <Panel className="p-6 text-center">
+            <XCircleIcon className="mx-auto size-8 text-destructive" />
+            <p className="mt-3 text-[15px]">{loadError}</p>
+          </Panel>
+        ) : !details ? (
+          <div className="flex justify-center py-24">
+            <Loader2Icon className="size-7 animate-spin text-primary" />
+          </div>
+        ) : paid ? (
+          <Panel className="p-8 text-center" role="status">
+            <CheckCircle2Icon className="mx-auto size-12 text-success" />
+            <p className="mt-4 text-lg font-semibold">Payment confirmed</p>
+            <p className="mt-1 text-sm text-muted-foreground">Your order is on its way. Taking you back to {details.merchant}…</p>
+          </Panel>
+        ) : !details.open ? (
+          <Panel className="p-6 text-center">
+            <XCircleIcon className="mx-auto size-8 text-destructive" />
+            <p className="mt-3 text-[15px]">This payment has timed out. Go back and start your order again.</p>
+            <BigButton variant="secondary" size="lg" className="mt-5" onClick={goBack}>
+              Back to the menu
+            </BigButton>
+          </Panel>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={goBack}
+              className="-ml-2 mb-3 inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-sm text-muted-foreground hover:text-foreground">
+              <ArrowLeftIcon className="size-4" /> Back
+            </button>
+
+            <Panel className="p-5">
+              <p className="text-sm text-muted-foreground">Pay {details.merchant}</p>
+              <p className="mt-1 text-[2rem] leading-tight font-semibold tracking-tight">{money(details.amount, details.currency)}</p>
+              <p className="mt-2 text-xs text-muted-foreground">Your order goes to the kitchen as soon as the payment is confirmed.</p>
+            </Panel>
+
+            {/* 1. Send the money */}
+            <Panel className="mt-4 p-5">
+              <Step n={1} title="Send the money" />
+              {details.methods.length > 1 && (
+                <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pay with">
+                  {details.methods.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={method === m.id}
+                      onClick={() => {
+                        setMethod(m.id);
+                        setError(null);
+                      }}
+                      className={cn(
+                        "h-11 rounded-full text-sm font-semibold transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
+                        method === m.id ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground hover:bg-muted",
+                      )}>
+                      {METHOD[m.id].name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {current && info && (
+                <div className="mt-4 rounded-2xl bg-secondary px-4 py-3.5">
+                  <p className="text-xs text-muted-foreground">{info.accountLabel}</p>
+                  <div className="mt-0.5 flex items-center justify-between gap-3">
+                    <span className="font-mono text-lg font-semibold tracking-wide break-all">{current.account}</span>
+                    <button
+                      type="button"
+                      onClick={copyAccount}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-soft hover:text-primary">
+                      {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+                      {copied ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                  {current.name && <p className="mt-1 text-sm text-body">{current.name}</p>}
+                </div>
+              )}
+              <p className="mt-3 text-sm text-body">
+                Send <strong className="font-semibold text-foreground">{money(details.amount, details.currency)}</strong>
+                {info ? ` with ${info.name}` : ""}. Keep the receipt.
+              </p>
+            </Panel>
+
+            {/* 2. The receipt photo */}
+            <Panel className="mt-4 p-5">
+              <Step n={2} title="Attach your receipt" done={hasPhoto} />
+              <p className="mt-2 text-sm text-body">A screenshot or a photo of the payment receipt.</p>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(e) => void pickPhoto(e.target.files?.[0])}
+                aria-label="Receipt photo"
+              />
+              {photoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photoUrl} alt="Your receipt" className="mt-3 max-h-56 w-full rounded-xl bg-secondary object-contain" />
+              )}
+              {hasPhoto && !photoUrl && <p className="mt-3 text-sm text-success">Receipt attached.</p>}
+              <BigButton variant="secondary" size="lg" className="mt-3" disabled={uploading} onClick={() => fileRef.current?.click()}>
+                {uploading ? <Loader2Icon className="animate-spin" /> : <CameraIcon />}
+                {uploading ? "Attaching…" : hasPhoto ? "Choose another photo" : "Choose photo"}
+              </BigButton>
+            </Panel>
+
+            {/* 3. The transaction number */}
+            <Panel className="mt-4 p-5">
+              <Step n={3} title="Enter the transaction number" />
+              {info && (
+                <label className="mt-3 block">
+                  <span className="mb-1.5 block text-sm font-medium">{info.refLabel}</span>
+                  <input
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void check();
+                    }}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={info.placeholder}
+                    className="h-12 w-full rounded-field bg-card px-4 font-mono text-[15px] uppercase shadow-soft outline-none placeholder:font-sans placeholder:normal-case placeholder:text-muted-foreground focus-visible:ring-4 focus-visible:ring-ring"
+                  />
+                  <span className="mt-1.5 block text-xs text-muted-foreground">{info.refHint}</span>
+                </label>
+              )}
+            </Panel>
+
+            {error && (
+              <p role="alert" className="mt-4 rounded-2xl bg-destructive-soft px-4 py-3 text-sm text-destructive">
+                {error}
+              </p>
+            )}
+
+            <BigButton
+              className="mt-5"
+              disabled={checking || uploading || !hasPhoto || !reference.trim() || !method}
+              onClick={() => void check()}>
+              {checking ? <Loader2Icon className="animate-spin" /> : <ShieldCheckIcon />}
+              {checking ? `Checking with ${info?.name ?? "the bank"}…` : "Confirm payment"}
+            </BigButton>
+            {!hasPhoto && <p className="mt-2 text-center text-xs text-muted-foreground">Attach your receipt first.</p>}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Panel({ className, children, ...rest }: React.HTMLAttributes<HTMLElement>) {
+  return (
+    <section className={cn("rounded-3xl bg-card shadow-soft", className)} {...rest}>
+      {children}
+    </section>
+  );
+}
+
+function Step({ n, title, done }: { n: number; title: string; done?: boolean }) {
+  return (
+    <h2 className="flex items-center gap-2.5 text-[15px] font-semibold">
+      <span
+        className={cn(
+          "flex size-6 items-center justify-center rounded-full text-xs",
+          done ? "bg-success text-white" : "bg-primary/10 text-primary",
+        )}>
+        {done ? <CheckIcon className="size-3.5" /> : n}
+      </span>
+      {title}
+    </h2>
+  );
+}

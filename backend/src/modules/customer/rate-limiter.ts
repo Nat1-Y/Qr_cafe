@@ -17,6 +17,10 @@ export const RATE_RULES = {
   landingPerIp: { limit: 30, windowMs: 60_000 },
   readPerSession: { limit: 60, windowMs: 60_000 },
   assistPerSession: { limit: 1, windowMs: 60_000 },
+  // Pay by transfer: each check calls a bank's receipt service.
+  transferCheckPerIp: { limit: 20, windowMs: 10 * 60_000 },
+  transferCheckPerPayment: { limit: 8, windowMs: 10 * 60_000 },
+  transferPhotoPerIp: { limit: 20, windowMs: 10 * 60_000 },
 } satisfies Record<string, RateRule>;
 
 /**

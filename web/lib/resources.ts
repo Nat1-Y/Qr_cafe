@@ -3,7 +3,7 @@ import type { StockItem } from "./inventory/stock";
 
 /** An inventory item as the server sends it (more fields than the Store uses). */
 type InventoryRow = StockItem & Record<string, unknown>;
-import type { CafeQr, GuestMenuItem, GuestMenuPatch, GuestMenuResponse, QrSettings } from "./qr";
+import type { CafeQr, GuestMenuItem, GuestMenuPatch, GuestMenuResponse, QrPayments, QrSettings, TransferAccounts } from "./qr";
 
 // Centralized resource calls. The backend wraps lists as
 // { status, data: { <key>, count } }; these unwrap to the inner payload.
@@ -120,6 +120,11 @@ export const Tables = {
 export const QrOrdering = {
   get: () => apiFetch("/settings/qr").then((d) => d.data),
   update: (b: Partial<QrSettings>) => apiFetch("/settings/qr", put(b)).then((d) => d.data.settings as QrSettings),
+  // The café's telebirr number / CBE account for "pay by transfer".
+  updateTransferAccounts: (b: Partial<TransferAccounts>) =>
+    apiFetch("/settings/qr", put({ transferAccounts: b })).then(
+      (d) => d.data as { transfer_accounts: TransferAccounts; payments: QrPayments },
+    ),
   testTicket: (section: string) => apiFetch("/settings/qr/test-ticket", j({ section })),
   // New café QR code: every printed copy of the old one stops working at once.
   newCode: () => apiFetch("/settings/qr/new-code", j({})).then((d) => d.data.cafe_qr as CafeQr),

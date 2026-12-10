@@ -201,3 +201,40 @@ export const testGateway = {
     });
   },
 };
+
+export type TransferMethod = "telebirr" | "cbe";
+
+export interface TransferDetails {
+  reference: string;
+  merchant: string;
+  amount: number;
+  currency: string;
+  status: string;
+  /** Still payable here (waiting, or given up on only recently). */
+  open: boolean;
+  return_url: string | null;
+  /** The café's own accounts to send the money to. */
+  methods: Array<{ id: TransferMethod; account: string; name: string }>;
+  has_photo: boolean;
+}
+
+/** "Pay by transfer" page calls (see backend transfer-checkout.controller.ts). */
+export const transferPayment = {
+  details(ref: string) {
+    return call<TransferDetails>(`/public/payments/transfer/${encodeURIComponent(ref)}`);
+  },
+  /** The receipt photo, already shrunk on the phone. */
+  photo(ref: string, image: Blob) {
+    return call<{ has_photo: boolean }>(`/public/payments/transfer/${encodeURIComponent(ref)}/photo`, {
+      method: "PUT",
+      body: image,
+      headers: { "Content-Type": image.type || "image/jpeg" },
+    });
+  },
+  verify(ref: string, method: TransferMethod, reference: string) {
+    return call<{ status: string; return_url: string | null }>(`/public/payments/transfer/${encodeURIComponent(ref)}/verify`, {
+      method: "POST",
+      body: JSON.stringify({ method, reference }),
+    });
+  },
+};

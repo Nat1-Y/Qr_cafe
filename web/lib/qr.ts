@@ -38,6 +38,14 @@ export interface CafeQr {
   rotated_at: string | null;
 }
 
+/** The café's own accounts guests can pay into ("pay by transfer"). "" = not set. */
+export interface TransferAccounts {
+  telebirrPhone: string;
+  telebirrName: string;
+  cbeAccount: string;
+  cbeName: string;
+}
+
 export interface QrSettingsResponse {
   branch: { name: string; phone: string | null };
   cafe_qr: CafeQr;
@@ -46,6 +54,7 @@ export interface QrSettingsResponse {
   logo: { version: string } | null;
   settings: QrSettings;
   payments: QrPayments;
+  transfer_accounts: TransferAccounts;
   sections: SectionRouting[];
 }
 

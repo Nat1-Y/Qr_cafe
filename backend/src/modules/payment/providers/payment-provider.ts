@@ -6,7 +6,7 @@
 // and settlement are shared; each gateway is one adapter file in this folder.
 
 /** "counter" is TESTING ONLY: order now, pay at the till (see counter.provider.ts). */
-export type PaymentProviderId = "mock" | "chapa" | "ethswitch" | "counter";
+export type PaymentProviderId = "mock" | "chapa" | "ethswitch" | "transfer" | "counter";
 
 export const PAYMENT_INTENT_STATUS = [
   "created",

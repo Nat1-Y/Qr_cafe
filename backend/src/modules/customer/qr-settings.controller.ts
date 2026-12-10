@@ -23,6 +23,7 @@ import { PaymentProviderRegistry } from "../payment/providers/payment-provider.r
 import { OrdersGateway } from "../order/orders.gateway";
 import { cleanText } from "./customer.validation";
 import { publicAllowedOrigins } from "../../common/tenant/public-path";
+import { readTransferAccounts, transferAccountWrites } from "../payment/transfer/transfer-accounts";
 
 /** One printer section ("where it prints") and whether it has a printer. */
 export interface SectionRouting {
@@ -79,6 +80,8 @@ export class QrSettingsController {
         // Guests always pay online before ordering. These are the ways they
         // can pay here (set up by the platform admin); none = no QR orders.
         payments: await this.payments(branchId),
+        // The café's own telebirr number / CBE account for "pay by transfer".
+        transfer_accounts: await readTransferAccounts(branchId),
         sections: await this.sections(branchId),
       },
     };
@@ -127,6 +130,8 @@ export class QrSettingsController {
       }
     }
 
+    writes.push(...transferAccountWrites(body));
+
     for (const [key, value] of writes) {
       await db
         .insert(systemSettings)
@@ -136,7 +141,14 @@ export class QrSettingsController {
           set: { value, updated_at: new Date() },
         });
     }
-    return { status: "success", data: { settings: await this.access.settings(branchId) } };
+    return {
+      status: "success",
+      data: {
+        settings: await this.access.settings(branchId),
+        transfer_accounts: await readTransferAccounts(branchId),
+        payments: await this.payments(branchId),
+      },
+    };
   }
 
   /** Upload the guest page's logo: the image bytes, already resized by the dashboard. */

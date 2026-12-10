@@ -5,14 +5,15 @@ import { ChapaProvider } from "./chapa.provider";
 import { EthSwitchProvider } from "./ethswitch.provider";
 import { MockGatewayProvider } from "./mock.provider";
 import { CounterProvider } from "./counter.provider";
+import { TransferProvider } from "./transfer.provider";
 
 export interface ProviderOption {
   id: PaymentProviderId;
   name: string;
 }
 
-/** Real gateways, in the order guests see them. */
-const REAL_GATEWAYS: PaymentProviderId[] = ["chapa", "ethswitch"];
+/** Real ways to pay, in the order guests see them. "transfer" is the café's own telebirr/CBE account. */
+const REAL_GATEWAYS: PaymentProviderId[] = ["chapa", "ethswitch", "transfer"];
 
 /** Every way a guest can pay, by id. Injectable so tests can register fakes. */
 @Injectable()
@@ -26,6 +27,7 @@ export class PaymentProviderRegistry {
     for (const p of [
       new ChapaProvider(config, chapaApi),
       new EthSwitchProvider(config),
+      new TransferProvider(),
       new MockGatewayProvider(),
       new CounterProvider(config),
     ]) {
