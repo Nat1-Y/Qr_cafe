@@ -21,6 +21,7 @@ import { PlatformModule } from "./modules/platform/platform.module";
 import { ExpensesModule } from "./modules/expenses/expenses.module";
 import { DebtsModule } from "./modules/debts/debts.module";
 import { HousekeepingModule } from "./modules/housekeeping/housekeeping.module";
+import { ProcurementModule } from "./modules/procurement/procurement.module";
 import { StaffPenaltiesModule } from "./modules/staff-penalties/staff-penalties.module";
 import { RolePermissionsModule } from "./modules/role-permissions/role-permissions.module";
 import { DataCleanupModule } from "./modules/data-cleanup/data-cleanup.module";
@@ -57,6 +58,7 @@ import { jwtSecret } from "./common/config/secrets";
     ExpensesModule,
     DebtsModule,
     HousekeepingModule,
+    ProcurementModule,
     StaffPenaltiesModule,
     RolePermissionsModule,
     DataCleanupModule,

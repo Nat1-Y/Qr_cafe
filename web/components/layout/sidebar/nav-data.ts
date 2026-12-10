@@ -28,6 +28,7 @@ import {
   TrendingUpIcon,
   CalculatorIcon,
   BroomIcon,
+  ShoppingCartIcon,
   type IconType,
 } from "@/components/icons";
 import { getUser } from "@/lib/auth";
@@ -59,6 +60,8 @@ export const tones = {
   sun: { tile: "bg-[#fdf5d9]", ink: "text-[#9a6c00]", dot: "bg-[#9a6c00]", bold: "bg-[#b07a00]" },
   sea: { tile: "bg-[#e0f4f6]", ink: "text-[#0b7d86]", dot: "bg-[#0b7d86]", bold: "bg-[#0b7d86]" },
   rose: { tile: "bg-[#fdebef]", ink: "text-[#c23a5b]", dot: "bg-[#c23a5b]", bold: "bg-[#c9345a]" },
+  berry: { tile: "bg-[#f8eafa]", ink: "text-[#9b3aa8]", dot: "bg-[#9b3aa8]", bold: "bg-[#9a3aa6]" },
+  ocean: { tile: "bg-[#e6ecfd]", ink: "text-[#3a55c4]", dot: "bg-[#3a55c4]", bold: "bg-[#3d57c8]" },
 } satisfies Record<string, Tone>;
 
 export type NavArea = {
@@ -155,6 +158,17 @@ export const ownerAreas: NavArea[] = [
       { title: "Move items", href: "/dashboard/inventory/transfers", icon: ArrowLeftRightIcon, resource: "transfers" },
       { title: "Item history", href: "/dashboard/inventory/ledger", icon: ScrollTextIcon, resource: "inventory" },
       { title: "Pack contents", href: "/dashboard/inventory/links", icon: Link2Icon, resource: "inventory" },
+    ],
+  },
+  {
+    // Buying: ask for items → approve → buy order → goods in → bill → pay.
+    // One page that shows each person only the steps that are theirs.
+    title: "Buying",
+    blurb: "Ask, approve, buy and pay",
+    icon: ShoppingCartIcon,
+    tone: tones.berry,
+    items: [
+      { title: "Buying", href: "/dashboard/buying", icon: ShoppingCartIcon, resource: "procurement" },
     ],
   },
   {

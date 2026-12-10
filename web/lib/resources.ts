@@ -261,6 +261,59 @@ export const Housekeeping = {
   undo: (doneId: string) => apiFetch(`/housekeeping/done/${doneId}`, del),
 };
 
+// Buying (procurement). Types live in components/buying/buying-types.ts.
+const B = "/procurement";
+const data = (d: any) => d.data;
+export const Buying = {
+  me: () => apiFetch(`${B}/me`).then(data),
+  saveSettings: (b: { approval_limit: number }) => apiFetch(`${B}/settings`, j(b)).then(data),
+  items: () => apiFetch(`${B}/items`).then(data),
+  lowItems: () => apiFetch(`${B}/items/low`).then(data),
+  locations: () => apiFetch(`${B}/locations`).then(data),
+  approvals: () => apiFetch(`${B}/approvals`).then(data),
+
+  requests: (p?: { scope?: "mine" | "all"; status?: string }) => apiFetch(`${B}/requests${qs(p)}`).then(data),
+  request: (id: string) => apiFetch(`${B}/requests/${id}`).then(data),
+  createRequest: (b: any) => apiFetch(`${B}/requests`, j(b)).then(data),
+  editRequest: (id: string, b: any) => apiFetch(`${B}/requests/${id}/edit`, j(b)).then(data),
+  sendRequest: (id: string) => apiFetch(`${B}/requests/${id}/send`, j({})).then(data),
+  decideRequest: (id: string, b: { decision: string; note?: string }) => apiFetch(`${B}/requests/${id}/decide`, j(b)).then(data),
+  cancelRequest: (id: string, note?: string) => apiFetch(`${B}/requests/${id}/cancel`, j({ note })).then(data),
+
+  orders: (p?: { status?: string; supplier_id?: string }) => apiFetch(`${B}/orders${qs(p)}`).then(data),
+  toReceive: () => apiFetch(`${B}/orders/to-receive`).then(data),
+  order: (id: string) => apiFetch(`${B}/orders/${id}`).then(data),
+  createOrder: (b: any) => apiFetch(`${B}/orders`, j(b)).then(data),
+  editOrder: (id: string, b: any) => apiFetch(`${B}/orders/${id}/edit`, j(b)).then(data),
+  submitOrder: (id: string) => apiFetch(`${B}/orders/${id}/submit`, j({})).then(data),
+  decideOrder: (id: string, b: { decision: string; note?: string }) => apiFetch(`${B}/orders/${id}/decide`, j(b)).then(data),
+  markOrdered: (id: string, note?: string) => apiFetch(`${B}/orders/${id}/ordered`, j({ note })).then(data),
+  cancelOrder: (id: string, note?: string) => apiFetch(`${B}/orders/${id}/cancel`, j({ note })).then(data),
+  closeOrder: (id: string, note?: string) => apiFetch(`${B}/orders/${id}/close`, j({ note })).then(data),
+  receive: (id: string, b: any) => apiFetch(`${B}/orders/${id}/receive`, j(b)).then(data),
+  addBill: (orderId: string, b: any) => apiFetch(`${B}/orders/${orderId}/invoice`, j(b)).then(data),
+  startReturn: (orderId: string, b: any) => apiFetch(`${B}/orders/${orderId}/returns`, j(b)).then(data),
+
+  suppliers: () => apiFetch(`${B}/suppliers`).then(data),
+  supplier: (id: string) => apiFetch(`${B}/suppliers/${id}`).then(data),
+  addSupplier: (b: any) => apiFetch(`${B}/suppliers`, j(b)).then(data),
+  editSupplier: (id: string, b: any) => apiFetch(`${B}/suppliers/${id}`, put(b)).then(data),
+
+  bills: (p?: { supplier_id?: string; open?: "1" }) => apiFetch(`${B}/invoices${qs(p)}`).then(data),
+  cancelBill: (id: string, note: string) => apiFetch(`${B}/invoices/${id}/cancel`, j({ note })).then(data),
+  payments: (p?: { supplier_id?: string; from?: string; to?: string }) => apiFetch(`${B}/payments${qs(p)}`).then(data),
+  pay: (b: any) => apiFetch(`${B}/payments`, j(b)).then(data),
+
+  returns: (p?: { status?: string }) => apiFetch(`${B}/returns${qs(p)}`).then(data),
+  returnOne: (id: string) => apiFetch(`${B}/returns/${id}`).then(data),
+  editReturn: (id: string, b: any) => apiFetch(`${B}/returns/${id}/edit`, j(b)).then(data),
+  decideReturn: (id: string, b: { decision: string; note?: string }) => apiFetch(`${B}/returns/${id}/decide`, j(b)).then(data),
+  cancelReturn: (id: string, note?: string) => apiFetch(`${B}/returns/${id}/cancel`, j({ note })).then(data),
+
+  history: (p?: { from?: string; to?: string; type?: string }) => apiFetch(`${B}/history${qs(p)}`).then(data),
+  reports: (p?: { from?: string; to?: string }) => apiFetch(`${B}/reports${qs(p)}`).then(data),
+};
+
 const qs = (params?: Record<string, any>) => {
   if (!params) return "";
   const entries = Object.entries(params).filter(

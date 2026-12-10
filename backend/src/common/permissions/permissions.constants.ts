@@ -47,6 +47,10 @@ export const RESOURCES = [
   // The cafe cleaning list: see it and tap Done. Changing the list is for
   // the owner and managers only (HousekeepingService).
   "housekeeping",
+  // Buying: suppliers, asking for items, buy orders, goods in, bills,
+  // paying suppliers and returns. Who may do each step is fixed by role in
+  // procurement-roles.ts; this switch opens or closes the whole area.
+  "procurement",
 ] as const;
 export type Resource = (typeof RESOURCES)[number];
 
@@ -64,6 +68,7 @@ export const CONFIGURABLE_ROLES = [
   "storekeeper",
   "accountant",
   "housekeeping",
+  "buyer",
 ] as const;
 
 // Roles that bypass all permission checks (full access).

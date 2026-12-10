@@ -49,7 +49,8 @@ export type ResourceId =
   | "payment_methods"
   | "roles"
   | "devices"
-  | "housekeeping";
+  | "housekeeping"
+  | "procurement";
 
 // Each resource and the dashboard routes it guards. `routes` are matched
 // longest-prefix-first so nested pages resolve to the most specific resource.
@@ -82,6 +83,9 @@ export const RESOURCES: { id: ResourceId; label: string; routes: string[] }[] = 
   // The cafe cleaning list. Everyone with it can tap Done; only the owner and
   // managers can change the list (the server checks that).
   { id: "housekeeping", label: "Housekeeping", routes: ["/dashboard/housekeeping"] },
+  // Buying: ask for items, approve, buy orders, goods in, bills, paying
+  // suppliers, returns. Who does each step is fixed by role on the server.
+  { id: "procurement", label: "Buying", routes: ["/dashboard/buying"] },
 ];
 
 export const RESOURCE_IDS = RESOURCES.map((r) => r.id);
@@ -101,6 +105,7 @@ const CONFIGURABLE_ROLE_VALUES = [
   "storekeeper",
   "accountant",
   "housekeeping",
+  "buyer",
 ];
 
 export const CONFIGURABLE_ROLES: { value: string; readonly label: string }[] =
@@ -205,6 +210,8 @@ export function landingRoute(role?: string | null): string {
   if (role === "fb_manager" && can("menu")) return "/dashboard/fb";
   // Cleaning staff go straight to their list.
   if (role === "housekeeping" && can("housekeeping")) return "/dashboard/housekeeping";
+  // Buyers and storekeepers start on Buying.
+  if ((role === "buyer" || role === "storekeeper") && can("procurement")) return "/dashboard/buying";
   for (const r of RESOURCES) {
     // Skip capability-only resources (no route of their own, e.g. cancel-orders).
     if (r.routes[0] && can(r.id, "read")) return r.routes[0];
