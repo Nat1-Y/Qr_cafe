@@ -30,6 +30,10 @@ export const PLATFORM = {
   full: 'QR Café · NYT Software Solutions',
   mark: '/assets/nyt-mark.png',
   logo: '/assets/nyt-logo.png',
+  website: 'nyttechnology.com',
+  /** NYT logo colours. */
+  navy: '#032551',
+  blue: '#107CE2',
 } as const;
 
 const KEY = 'till_brand_v1';

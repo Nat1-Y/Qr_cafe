@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useAppUpdater } from '@/hooks/useAppUpdater';
+import { PLATFORM } from '@/lib/tenant-brand';
 
 /**
  * Mounted once globally (see App.tsx). Silently checks for a new desktop
@@ -41,10 +42,22 @@ export default function UpdateManager() {
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !busy && dismiss()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="overflow-hidden sm:max-w-md [&>button:hover]:bg-white/15 [&>button:hover]:text-white [&>button]:text-white/80">
+        <div
+          className="-mx-6 -mt-6 mb-1 flex items-center gap-3.5 px-6 py-5 text-white"
+          style={{ background: `linear-gradient(135deg, ${PLATFORM.navy} 0%, #0a3f86 55%, ${PLATFORM.blue} 100%)` }}
+        >
+          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-white p-1.5 shadow-md">
+            <img src={PLATFORM.logo} alt={PLATFORM.company} draggable={false} className="h-full w-full object-contain" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/70">{PLATFORM.company}</p>
+            <p className="text-lg font-bold">{PLATFORM.product} update</p>
+          </div>
+        </div>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
+            <Sparkles className="h-5 w-5" style={{ color: PLATFORM.blue }} />
             New version ready
           </DialogTitle>
           <DialogDescription>
@@ -64,8 +77,11 @@ export default function UpdateManager() {
           <div className="space-y-2">
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full bg-primary transition-all duration-200"
-                style={{ width: `${percent ?? (status === 'ready' ? 100 : 10)}%` }}
+                className="h-full rounded-full transition-all duration-200"
+                style={{
+                  width: `${percent ?? (status === 'ready' ? 100 : 10)}%`,
+                  background: `linear-gradient(90deg, ${PLATFORM.navy}, ${PLATFORM.blue})`,
+                }}
               />
             </div>
             <p className="text-xs text-muted-foreground">
@@ -88,7 +104,7 @@ export default function UpdateManager() {
               Later
             </Button>
           ) : null}
-          <Button onClick={() => void install()} disabled={busy}>
+          <Button onClick={() => void install()} disabled={busy} style={{ background: PLATFORM.blue }}>
             {status === 'error' ? (
               <>
                 <RefreshCw /> Try again

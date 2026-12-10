@@ -6,6 +6,8 @@ QR Café has two kinds of branding.
 
 **The till app's icon is NYT too** (since 0.4.7): the icon a cashier sees after downloading and installing it (desktop shortcut, taskbar, Start menu, Android and iOS). The sources are in `app/icon-source/`. After changing them, run `icon-source/build.sh` from `app/` (needs ImageMagick).
 
+**App updates in the till** (the App updates page and the "new version ready" pop-up) always wear NYT's own look: the NYT logo on a navy-to-blue banner, "QR Café by NYT Software Solutions" and nyttechnology.com, whichever business the till belongs to.
+
 **Inside the till (since 0.4.8)** the name and logo follow the business. Before a device is set up for a branch, the till shows the NYT mark and "QR Café · NYT Software Solutions". Once it is set up (and on every screen after signing in) the sidebar, sign-in screen, loading screen, window title and printed reports show that business's logo and name, from `GET /api/branding`, or its initials if it has no logo. The look is cached with the logo, so it still shows offline. It lives in `app/src/lib/tenant-brand.ts`. The taskbar and window icon follow the business too (`app/src/lib/brand-icon.ts`).
 
 **The installed app is "QR Café" (since 0.4.10)**, with the NYT icon on the desktop shortcut, Start menu and installer. Until 0.4.9 it was installed as "Fikre Kunspagna": installing or updating to 0.4.10 removes that copy and its shortcuts and keeps sales, pairing and settings (`app/src-tauri/windows/hooks.nsh`).
