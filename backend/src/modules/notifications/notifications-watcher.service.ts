@@ -88,6 +88,8 @@ export class NotificationsWatcher implements OnApplicationBootstrap, OnModuleDes
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private lastCleanup = 0;
+  /** Events and fines already handled by this server (saves work; the keys still stop repeats). */
+  private handled = new Set<string>();
 
   constructor(
     private readonly notes: NotificationsService,
@@ -185,8 +187,21 @@ export class NotificationsWatcher implements OnApplicationBootstrap, OnModuleDes
     if (!events.length) return;
     const nameOf = new Map(staff.map((p) => [p.id, p.name]));
     for (const e of events) {
+      if (this.handled.has(e.id)) continue;
+      await this.buyingEvent(branch, staff, nameOf, e);
+      this.remember(e.id);
+    }
+  }
+
+  private async buyingEvent(
+    branch: BranchInfo,
+    staff: StaffMember[],
+    nameOf: Map<string, string>,
+    e: typeof purchaseEvents.$inferSelect,
+  ) {
+    {
       const doc = await this.docOf(e.doc_type as Doc, e.doc_id);
-      if (!doc) continue;
+      if (!doc) return;
       const by = e.by_user ? nameOf.get(e.by_user) ?? (await this.userName(e.by_user)) : null;
       const key = `pe:${e.id}`;
       const what = { request: "Buying request", order: "Buy order", return: "Return" }[doc.type];
@@ -204,7 +219,7 @@ export class NotificationsWatcher implements OnApplicationBootstrap, OnModuleDes
         await this.sender.broadcast("buying", { ...this.base(branch), key: `tg:${key}`, happenedAt: e.at }, (lang) => ({
           html: buyingWaitingText(lang, { branchName: branch.name, what: doc.type, code: doc.code, by, detail: doc.detail }),
         }));
-        continue;
+        return;
       }
 
       if (DECISIONS.has(e.action)) {
@@ -237,7 +252,7 @@ export class NotificationsWatcher implements OnApplicationBootstrap, OnModuleDes
             key: `${key}:buy`,
           });
         }
-        continue;
+        return;
       }
 
       if (e.action === "ordered" && doc.type === "order") {
@@ -251,6 +266,11 @@ export class NotificationsWatcher implements OnApplicationBootstrap, OnModuleDes
         });
       }
     }
+  }
+
+  private remember(id: string) {
+    if (this.handled.size > 20_000) this.handled.clear();
+    this.handled.add(id);
   }
 
   /** The document an event is about, with what the alert needs. */
