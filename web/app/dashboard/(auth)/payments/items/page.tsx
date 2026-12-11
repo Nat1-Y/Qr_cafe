@@ -85,6 +85,9 @@ export default function PaymentsItemsPage() {
   // store items themselves (for items whose name matches a store item).
   const [availability, setAvailability] = useState<any[]>([]);
   const [storeItems, setStoreItems] = useState<any[]>([]);
+  // Set when the store numbers could not be read, so the page can say why
+  // "Left in store" is empty instead of quietly showing nothing.
+  const [storeError, setStoreError] = useState<string | null>(null);
 
   const [dateRange, setDateRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
   const [viewingLabel, setViewingLabel] = useState("Today");
@@ -93,16 +96,23 @@ export default function PaymentsItemsPage() {
   const [search, setSearch] = useState("");
 
   const fetchData = async () => {
+    let storeErr: string | null = null;
+    const noteStoreError = (e: unknown) => {
+      storeErr ??= friendlyError(e, "Couldn't read the store.");
+      return [];
+    };
     const [ord, pay, menu, avail, store] = await Promise.all([
       // Organization orders settle on their own credit ledger, not as cash
       // sales — never count them toward this items-sold report.
       Orders.list({ exclude_organization: "1" }).catch(() => []),
       Payments.history().catch(() => []),
       Menu.items().catch(() => []),
-      // People who may not read the store just get no "Left in store" numbers.
-      Inventory.menuAvailability().catch(() => []),
-      Inventory.list().catch(() => []),
+      // People who may not read the store get no "Left in store" numbers,
+      // and the page tells them why.
+      Inventory.menuAvailability().catch(noteStoreError),
+      Inventory.list().catch(noteStoreError),
     ]);
+    setStoreError(storeErr);
     setOrders(Array.isArray(ord) ? ord : []);
     setPayments(Array.isArray(pay) ? pay : []);
     setMenuItems(Array.isArray(menu) ? menu : []);
@@ -149,11 +159,33 @@ export default function PaymentsItemsPage() {
     return m;
   }, [menuItems]);
 
+  // Every menu item with a given name. The same item can be on the menu more
+  // than once (e.g. one drink in Bar1, Bar2 and Bar3), and the recipe may be on
+  // only one of them.
+  const menuByName = useMemo(() => {
+    const m = new Map<string, { id: string; section: string }[]>();
+    for (const it of menuItems) {
+      const k = nameKey(it?.name);
+      if (!k || it?.id == null) continue;
+      const list = m.get(k) ?? [];
+      list.push({ id: String(it.id), section: nameKey(it?.main_category) });
+      m.set(k, list);
+    }
+    return m;
+  }, [menuItems]);
+
   const leftFor = useMemo(() => {
     const byMenuId = new Map<string, { makeable: number; status: string }>();
     for (const a of availability) {
       if (a?.menu_item_id != null) byMenuId.set(String(a.menu_item_id), a);
     }
+    // No recipe on the item sold: use a menu item with the same name that has
+    // one, the same section first.
+    const sameNameWithRecipe = (row: AggregatedItemRow) => {
+      const list = (menuByName.get(nameKey(row.item)) ?? []).filter((m) => byMenuId.has(m.id));
+      const pick = list.find((m) => m.section === row.unit) ?? list[0];
+      return pick ? byMenuId.get(pick.id) : undefined;
+    };
     // Store item with the same name: total in all places.
     const byName = new Map<string, { qty: number; min: number }>();
     for (const s of storeItems) {
@@ -166,7 +198,7 @@ export default function PaymentsItemsPage() {
       byName.set(k, { qty, min: Number(s?.min_quantity) || 0 });
     }
     return (row: AggregatedItemRow): LeftInStore => {
-      const a = row.menuId ? byMenuId.get(row.menuId) : undefined;
+      const a = (row.menuId ? byMenuId.get(row.menuId) : undefined) ?? sameNameWithRecipe(row);
       if (a) {
         const qty = Math.max(0, Number(a.makeable) || 0);
         return { qty, low: a.status !== "in_stock" };
@@ -175,7 +207,7 @@ export default function PaymentsItemsPage() {
       if (s) return { qty: s.qty, low: s.qty <= 0 || (s.min > 0 && s.qty <= s.min) };
       return null;
     };
-  }, [availability, storeItems]);
+  }, [availability, storeItems, menuByName]);
 
   // All orders in the chosen dates (cancelled ones left out), each marked
   // paid or unpaid.
@@ -395,6 +427,12 @@ export default function PaymentsItemsPage() {
               </div>
             </CardContent>
           </Card>
+
+          {storeError && (
+            <p className="bg-warning-soft text-warning rounded-2xl px-4 py-3 text-sm font-semibold">
+              Left in store can&apos;t be shown right now: {storeError}
+            </p>
+          )}
 
           {/* Totals, split into paid and unpaid */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
