@@ -2,193 +2,95 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { ArrowRightIcon, CheckCircle2Icon } from "@/components/icons";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ArrowRightIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { Inventory, StockLocations } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
-import { countLowOverall, placeStats, type StockItem } from "@/lib/inventory/stock";
-import { useStoreLinks } from "@/components/store/store-shell";
-import { PlaceCard, SectionCard, type PlaceWithNote } from "@/components/store/store-cards";
-import {
-  inventorySection,
-  locationsSection,
-  manageSection,
-  placeTones,
-  qtyText,
-  statusTone,
-  stockStatus,
-  toneFor,
-} from "@/components/store/store-theme";
-
-const totalQty = (item: StockItem) =>
-  (item.stock_by_location ?? []).reduce((s, x) => s + Number(x.quantity || 0), 0);
+import { placeStats, type StockItem, type StockPlace } from "@/lib/inventory/stock";
+import { useIsStorekeeper } from "@/components/store/store-shell";
+import { locationsSection, placeTones } from "@/components/store/store-theme";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
-function SectionHead({ title, href, linkText }: { title: string; href?: string; linkText?: string }) {
-  return (
-    <div className="flex items-end justify-between gap-3">
-      <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-      {href && (
-        <Link href={href} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-          {linkText}
-          <ArrowRightIcon className="size-4" />
-        </Link>
-      )}
-    </div>
-  );
-}
-
-export default function StoreOverviewPage() {
-  const links = useStoreLinks();
+// The Store: one card, "Store locations". Everything else lives inside each store.
+export default function StorePage() {
+  const router = useRouter();
+  const storekeeper = useIsStorekeeper();
+  const [places, setPlaces] = useState<StockPlace[] | null>(null);
   const [items, setItems] = useState<StockItem[] | null>(null);
-  const [places, setPlaces] = useState<PlaceWithNote[] | null>(null);
-  const [waiting, setWaiting] = useState<number | null>(null);
+
+  // Storekeepers go straight to their own stores.
+  useEffect(() => {
+    if (storekeeper) router.replace(locationsSection.href);
+  }, [storekeeper, router]);
 
   useEffect(() => {
-    // Only ask for what this person may see.
-    const jobs: Promise<unknown>[] = [];
-    if (can("inventory", "read")) jobs.push(Inventory.list().then(setItems));
-    if (can("stock_locations", "read") || can("inventory", "read")) jobs.push(StockLocations.list().then(setPlaces));
-    if (can("transfers", "read"))
-      jobs.push(
-        Inventory.transfers({ page: 1, limit: 1 }).then((r) =>
-          setWaiting(Number((r.stats as Record<string, number>)?.sent ?? 0)),
-        ),
-      );
-    Promise.all(jobs).catch((e) => toast.error(friendlyError(e)));
+    StockLocations.list()
+      .then(setPlaces)
+      .catch((e) => toast.error(friendlyError(e)));
+    if (can("inventory", "read")) Inventory.list().then(setItems).catch(() => setItems(null));
   }, []);
 
-  const low = useMemo(
-    () =>
-      (items ?? [])
-        .filter((i) => stockStatus(totalQty(i), i.min_quantity) !== "ok")
-        // Items with a warning level first, then the emptiest.
-        .sort(
-          (a, b) =>
-            Number(!(Number(a.min_quantity) > 0)) - Number(!(Number(b.min_quantity) > 0)) ||
-            totalQty(a) - totalQty(b),
-        ),
-    [items],
-  );
-  const lowCount = useMemo(() => (items ? countLowOverall(items) : 0), [items]);
-  const stats = useMemo(() => (items && places ? placeStats(places, items) : null), [items, places]);
   const tones = useMemo(() => placeTones(places ?? []), [places]);
+  const low = useMemo(() => {
+    if (!places || !items) return 0;
+    return Object.values(placeStats(places, items)).reduce((s, x) => s + x.lowStock, 0);
+  }, [places, items]);
 
-  const show = (key: string) => links?.sections.some((s) => s.key === key);
-
-  const cardFor = (key: string) => {
-    if (key === inventorySection.key)
-      return (
-        <SectionCard
-          key={key}
-          link={inventorySection}
-          value={items ? plural(items.length, "item") : "…"}
-          detail={items && lowCount > 0 ? `${lowCount} running low` : undefined}
-        />
-      );
-    if (key === locationsSection.key)
-      return (
-        <SectionCard
-          key={key}
-          link={locationsSection}
-          value={places ? plural(places.length, "location") : "…"}
-        />
-      );
-    return (
-      <SectionCard
-        key={key}
-        link={manageSection}
-        detail={waiting ? `${plural(waiting, "move")} to receive` : undefined}
-      />
-    );
-  };
+  const Icon = locationsSection.icon;
 
   return (
     <div className="space-y-8">
       <PageHeader title="Store" />
 
-      <nav aria-label="Store sections" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {links === null
-          ? [...Array(3)].map((_, i) => <Skeleton key={i} className="min-h-48 rounded-card" />)
-          : links.sections.map((s) => cardFor(s.key))}
-      </nav>
+      <Link
+        href={locationsSection.href}
+        className={cn(
+          "group relative flex min-h-64 max-w-xl flex-col justify-between gap-8 overflow-hidden rounded-card p-7 text-white outline-none",
+          "shadow-soft transition-[transform,filter] duration-300 ease-out hover:brightness-110 motion-safe:hover:-translate-y-0.5",
+          "focus-visible:ring-4 focus-visible:ring-ring",
+          locationsSection.tone.bold,
+        )}>
+        {/* soft light circles */}
+        <span aria-hidden className="pointer-events-none absolute -top-14 -right-14 size-52 rounded-full bg-white/10" />
+        <span aria-hidden className="pointer-events-none absolute -bottom-20 left-1/3 size-44 rounded-full bg-white/5" />
 
-      {show("inventory") && (
-        <section className="space-y-3">
-          <SectionHead title="Running low" href={inventorySection.href} linkText="All items" />
-          {items === null ? (
-            <Skeleton className="h-24 rounded-card" />
-          ) : low.length === 0 ? (
-            <div className="flex items-center gap-3 rounded-card bg-[#e1f6ee] p-5 text-[#17855c]">
-              <CheckCircle2Icon className="size-6 shrink-0" />
-              <p className="font-medium">All items have enough stock.</p>
-            </div>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {low.slice(0, 8).map((item) => {
-                const qty = totalQty(item);
-                const s = statusTone[stockStatus(qty, item.min_quantity)];
-                const tone = toneFor(item.id);
-                return (
-                  <Link
-                    key={item.id}
-                    href={inventorySection.href}
-                    className="flex items-center gap-3 rounded-card bg-card p-4 shadow-soft outline-none transition-transform focus-visible:ring-4 focus-visible:ring-ring motion-safe:hover:-translate-y-0.5">
-                    <span
-                      className={cn(
-                        "grid size-10 shrink-0 place-items-center rounded-2xl font-semibold text-white uppercase",
-                        tone.bold,
-                      )}>
-                      {item.name.trim().charAt(0) || "?"}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-foreground">{item.name}</p>
-                      <p className="text-sm text-muted-foreground tabular-nums">
-                        {qtyText(qty)} {item.base_unit}
-                      </p>
-                    </div>
-                    <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", s.pill)}>{s.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
+        <div className="flex items-start justify-between gap-3">
+          <span className="grid size-14 place-items-center rounded-2xl bg-white/20">
+            <Icon className="size-7" />
+          </span>
+          <ArrowRightIcon className="size-6 opacity-70 transition-transform group-hover:translate-x-1" />
+        </div>
 
-      {show("locations") && (
-        <section className="space-y-3">
-          <SectionHead title="Store locations" href={locationsSection.href} linkText="See all" />
-          {places === null ? (
-            <Skeleton className="h-48 rounded-card" />
-          ) : places.length === 0 ? (
-            <div className="rounded-card bg-card p-6 text-center text-sm text-muted-foreground shadow-soft">
-              No locations yet.{" "}
-              <Link href={locationsSection.href} className="font-semibold text-primary hover:underline">
-                Add one
-              </Link>
-            </div>
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {places.map((p) => (
-                <PlaceCard
+        <div className="space-y-3">
+          <p className="text-2xl leading-tight font-semibold">{locationsSection.title}</p>
+          <p className="text-4xl leading-none font-semibold tabular-nums">
+            {places ? plural(places.length, "store") : "…"}
+          </p>
+          {low > 0 && <p className="text-sm text-white/90">{plural(low, "item")} running low</p>}
+
+          {places && places.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {places.slice(0, 8).map((p) => (
+                <span
                   key={p.id}
-                  place={p}
-                  tone={tones[p.id]}
-                  stats={stats?.[p.id]}
-                  href={items ? `${inventorySection.href}?place=${p.id}` : undefined}
-                />
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold">
+                  <span className={cn("size-2 rounded-full ring-2 ring-white/70", tones[p.id]?.dot)} />
+                  {p.name}
+                </span>
               ))}
+              {places.length > 8 && (
+                <span className="rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold">+{places.length - 8}</span>
+              )}
             </div>
           )}
-        </section>
-      )}
+        </div>
+      </Link>
     </div>
   );
 }

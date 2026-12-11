@@ -1,88 +1,42 @@
 "use client";
 
-import { useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { cn } from "@/lib/utils";
-import { can } from "@/lib/permissions";
+import { ArrowLeftIcon } from "@/components/icons";
+import { getUser } from "@/lib/auth";
 import { useIsClient } from "@/hooks/use-is-client";
-import {
-  inventorySection,
-  locationsSection,
-  manageSection,
-  manageTools,
-  storeOverview,
-  type StoreLink,
-} from "./store-theme";
+import { locationsSection } from "./store-theme";
 
-const allowed = (l: StoreLink) => !l.resource || can(l.resource, "read");
-
-/** The Store sections and tools this person may open. */
-export function useStoreLinks() {
+/** Storekeepers only add items in the stores given to them. */
+export function useIsStorekeeper() {
   const isClient = useIsClient();
-  return useMemo(() => {
-    if (!isClient) return null;
-    const tools = manageTools.filter(allowed);
-    const sections = [inventorySection, locationsSection].filter(allowed);
-    if (tools.length > 0) sections.push(manageSection);
-    return { sections, tools };
-  }, [isClient]);
+  return isClient && getUser()?.role === "storekeeper";
 }
 
-function Pill({ link, active, small }: { link: StoreLink; active: boolean; small?: boolean }) {
-  return (
-    <Link
-      href={link.href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "inline-flex shrink-0 items-center gap-2 rounded-full font-semibold whitespace-nowrap outline-none",
-        "transition-[background-color,color,box-shadow,filter] duration-200 focus-visible:ring-4 focus-visible:ring-ring",
-        small ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm",
-        active
-          ? cn(link.tone.bold, "text-white shadow-soft")
-          : cn(link.tone.tile, link.tone.ink, "hover:brightness-95"),
-      )}>
-      <link.icon className={small ? "size-3.5" : "size-4"} />
-      {link.title}
-    </Link>
-  );
+/** Where the small "back" link on top of a Store page goes. */
+function backFor(pathname: string, storekeeper: boolean): { href: string; title: string } | null {
+  if (pathname === "/dashboard/store") return null;
+  if (pathname === locationsSection.href) return storekeeper ? null : { href: "/dashboard/store", title: "Store" };
+  return { href: locationsSection.href, title: storekeeper ? "My stores" : "Store locations" };
 }
 
-/** Coloured tabs on top of every Store page, then the page itself. */
+/** Every Store page: a quiet way back, then the page itself. */
 export function StoreShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const links = useStoreLinks();
-
-  const on = (href: string) => pathname === href || pathname.startsWith(href + "/");
-  const tool = links?.tools.find((t) => on(t.href));
-  const inManage = on(manageSection.href) || !!tool;
+  const storekeeper = useIsStorekeeper();
+  const back = backFor(pathname, storekeeper);
 
   return (
-    <div className="space-y-6">
-      <nav aria-label="Store" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        {links && (
-          <>
-            <Pill link={storeOverview} active={pathname === storeOverview.href} />
-            {links.sections.map((s) => (
-              <Pill
-                key={s.key}
-                link={s}
-                active={s === manageSection ? inManage : pathname === s.href}
-              />
-            ))}
-          </>
-        )}
-      </nav>
-
-      {links && inManage && links.tools.length > 0 && (
-        <nav aria-label="Store management" className="-mx-1 -mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
-          {links.tools.map((t) => (
-            <Pill key={t.key} link={t} active={t === tool} small />
-          ))}
-        </nav>
+    <div className="space-y-5">
+      {back && (
+        <Link
+          href={back.href}
+          className="inline-flex h-9 items-center gap-2 rounded-full bg-card px-4 text-sm font-semibold text-muted-foreground shadow-soft outline-none transition-colors hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring">
+          <ArrowLeftIcon className="size-4" />
+          {back.title}
+        </Link>
       )}
-
       {children}
     </div>
   );

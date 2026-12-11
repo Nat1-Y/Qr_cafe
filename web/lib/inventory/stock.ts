@@ -37,10 +37,17 @@ export const qtyAt = (item: StockItem, placeId: string): number =>
 /**
  * An item is counted at a place when it has a stock row there, or when it has
  * no stock rows at all and this is the main place (same as the desktop app,
- * so new items show up in the main store).
+ * so new items show up in the main store). `strict` = only real stock rows
+ * (for people who see just some stores, where "no rows" means "elsewhere").
  */
-export const isTrackedAt = (item: StockItem, place: Pick<StockPlace, "id" | "is_default">): boolean =>
-  hasEntries(item) ? item.stock_by_location!.some((s) => s.location_id === place.id) : place.is_default;
+export const isTrackedAt = (
+  item: StockItem,
+  place: Pick<StockPlace, "id" | "is_default">,
+  strict = false,
+): boolean =>
+  hasEntries(item)
+    ? item.stock_by_location!.some((s) => s.location_id === place.id)
+    : !strict && place.is_default;
 
 /** Below its warning level (a level of 0 means "never warn"). */
 export const isLow = (qty: number, min: unknown): boolean => {
@@ -48,14 +55,14 @@ export const isLow = (qty: number, min: unknown): boolean => {
   return m > 0 && qty < m;
 };
 
-export function placeStats(places: StockPlace[], items: StockItem[]): Record<string, PlaceStats> {
+export function placeStats(places: StockPlace[], items: StockItem[], strict = false): Record<string, PlaceStats> {
   const stats: Record<string, PlaceStats> = {};
   for (const place of places) {
     let inStock = 0;
     let lowStock = 0;
     let totalItems = 0;
     for (const item of items) {
-      if (!isTrackedAt(item, place)) continue;
+      if (!isTrackedAt(item, place, strict)) continue;
       totalItems++;
       const qty = qtyAt(item, place.id);
       if (qty > 0) inStock++;

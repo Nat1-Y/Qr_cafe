@@ -11,6 +11,7 @@ import {
   fetchMyPermissions,
   isAllAccessRole,
   landingRoute,
+  storekeeperMayOpen,
   resourceForPath,
 } from "@/lib/permissions";
 
@@ -49,6 +50,10 @@ export function PermissionGate({ children }: { children: React.ReactNode }) {
     // super_admin regardless of the configurable permission matrix — it has
     // no `resource` mapping on purpose, so it needs its own check here.
     if (pathname === "/dashboard/home") {
+      router.replace(landingRoute(role));
+      return;
+    }
+    if (role === "storekeeper" && !storekeeperMayOpen(pathname)) {
       router.replace(landingRoute(role));
       return;
     }

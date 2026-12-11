@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CashierDepartmentsAction } from "@/components/staff/cashier-departments-action";
+import { StorekeeperStoresAction } from "@/components/staff/store-picker";
 import { ManageAccessAction } from "@/components/staff/manage-access-action";
 import { StaffFormDialog, type StaffRow } from "@/components/staff/staff-form-dialog";
 import { Users } from "@/lib/resources";
@@ -241,6 +242,7 @@ export function StaffAccounts({
                     {(p.role === "cashier" || p.role === "cafe_cashier") && (
                       <CashierDepartmentsAction userId={p.id} userName={personName(p)} />
                     )}
+                    {p.role === "storekeeper" && <StorekeeperStoresAction userId={p.id} userName={personName(p)} />}
                     <ManageAccessAction
                       userId={p.id}
                       userName={personName(p)}

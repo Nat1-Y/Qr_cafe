@@ -8,6 +8,7 @@ import { db } from "../../db/drizzle";
 import { inventoryItems, stockLocations, inventoryStock } from "../../db/schema";
 import { emitSyncEvent } from "../sync/sync-event.emitter";
 import { requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
+import { myStoreIds, refuseStorekeeper } from "../../common/permissions/storekeeper";
 
 const slugify = (value: string) =>
   String(value || "")
@@ -45,6 +46,13 @@ export class StockLocationsService {
   }
 
   async findAll(includeInactive = false) {
+    const rows = await this.findAllRows(includeInactive);
+    // A storekeeper sees only the stores given to them.
+    const mine = await myStoreIds();
+    return mine === null ? rows : rows.filter((r) => mine.includes(r.id));
+  }
+
+  private async findAllRows(includeInactive: boolean) {
     if (includeInactive) {
       return db
         .select()
@@ -81,10 +89,15 @@ export class StockLocationsService {
       .where(and(eq(stockLocations.id, id), eq(stockLocations.branch_id, requireBranchId())))
       .limit(1);
     if (!row) throw new NotFoundException("We couldn't find that location.");
+    const mine = await myStoreIds();
+    if (mine !== null && !mine.includes(row.id)) {
+      throw new NotFoundException("We couldn't find that location.");
+    }
     return row;
   }
 
   async create(payload: any) {
+    refuseStorekeeper("Only a manager can add a store.");
     const name = String(payload?.name || "").trim();
     if (!name) throw new BadRequestException("Enter a name for this location.");
 
@@ -164,6 +177,7 @@ export class StockLocationsService {
   }
 
   async update(id: string, payload: any) {
+    refuseStorekeeper("Only a manager can change a store.");
     const branchId = requireBranchId();
     const current = await this.findById(id);
     const updates: Record<string, any> = {
@@ -276,6 +290,7 @@ export class StockLocationsService {
   }
 
   async deactivate(id: string) {
+    refuseStorekeeper("Only a manager can delete a store.");
     const current = await this.findById(id);
 
     const stockQty = await this.getStockQuantityForLocation(id);

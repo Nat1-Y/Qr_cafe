@@ -1,0 +1,46 @@
+import { ForbiddenException } from "@nestjs/common";
+import { and, eq } from "drizzle-orm";
+import { db } from "../../db/drizzle";
+import { users } from "../../db/schema";
+import { getTenant } from "../tenant/tenant-context";
+
+// Storekeepers work only in the stores the owner gave them (Staff → the
+// person → Stores). The list lives on the user's meta as
+// `store_location_ids`, so no table change is needed. They may ADD items and
+// amounts there, but never set, lower, edit or delete anything.
+
+export const STOREKEEPER_ROLE = "storekeeper";
+
+export const isStorekeeper = (role?: string | null) => role === STOREKEEPER_ROLE;
+
+/** The store ids on a user's meta (always an array). */
+export function storeIdsFromMeta(meta: unknown): string[] {
+  const raw = (meta as { store_location_ids?: unknown } | null)?.store_location_ids;
+  return Array.isArray(raw) ? raw.map((x) => String(x)).filter(Boolean) : [];
+}
+
+/** True when the person making this request is a storekeeper. */
+export function callerIsStorekeeper(): boolean {
+  const t = getTenant();
+  return !!t && t.scope === "branch" && isStorekeeper(t.role);
+}
+
+/**
+ * The stores the signed-in storekeeper may use, or null when the caller is not
+ * a storekeeper (then the normal role rules apply).
+ */
+export async function myStoreIds(): Promise<string[] | null> {
+  const t = getTenant();
+  if (!callerIsStorekeeper()) return null;
+  if (!t?.userId) return [];
+  const where = t.branchId
+    ? and(eq(users.id, t.userId), eq(users.branch_id, t.branchId))
+    : eq(users.id, t.userId);
+  const [row] = await db.select({ meta: users.meta }).from(users).where(where).limit(1);
+  return row ? storeIdsFromMeta(row.meta) : [];
+}
+
+/** Stop storekeepers from changing or removing things: they may only add. */
+export function refuseStorekeeper(message = "You can only add items. Ask your manager to change this.") {
+  if (callerIsStorekeeper()) throw new ForbiddenException(message);
+}

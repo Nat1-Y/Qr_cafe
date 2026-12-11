@@ -23,6 +23,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { UsersService } from "./users.service";
+import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
 import {
   AllowSelf,
   RequirePermission,
@@ -185,6 +186,7 @@ export class UsersController {
           )
             ? (user.meta as any).cashier_departments
             : [],
+          store_location_ids: storeIdsFromMeta(user.meta),
           created_at: user.created_at,
           updated_at: user.updated_at,
         },
@@ -342,6 +344,18 @@ export class UsersController {
       if (error instanceof HttpException) throw error;
       throw new BadRequestException(error.message || "Couldn't change the PIN. Please try again.");
     }
+  }
+
+  // ─── Storekeeper stores ──────────────────────────────────────────────────
+
+  @ApiOperation({ summary: "Set the stores a storekeeper works in" })
+  @ApiParam({ name: "id" })
+  @Put(":id/stores")
+  async setStores(@Param("id") id: string, @Body() body: any) {
+    const ids = Array.isArray(body?.store_location_ids) ? body.store_location_ids : [];
+    const result = await this.usersService.setStoreLocations(id, ids);
+    if (!result) throw new NotFoundException("We couldn't find that person.");
+    return { status: "success", message: "Stores saved", data: result };
   }
 
   // ─── Cashier department assignment ────────────────────────────────────────

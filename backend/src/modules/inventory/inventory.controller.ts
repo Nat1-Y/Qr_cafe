@@ -122,6 +122,19 @@ export class InventoryController {
     };
   }
 
+  @ApiOperation({
+    summary: "Store page New item: add an amount of an item (new or known) to one store",
+  })
+  @Post("store-add")
+  async addToStore(@Body() body: any) {
+    const { item, created } = await this.inventoryService.addToStore(body);
+    return {
+      status: "success",
+      message: created ? "Item added" : "Amount added",
+      data: { item, created },
+    };
+  }
+
   @ApiOperation({ summary: "Bulk sync inventory items" })
   @Post("sync")
   async bulkSync(@Body() body: any) {

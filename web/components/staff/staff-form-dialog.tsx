@@ -19,6 +19,7 @@ import { Users } from "@/lib/resources";
 import { CONFIGURABLE_ROLES } from "@/lib/permissions";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
+import { StorePicker, useStores } from "@/components/staff/store-picker";
 
 /** The roles most places use, shown first in the role picker. */
 const COMMON_ROLES = ["cafe_waiter", "cashier", "kitchen_staff", "barista", "admin"];
@@ -74,7 +75,11 @@ export function StaffFormDialog({
   const [role, setRole] = useState(defaultRole);
   const [pin, setPin] = useState("");
   const [phone, setPhone] = useState("");
+  const [storeIds, setStoreIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // A new storekeeper picks the stores they work in.
+  const pickStores = !editing && role === "storekeeper";
+  const stores = useStores(open && pickStores);
 
   useEffect(() => {
     if (!open) return;
@@ -87,6 +92,7 @@ export function StaffFormDialog({
     );
     setPin("");
     setPhone(editing?.phone || "");
+    setStoreIds([]);
   }, [open, editing, defaultRole]);
 
   async function save() {
@@ -95,6 +101,8 @@ export function StaffFormDialog({
     if (!name) return toast.error("Enter their name.");
     if (!signIn) return toast.error("Enter a sign-in name.");
     if (!editing && !/^\d{4}$/.test(pin)) return toast.error("PIN must be 4 numbers.");
+    if (pickStores && stores && stores.length > 0 && storeIds.length === 0)
+      return toast.error("Pick at least one store.");
 
     setSaving(true);
     try {
@@ -102,13 +110,15 @@ export function StaffFormDialog({
         await Users.update(editing.id, { full_name: name, username: signIn, phone: phone.trim() });
         toast.success("Saved");
       } else {
-        await Users.create({
+        const res = await Users.create({
           full_name: name,
           username: signIn,
           role,
           pin,
           phone: phone.trim() || undefined,
         });
+        const newId: string | undefined = res?.data?.user?.id;
+        if (pickStores && newId && storeIds.length > 0) await Users.setStores(newId, storeIds);
         toast.success(`${name} added. Their PIN is ${pin}.`);
       }
       onOpenChange(false);
@@ -166,6 +176,14 @@ export function StaffFormDialog({
                   </button>
                 ))}
               </div>
+            </div>
+          )}
+
+          {pickStores && (
+            <div className="space-y-2">
+              <Label>Stores</Label>
+              <p className="text-xs text-muted-foreground">Tap one or more. They will see only these stores.</p>
+              <StorePicker stores={stores} value={storeIds} onChange={setStoreIds} />
             </div>
           )}
 

@@ -133,7 +133,7 @@ export default function BulkInventoryImportPage() {
       toast.success(
         `Added ${validRows.length} item${validRows.length === 1 ? "" : "s"}.`,
       );
-      router.push("/dashboard/inventory");
+      router.push("/dashboard/store/locations");
     } catch (e) {
       toast.error(friendlyError(e, "Couldn't add the items. Please try again."));
     } finally {

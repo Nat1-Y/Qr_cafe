@@ -11,6 +11,7 @@ import {
   withDefaults,
 } from "../../common/permissions/permissions.constants";
 import { MANAGER_ONLY_RESOURCES, isFloorRole } from "../../common/permissions/roles";
+import { myStoreIds } from "../../common/permissions/storekeeper";
 
 @Injectable()
 export class RolePermissionsService {
@@ -69,6 +70,9 @@ export class RolePermissionsService {
     if (!t?.role || t.scope === "platform" || t.scope === "owner" || isAllAccessRole(t.role)) {
       return null;
     }
+    // A storekeeper works only in the stores given to them (not per role).
+    const mine = await myStoreIds();
+    if (mine !== null) return mine;
     const matrix = await this.getEffective(t.role);
     return matrix[resource]?.locations ?? [];
   }

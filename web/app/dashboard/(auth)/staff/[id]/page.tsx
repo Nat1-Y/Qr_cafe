@@ -25,6 +25,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { DateFilterBar } from "@/components/date-filter-bar";
 import { ManageAccessAction } from "@/components/staff/manage-access-action";
 import { CashierDepartmentsAction } from "@/components/staff/cashier-departments-action";
+import { StorekeeperStoresAction } from "@/components/staff/store-picker";
 import { StaffFormDialog } from "@/components/staff/staff-form-dialog";
 import { isCancelledOrder, isPaidOrder } from "@/components/staff/staff-activity";
 import { Orders, StaffPenalties, Users } from "@/lib/resources";
@@ -188,6 +189,7 @@ export default function StaffPersonPage() {
                 {user.role === "cashier" ? (
                   <CashierDepartmentsAction userId={id} userName={name} />
                 ) : null}
+                {user.role === "storekeeper" ? <StorekeeperStoresAction userId={id} userName={name} /> : null}
                 <ManageAccessAction
                   userId={id}
                   userName={name}

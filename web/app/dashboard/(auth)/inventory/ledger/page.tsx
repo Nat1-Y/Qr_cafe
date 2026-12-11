@@ -117,6 +117,11 @@ export default function ItemHistoryPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [movementType, setMovementType] = useState("");
   const [locationId, setLocationId] = useState("");
+  // A store page opens this on its own store (?place=<id>).
+  useEffect(() => {
+    const place = new URLSearchParams(window.location.search).get("place");
+    if (place) setLocationId(place);
+  }, []);
   const [dateFrom, setDateFrom] = useState<string | undefined>();
   const [dateTo, setDateTo] = useState<string | undefined>();
 

@@ -1,10 +1,7 @@
 import {
   ArrowLeftRightIcon,
-  BoxesIcon,
   Link2Icon,
   ScrollTextIcon,
-  SlidersHorizontalIcon,
-  StoreIcon,
   UploadIcon,
   WarehouseIcon,
   type IconType,
@@ -17,7 +14,7 @@ import { humanize } from "@/lib/format";
 // so every Store screen looks and speaks the same.
 //
 // Words used everywhere in the Store:
-//   Store · Inventory · item · Store locations / location · Move items ·
+//   Store · Store locations / store · item · New item · Add · Move items ·
 //   Item history · Pack contents · Add many items
 
 /** Colours handed out to items and locations. */
@@ -91,42 +88,23 @@ export type StoreLink = {
   resource?: ResourceId;
 };
 
-export const storeOverview: StoreLink = {
-  key: "overview",
-  title: "Overview",
-  href: "/dashboard/store",
-  icon: StoreIcon,
-  tone: tones.sky,
-};
-
-export const inventorySection: StoreLink = {
-  key: "inventory",
-  title: "Inventory",
-  href: "/dashboard/inventory",
-  icon: BoxesIcon,
-  tone: tones.peach,
-  resource: "inventory",
-};
-
+/** The one card on the Store page: every store, each in its own colour. */
 export const locationsSection: StoreLink = {
   key: "locations",
   title: "Store locations",
-  href: "/dashboard/inventory/locations",
+  href: "/dashboard/store/locations",
   icon: WarehouseIcon,
   tone: tones.sea,
-  resource: "stock_locations",
 };
 
-export const manageSection: StoreLink = {
-  key: "manage",
-  title: "Store management",
-  href: "/dashboard/store/manage",
-  icon: SlidersHorizontalIcon,
-  tone: tones.lilac,
-};
+/** The page of one store. */
+export const storeHref = (id: string) => `/dashboard/store/locations/${id}`;
 
-/** The tools inside Store management. */
-export const manageTools: StoreLink[] = [
+/**
+ * Extra tools shown on a store page for managers (never for storekeepers).
+ * `withPlace` tools open already looking at that store.
+ */
+export const storeTools: (StoreLink & { withPlace?: boolean })[] = [
   {
     key: "transfers",
     title: "Move items",
@@ -142,6 +120,7 @@ export const manageTools: StoreLink[] = [
     icon: ScrollTextIcon,
     tone: tones.rose,
     resource: "inventory",
+    withPlace: true,
   },
   {
     key: "links",

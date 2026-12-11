@@ -73,6 +73,16 @@ export const Inventory = {
     apiFetch("/inventory/sync", j({ inventoryItems })),
   remove: (id: string) => apiFetch(`/inventory/${id}`, del),
   setQuantity: (id: string, b: any) => apiFetch(`/inventory/${id}/quantity`, put(b)),
+  // Store page "New item": a known name gets the amount added in this store,
+  // a new name becomes a new item there.
+  storeAdd: (b: {
+    location_id: string;
+    name: string;
+    unit: string;
+    quantity: number;
+    min_quantity?: number;
+    item_id?: string;
+  }) => apiFetch("/inventory/store-add", j(b)).then((d) => d.data as { item: InventoryRow; created: boolean }),
   // Paginated stock-transfer history, with server-computed status counts.
   transfers: (params?: Record<string, any>): Promise<Page<any>> =>
     apiFetch(`/inventory/transfers${qs(params)}`).then((d) => ({
@@ -176,6 +186,9 @@ export const Users = {
   // slugs). Drives the web cashier portal's split-payment scope.
   setCashierDepartments: (id: string, departments: string[]) =>
     apiFetch(`/users/${id}/cashier-departments`, put({ departments })),
+  // The stores (Store locations) a storekeeper works in.
+  setStores: (id: string, store_location_ids: string[]) =>
+    apiFetch(`/users/${id}/stores`, put({ store_location_ids })),
 };
 
 /** Where a recipe's stock comes from (the same place orders use it up). */

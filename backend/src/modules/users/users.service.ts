@@ -1,8 +1,10 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import db from "../../db/drizzle";
 import { users } from "../../db/tables/users.table";
+import { stockLocations } from "../../db/tables/stock-locations.table";
+import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
 import { hash, compare } from "bcryptjs";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
 import {
@@ -345,6 +347,41 @@ export class UsersService {
       await emitUpdated(db, "user", "USER_UPDATED", updated as any);
     }
     return { id: userId, cashier_departments: clean };
+  }
+
+  /**
+   * Set the stores a storekeeper works in (Store locations ids). Stored on
+   * `meta.store_location_ids`; only stores of this branch are kept.
+   */
+  async setStoreLocations(userId: string, ids: string[]) {
+    const branchId = requireBranchId();
+    const wanted = Array.from(
+      new Set((Array.isArray(ids) ? ids : []).map((x) => String(x || "").trim()).filter(Boolean)),
+    ).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+
+    const [existing] = await db
+      .select({ meta: users.meta })
+      .from(users)
+      .where(and(eq(users.id, userId), eq(users.branch_id, branchId)))
+      .limit(1);
+    if (!existing) return null;
+
+    const real = wanted.length
+      ? await db
+          .select({ id: stockLocations.id })
+          .from(stockLocations)
+          .where(and(eq(stockLocations.branch_id, branchId), inArray(stockLocations.id, wanted)))
+      : [];
+    const clean = wanted.filter((id) => real.some((r) => r.id === id));
+
+    const meta = { ...((existing.meta as any) ?? {}), store_location_ids: clean };
+    const [updated] = await db
+      .update(users)
+      .set({ meta, updated_at: new Date() })
+      .where(and(eq(users.id, userId), eq(users.branch_id, branchId)))
+      .returning();
+    if (updated) await emitUpdated(db, "user", "USER_UPDATED", updated as any);
+    return { id: userId, store_location_ids: storeIdsFromMeta(meta) };
   }
 
   async verifyPin(user: any, pin: string) {

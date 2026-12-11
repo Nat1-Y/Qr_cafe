@@ -7,11 +7,9 @@ import {
   CoffeeIcon,
   UtensilsCrossedIcon,
   SmartphoneIcon,
-  BoxesIcon,
   WarehouseIcon,
   StoreIcon,
   ArrowLeftRightIcon,
-  Link2Icon,
   UsersIcon,
   Building2Icon,
   BarChart3Icon,
@@ -32,7 +30,7 @@ import {
   type IconType,
 } from "@/components/icons";
 import { getUser } from "@/lib/auth";
-import { can, isAllAccessRole, type ResourceId } from "@/lib/permissions";
+import { can, isAllAccessRole, storekeeperMayOpen, type ResourceId } from "@/lib/permissions";
 
 // The one list of places in the staff dashboard. The side menu and the home
 // page tiles are both drawn from it, so they always agree.
@@ -144,20 +142,18 @@ export const ownerAreas: NavArea[] = [
     ],
   },
   {
-    // Owners reach the Store from its home card (an overview with coloured
-    // sections); staff without the Home page still get it in the side menu.
+    // Owners reach the Store from its home card (one "Store locations" card;
+    // everything else is inside each store). Staff without Home use the menu.
     title: "Store",
-    blurb: "Items, locations and moves",
+    blurb: "Your stores and their items",
     icon: StoreIcon,
     tone: tones.sun,
     home: "/dashboard/store",
     homeOnly: true,
     items: [
-      { title: "Inventory", href: "/dashboard/inventory", icon: BoxesIcon, resource: "inventory" },
-      { title: "Store locations", href: "/dashboard/inventory/locations", icon: WarehouseIcon, resource: "stock_locations" },
+      { title: "Store locations", href: "/dashboard/store/locations", icon: WarehouseIcon, resource: "inventory" },
       { title: "Move items", href: "/dashboard/inventory/transfers", icon: ArrowLeftRightIcon, resource: "transfers" },
       { title: "Item history", href: "/dashboard/inventory/ledger", icon: ScrollTextIcon, resource: "inventory" },
-      { title: "Pack contents", href: "/dashboard/inventory/links", icon: Link2Icon, resource: "inventory" },
     ],
   },
   {
@@ -245,8 +241,19 @@ export function visibleNav(): VisibleNav {
   if (role === "fb_manager") top.push(fbOverviewLink);
   if (allowed(homeLink)) top.push(homeLink);
 
+  // Storekeepers: only their stores (and Buying, to receive goods).
+  const keeper = role === "storekeeper";
+  const keeperLink = (l: NavLink) =>
+    l.href === "/dashboard/store/locations" ? { ...l, title: "My stores" } : l;
   const areas = ownerAreas
-    .map((a) => ({ ...a, items: a.items.filter(allowed) }))
+    .map((a) => ({
+      ...a,
+      items: a.items
+        .filter(allowed)
+        .filter((l) => !keeper || storekeeperMayOpen(l.href))
+        .filter((l) => !keeper || l.href !== "/dashboard/inventory/ledger")
+        .map((l) => (keeper ? keeperLink(l) : l)),
+    }))
     .filter((a) => a.items.length > 0);
 
   // Areas reached from a home card leave the side menu when Home is there.

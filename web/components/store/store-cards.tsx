@@ -9,6 +9,7 @@ import {
   CoffeeIcon,
   MapPinIcon,
   PencilIcon,
+  PlusIcon,
   SnowflakeIcon,
   StoreIcon,
   Trash2Icon,
@@ -120,6 +121,7 @@ export function ItemCard({
   tone,
   qty,
   places,
+  onAdd,
   onChange,
   onChangeAt,
   onEdit,
@@ -131,6 +133,8 @@ export function ItemCard({
   qty: number;
   /** "All places" view: how much is in each place (tap one to change it). */
   places?: ItemPlaceLine[];
+  /** Add more of it (the storekeeper's only action). */
+  onAdd?: () => void;
   onChange?: () => void;
   onChangeAt?: (place: StockPlace) => void;
   onEdit?: () => void;
@@ -200,10 +204,20 @@ export function ItemCard({
         )}
       </div>
 
-      {(onChange || onEdit || onDelete) && (
+      {(onAdd || onChange || onEdit || onDelete) && (
         <footer className="flex items-center gap-1 bg-muted/40 px-3 py-2">
+          {onAdd && (
+            <Button size="sm" className={cn("text-white shadow-none", tone.bold)} onClick={onAdd}>
+              <PlusIcon />
+              Add
+            </Button>
+          )}
           {onChange && (
-            <Button size="sm" className={cn("text-white shadow-none", tone.bold)} onClick={onChange}>
+            <Button
+              size="sm"
+              variant={onAdd ? "ghost" : "default"}
+              className={onAdd ? tone.ink : cn("text-white shadow-none", tone.bold)}
+              onClick={onChange}>
               Change
             </Button>
           )}
@@ -346,6 +360,98 @@ export function PlaceCard({
           )}
         </footer>
       )}
+    </article>
+  );
+}
+
+// ── store tile (Store locations) ─────────────────────────────────────────
+
+/** A bold, solid card for one store. The whole card opens the store. */
+export function StoreTile({
+  place,
+  tone,
+  stats,
+  href,
+  onEdit,
+  onDelete,
+}: {
+  place: PlaceWithNote;
+  tone: Tone;
+  stats?: PlaceStats;
+  href: string;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}) {
+  return (
+    <article
+      aria-label={place.name}
+      className={cn(
+        "group relative flex min-h-52 flex-col justify-between gap-6 overflow-hidden rounded-card p-6 text-white shadow-soft",
+        "transition-[transform,filter] duration-300 ease-out hover:brightness-110 motion-safe:hover:-translate-y-0.5",
+        "focus-within:ring-4 focus-within:ring-ring",
+        tone.bold,
+      )}>
+      <span aria-hidden className="pointer-events-none absolute -top-12 -right-12 size-44 rounded-full bg-white/10" />
+      <span aria-hidden className="pointer-events-none absolute -bottom-16 -left-10 size-36 rounded-full bg-white/5" />
+
+      {/* The whole card is the link; the small buttons sit above it. */}
+      <Link href={href} aria-label={`Open ${place.name}`} className="absolute inset-0 z-0 rounded-card outline-none" />
+
+      <div className="pointer-events-none relative flex items-start justify-between gap-3">
+        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/20">
+          <PlaceIcon place={place} className="size-7" />
+        </span>
+        <div className="pointer-events-auto flex items-center gap-1">
+          {place.is_default && (
+            <span className="mr-1 rounded-full bg-white/25 px-3 py-1 text-xs font-semibold">Main</span>
+          )}
+          {onEdit && (
+            <button
+              type="button"
+              aria-label={`Edit ${place.name}`}
+              title="Edit"
+              onClick={onEdit}
+              className="relative z-10 grid size-9 place-items-center rounded-full bg-white/15 outline-none transition-colors hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white">
+              <PencilIcon className="size-4" />
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              aria-label={`Delete ${place.name}`}
+              title="Delete"
+              onClick={onDelete}
+              className="relative z-10 grid size-9 place-items-center rounded-full bg-white/15 outline-none transition-colors hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white">
+              <Trash2Icon className="size-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="pointer-events-none relative space-y-3">
+        <div>
+          <h3 className="truncate text-2xl leading-tight font-semibold text-white" title={place.name}>
+            {place.name}
+          </h3>
+          <p className="text-sm text-white/85">{place.description || placeTypeLabel(place.location_type)}</p>
+        </div>
+        {stats && (
+          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+            <span className="rounded-full bg-white/20 px-3 py-1 tabular-nums">
+              {stats.totalItems} {stats.totalItems === 1 ? "item" : "items"}
+            </span>
+            {stats.lowStock > 0 ? (
+              <span className="rounded-full bg-white px-3 py-1 text-[#a46800] tabular-nums">{stats.lowStock} running low</span>
+            ) : (
+              stats.totalItems > 0 && <span className="rounded-full bg-white/20 px-3 py-1">All good</span>
+            )}
+          </div>
+        )}
+        <span className="inline-flex items-center gap-1 text-sm font-semibold text-white/90">
+          Open
+          <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-1" />
+        </span>
+      </div>
     </article>
   );
 }

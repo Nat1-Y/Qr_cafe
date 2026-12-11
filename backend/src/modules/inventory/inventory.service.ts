@@ -21,7 +21,8 @@ import {
   users,
 } from "../../db/schema";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
-import { requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
+import { getTenant, requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
+import { callerIsStorekeeper, refuseStorekeeper } from "../../common/permissions/storekeeper";
 import { parseDateBoundInZone, resolveBranchTimezone } from "../../common/time/branch-timezone";
 import { SettingsService } from "../settings/settings.service";
 import { RolePermissionsService } from "../role-permissions/role-permissions.service";
@@ -223,6 +224,7 @@ export class InventoryService {
   }
 
   async createLink(payload: any) {
+    refuseStorekeeper();
     const sourceId = String(payload.source_item_id || "");
     const targetId = String(payload.target_item_id || "");
     const factorRaw = Number(payload.conversion_factor);
@@ -296,6 +298,7 @@ export class InventoryService {
   }
 
   async deleteLink(id: string) {
+    refuseStorekeeper();
     const [deleted] = await db
       .delete(inventoryItemLinks)
       .where(
@@ -755,6 +758,7 @@ export class InventoryService {
   }
 
   async syncBulk(items: any[]) {
+    refuseStorekeeper();
     if (!items || items.length === 0) return {};
 
     const branchId = requireBranchId();
@@ -997,6 +1001,7 @@ export class InventoryService {
   }
 
   async update(id: string, payload: any) {
+    refuseStorekeeper();
     const allowedLocations = await this.rolePermissions.getAllowedLocations("inventory");
     const updates: Record<string, any> = {
       updated_at: new Date(),
@@ -1140,6 +1145,7 @@ export class InventoryService {
   }
 
   async delete(id: string) {
+    refuseStorekeeper();
     // recipe_ingredients references inventory_items with onDelete: "restrict",
     // so deleting an item still used in a recipe would fail with a raw FK error.
     // Detect this up front and surface a clear, actionable message instead.
@@ -1470,6 +1476,105 @@ export class InventoryService {
     });
   }
 
+  /**
+   * The Store page's "New item": name, unit, how many, warn-below level.
+   * A name that already exists in this branch (any case) gets the amount
+   * added to it in this store; a new name makes a new item here. Anyone who
+   * may use the store can do this, storekeepers included (it only adds).
+   */
+  async addToStore(payload: any) {
+    const branchId = requireBranchId();
+    const locationId = String(payload?.location_id || "");
+    const name = String(payload?.name || "").replace(/\s+/g, " ").trim();
+    const unit = String(payload?.unit || "").trim().toLowerCase() || "piece";
+    const rawQty = Number(payload?.quantity);
+    const hasMin = payload?.min_quantity !== undefined && payload?.min_quantity !== null && payload?.min_quantity !== "";
+    const minQty = hasMin ? Math.max(0, numberOrZero(payload.min_quantity)) : null;
+
+    if (!locationId) throw new BadRequestException("Pick a store.");
+    if (!name) throw new BadRequestException("Enter the item name.");
+    if (name.length > 200) throw new BadRequestException("The name is too long.");
+    if (!Number.isFinite(rawQty) || rawQty < 0) throw new BadRequestException("Enter how many.");
+    const qty = numberOrZero(rawQty);
+
+    const [location] = await db
+      .select({ id: stockLocations.id })
+      .from(stockLocations)
+      .where(and(eq(stockLocations.id, locationId), eq(stockLocations.branch_id, branchId)))
+      .limit(1);
+    if (!location) throw new NotFoundException("We couldn't find that store.");
+    const allowedLocations = await this.rolePermissions.getAllowedLocations("inventory");
+    this.assertLocationAllowed(allowedLocations, locationId);
+
+    const userId = getTenant()?.userId ?? null;
+
+    // Same item already known? By id first, then by name.
+    const [existing] = payload?.item_id
+      ? await db
+          .select()
+          .from(inventoryItems)
+          .where(and(eq(inventoryItems.id, String(payload.item_id)), eq(inventoryItems.branch_id, branchId)))
+          .limit(1)
+      : await db
+          .select()
+          .from(inventoryItems)
+          .where(
+            and(
+              eq(inventoryItems.branch_id, branchId),
+              sql`lower(btrim(${inventoryItems.name})) = ${name.toLowerCase()}`,
+            ),
+          )
+          .orderBy(asc(inventoryItems.created_at))
+          .limit(1);
+
+    if (!existing) {
+      const item = await this.create({
+        name,
+        unit,
+        base_unit: unit,
+        pieces_per_unit: 1,
+        min_quantity: minQty ?? 0,
+        stock_by_location: [{ location_id: locationId, quantity: qty }],
+        user_id: userId,
+      });
+      return { item, created: true };
+    }
+
+    if (qty > 0) {
+      await this.adjustStock({
+        inventoryItemId: existing.id,
+        locationId,
+        delta: qty,
+        movementType: "restock",
+        meta: { source: "store_add", updateType: "store_add", delta: qty, notes: `Added ${qty} ${existing.base_unit}` },
+        createdBy: userId ?? undefined,
+      });
+    } else {
+      // Nothing to add, but make sure the item now shows in this store.
+      await db
+        .insert(inventoryStock)
+        .values({
+          ...tenantInsert(),
+          inventory_item_id: existing.id,
+          location_id: locationId,
+          quantity: 0,
+          min_quantity: 0,
+        })
+        .onConflictDoNothing();
+    }
+
+    if (minQty !== null && minQty !== Number(existing.min_quantity ?? 0)) {
+      await db
+        .update(inventoryItems)
+        .set({ min_quantity: minQty, updated_at: new Date() })
+        .where(and(eq(inventoryItems.id, existing.id), eq(inventoryItems.branch_id, branchId)));
+    }
+
+    const item = await this.findOne(existing.id);
+    await emitUpdated(db, "inventory_item", "INVENTORY_ITEM_UPDATED", item as any);
+    return { item, created: false };
+  }
+
   async updateQuantity(id: string, payload: any) {
     const branchId = requireBranchId();
     let locationId = payload.location_id || payload.locationId || "";
@@ -1490,6 +1595,11 @@ export class InventoryService {
       payload.delta !== undefined ? numberOrZero(payload.delta) : null;
     const quantity =
       payload.quantity !== undefined ? numberOrZero(payload.quantity) : null;
+
+    // Storekeepers may only add more, never set or take away.
+    if (callerIsStorekeeper() && (delta === null || delta <= 0)) {
+      throw new ForbiddenException("You can only add items. Ask your manager to change this.");
+    }
 
     if (delta === null && quantity === null) {
       throw new BadRequestException(
