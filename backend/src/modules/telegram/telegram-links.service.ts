@@ -361,6 +361,42 @@ export class TelegramLinksService {
     return out;
   }
 
+  /**
+   * One person's own chats that should get this alert (for messages about
+   * them, like "your request was approved"). Branch links for other
+   * branches are left out.
+   */
+  async personRecipients(
+    businessId: string,
+    branchId: string | null,
+    userId: string,
+    alert: AlertId,
+  ): Promise<Array<{ link: LinkRow; lang: Lang; person: Person }>> {
+    const person = await this.person(userId);
+    if (!person || !(await this.personMayGet(person, alert, businessId, branchId))) return [];
+    const rows = await db
+      .select()
+      .from(telegramLinks)
+      .where(
+        and(
+          eq(telegramLinks.business_id, businessId),
+          eq(telegramLinks.is_active, true),
+          eq(telegramLinks.kind, "person"),
+          eq(telegramLinks.user_id, userId),
+        ),
+      );
+    const out: Array<{ link: LinkRow; lang: Lang; person: Person }> = [];
+    const seen = new Set<string>();
+    for (const link of rows) {
+      if (link.branch_id && branchId && link.branch_id !== branchId) continue;
+      if (!alertOn("person", link.alerts as Record<string, unknown>, alert)) continue;
+      if (seen.has(link.chat_id)) continue;
+      seen.add(link.chat_id);
+      out.push({ link, lang: asLang(link.language), person });
+    }
+    return out;
+  }
+
   // ── "Sent once" log ──────────────────────────────────────────────────────
 
   /**

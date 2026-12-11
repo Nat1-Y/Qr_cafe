@@ -17,6 +17,7 @@ import { formatETB } from "@/lib/format";
 import { QrTableOrders } from "@/components/waiter/dashboard/QrTableOrders";
 import { getDeviceToken } from "@/lib/waiter/device";
 import { getWaiterToken } from "@/lib/waiter/auth";
+import { NotificationBell } from "@/components/notify/notification-bell";
 
 /** Waiter home: hello, one big New order button, QR tables, and today's orders. */
 export default function WaiterDashboardPage() {
@@ -57,6 +58,7 @@ export default function WaiterDashboardPage() {
           <BranchBadge className="mt-1.5" />
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          <NotificationBell bearer={qrAuth.bearer} canOpenLinks={false} />
           <Button variant="ghost" size="icon-lg" asChild aria-label="My profile" title="My profile">
             <Link href="/waiter/profile">
               <UserIcon className="size-5" />

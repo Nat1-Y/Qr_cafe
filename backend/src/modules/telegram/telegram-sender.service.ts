@@ -88,4 +88,26 @@ export class TelegramSender {
     );
     return results.filter(Boolean).length;
   }
+
+  /**
+   * One alert to one person's own chats only (about something of theirs).
+   * `key` (optional) makes it go out once only.
+   */
+  async sendToUser(
+    alert: AlertId,
+    scope: { businessId: string; branchId: string | null; userId: string; key?: string },
+    build: (lang: Lang) => Built | null,
+  ): Promise<number> {
+    if (!(await this.ready())) return 0;
+    if (!(await this.links.businessHasLinks(scope.businessId))) return 0;
+    const recipients = await this.links.personRecipients(scope.businessId, scope.branchId, scope.userId, alert);
+    if (!recipients.length) return 0;
+    if (scope.key && !(await this.links.claim(scope.key, scope.businessId, scope.branchId))) return 0;
+    let sent = 0;
+    for (const r of recipients) {
+      const built = build(r.lang);
+      if (built && (await this.sendToChat(r.link.chat_id, built, r.link.id)).ok) sent++;
+    }
+    return sent;
+  }
 }

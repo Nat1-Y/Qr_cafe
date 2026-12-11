@@ -18,7 +18,12 @@ export type AlertId =
   | "new_qr_order"
   | "assist"
   | "late_orders"
-  | "kitchen_tickets";
+  | "kitchen_tickets"
+  | "buying"
+  | "housekeeping"
+  | "transfer_check"
+  | "profit"
+  | "debts";
 
 export interface AlertDef {
   id: AlertId;
@@ -104,6 +109,41 @@ export const ALERTS: AlertDef[] = [
     resource: "orders",
   },
   {
+    id: "buying",
+    label: "Buying",
+    description: "A buying request or buy order waits for your OK, your own request was decided, or goods are late from a supplier.",
+    kinds: { person: true },
+    resource: "procurement",
+  },
+  {
+    id: "housekeeping",
+    label: "Cleaning not done",
+    description: "At your check time: the cleaning jobs nobody marked as done today (and this week, on Sunday).",
+    kinds: { person: true, staff_group: false },
+    resource: "housekeeping",
+  },
+  {
+    id: "transfer_check",
+    label: "Transfer payment problems",
+    description: "A guest tried to pay by telebirr or CBE and we could not check it. Go and help them.",
+    kinds: { staff_group: true, person: false },
+    resource: "payments",
+  },
+  {
+    id: "profit",
+    label: "Daily profit",
+    description: "At report time: today's profit after expense percents and expenses. Marked when it is below your target.",
+    kinds: { person: true },
+    ownerOnly: true,
+  },
+  {
+    id: "debts",
+    label: "Debts",
+    description: "Once a day: people who have owed money for 30 days, or who owe more than your limit.",
+    kinds: { person: true },
+    ownerOnly: true,
+  },
+  {
     id: "kitchen_tickets",
     label: "What to make",
     description: "New orders and added items for this group's sections, as a backup for the printer.",
@@ -155,6 +195,12 @@ export interface TelegramBranchSettings {
   lateOrderMinutes: number;
   /** A till quiet for this many minutes is offline. */
   deviceOfflineMinutes: number;
+  /** Branch-local "HH:MM" to check the cleaning list. */
+  housekeepingTime: string;
+  /** Profit margin (%) below this is marked as low. 0 = only a loss. */
+  profitMinMargin: number;
+  /** A person owing more than this (ETB) is reported. 0 = off. */
+  debtMaxAmount: number;
 }
 
 export const SETTING_KEYS: Record<keyof TelegramBranchSettings, string> = {
@@ -166,6 +212,9 @@ export const SETTING_KEYS: Record<keyof TelegramBranchSettings, string> = {
   expenseMinAmount: "telegram_expense_min_amount",
   lateOrderMinutes: "telegram_late_order_minutes",
   deviceOfflineMinutes: "telegram_device_offline_minutes",
+  housekeepingTime: "telegram_housekeeping_time",
+  profitMinMargin: "telegram_profit_min_margin",
+  debtMaxAmount: "telegram_debt_max_amount",
 };
 
 export const SETTING_DEFAULTS: TelegramBranchSettings = {
@@ -177,6 +226,9 @@ export const SETTING_DEFAULTS: TelegramBranchSettings = {
   expenseMinAmount: 1000,
   lateOrderMinutes: 20,
   deviceOfflineMinutes: 30,
+  housekeepingTime: "21:00",
+  profitMinMargin: 10,
+  debtMaxAmount: 0,
 };
 
 const NUMBER_LIMITS: Partial<Record<keyof TelegramBranchSettings, [number, number]>> = {
@@ -185,6 +237,8 @@ const NUMBER_LIMITS: Partial<Record<keyof TelegramBranchSettings, [number, numbe
   expenseMinAmount: [0, 100_000_000],
   lateOrderMinutes: [5, 240],
   deviceOfflineMinutes: [10, 720],
+  profitMinMargin: [0, 100],
+  debtMaxAmount: [0, 100_000_000],
 };
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;

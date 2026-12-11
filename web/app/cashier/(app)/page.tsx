@@ -48,6 +48,8 @@ import { QueueOrderRow } from "@/components/cashier/queue/QueueOrderRow";
 import { ChargeBody } from "@/components/cashier/queue/ChargeBody";
 import { CancelOrderDialog } from "@/components/cashier/queue/CancelOrderDialog";
 import { SettleManyDialog } from "@/components/cashier/queue/SettleManyDialog";
+import { NotificationBell } from "@/components/notify/notification-bell";
+import { getCashierToken } from "@/lib/cashier/auth";
 
 const POLL_MS = 7000;
 
@@ -373,6 +375,7 @@ export default function CashierQueuePage() {
             title={showNumbers ? "Hide numbers" : "Show numbers"}>
             {showNumbers ? <EyeOff /> : <Eye />}
           </Button>
+          <NotificationBell bearer={getCashierToken()} canOpenLinks={false} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline">

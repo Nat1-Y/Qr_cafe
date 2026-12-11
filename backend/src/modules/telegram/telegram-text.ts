@@ -250,6 +250,145 @@ export function approvalDoneText(lang: Lang, original: string, approved: boolean
   return `${original}\n\n${tail}`;
 }
 
+// ── Buying, cleaning, transfers, profit, debts ─────────────────────────────
+
+/** A buying request, buy order or return waits for an OK. */
+export function buyingWaitingText(
+  lang: Lang,
+  b: { branchName: string; what: "request" | "order" | "return"; code: string; by: string | null; detail: string | null },
+): string {
+  const am = lang === "am";
+  const what = {
+    request: am ? "የግዢ ጥያቄ" : "Buying request",
+    order: am ? "የግዢ ትዕዛዝ" : "Buy order",
+    return: am ? "እቃ መመለስ" : "Return to supplier",
+  }[b.what];
+  const lines = [
+    `🛒 <b>${what} ${esc(b.code)} ${am ? "ፈቃድዎን ይጠብቃል" : "waits for your OK"} — ${esc(b.branchName)}</b>`,
+  ];
+  if (b.by) lines.push(`${am ? "የጠየቀው" : "From"}: ${esc(b.by)}`);
+  if (b.detail) lines.push(esc(b.detail));
+  lines.push(am ? "በዳሽቦርዱ ላይ ይፍቀዱ፣ ይመልሱ ወይም አይቀበሉ።" : "Open Buying in the dashboard to approve, send back or reject.");
+  return lines.join("\n");
+}
+
+/** Your own request, buy order or return was decided. */
+export function buyingDecidedText(
+  lang: Lang,
+  b: { code: string; decision: "approved" | "sent_back" | "rejected"; by: string | null; note: string | null },
+): string {
+  const am = lang === "am";
+  const head = {
+    approved: am ? `✅ <b>${esc(b.code)} ተፈቅዷል</b>` : `✅ <b>${esc(b.code)} was approved</b>`,
+    sent_back: am ? `↩️ <b>${esc(b.code)} ተመልሷል</b>` : `↩️ <b>${esc(b.code)} was sent back</b>`,
+    rejected: am ? `❌ <b>${esc(b.code)} አልተፈቀደም</b>` : `❌ <b>${esc(b.code)} was rejected</b>`,
+  }[b.decision];
+  const lines = [head];
+  if (b.by) lines.push(`${am ? "የወሰነው" : "By"}: ${esc(b.by)}`);
+  if (b.note) {
+    const label = b.decision === "sent_back" ? (am ? "የሚስተካከል" : "Fix this") : am ? "ምክንያት" : "Why";
+    lines.push(`${label}: <i>${esc(b.note)}</i>`);
+  }
+  return lines.join("\n");
+}
+
+/** Goods ordered from a supplier have not come in time. */
+export function buyingLateText(lang: Lang, branchName: string, orders: Array<{ code: string; supplier: string; days: number }>): string {
+  const am = lang === "am";
+  const lines = [`🚚 <b>${am ? "የዘገዩ እቃዎች" : "Goods are late"} — ${esc(branchName)}</b>`, ""];
+  for (const o of orders.slice(0, 30)) {
+    lines.push(
+      am
+        ? `• <b>${esc(o.code)}</b> ከ${esc(o.supplier)} — ${num(o.days)} ቀን ዘግይቷል`
+        : `• <b>${esc(o.code)}</b> from ${esc(o.supplier)} — ${num(o.days)} ${o.days === 1 ? "day" : "days"} late`,
+    );
+  }
+  lines.push("", am ? "አቅራቢውን ይደውሉ፣ ወይም እቃው ከመጣ ይቁጠሩት።" : "Call the supplier, or count the goods if they came.");
+  return lines.join("\n");
+}
+
+/** Cleaning jobs nobody marked as done. */
+export function housekeepingText(
+  lang: Lang,
+  branchName: string,
+  day: Array<{ name: string; place: string | null }>,
+  week: Array<{ name: string; place: string | null }>,
+): string {
+  const am = lang === "am";
+  const lines = [`🧹 <b>${am ? "ያልተሰሩ የጽዳት ስራዎች" : "Cleaning not done"} — ${esc(branchName)}</b>`];
+  const list = (title: string, jobs: typeof day) => {
+    if (!jobs.length) return;
+    lines.push("", `<b>${title}</b>`);
+    for (const j of jobs.slice(0, 40)) lines.push(`• ${esc(j.name)}${j.place ? ` <i>(${esc(j.place)})</i>` : ""}`);
+  };
+  list(am ? "ዛሬ" : "Today", day);
+  list(am ? "በዚህ ሳምንት" : "This week", week);
+  return lines.join("\n");
+}
+
+/** A guest's transfer payment could not be checked. */
+export function transferProblemText(
+  lang: Lang,
+  t: { branchName: string; place: Place | null; method: string | null; amount: number; reason: string | null; tries: number },
+): string {
+  const am = lang === "am";
+  const where = t.place ? placeText(lang, t.place) : am ? "እንግዳ" : "A guest";
+  const how = t.method === "cbe" ? "CBE" : t.method === "telebirr" ? "telebirr" : am ? "ዝውውር" : "transfer";
+  const lines = [
+    `💳 <b>${am ? "የዝውውር ክፍያ ችግር" : "Transfer payment problem"} — ${esc(t.branchName)}</b>`,
+    am
+      ? `${esc(where)}: በ${esc(how)} ${money(t.amount)} ለመክፈል ${num(t.tries)} ጊዜ ሞክሯል፤ ማረጋገጥ አልተቻለም።`
+      : `${esc(where)}: tried ${num(t.tries)} times to pay ${money(t.amount)} by ${esc(how)}. We could not check it.`,
+  ];
+  if (t.reason) lines.push(`${am ? "ምክንያት" : "Why"}: <i>${esc(t.reason)}</i>`);
+  lines.push(am ? "እባክዎ ሄደው ያግዟቸው።" : "Please go and help them.");
+  return lines.join("\n");
+}
+
+/** Today's profit for the owner. */
+export function profitText(
+  lang: Lang,
+  p: { branchName: string; when: string; sales: number; costs: number; profit: number; margin: number; low: boolean; target: number },
+): string {
+  const am = lang === "am";
+  const lines = [
+    `${p.low ? "⚠️" : "💰"} <b>${am ? "የዛሬ ትርፍ" : "Today's profit"} — ${esc(p.branchName)}</b>`,
+    `<i>${esc(p.when)}</i>`,
+    "",
+    `${am ? "ጠቅላላ ሽያጭ" : "Total sales"}: ${money(p.sales)}`,
+    `${am ? "ወጪዎች" : "Expenses"}: ${money(p.costs)}`,
+    `${am ? "ትርፍ" : "Profit"}: <b>${money(p.profit)}</b> (${num(Math.round(p.margin * 10) / 10)}%)`,
+  ];
+  if (p.low) {
+    lines.push(
+      "",
+      p.profit < 0
+        ? am ? "⚠️ ዛሬ ኪሳራ ነው።" : "⚠️ Today is a loss."
+        : am ? `⚠️ ትርፉ ከ${num(p.target)}% በታች ነው።` : `⚠️ Profit is below your ${num(p.target)}% target.`,
+    );
+  }
+  return lines.join("\n");
+}
+
+/** People who owe money: late, or above the limit. */
+export function debtsText(
+  lang: Lang,
+  branchName: string,
+  people: Array<{ name: string; owes: number; days: number; late: boolean; over: boolean }>,
+  lateDays: number,
+): string {
+  const am = lang === "am";
+  const lines = [`📒 <b>${am ? "እዳዎች" : "Debts"} — ${esc(branchName)}</b>`, ""];
+  for (const p of people.slice(0, 40)) {
+    const why: string[] = [];
+    if (p.late) why.push(am ? `ለ${num(p.days)} ቀን ዕዳ አለበት` : `owing for ${num(p.days)} days`);
+    if (p.over) why.push(am ? "ከገደቡ በላይ" : "above your limit");
+    lines.push(`• <b>${esc(p.name)}</b>: ${money(p.owes)} — ${why.join(", ")}`);
+  }
+  lines.push("", am ? `(ዘግይቷል = ከ${num(lateDays)} ቀን በላይ ዕዳ ያለበት)` : `(Late = owing for ${num(lateDays)} days or more)`);
+  return lines.join("\n");
+}
+
 // ── Staff and kitchen ───────────────────────────────────────────────────────
 
 function orderLines(lines: string[], items: OrderAlert["lines"]) {

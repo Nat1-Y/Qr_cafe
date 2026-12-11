@@ -10,6 +10,8 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { BranchSwitcher } from "@/components/layout/branch-switcher";
 import { homeLink, isOn, visibleNav } from "@/components/layout/sidebar/nav-data";
 import { useIsClient } from "@/hooks/use-is-client";
+import { NotificationBell } from "@/components/notify/notification-bell";
+import { getToken } from "@/lib/api";
 
 // "Back" to the Home cards, on every page opened from them. People without
 // the Home page (and the Home page itself) don't get it.
@@ -30,9 +32,10 @@ function BackHome() {
   );
 }
 
-// A quiet row above the page, not a bar: sidebar toggle, back, branch.
+// A quiet row above the page, not a bar: sidebar toggle, back, branch, alerts.
 export function SiteHeader() {
   const { toggleSidebar } = useSidebar();
+  const isClient = useIsClient();
 
   return (
     <header className="sticky top-0 z-30 flex h-(--header-height) shrink-0 items-center gap-2 px-4 md:px-10">
@@ -42,6 +45,7 @@ export function SiteHeader() {
       <BackHome />
       <BranchSwitcher />
       <div className="ml-auto flex items-center gap-1">
+        {isClient ? <NotificationBell bearer={getToken()} /> : null}
       </div>
     </header>
   );

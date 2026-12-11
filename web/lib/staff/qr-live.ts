@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { API_BASE } from "@/lib/api";
+import { announce, unlockAlertSound } from "@/lib/notify/alert-sound";
 
 export type AssistType = "call_waiter" | "request_bill";
 
@@ -56,7 +57,7 @@ export interface OpenQrOrder {
 const LOOPBACK = new Set(["localhost", "127.0.0.1"]);
 
 /** Same LAN rule as the guest app: a phone can't reach "localhost". */
-function apiBase(): string {
+export function apiBase(): string {
   try {
     const u = new URL(API_BASE);
     if (typeof window !== "undefined" && LOOPBACK.has(u.hostname) && !LOOPBACK.has(window.location.hostname)) {
@@ -108,29 +109,12 @@ export const qrStaffApi = {
   },
 };
 
-/** A short, friendly two-note chime (no audio file to load). */
-export function playChime(): void {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const now = ctx.currentTime;
-    [660, 880].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, now + i * 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.25, now + i * 0.16 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.16 + 0.3);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now + i * 0.16);
-      osc.stop(now + i * 0.16 + 0.32);
-    });
-    window.setTimeout(() => void ctx.close(), 800);
-  } catch {
-    // Audio blocked (no user gesture yet) — the toast still shows.
-  }
+/**
+ * Ring for a new QR order or guest request: chime, spoken words and phone
+ * vibration, as this device's alert settings allow (see lib/notify).
+ */
+export function playChime(say = "New alert"): void {
+  announce(say);
 }
 
 const POLL_MS = 15_000;
@@ -166,6 +150,7 @@ export function useQrStaffFeed(
 
   useEffect(() => {
     if (!deviceToken) return;
+    unlockAlertSound();
     let socket: Socket | null = null;
     try {
       socket = io(`${new URL(apiBase()).origin}/orders`, {
@@ -186,7 +171,9 @@ export function useQrStaffFeed(
         const r = payload?.request;
         if (!r) return;
         setRequests((prev) => [...prev.filter((x) => !(x.table_number === r.table_number && x.type === r.type)), r]);
-        if (!shouldAlertRef.current || shouldAlertRef.current(r)) playChime();
+        if (!shouldAlertRef.current || shouldAlertRef.current(r)) {
+          playChime(`Table ${r.table_number} ${r.type === "request_bill" ? "is asking for the bill" : "is calling a waiter"}`);
+        }
       });
       socket.on("assist_dismissed", (payload: { id?: string }) => {
         setRequests((prev) => prev.filter((x) => x.id !== payload?.id));

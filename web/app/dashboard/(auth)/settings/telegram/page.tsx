@@ -61,15 +61,15 @@ function LimitsCard({ settings, onSaved }: { settings: TelegramSettings; onSaved
     }
   };
 
-  const time = (k: "reportTime" | "openFrom" | "openUntil") => (
-    <Input type="time" value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} className="w-32" />
+  const time = (k: "reportTime" | "openFrom" | "openUntil" | "housekeepingTime") => (
+    <Input type="time" value={draft[k] ?? ""} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} className="w-32" />
   );
   const number = (k: keyof TelegramSettings, unit: string, min: number) => (
     <span className="flex items-center gap-2 text-sm text-muted-foreground">
       <Input
         type="number"
         min={min}
-        value={draft[k] as number}
+        value={(draft[k] as number | undefined) ?? ""}
         onChange={(e) => setDraft({ ...draft, [k]: Number(e.target.value) })}
         className="w-28"
       />
@@ -109,6 +109,15 @@ function LimitsCard({ settings, onSaved }: { settings: TelegramSettings; onSaved
           </Field>
           <Field label="Till offline after" hint="How long a till can be quiet before you are told.">
             {number("deviceOfflineMinutes", "minutes", 10)}
+          </Field>
+          <Field label="Check the cleaning list at" hint="Tell managers and cleaners which cleaning jobs are not done yet today.">
+            {time("housekeepingTime")}
+          </Field>
+          <Field label="Profit target" hint="At report time, mark today's profit as low when it is below this. 0 = only when there is a loss.">
+            {number("profitMinMargin", "%", 0)}
+          </Field>
+          <Field label="Debt limit" hint="Tell me when one person owes more than this. 0 = off. People owing for 30 days are always reported.">
+            {number("debtMaxAmount", "ETB", 0)}
           </Field>
         </div>
         <div className="mt-4 flex items-center gap-3">

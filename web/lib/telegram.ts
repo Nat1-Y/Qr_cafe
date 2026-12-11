@@ -15,6 +15,12 @@ export interface TelegramSettings {
   expenseMinAmount: number;
   lateOrderMinutes: number;
   deviceOfflineMinutes: number;
+  /** When to check the cleaning list ("HH:MM"). */
+  housekeepingTime: string;
+  /** Profit margin (%) below this is marked as low. */
+  profitMinMargin: number;
+  /** Tell me when one person owes more than this (ETB). 0 = off. */
+  debtMaxAmount: number;
 }
 
 export interface AlertInfo {

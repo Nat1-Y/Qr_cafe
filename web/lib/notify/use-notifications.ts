@@ -1,0 +1,130 @@
+"use client";
+
+// The signed-in person's alerts (the bell): loaded from the server, pushed live
+// on the /notifications socket, with a slow poll when the socket is down. A
+// new alert rings, speaks and vibrates (see alert-sound.ts).
+import { useCallback, useEffect, useRef, useState } from "react";
+import { io, type Socket } from "socket.io-client";
+import { apiBase } from "@/lib/staff/qr-live";
+import { announce, unlockAlertSound } from "./alert-sound";
+
+export interface AppNotification {
+  id: string;
+  kind: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  created_at: string;
+  read: boolean;
+}
+
+const POLL_MS = 30_000;
+const URGENT_KINDS = new Set(["transfer"]);
+
+function headers(bearer: string): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    "X-App-Client": "tauri-pos-app",
+    Authorization: `Bearer ${bearer}`,
+  };
+}
+
+export function useNotifications(bearer: string | null, onNew?: (n: AppNotification) => void) {
+  const [items, setItems] = useState<AppNotification[]>([]);
+  const seen = useRef<Set<string>>(new Set());
+  const loaded = useRef(false);
+  const connected = useRef(false);
+  const onNewRef = useRef(onNew);
+  useEffect(() => {
+    onNewRef.current = onNew;
+  }, [onNew]);
+
+  const fresh = useCallback((n: AppNotification) => {
+    announce(n.title, URGENT_KINDS.has(n.kind) ? "urgent" : "normal");
+    onNewRef.current?.(n);
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!bearer) return;
+    try {
+      const res = await fetch(`${apiBase()}/notifications`, { headers: headers(bearer) });
+      if (!res.ok) return;
+      const body = (await res.json()) as { data?: { notifications?: AppNotification[] } };
+      const list = body.data?.notifications ?? [];
+      // Alerts that came while the socket was down still ring once.
+      if (loaded.current) {
+        const newest = list.filter((n) => !n.read && !seen.current.has(n.id));
+        if (newest.length) fresh(newest[0]);
+      }
+      list.forEach((n) => seen.current.add(n.id));
+      loaded.current = true;
+      setItems(list);
+    } catch {
+      // keep what we have
+    }
+  }, [bearer, fresh]);
+
+  useEffect(() => {
+    if (!bearer) return;
+    unlockAlertSound();
+    let socket: Socket | null = null;
+    try {
+      socket = io(`${new URL(apiBase()).origin}/notifications`, {
+        auth: { token: bearer },
+        transports: ["websocket", "polling"],
+      });
+      socket.on("connect", () => {
+        connected.current = true;
+        void load();
+      });
+      socket.on("disconnect", () => {
+        connected.current = false;
+      });
+      socket.on("notification", (payload: { notification?: AppNotification }) => {
+        const n = payload?.notification;
+        if (!n || seen.current.has(n.id)) return;
+        seen.current.add(n.id);
+        setItems((prev) => [n, ...prev].slice(0, 40));
+        fresh(n);
+      });
+      socket.on("notifications_read", (payload: { ids?: string[] | "all" }) => {
+        const ids = payload?.ids;
+        setItems((prev) =>
+          prev.map((n) => (ids === "all" || (Array.isArray(ids) && ids.includes(n.id)) ? { ...n, read: true } : n)),
+        );
+      });
+    } catch {
+      connected.current = false;
+    }
+    const kick = window.setTimeout(() => void load(), 0);
+    const poll = window.setInterval(() => {
+      if (!connected.current) void load();
+    }, POLL_MS);
+    return () => {
+      window.clearTimeout(kick);
+      window.clearInterval(poll);
+      socket?.close();
+      connected.current = false;
+    };
+  }, [bearer, load, fresh]);
+
+  const markRead = useCallback(
+    async (ids?: string[]) => {
+      if (!bearer) return;
+      setItems((prev) => prev.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n)));
+      try {
+        await fetch(`${apiBase()}/notifications/read`, {
+          method: "POST",
+          headers: headers(bearer),
+          body: JSON.stringify(ids ? { ids } : {}),
+        });
+      } catch {
+        // the next load fixes it
+      }
+    },
+    [bearer],
+  );
+
+  const unread = items.filter((n) => !n.read).length;
+  return { items, unread, markRead, reload: load };
+}
