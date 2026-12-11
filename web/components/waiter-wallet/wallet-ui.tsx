@@ -32,6 +32,13 @@ import { cn } from "@/lib/utils";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Keep only a plain money number while typing: digits and one dot, up to 2 after it. */
+export function moneyText(v: string) {
+  const clean = v.replace(/,/g, ".").replace(/[^0-9.]/g, "");
+  const [whole, ...rest] = clean.split(".");
+  return rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
+}
+
 /** "Fri 11 Dec 2026, 14:30". */
 export function paidWhen(iso: string) {
   const d = new Date(iso);
@@ -44,14 +51,12 @@ function AmountInput({ id, value, onChange, autoFocus }: { id: string; value: st
     <div className="relative flex-1">
       <Input
         id={id}
-        type="number"
+        type="text"
         inputMode="decimal"
-        min={0}
-        step="0.01"
+        autoComplete="off"
         autoFocus={autoFocus}
-        placeholder="0"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(moneyText(e.target.value))}
         className="h-12 pr-14 text-xl font-semibold tabular-nums"
       />
       <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-sm font-medium text-muted-foreground">
@@ -477,14 +482,12 @@ export function RewardsEditor({ onSaved }: { onSaved: () => void }) {
                   </div>
                   <div className="relative w-32 shrink-0">
                     <Input
-                      type="number"
+                      type="text"
                       inputMode="decimal"
-                      min={0}
-                      step="0.01"
-                      placeholder="0"
+                      autoComplete="off"
                       aria-label={`Money for ${i.name}`}
                       value={draft[i.id] ?? ""}
-                      onChange={(e) => setDraft((d) => ({ ...d, [i.id]: e.target.value }))}
+                      onChange={(e) => setDraft((d) => ({ ...d, [i.id]: moneyText(e.target.value) }))}
                       className="h-10 pr-12 text-right font-semibold tabular-nums"
                     />
                     <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">
