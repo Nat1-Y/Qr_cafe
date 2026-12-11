@@ -29,6 +29,7 @@ import {
   normalizeStatus,
 } from "@/lib/reports";
 import { friendlyError } from "@/lib/errors";
+import { makeStoreMatcher } from "@/lib/store-match";
 
 type AggregatedItemRow = {
   unit: string;
@@ -46,7 +47,9 @@ type AggregatedItemRow = {
  * What is left in the store for one item sold. When there is no number,
  * `note` says why in plain words (no recipe, empty recipe, recipe off).
  */
-type LeftInStore = { qty: number; low: boolean } | { qty: null; note: string };
+type LeftInStore =
+  | { qty: number; low: boolean; from: string }
+  | { qty: null; note: string };
 
 /** At or under this many left counts as running low (same as the server). */
 const LOW_LEFT = 5;
@@ -193,17 +196,25 @@ export default function PaymentsItemsPage() {
     }
 
     // Store stock per store item: all places added up.
+    type StoreHit = { id: string; name: string; qty: number; min: number };
     const stockById = new Map<string, number>();
-    const byName = new Map<string, { qty: number; min: number }>();
+    const hits: StoreHit[] = [];
     for (const s of storeItems) {
+      if (s?.id == null) continue;
       const qty = (s?.stock_by_location ?? []).reduce(
         (sum: number, x: any) => sum + (Number(x?.quantity) || 0),
         0,
       );
-      if (s?.id != null) stockById.set(String(s.id), qty);
-      const k = nameKey(s?.name);
-      if (k && !byName.has(k)) byName.set(k, { qty, min: Number(s?.min_quantity) || 0 });
+      stockById.set(String(s.id), qty);
+      hits.push({ id: String(s.id), name: String(s?.name ?? ""), qty, min: Number(s?.min_quantity) || 0 });
     }
+    // The store item for a menu item, by name (see lib/store-match.ts).
+    const storeItemFor = makeStoreMatcher(hits);
+    const fromStoreItem = (h: StoreHit): LeftInStore => ({
+      qty: Math.max(0, h.qty),
+      low: h.qty <= 0 || (h.min > 0 ? h.qty <= h.min : h.qty <= LOW_LEFT),
+      from: `Store item: ${h.name}`,
+    });
 
     // 2. Worked out here from the recipe and the store stock, for items the
     // server gave no number for.
@@ -224,7 +235,7 @@ export default function PaymentsItemsPage() {
       }
       if (!Number.isFinite(makeable)) return { qty: null, note: "Recipe has no store items" };
       const qty = Math.max(0, makeable);
-      return { qty, low: qty <= LOW_LEFT };
+      return { qty, low: qty <= LOW_LEFT, from: "From the recipe" };
     };
 
     const forMenuId = (id: string | null | undefined): LeftInStore | undefined => {
@@ -232,7 +243,7 @@ export default function PaymentsItemsPage() {
       const a = serverLeft.get(id);
       if (a) {
         const qty = Math.max(0, Number(a.makeable) || 0);
-        return { qty, low: a.status !== "in_stock" };
+        return { qty, low: a.status !== "in_stock", from: "From the recipe" };
       }
       const recipe = recipeByMenuId.get(id);
       return recipe ? fromRecipe(recipe) : undefined;
@@ -253,10 +264,10 @@ export default function PaymentsItemsPage() {
       }
 
       // A store item with the same name.
-      const s = byName.get(nameKey(row.item));
-      if (s) return { qty: s.qty, low: s.qty <= 0 || (s.min > 0 && s.qty <= s.min) };
+      const s = storeItemFor(row.item);
+      if (s) return fromStoreItem(s);
 
-      return own ?? { qty: null, note: "No recipe" };
+      return own ?? { qty: null, note: "No recipe or store item" };
     };
   }, [availability, storeItems, recipes, menuByName]);
 
@@ -600,8 +611,9 @@ export default function PaymentsItemsPage() {
             Paid = the order has been paid. Unpaid = the order is still open. Cancelled orders and
             orders charged to an organisation account are not counted. Left in store = how many
             you can still sell from the store right now (from the item&apos;s recipe, or the store
-            item with the same name). &quot;No recipe&quot; means the item is not linked to the
-            store yet: add a recipe to it in Menu.
+            item with the same name — each card says which). &quot;No recipe or store item&quot; means
+            the item is not linked to the store yet: add a recipe to it in Menu, or give the
+            store item the same name.
           </p>
         </>
       )}
@@ -733,12 +745,19 @@ function ItemCard({
             {formatETB(row.revenue)}
           </p>
         </div>
-        <div className={`rounded-xl px-3 py-2.5 ${leftBox}`}>
+        <div className={`min-w-0 rounded-xl px-3 py-2.5 ${leftBox}`}>
           <p className={`text-xs font-semibold ${leftText}`}>Left in store</p>
           <p className={`text-2xl font-bold tabular-nums ${leftText}`}>{leftValue}</p>
-          <p className={`text-[11px] font-semibold ${leftText}`}>{leftNote}</p>
+          <p className={`text-[11px] font-semibold leading-tight ${leftText}`}>{leftNote}</p>
         </div>
       </div>
+
+      {/* Where the store number comes from, so it can be checked */}
+      {left.qty !== null && (
+        <p className="text-muted-foreground -mt-2 truncate text-xs" title={left.from}>
+          {left.from}
+        </p>
+      )}
 
       {/* Paid / unpaid */}
       <div className="mt-auto grid grid-cols-2 gap-2 text-sm">
