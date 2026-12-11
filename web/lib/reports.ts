@@ -1218,6 +1218,9 @@ export interface ItemsSoldPdfRow {
   revenue: number;
   /** Left in store right now; null = not linked to the store. */
   left?: number | null;
+  /** Number from paid / unpaid orders (when the page counts unpaid too). */
+  paidQty?: number;
+  unpaidQty?: number;
 }
 
 export function exportItemsSoldPdf(
@@ -1230,9 +1233,13 @@ export function exportItemsSoldPdf(
     totalRevenue: number;
     totalQty: number;
     paidOrders: number;
+    unpaidOrders?: number;
+    paidMoney?: number;
+    unpaidMoney?: number;
   },
 ) {
   const doc = new jsPDF();
+  const withUnpaid = meta.unpaidOrders != null;
   const section = meta.unitFilter === "all" ? "All sections" : humanize(meta.unitFilter);
 
   doc.setFontSize(16);
@@ -1250,39 +1257,97 @@ export function exportItemsSoldPdf(
   doc.setFontSize(10);
   doc.text(`Food sold: ${meta.foodQty.toLocaleString()}`, 14, 32);
   doc.text(`Drinks sold: ${meta.softQty.toLocaleString()}`, 70, 32);
-  doc.text(`Paid orders: ${meta.paidOrders.toLocaleString()}`, 126, 32);
-  doc.text(`Money taken in: ${formatETB(meta.totalRevenue)}`, 14, 38);
+  if (withUnpaid) {
+    doc.text(
+      `Orders: paid ${meta.paidOrders.toLocaleString()}, unpaid ${meta.unpaidOrders!.toLocaleString()}`,
+      126,
+      32,
+    );
+    doc.text(
+      `Value: ${formatETB(meta.totalRevenue)}  (paid ${formatETB(meta.paidMoney ?? 0)}, unpaid ${formatETB(meta.unpaidMoney ?? 0)})`,
+      14,
+      38,
+    );
+  } else {
+    doc.text(`Paid orders: ${meta.paidOrders.toLocaleString()}`, 126, 32);
+    doc.text(`Money taken in: ${formatETB(meta.totalRevenue)}`, 14, 38);
+  }
 
   const share = (v: number) =>
     meta.totalRevenue > 0 ? `${((v / meta.totalRevenue) * 100).toFixed(1)}%` : "-";
+  const left = (r: ItemsSoldPdfRow) => (r.left == null ? "-" : r.left.toLocaleString());
 
-  autoTable(doc, {
-    startY: 44,
-    head: [["#", "Item", "Section", "Price each", "Number sold", "Money taken in", "Share", "Left in store"]],
-    body: rows.map((r, i) => [
-      String(i + 1),
-      r.item,
-      humanize(r.unit),
-      r.qtySold > 0 ? formatETB(r.revenue / r.qtySold) : "-",
-      r.qtySold.toLocaleString(),
-      formatETB(r.revenue),
-      share(r.revenue),
-      r.left == null ? "-" : r.left.toLocaleString(),
-    ]),
-    foot: [["", "Total", "", "", meta.totalQty.toLocaleString(), formatETB(meta.totalRevenue), "100%", ""]],
-    showFoot: "lastPage",
-    styles: { fontSize: 9 },
-    headStyles: { fillColor: [11, 114, 208] },
-    footStyles: { fillColor: [235, 243, 251], textColor: 0, fontStyle: "bold" },
-    columnStyles: {
-      0: { halign: "right" },
-      3: { halign: "right" },
-      4: { halign: "right" },
-      5: { halign: "right" },
-      6: { halign: "right" },
-      7: { halign: "right" },
-    },
-  });
+  if (withUnpaid) {
+    const paidTotal = rows.reduce((s, r) => s + (r.paidQty ?? 0), 0);
+    const unpaidTotal = rows.reduce((s, r) => s + (r.unpaidQty ?? 0), 0);
+    autoTable(doc, {
+      startY: 44,
+      head: [["#", "Item", "Section", "Price each", "Sold", "Paid", "Unpaid", "Value", "Left in store"]],
+      body: rows.map((r, i) => [
+        String(i + 1),
+        r.item,
+        humanize(r.unit),
+        r.qtySold > 0 ? formatETB(r.revenue / r.qtySold) : "-",
+        r.qtySold.toLocaleString(),
+        (r.paidQty ?? 0).toLocaleString(),
+        (r.unpaidQty ?? 0).toLocaleString(),
+        formatETB(r.revenue),
+        left(r),
+      ]),
+      foot: [[
+        "",
+        "Total",
+        "",
+        "",
+        meta.totalQty.toLocaleString(),
+        paidTotal.toLocaleString(),
+        unpaidTotal.toLocaleString(),
+        formatETB(meta.totalRevenue),
+        "",
+      ]],
+      showFoot: "lastPage",
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [11, 114, 208] },
+      footStyles: { fillColor: [235, 243, 251], textColor: 0, fontStyle: "bold" },
+      columnStyles: {
+        0: { halign: "right" },
+        3: { halign: "right" },
+        4: { halign: "right" },
+        5: { halign: "right" },
+        6: { halign: "right" },
+        7: { halign: "right" },
+        8: { halign: "right" },
+      },
+    });
+  } else {
+    autoTable(doc, {
+      startY: 44,
+      head: [["#", "Item", "Section", "Price each", "Number sold", "Money taken in", "Share", "Left in store"]],
+      body: rows.map((r, i) => [
+        String(i + 1),
+        r.item,
+        humanize(r.unit),
+        r.qtySold > 0 ? formatETB(r.revenue / r.qtySold) : "-",
+        r.qtySold.toLocaleString(),
+        formatETB(r.revenue),
+        share(r.revenue),
+        left(r),
+      ]),
+      foot: [["", "Total", "", "", meta.totalQty.toLocaleString(), formatETB(meta.totalRevenue), "100%", ""]],
+      showFoot: "lastPage",
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [11, 114, 208] },
+      footStyles: { fillColor: [235, 243, 251], textColor: 0, fontStyle: "bold" },
+      columnStyles: {
+        0: { halign: "right" },
+        3: { halign: "right" },
+        4: { halign: "right" },
+        5: { halign: "right" },
+        6: { halign: "right" },
+        7: { halign: "right" },
+      },
+    });
+  }
 
   const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
   const unitSlug = slugify(meta.unitFilter || "all") || "all";

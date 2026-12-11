@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Coffee, Coins, Download, ReceiptTextIcon, RefreshCw, TrendingUp } from "@/components/icons";
+import { Coffee, Coins, Download, PackageIcon, RefreshCw, TrendingUp } from "@/components/icons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { formatETB, humanize } from "@/lib/format";
 import {
   exportItemsSoldPdf,
   getItemSubtotal,
+  isVoidedOrderStatus,
   makeGetItemDepartment,
   makeIsPaidOrder,
   normalizeId,
@@ -32,15 +33,24 @@ import { friendlyError } from "@/lib/errors";
 type AggregatedItemRow = {
   unit: string;
   item: string;
+  menuId: string | null;
   qtySold: number;
   revenue: number;
-  menuId: string | null;
+  paidQty: number;
+  paidMoney: number;
+  unpaidQty: number;
+  unpaidMoney: number;
 };
 
 /** What is left in the store for one item sold. null = not linked to the store. */
 type LeftInStore = { qty: number; low: boolean } | null;
 
+/** One number split into paid and unpaid. */
+type Split = { all: number; paid: number; unpaid: number };
+const emptySplit = (): Split => ({ all: 0, paid: 0, unpaid: 0 });
+
 const nameKey = (s: unknown) => String(s ?? "").trim().toLowerCase();
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 // A business unit counts as "beverages" when its name looks drink-related;
 // everything else is treated as food. Keyed off the menu item's main_category,
@@ -124,23 +134,6 @@ export default function PaymentsItemsPage() {
     }
   };
 
-  const handleExportPdf = () => {
-    try {
-      exportItemsSoldPdf(itemsRows.map((r) => ({ ...r, left: leftFor(r)?.qty ?? null })), {
-        periodLabel: periodText,
-        unitFilter,
-        foodQty: counts.foodQty,
-        softQty: counts.softQty,
-        totalRevenue: counts.totalRevenue,
-        totalQty: counts.totalQty,
-        paidOrders: filteredOrders.length,
-      });
-      toast.success("PDF downloaded");
-    } catch (e: any) {
-      toast.error(friendlyError(e, "Couldn't make the PDF. Please try again."));
-    }
-  };
-
   const getItemDepartment = useMemo(
     () => makeGetItemDepartment(menuItems),
     [menuItems],
@@ -184,13 +177,14 @@ export default function PaymentsItemsPage() {
     };
   }, [availability, storeItems]);
 
-  const filteredOrders = useMemo(() => {
+  // All orders in the chosen dates (cancelled ones left out), each marked
+  // paid or unpaid.
+  const ordersInRange = useMemo(() => {
     const paid = payments.filter((p) => normalizeStatus(p?.status) === "paid");
     const paidOrderIdSet = new Set(
       paid.map((p) => normalizeId(p?.order_id)).filter(Boolean),
     );
     const isPaidOrder = makeIsPaidOrder(paidOrderIdSet);
-    const paidOrders = orders.filter(isPaidOrder);
 
     const from = dateRange.from ? startOfLocalDay(new Date(`${dateRange.from}T00:00:00`)) : null;
     const to = dateRange.to ? endOfLocalDay(new Date(`${dateRange.to}T00:00:00`)) : null;
@@ -204,12 +198,19 @@ export default function PaymentsItemsPage() {
       return true;
     };
 
-    return paidOrders.filter(within);
+    return orders
+      .filter((o) => !isVoidedOrderStatus(o?.status) && within(o))
+      .map((o) => ({ order: o, paid: isPaidOrder(o) }));
   }, [orders, payments, dateRange]);
+
+  const orderCounts = useMemo(() => {
+    const paid = ordersInRange.filter((x) => x.paid).length;
+    return { all: ordersInRange.length, paid, unpaid: ordersInRange.length - paid };
+  }, [ordersInRange]);
 
   const itemsRows = useMemo<AggregatedItemRow[]>(() => {
     const map = new Map<string, AggregatedItemRow>();
-    for (const o of filteredOrders) {
+    for (const { order: o, paid } of ordersInRange) {
       const orderFallback = String(o?.type || "").trim().toLowerCase();
       const fallbackDept = orderFallback === "bakery" ? "cafe" : orderFallback;
       const items = Array.isArray(o?.items) ? o.items : [];
@@ -219,49 +220,72 @@ export default function PaymentsItemsPage() {
         const name = String(it?.menu_item_name || it?.name || "").trim();
         if (!name) continue;
         const qty = parseInt(it?.quantity, 10) || 0;
-        const revenue = getItemSubtotal(it);
+        const sub = getItemSubtotal(it);
+        const money = Number.isFinite(sub) ? sub : 0;
         const key = `${unit}__${name}`;
         const menuId =
           it?.menu_item_id != null && it.menu_item_id !== ""
             ? String(it.menu_item_id)
             : menuIdByName.get(nameKey(name)) ?? null;
         const prev =
-          map.get(key) || { unit, item: name, qtySold: 0, revenue: 0, menuId };
+          map.get(key) || {
+            unit,
+            item: name,
+            menuId,
+            qtySold: 0,
+            revenue: 0,
+            paidQty: 0,
+            paidMoney: 0,
+            unpaidQty: 0,
+            unpaidMoney: 0,
+          };
         if (!prev.menuId && menuId) prev.menuId = menuId;
         prev.qtySold += qty;
-        prev.revenue += Number.isFinite(revenue) ? revenue : 0;
+        prev.revenue += money;
+        if (paid) {
+          prev.paidQty += qty;
+          prev.paidMoney += money;
+        } else {
+          prev.unpaidQty += qty;
+          prev.unpaidMoney += money;
+        }
         map.set(key, prev);
       }
     }
     return Array.from(map.values())
       .map((r) => ({
         ...r,
-        revenue: Math.round((r.revenue + Number.EPSILON) * 100) / 100,
+        revenue: round2(r.revenue),
+        paidMoney: round2(r.paidMoney),
+        unpaidMoney: round2(r.unpaidMoney),
       }))
       .sort((a, b) =>
         sortBy === "qty"
           ? b.qtySold - a.qtySold || b.revenue - a.revenue
           : b.revenue - a.revenue || b.qtySold - a.qtySold,
       );
-  }, [filteredOrders, getItemDepartment, menuIdByName, unitFilter, sortBy]);
+  }, [ordersInRange, getItemDepartment, menuIdByName, unitFilter, sortBy]);
 
   const counts = useMemo(() => {
-    let foodQty = 0;
-    let softQty = 0;
-    let totalRevenue = 0;
-    let totalQty = 0;
+    const total = emptySplit();
+    const food = emptySplit();
+    const drinks = emptySplit();
+    const money = emptySplit();
     for (const r of itemsRows) {
-      totalQty += r.qtySold || 0;
-      if (isBeverageUnit(r.unit)) softQty += r.qtySold || 0;
-      else foodQty += r.qtySold || 0;
-      totalRevenue += r.revenue || 0;
+      const bucket = isBeverageUnit(r.unit) ? drinks : food;
+      for (const s of [total, bucket]) {
+        s.all += r.qtySold;
+        s.paid += r.paidQty;
+        s.unpaid += r.unpaidQty;
+      }
+      money.all += r.revenue;
+      money.paid += r.paidMoney;
+      money.unpaid += r.unpaidMoney;
     }
-    return {
-      foodQty,
-      softQty,
-      totalQty,
-      totalRevenue: Math.round((totalRevenue + Number.EPSILON) * 100) / 100,
-    };
+    money.all = round2(money.all);
+    money.paid = round2(money.paid);
+    money.unpaid = round2(money.unpaid);
+    return { total, food, drinks, money };
   }, [itemsRows]);
 
   // Unit-filter pills are driven by the branch's actual menu main categories
@@ -292,14 +316,34 @@ export default function PaymentsItemsPage() {
       qty += r.qtySold || 0;
       money += r.revenue || 0;
     }
-    return { qty, money: Math.round((money + Number.EPSILON) * 100) / 100 };
+    return { qty, money: round2(money) };
   }, [shownRows]);
+
+  const handleExportPdf = () => {
+    try {
+      exportItemsSoldPdf(itemsRows.map((r) => ({ ...r, left: leftFor(r)?.qty ?? null })), {
+        periodLabel: periodText,
+        unitFilter,
+        foodQty: counts.food.all,
+        softQty: counts.drinks.all,
+        totalRevenue: counts.money.all,
+        totalQty: counts.total.all,
+        paidOrders: orderCounts.paid,
+        unpaidOrders: orderCounts.unpaid,
+        paidMoney: counts.money.paid,
+        unpaidMoney: counts.money.unpaid,
+      });
+      toast.success("PDF downloaded");
+    } catch (e: any) {
+      toast.error(friendlyError(e, "Couldn't make the PDF. Please try again."));
+    }
+  };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Food & drinks sold"
-        description="How many of each item was sold, and how much money it brought in."
+        description="How many of each item was ordered, split into paid and unpaid, and how many are left in the store."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleExportPdf}>
@@ -317,9 +361,11 @@ export default function PaymentsItemsPage() {
       {loading ? (
         <div className="space-y-6">
           <Skeleton className="h-24 w-full rounded-card" />
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-24 w-full" />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <Skeleton className="h-40 w-full" />
+            <Skeleton className="h-40 w-full" />
+            <Skeleton className="h-40 w-full" />
+            <Skeleton className="h-40 w-full" />
           </div>
           <Skeleton className="h-96 w-full rounded-card" />
         </div>
@@ -350,56 +396,49 @@ export default function PaymentsItemsPage() {
             </CardContent>
           </Card>
 
-          {/* What you are looking at */}
-          <p className="text-muted-foreground text-sm">
-            Showing <span className="text-foreground font-semibold">{periodText}</span>
-            {" · "}
-            <span className="text-foreground font-semibold">{sectionText}</span>
-            {" · "}
-            <span className="text-foreground font-semibold">
-              {filteredOrders.length.toLocaleString()}
-            </span>{" "}
-            paid {filteredOrders.length === 1 ? "order" : "orders"}
-          </p>
-
-          {/* Stats */}
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatCard
-              label="Food sold"
-              value={counts.foodQty.toLocaleString()}
-              hint="Food items, all added up"
+          {/* Totals, split into paid and unpaid */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <SplitStatCard
+              label="All items"
+              split={counts.total}
+              show={(n) => n.toLocaleString()}
+              icon={<PackageIcon className="text-foreground size-6" />}
+            />
+            <SplitStatCard
+              label="Food"
+              split={counts.food}
+              show={(n) => n.toLocaleString()}
               icon={<Coffee className="text-success size-6" />}
             />
-            <StatCard
-              label="Drinks sold"
-              value={counts.softQty.toLocaleString()}
-              hint="Drinks, all added up"
+            <SplitStatCard
+              label="Drinks"
+              split={counts.drinks}
+              show={(n) => n.toLocaleString()}
               icon={<TrendingUp className="text-primary size-6" />}
             />
-            <StatCard
-              label="Money taken in"
-              value={formatETB(counts.totalRevenue)}
-              hint="From all items below"
+            <SplitStatCard
+              label="Value of items"
+              split={counts.money}
+              show={formatETB}
               icon={<Coins className="text-warning size-6" />}
-            />
-            <StatCard
-              label="Paid orders"
-              value={filteredOrders.length.toLocaleString()}
-              hint="Unpaid orders are not counted"
-              icon={<ReceiptTextIcon className="text-muted-foreground size-6" />}
             />
           </div>
 
-          {/* Items table */}
+          {/* Each item */}
           <Card>
-            <CardHeader className="flex flex-col gap-3 border-b pb-3 md:flex-row md:items-end md:justify-between">
-              <div>
+            <CardHeader className="flex flex-col gap-3 pb-3 md:flex-row md:items-end md:justify-between">
+              <div className="space-y-2">
                 <CardTitle>Each item</CardTitle>
                 <CardDescription>
-                  {itemsRows.length.toLocaleString()} different{" "}
-                  {itemsRows.length === 1 ? "item" : "items"} sold.{" "}
+                  {periodText} · {sectionText} · {itemsRows.length.toLocaleString()} different{" "}
+                  {itemsRows.length === 1 ? "item" : "items"}.{" "}
                   {sortBy === "qty" ? "Most sold first." : "Most money first."}
                 </CardDescription>
+                <div className="flex flex-wrap gap-1.5">
+                  <CountPill label="Orders" value={orderCounts.all} />
+                  <CountPill label="Paid" value={orderCounts.paid} tone="success" />
+                  <CountPill label="Unpaid" value={orderCounts.unpaid} tone="warning" />
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Input
@@ -424,22 +463,21 @@ export default function PaymentsItemsPage() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="pt-6">
+            <CardContent className="pt-3">
               {shownRows.length === 0 ? (
                 <p className="text-muted-foreground py-12 text-center text-sm">
                   {itemsRows.length === 0
-                    ? "Nothing was sold for these dates and section. Try other dates."
+                    ? "Nothing was ordered for these dates and section. Try other dates."
                     : "No item matches that name."}
                 </p>
               ) : (
                 <>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
                     {shownRows.map((r, idx) => (
                       <ItemCard
                         key={`${r.unit}-${r.item}`}
                         rank={idx + 1}
                         row={r}
-                        totalMoney={counts.totalRevenue}
                         left={leftFor(r)}
                       />
                     ))}
@@ -458,19 +496,11 @@ export default function PaymentsItemsPage() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-muted-foreground text-xs font-semibold">Money taken in</p>
-                        <p className="text-success text-xl font-bold tabular-nums">
+                        <p className="text-muted-foreground text-xs font-semibold">Value</p>
+                        <p className="text-xl font-bold tabular-nums">
                           {formatETB(shownTotals.money)}
                         </p>
                       </div>
-                      {search.trim() && counts.totalRevenue > 0 && (
-                        <div className="text-right">
-                          <p className="text-muted-foreground text-xs font-semibold">Share of money</p>
-                          <p className="text-xl font-bold tabular-nums">
-                            {((shownTotals.money / counts.totalRevenue) * 100).toFixed(1)}%
-                          </p>
-                        </div>
-                      )}
                     </div>
                   </div>
                 </>
@@ -478,10 +508,11 @@ export default function PaymentsItemsPage() {
             </CardContent>
           </Card>
           <p className="text-muted-foreground text-xs">
-            Price each = money taken in ÷ number sold. Only paid orders are counted. Orders
-            charged to an organisation account are not counted here. Left in store = how many
+            Paid = the order has been paid. Unpaid = the order is still open. Cancelled orders and
+            orders charged to an organisation account are not counted. Left in store = how many
             you can still sell from the store right now (from the item&apos;s recipe, or the store
-            item with the same name). &quot;Not in store&quot; means the item is not linked to the store.
+            item with the same name). &quot;Not in store&quot; means the item is not linked to the
+            store.
           </p>
         </>
       )}
@@ -489,28 +520,60 @@ export default function PaymentsItemsPage() {
   );
 }
 
-function StatCard({
+/** A total with its paid and unpaid parts underneath. */
+function SplitStatCard({
   label,
-  value,
-  hint,
+  split,
+  show,
   icon,
 }: {
   label: string;
-  value: string;
-  hint: string;
+  split: Split;
+  show: (n: number) => string;
   icon: React.ReactNode;
 }) {
   return (
     <Card>
-      <CardContent className="flex items-center justify-between pt-6">
-        <div>
-          <p className="text-muted-foreground text-xs font-semibold">{label}</p>
-          <p className="text-2xl font-semibold tabular-nums">{value}</p>
-          <p className="text-muted-foreground text-xs">{hint}</p>
+      <CardContent className="space-y-4 pt-6">
+        <div className="flex items-start justify-between">
+          <p className="text-muted-foreground text-sm font-semibold">{label}</p>
+          {icon}
         </div>
-        {icon}
+        <p className="text-3xl font-bold tabular-nums">{show(split.all)}</p>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="bg-success-soft rounded-xl px-3 py-2">
+            <p className="text-success text-xs font-semibold">Paid</p>
+            <p className="text-success truncate font-bold tabular-nums">{show(split.paid)}</p>
+          </div>
+          <div className="bg-warning-soft rounded-xl px-3 py-2">
+            <p className="text-warning text-xs font-semibold">Unpaid</p>
+            <p className="text-warning truncate font-bold tabular-nums">{show(split.unpaid)}</p>
+          </div>
+        </div>
       </CardContent>
     </Card>
+  );
+}
+
+function CountPill({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone?: "success" | "warning";
+}) {
+  const cls =
+    tone === "success"
+      ? "bg-success-soft text-success"
+      : tone === "warning"
+        ? "bg-warning-soft text-warning"
+        : "bg-muted text-foreground";
+  return (
+    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${cls}`}>
+      {label}: <span className="tabular-nums">{value.toLocaleString()}</span>
+    </span>
   );
 }
 
@@ -518,30 +581,34 @@ function StatCard({
 function ItemCard({
   rank,
   row,
-  totalMoney,
   left,
 }: {
   rank: number;
   row: AggregatedItemRow;
-  totalMoney: number;
   left: LeftInStore;
 }) {
   const priceEach = row.qtySold > 0 ? row.revenue / row.qtySold : 0;
-  const share = totalMoney > 0 ? (row.revenue / totalMoney) * 100 : 0;
   const top = rank <= 3;
 
-  let leftText = "Not in store";
-  let leftClass = "bg-muted text-muted-foreground";
+  let leftValue = "—";
+  let leftNote = "Not in store";
+  let leftBox = "bg-muted";
+  let leftText = "text-muted-foreground";
   if (left) {
+    leftValue = left.qty.toLocaleString();
     if (left.qty <= 0) {
-      leftText = "None left";
-      leftClass = "bg-destructive/10 text-destructive";
+      leftValue = "0";
+      leftNote = "None left";
+      leftBox = "bg-destructive/10";
+      leftText = "text-destructive";
     } else if (left.low) {
-      leftText = `${left.qty.toLocaleString()} left · low`;
-      leftClass = "bg-warning/15 text-warning";
+      leftNote = "Running low";
+      leftBox = "bg-warning-soft";
+      leftText = "text-warning";
     } else {
-      leftText = `${left.qty.toLocaleString()} left`;
-      leftClass = "bg-success/10 text-success";
+      leftNote = "In store";
+      leftBox = "bg-success-soft";
+      leftText = "text-success";
     }
   }
 
@@ -559,49 +626,47 @@ function ItemCard({
           <p className="text-foreground truncate text-base font-semibold" title={row.item}>
             {row.item}
           </p>
-          <p className="text-muted-foreground text-xs">{humanize(row.unit)}</p>
-        </div>
-      </div>
-
-      {/* Big numbers */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-primary/5 rounded-xl px-3 py-2.5">
-          <p className="text-muted-foreground text-xs font-semibold">Number sold</p>
-          <p className="text-2xl font-bold tabular-nums">{row.qtySold.toLocaleString()}</p>
-        </div>
-        <div className="bg-success/10 rounded-xl px-3 py-2.5">
-          <p className="text-muted-foreground text-xs font-semibold">Money taken in</p>
-          <p className="text-success truncate text-lg font-bold tabular-nums">
-            {formatETB(row.revenue)}
+          <p className="text-muted-foreground text-xs">
+            {humanize(row.unit)} · {row.qtySold > 0 ? formatETB(priceEach) : "—"} each
           </p>
         </div>
       </div>
 
-      {/* Share of money */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-muted-foreground font-semibold">Share of money</span>
-          <span className="font-semibold tabular-nums">{share.toFixed(1)}%</span>
+      {/* Sold, value, left in store */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="bg-primary/5 rounded-xl px-3 py-2.5">
+          <p className="text-muted-foreground text-xs font-semibold">Sold</p>
+          <p className="text-2xl font-bold tabular-nums">{row.qtySold.toLocaleString()}</p>
         </div>
-        <div className="bg-muted h-2 overflow-hidden rounded-full">
-          <div
-            className="bg-primary h-full rounded-full"
-            style={{ width: `${Math.min(100, Math.max(share, share > 0 ? 2 : 0))}%` }}
-          />
+        <div className="bg-primary/5 min-w-0 rounded-xl px-3 py-2.5">
+          <p className="text-muted-foreground text-xs font-semibold">Value</p>
+          <p className="truncate text-base font-bold tabular-nums leading-8" title={formatETB(row.revenue)}>
+            {formatETB(row.revenue)}
+          </p>
+        </div>
+        <div className={`rounded-xl px-3 py-2.5 ${leftBox}`}>
+          <p className={`text-xs font-semibold ${leftText}`}>Left in store</p>
+          <p className={`text-2xl font-bold tabular-nums ${leftText}`}>{leftValue}</p>
+          <p className={`text-[11px] font-semibold ${leftText}`}>{leftNote}</p>
         </div>
       </div>
 
-      {/* Price + store */}
-      <div className="mt-auto flex items-center justify-between gap-2 text-sm">
-        <span className="text-muted-foreground">
-          Price each{" "}
-          <span className="text-foreground font-semibold tabular-nums">
-            {row.qtySold > 0 ? formatETB(priceEach) : "—"}
-          </span>
-        </span>
-        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${leftClass}`}>
-          {leftText}
-        </span>
+      {/* Paid / unpaid */}
+      <div className="mt-auto grid grid-cols-2 gap-2 text-sm">
+        <div className="bg-success-soft text-success rounded-xl px-3 py-2">
+          <p className="text-xs font-semibold">Paid</p>
+          <p className="font-bold tabular-nums">
+            {row.paidQty.toLocaleString()}{" "}
+            <span className="font-semibold opacity-80">· {formatETB(row.paidMoney)}</span>
+          </p>
+        </div>
+        <div className="bg-warning-soft text-warning rounded-xl px-3 py-2">
+          <p className="text-xs font-semibold">Unpaid</p>
+          <p className="font-bold tabular-nums">
+            {row.unpaidQty.toLocaleString()}{" "}
+            <span className="font-semibold opacity-80">· {formatETB(row.unpaidMoney)}</span>
+          </p>
+        </div>
       </div>
     </div>
   );
