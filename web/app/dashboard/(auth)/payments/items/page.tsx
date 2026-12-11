@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
 import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filter-bar";
-import { Orders, Payments, Menu, Inventory } from "@/lib/resources";
+import { Orders, Payments, Menu, Inventory, Recipes } from "@/lib/resources";
 import { formatETB, humanize } from "@/lib/format";
 import {
   exportItemsSoldPdf,
@@ -42,8 +42,14 @@ type AggregatedItemRow = {
   unpaidMoney: number;
 };
 
-/** What is left in the store for one item sold. null = not linked to the store. */
-type LeftInStore = { qty: number; low: boolean } | null;
+/**
+ * What is left in the store for one item sold. When there is no number,
+ * `note` says why in plain words (no recipe, empty recipe, recipe off).
+ */
+type LeftInStore = { qty: number; low: boolean } | { qty: null; note: string };
+
+/** At or under this many left counts as running low (same as the server). */
+const LOW_LEFT = 5;
 
 /** One number split into paid and unpaid. */
 type Split = { all: number; paid: number; unpaid: number };
@@ -85,6 +91,9 @@ export default function PaymentsItemsPage() {
   // store items themselves (for items whose name matches a store item).
   const [availability, setAvailability] = useState<any[]>([]);
   const [storeItems, setStoreItems] = useState<any[]>([]);
+  // Recipes with their store items, to work out "left in store" here when the
+  // server's list has no number for an item.
+  const [recipes, setRecipes] = useState<any[]>([]);
   // Set when the store numbers could not be read, so the page can say why
   // "Left in store" is empty instead of quietly showing nothing.
   const [storeError, setStoreError] = useState<string | null>(null);
@@ -101,7 +110,7 @@ export default function PaymentsItemsPage() {
       storeErr ??= friendlyError(e, "Couldn't read the store.");
       return [];
     };
-    const [ord, pay, menu, avail, store] = await Promise.all([
+    const [ord, pay, menu, avail, store, rec] = await Promise.all([
       // Organization orders settle on their own credit ledger, not as cash
       // sales — never count them toward this items-sold report.
       Orders.list({ exclude_organization: "1" }).catch(() => []),
@@ -111,8 +120,10 @@ export default function PaymentsItemsPage() {
       // and the page tells them why.
       Inventory.menuAvailability().catch(noteStoreError),
       Inventory.list().catch(noteStoreError),
+      Recipes.list().catch(noteStoreError),
     ]);
     setStoreError(storeErr);
+    setRecipes(Array.isArray(rec) ? rec : []);
     setOrders(Array.isArray(ord) ? ord : []);
     setPayments(Array.isArray(pay) ? pay : []);
     setMenuItems(Array.isArray(menu) ? menu : []);
@@ -175,39 +186,79 @@ export default function PaymentsItemsPage() {
   }, [menuItems]);
 
   const leftFor = useMemo(() => {
-    const byMenuId = new Map<string, { makeable: number; status: string }>();
+    // 1. The server's number (stock at the place the recipe takes from).
+    const serverLeft = new Map<string, { makeable: number; status: string }>();
     for (const a of availability) {
-      if (a?.menu_item_id != null) byMenuId.set(String(a.menu_item_id), a);
+      if (a?.menu_item_id != null) serverLeft.set(String(a.menu_item_id), a);
     }
-    // No recipe on the item sold: use a menu item with the same name that has
-    // one, the same section first.
-    const sameNameWithRecipe = (row: AggregatedItemRow) => {
-      const list = (menuByName.get(nameKey(row.item)) ?? []).filter((m) => byMenuId.has(m.id));
-      const pick = list.find((m) => m.section === row.unit) ?? list[0];
-      return pick ? byMenuId.get(pick.id) : undefined;
-    };
-    // Store item with the same name: total in all places.
+
+    // Store stock per store item: all places added up.
+    const stockById = new Map<string, number>();
     const byName = new Map<string, { qty: number; min: number }>();
     for (const s of storeItems) {
-      const k = nameKey(s?.name);
-      if (!k || byName.has(k)) continue;
       const qty = (s?.stock_by_location ?? []).reduce(
         (sum: number, x: any) => sum + (Number(x?.quantity) || 0),
         0,
       );
-      byName.set(k, { qty, min: Number(s?.min_quantity) || 0 });
+      if (s?.id != null) stockById.set(String(s.id), qty);
+      const k = nameKey(s?.name);
+      if (k && !byName.has(k)) byName.set(k, { qty, min: Number(s?.min_quantity) || 0 });
     }
-    return (row: AggregatedItemRow): LeftInStore => {
-      const a = (row.menuId ? byMenuId.get(row.menuId) : undefined) ?? sameNameWithRecipe(row);
+
+    // 2. Worked out here from the recipe and the store stock, for items the
+    // server gave no number for.
+    const recipeByMenuId = new Map<string, any>();
+    for (const r of recipes) {
+      if (r?.menu_item_id != null) recipeByMenuId.set(String(r.menu_item_id), r);
+    }
+    const fromRecipe = (recipe: any): LeftInStore => {
+      if (recipe?.is_active === false) return { qty: null, note: "Recipe is off" };
+      const servings = Math.max(1, Number(recipe?.yield_quantity) || 1);
+      let makeable = Infinity;
+      for (const ing of recipe?.ingredients ?? []) {
+        const per =
+          ((Number(ing?.quantity) || 0) * (Number(ing?.waste_factor) || 1)) / servings;
+        if (per <= 0) continue;
+        const have = stockById.get(String(ing?.inventory_item_id)) ?? 0;
+        makeable = Math.min(makeable, Math.floor(have / per));
+      }
+      if (!Number.isFinite(makeable)) return { qty: null, note: "Recipe has no store items" };
+      const qty = Math.max(0, makeable);
+      return { qty, low: qty <= LOW_LEFT };
+    };
+
+    const forMenuId = (id: string | null | undefined): LeftInStore | undefined => {
+      if (!id) return undefined;
+      const a = serverLeft.get(id);
       if (a) {
         const qty = Math.max(0, Number(a.makeable) || 0);
         return { qty, low: a.status !== "in_stock" };
       }
+      const recipe = recipeByMenuId.get(id);
+      return recipe ? fromRecipe(recipe) : undefined;
+    };
+
+    return (row: AggregatedItemRow): LeftInStore => {
+      // The item sold itself.
+      const own = forMenuId(row.menuId);
+      if (own && own.qty !== null) return own;
+
+      // The same item listed again (e.g. one drink in Bar1, Bar2 and Bar3)
+      // with the recipe on another copy — same section first.
+      const copies = (menuByName.get(nameKey(row.item)) ?? []).filter((m) => m.id !== row.menuId);
+      copies.sort((a, b) => Number(b.section === row.unit) - Number(a.section === row.unit));
+      for (const c of copies) {
+        const left = forMenuId(c.id);
+        if (left && left.qty !== null) return left;
+      }
+
+      // A store item with the same name.
       const s = byName.get(nameKey(row.item));
       if (s) return { qty: s.qty, low: s.qty <= 0 || (s.min > 0 && s.qty <= s.min) };
-      return null;
+
+      return own ?? { qty: null, note: "No recipe" };
     };
-  }, [availability, storeItems, menuByName]);
+  }, [availability, storeItems, recipes, menuByName]);
 
   // All orders in the chosen dates (cancelled ones left out), each marked
   // paid or unpaid.
@@ -353,7 +404,7 @@ export default function PaymentsItemsPage() {
 
   const handleExportPdf = () => {
     try {
-      exportItemsSoldPdf(itemsRows.map((r) => ({ ...r, left: leftFor(r)?.qty ?? null })), {
+      exportItemsSoldPdf(itemsRows.map((r) => ({ ...r, left: leftFor(r).qty })), {
         periodLabel: periodText,
         unitFilter,
         foodQty: counts.food.all,
@@ -549,8 +600,8 @@ export default function PaymentsItemsPage() {
             Paid = the order has been paid. Unpaid = the order is still open. Cancelled orders and
             orders charged to an organisation account are not counted. Left in store = how many
             you can still sell from the store right now (from the item&apos;s recipe, or the store
-            item with the same name). &quot;Not in store&quot; means the item is not linked to the
-            store.
+            item with the same name). &quot;No recipe&quot; means the item is not linked to the
+            store yet: add a recipe to it in Menu.
           </p>
         </>
       )}
@@ -629,10 +680,10 @@ function ItemCard({
   const top = rank <= 3;
 
   let leftValue = "—";
-  let leftNote = "Not in store";
+  let leftNote = left.qty === null ? left.note : "";
   let leftBox = "bg-muted";
   let leftText = "text-muted-foreground";
-  if (left) {
+  if (left.qty !== null) {
     leftValue = left.qty.toLocaleString();
     if (left.qty <= 0) {
       leftValue = "0";
