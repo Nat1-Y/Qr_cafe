@@ -15,14 +15,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { PageHeader } from "@/components/page-header";
 import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filter-bar";
 import { Orders, Payments, Menu, Inventory } from "@/lib/resources";
@@ -432,109 +424,64 @@ export default function PaymentsItemsPage() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-10 text-right">#</TableHead>
-                    <TableHead>Item</TableHead>
-                    <TableHead>Section</TableHead>
-                    <TableHead className="text-right">Price each</TableHead>
-                    <TableHead className="text-right">Number sold</TableHead>
-                    <TableHead className="text-right">Money taken in</TableHead>
-                    <TableHead className="text-right">Share of money</TableHead>
-                    <TableHead className="text-right">Left in store</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {shownRows.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-muted-foreground py-12 text-center text-sm">
-                        {itemsRows.length === 0
-                          ? "Nothing was sold for these dates and section. Try other dates."
-                          : "No item matches that name."}
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    <>
-                      {shownRows.map((r, idx) => {
-                        const priceEach = r.qtySold > 0 ? r.revenue / r.qtySold : 0;
-                        const share =
-                          counts.totalRevenue > 0 ? (r.revenue / counts.totalRevenue) * 100 : 0;
-                        const left = leftFor(r);
-                        return (
-                          <TableRow key={`${r.unit}-${r.item}`}>
-                            <TableCell className="text-muted-foreground text-right text-sm tabular-nums">
-                              {idx + 1}
-                            </TableCell>
-                            <TableCell className="text-foreground text-sm font-semibold">
-                              {r.item}
-                            </TableCell>
-                            <TableCell className="text-muted-foreground text-sm">
-                              {humanize(r.unit)}
-                            </TableCell>
-                            <TableCell className="text-muted-foreground text-right text-sm tabular-nums">
-                              {r.qtySold > 0 ? formatETB(priceEach) : "—"}
-                            </TableCell>
-                            <TableCell className="text-right text-base font-semibold tabular-nums">
-                              {r.qtySold.toLocaleString()}
-                            </TableCell>
-                            <TableCell className="text-success text-right font-semibold tabular-nums">
-                              {formatETB(r.revenue)}
-                            </TableCell>
-                            <TableCell className="text-muted-foreground text-right text-sm tabular-nums">
-                              {share.toFixed(1)}%
-                            </TableCell>
-                            <TableCell className="text-right tabular-nums">
-                              {left === null ? (
-                                <span className="text-muted-foreground text-sm" title="Not linked to the store">
-                                  —
-                                </span>
-                              ) : (
-                                <span
-                                  className={
-                                    left.qty <= 0
-                                      ? "text-destructive font-semibold"
-                                      : left.low
-                                        ? "text-warning font-semibold"
-                                        : "text-foreground font-semibold"
-                                  }>
-                                  {left.qty <= 0 ? "None left" : left.qty.toLocaleString()}
-                                </span>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                      <TableRow className="bg-muted/40 hover:bg-muted/40">
-                        <TableCell />
-                        <TableCell className="font-semibold" colSpan={3}>
-                          Total{search.trim() ? " (items shown)" : ""}
-                        </TableCell>
-                        <TableCell className="text-right text-base font-bold tabular-nums">
+            <CardContent className="pt-6">
+              {shownRows.length === 0 ? (
+                <p className="text-muted-foreground py-12 text-center text-sm">
+                  {itemsRows.length === 0
+                    ? "Nothing was sold for these dates and section. Try other dates."
+                    : "No item matches that name."}
+                </p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                    {shownRows.map((r, idx) => (
+                      <ItemCard
+                        key={`${r.unit}-${r.item}`}
+                        rank={idx + 1}
+                        row={r}
+                        totalMoney={counts.totalRevenue}
+                        left={leftFor(r)}
+                      />
+                    ))}
+                  </div>
+
+                  {/* Total */}
+                  <div className="bg-primary/5 mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-4">
+                    <p className="font-semibold">
+                      Total{search.trim() ? " (items shown)" : ""}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-6">
+                      <div className="text-right">
+                        <p className="text-muted-foreground text-xs font-semibold">Number sold</p>
+                        <p className="text-xl font-bold tabular-nums">
                           {shownTotals.qty.toLocaleString()}
-                        </TableCell>
-                        <TableCell className="text-success text-right font-bold tabular-nums">
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-muted-foreground text-xs font-semibold">Money taken in</p>
+                        <p className="text-success text-xl font-bold tabular-nums">
                           {formatETB(shownTotals.money)}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-right text-sm tabular-nums">
-                          {counts.totalRevenue > 0
-                            ? `${((shownTotals.money / counts.totalRevenue) * 100).toFixed(1)}%`
-                            : "—"}
-                        </TableCell>
-                        <TableCell />
-                      </TableRow>
-                    </>
-                  )}
-                </TableBody>
-              </Table>
+                        </p>
+                      </div>
+                      {search.trim() && counts.totalRevenue > 0 && (
+                        <div className="text-right">
+                          <p className="text-muted-foreground text-xs font-semibold">Share of money</p>
+                          <p className="text-xl font-bold tabular-nums">
+                            {((shownTotals.money / counts.totalRevenue) * 100).toFixed(1)}%
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
           <p className="text-muted-foreground text-xs">
             Price each = money taken in ÷ number sold. Only paid orders are counted. Orders
             charged to an organisation account are not counted here. Left in store = how many
             you can still sell from the store right now (from the item&apos;s recipe, or the store
-            item with the same name). — means the item is not linked to the store.
+            item with the same name). &quot;Not in store&quot; means the item is not linked to the store.
           </p>
         </>
       )}
@@ -564,6 +511,99 @@ function StatCard({
         {icon}
       </CardContent>
     </Card>
+  );
+}
+
+/** One item sold, shown as a clear card. */
+function ItemCard({
+  rank,
+  row,
+  totalMoney,
+  left,
+}: {
+  rank: number;
+  row: AggregatedItemRow;
+  totalMoney: number;
+  left: LeftInStore;
+}) {
+  const priceEach = row.qtySold > 0 ? row.revenue / row.qtySold : 0;
+  const share = totalMoney > 0 ? (row.revenue / totalMoney) * 100 : 0;
+  const top = rank <= 3;
+
+  let leftText = "Not in store";
+  let leftClass = "bg-muted text-muted-foreground";
+  if (left) {
+    if (left.qty <= 0) {
+      leftText = "None left";
+      leftClass = "bg-destructive/10 text-destructive";
+    } else if (left.low) {
+      leftText = `${left.qty.toLocaleString()} left · low`;
+      leftClass = "bg-warning/15 text-warning";
+    } else {
+      leftText = `${left.qty.toLocaleString()} left`;
+      leftClass = "bg-success/10 text-success";
+    }
+  }
+
+  return (
+    <div className="bg-card flex flex-col gap-4 rounded-2xl p-5 shadow-sm">
+      {/* Name */}
+      <div className="flex items-start gap-3">
+        <span
+          className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums ${
+            top ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+          }`}>
+          {rank}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-foreground truncate text-base font-semibold" title={row.item}>
+            {row.item}
+          </p>
+          <p className="text-muted-foreground text-xs">{humanize(row.unit)}</p>
+        </div>
+      </div>
+
+      {/* Big numbers */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="bg-primary/5 rounded-xl px-3 py-2.5">
+          <p className="text-muted-foreground text-xs font-semibold">Number sold</p>
+          <p className="text-2xl font-bold tabular-nums">{row.qtySold.toLocaleString()}</p>
+        </div>
+        <div className="bg-success/10 rounded-xl px-3 py-2.5">
+          <p className="text-muted-foreground text-xs font-semibold">Money taken in</p>
+          <p className="text-success truncate text-lg font-bold tabular-nums">
+            {formatETB(row.revenue)}
+          </p>
+        </div>
+      </div>
+
+      {/* Share of money */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-muted-foreground font-semibold">Share of money</span>
+          <span className="font-semibold tabular-nums">{share.toFixed(1)}%</span>
+        </div>
+        <div className="bg-muted h-2 overflow-hidden rounded-full">
+          <div
+            className="bg-primary h-full rounded-full"
+            style={{ width: `${Math.min(100, Math.max(share, share > 0 ? 2 : 0))}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Price + store */}
+      <div className="mt-auto flex items-center justify-between gap-2 text-sm">
+        <span className="text-muted-foreground">
+          Price each{" "}
+          <span className="text-foreground font-semibold tabular-nums">
+            {row.qtySold > 0 ? formatETB(priceEach) : "—"}
+          </span>
+        </span>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${leftClass}`}>
+          {leftText}
+        </span>
+      </div>
+    </div>
   );
 }
 
