@@ -1,7 +1,7 @@
 "use client";
 
 // How a new alert gets attention: a loud bell chime and a strong phone
-// vibration for about 7 seconds (a tap anywhere stops it). No spoken words.
+// vibration for about 4 seconds (a tap anywhere stops it). No spoken words.
 // Each can be switched off per device (saved in this browser).
 //
 // Browsers only allow sound after the person has touched the page once, so
@@ -66,7 +66,7 @@ function audio(): AudioContext | null {
 }
 
 /** How long one alert rings and vibrates. */
-const ALERT_SECONDS = 7;
+const ALERT_SECONDS = 4;
 
 /** The alert that is ringing now, so a tap (or a newer alert) can stop it. */
 let current: { master: GainNode | null; startedAt: number } | null = null;
@@ -141,7 +141,7 @@ function bell(c: AudioContext, out: AudioNode, freq: number, at: number) {
 
 /**
  * The alert chime, made in the browser (no sound file to load): two rising
- * bell notes, again and again for about 7 seconds, loud. "urgent" is
+ * bell notes, again and again for about 4 seconds, loud. "urgent" is
  * quicker and higher.
  */
 export function ring(tone: Tone = "normal"): void {
@@ -188,7 +188,7 @@ export function ring(tone: Tone = "normal"): void {
 
 // ── Vibrate ────────────────────────────────────────────────────────────────
 
-/** Long strong buzzes with short breaks, for about 7 seconds. */
+/** Long strong buzzes with short breaks, for about 4 seconds. */
 export function buzz(tone: Tone = "normal"): void {
   if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
   const [on, off] = tone === "urgent" ? [500, 120] : [900, 200];
@@ -210,7 +210,7 @@ export function canVibrate(): boolean {
 }
 
 /**
- * Get attention for a new alert: about 7 seconds of loud chime and strong
+ * Get attention for a new alert: about 4 seconds of loud chime and strong
  * vibration, as this device's settings allow. A tap anywhere stops it.
  * Nothing is read out loud.
  */
