@@ -56,3 +56,23 @@ export const departmentColors = (slugs: string[]): Record<string, string> => {
   }
   return out;
 };
+
+/**
+ * Screen colours built from one department colour, as CSS variables. Set on
+ * the page root they re-tint everything that uses the theme (buttons, prices,
+ * pale highlights, focus rings, pop-ups), so the whole screen wears the
+ * picked department's colour while staying light.
+ */
+export const departmentTheme = (color: string): Record<string, string> => ({
+  "--primary": color,
+  "--primary-hover": `color-mix(in oklab, ${color} 84%, black)`,
+  "--highlight": `color-mix(in oklab, ${color} 13%, white)`,
+  "--highlight-foreground": `color-mix(in oklab, ${color} 78%, black)`,
+  "--ring": `color-mix(in srgb, ${color} 24%, transparent)`,
+  "--background": `color-mix(in oklab, ${color} 5%, white)`,
+  "--muted": `color-mix(in oklab, ${color} 8%, white)`,
+  "--secondary": `color-mix(in oklab, ${color} 8%, white)`,
+  "--overlay": `color-mix(in srgb, color-mix(in oklab, ${color} 22%, white) 62%, transparent)`,
+  "--glow-shadow": `0 10px 24px -10px color-mix(in srgb, ${color} 58%, transparent)`,
+  "--soft-shadow": `0 1px 2px color-mix(in srgb, ${color} 5%, transparent), 0 12px 32px -16px color-mix(in srgb, ${color} 24%, transparent)`,
+});

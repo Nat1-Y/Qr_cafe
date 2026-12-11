@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import LoadingSpinner from "@/components/waiter/LoadingSpinner";
 
 import { formatOrderNumber } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { departmentColors, departmentTheme } from "@/lib/ordering/department-colors";
 
 import { useWaiterCreateOrder } from "@/components/waiter/create-order/useWaiterCreateOrder";
 import OrderFiltersPanel from "@/components/waiter/create-order/OrderFiltersPanel";
@@ -67,6 +68,27 @@ export default function CreateOrderPage() {
     return map;
   }, [orderItems]);
 
+  // The picked department's colour, or none for "All". The same colours as
+  // the department chips, so the screen matches the chip that was tapped.
+  const themeColor = useMemo(() => {
+    if (!selectedMainCategory || selectedMainCategory === "all") return null;
+    const colors = departmentColors((mappedMainCategories ?? []).map((c: { id: string }) => c.id));
+    return colors[selectedMainCategory] ?? null;
+  }, [mappedMainCategories, selectedMainCategory]);
+
+  // Dress the whole screen in that colour. It goes on <html> so pop-ups
+  // (cart, check order, tables) get it too, and comes off when the waiter
+  // picks "All" or leaves this page.
+  useEffect(() => {
+    if (!themeColor) return;
+    const root = document.documentElement;
+    const vars = departmentTheme(themeColor);
+    for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+    return () => {
+      for (const k of Object.keys(vars)) root.style.removeProperty(k);
+    };
+  }, [themeColor]);
+
   if (loading) return <LoadingSpinner text="Loading the menu…" />;
 
   const tableLabel = isAddMode
@@ -123,6 +145,18 @@ export default function CreateOrderPage() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
+      {/* A soft wash of the picked department's colour over the sky: strong
+          at the top, clearing to white lower down. Fades between colours. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-1 transition-[background-color,opacity] duration-500 ease-out motion-reduce:transition-none"
+        style={{
+          backgroundColor: themeColor ?? "transparent",
+          opacity: themeColor ? 1 : 0,
+          backgroundImage:
+            "radial-gradient(60rem 28rem at 92% -10%, rgb(255 255 255 / 55%), transparent 70%), linear-gradient(180deg, rgb(255 255 255 / 80%) 0%, rgb(255 255 255 / 90%) 28%, rgb(255 255 255 / 97%) 60%, #ffffff 100%)",
+        }}
+      />
       <WaiterHeader
         onNavigateToDashboard={() => router.push("/waiter")}
         tableLabel={tableLabel}
