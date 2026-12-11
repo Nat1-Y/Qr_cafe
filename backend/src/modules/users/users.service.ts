@@ -256,11 +256,18 @@ export class UsersService {
      * and nobody else is let in through theirs.
      */
     door: "business" | "platform" = "business",
+    /**
+     * Only accounts for which this says yes may sign in (e.g. the owner page
+     * lets owners only). Checked before the password, so a staff account that
+     * shares the username can never be picked instead.
+     */
+    roleAllowed?: (role: string) => boolean,
   ) {
     let inactiveMatch: (typeof users.$inferSelect) | null = null;
     for (const candidate of await this.findLoginCandidates(username)) {
       if ((candidate.role === "super_admin") !== (door === "platform")) continue;
       if (onlyBusinessId && candidate.business_id !== onlyBusinessId) continue;
+      if (roleAllowed && !roleAllowed(candidate.role)) continue;
       if (!(await this.verifyPassword(candidate, password))) continue;
       if (candidate.is_active) return candidate;
       inactiveMatch ??= candidate;

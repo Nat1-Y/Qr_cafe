@@ -71,6 +71,10 @@ export class AuthController {
   private static readonly WRONG = "Wrong username, password or PIN.";
   private static readonly WRONG_ADMIN = "Wrong username or password.";
   private static readonly NEEDS_DEVICE = "Set up this device for your branch first, then sign in.";
+  private static readonly OWNERS_ONLY = "This sign-in is for owners. Staff, please use the staff sign-in.";
+  private static readonly STAFF_ONLY = "This sign-in is for staff. Owners, please use the owner sign-in.";
+  // Owner-tier accounts: the only ones the owner sign-in page lets in.
+  private static readonly OWNER_ROLES = new Set(["owner", "business_admin"]);
 
   /**
    * The counters one sign-in try is held against: the account being tried,
@@ -138,8 +142,28 @@ export class AuthController {
     // The password picks the account: one username can belong to several
     // cross-branch accounts (e.g. two businesses' owners). Platform admins are
     // never among them: they sign in at /auth/admin/login only.
-    const user = await this.usersService.authenticate(username, password, onlyBusinessId);
+    // The owner page lets owners in only, and the staff page staff only. This
+    // is checked here, not just in the web page, so staff can never come away
+    // from the owner page with a sign-in.
+    const portal = body.portal === "owner" || body.portal === "staff" ? body.portal : undefined;
+    const isOwner = (role: string) => AuthController.OWNER_ROLES.has(role);
+    const roleAllowed =
+      portal === "owner" ? isOwner : portal === "staff" ? (role: string) => !isOwner(role) : undefined;
+    const user = await this.usersService.authenticate(
+      username,
+      password,
+      onlyBusinessId,
+      "business",
+      roleAllowed,
+    );
     if (!user) {
+      // Right username and password, wrong page: say which page to use.
+      if (portal && (await this.usersService.authenticate(username, password, onlyBusinessId))) {
+        attempt.passed();
+        throw new UnauthorizedException(
+          portal === "owner" ? AuthController.OWNERS_ONLY : AuthController.STAFF_ONLY,
+        );
+      }
       attempt.failed();
       throw new UnauthorizedException(AuthController.WRONG);
     }

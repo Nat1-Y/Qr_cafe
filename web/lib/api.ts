@@ -16,6 +16,26 @@ export function getToken(): string | null {
   return readCookie("pa_token");
 }
 
+/**
+ * The role inside the sign-in token itself. The saved user in localStorage is
+ * only a copy that can go stale (or be changed by hand); the token is what the
+ * server checks, so the app trusts this one when they differ.
+ */
+export function tokenRole(): string | null {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const part = token.split(".")[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), "=");
+    const role = JSON.parse(atob(padded))?.role;
+    return typeof role === "string" ? role : null;
+  } catch {
+    return null;
+  }
+}
+
 // Set only while a super admin is impersonating a business owner — holds their
 // own token so "Return to admin" can restore it without a fresh login.
 export function getAdminToken(): string | null {

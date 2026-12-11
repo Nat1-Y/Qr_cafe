@@ -1,4 +1,4 @@
-import { apiFetch, getAdminToken, getToken } from "./api";
+import { apiFetch, getAdminToken, getToken, tokenRole } from "./api";
 import {
   CONFIGURABLE_ROLES,
   clearPermissions,
@@ -53,8 +53,12 @@ async function authenticate(
   password: string,
   allowedRoles: string[],
   rejectionMessage: string,
-  extra: { business_slug?: string } = {},
+  extra: { business_slug?: string; portal: "owner" | "staff" },
 ): Promise<SessionUser> {
+  // A sign-in that fails here must never leave an older one behind.
+  logout();
+  // The server also checks the page (portal): staff get no sign-in at all
+  // from the owner page, and owners none from the staff page.
   const data = await apiFetch<any>("/auth/login", {
     method: "POST",
     body: JSON.stringify({ username, password, ...extra }),
@@ -106,8 +110,8 @@ export async function login(username: string, password: string, businessSlug?: s
     username,
     password,
     businessSlug ? BUSINESS_PAGE_ROLES : OWNER_PORTAL_ROLES,
-    "This sign-in is for owners. Staff, please use the branch sign-in.",
-    businessSlug ? { business_slug: businessSlug } : {},
+    "This sign-in is for owners. Staff, please use the staff sign-in.",
+    businessSlug ? { business_slug: businessSlug, portal: "owner" } : { portal: "owner" },
   );
   // Signing out later comes back to this same page.
   rememberSignInPage(businessSlug ?? null);
@@ -126,8 +130,8 @@ export async function operatorLogin(
     username,
     password,
     operatorPortalRoles(),
-    "This sign-in is for branch staff. Owners, please use the main sign-in.",
-    businessSlug ? { business_slug: businessSlug } : {},
+    "This sign-in is for staff. Owners, please use the owner sign-in.",
+    businessSlug ? { business_slug: businessSlug, portal: "staff" } : { portal: "staff" },
   );
   // Signing out later comes back to this same page.
   rememberSignInPage(businessSlug ? `${businessSlug}/branch` : "branch");
@@ -192,7 +196,11 @@ export async function returnToAdmin(): Promise<void> {
 export function getUser(): SessionUser | null {
   if (typeof window === "undefined") return null;
   try {
-    return JSON.parse(localStorage.getItem("pa_user") || "null");
+    const user: SessionUser | null = JSON.parse(localStorage.getItem("pa_user") || "null");
+    // The token's role wins: a staff sign-in never shows the owner's pages,
+    // whatever the saved copy says.
+    const role = tokenRole();
+    return user && role && user.role !== role ? { ...user, role } : user;
   } catch {
     return null;
   }

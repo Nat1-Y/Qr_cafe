@@ -2,7 +2,7 @@
 // drives the sidebar nav and the route guard. Kept in sync with the backend's
 // backend/src/common/permissions/permissions.constants.ts.
 
-import { apiFetch } from "./api";
+import { apiFetch, tokenRole } from "./api";
 import { roleLabel } from "./auth";
 
 // Read the signed-in user's role straight from storage to avoid a circular
@@ -10,7 +10,8 @@ import { roleLabel } from "./auth";
 function currentRole(): string | undefined {
   if (typeof window === "undefined") return undefined;
   try {
-    return JSON.parse(localStorage.getItem("pa_user") || "null")?.role;
+    // The sign-in token's role first; the saved copy only when there is none.
+    return tokenRole() ?? JSON.parse(localStorage.getItem("pa_user") || "null")?.role;
   } catch {
     return undefined;
   }
@@ -122,6 +123,26 @@ export function isAllAccessRole(role?: string | null): boolean {
   return !!role && ALL_ACCESS_ROLES.includes(role);
 }
 
+// Nothing allowed: what staff get when their permissions can't be loaded.
+function noneAllowedMatrix(): PermissionMatrix {
+  const m: PermissionMatrix = {};
+  for (const r of RESOURCE_IDS) {
+    m[r] = {
+      read: false,
+      write: false,
+      update: false,
+      delete: false,
+      ...(LOCATION_SCOPED_RESOURCES.includes(r) ? { locations: [] } : {}),
+    };
+  }
+  return m;
+}
+
+// Owners see everything; staff see nothing until their real permissions load.
+function fallbackMatrix(): PermissionMatrix {
+  return isAllAccessRole(currentRole()) ? allAllowedMatrix() : noneAllowedMatrix();
+}
+
 function allAllowedMatrix(): PermissionMatrix {
   const m: PermissionMatrix = {};
   for (const r of RESOURCE_IDS) {
@@ -146,9 +167,9 @@ function readCache(): PermissionMatrix {
   if (typeof window === "undefined") return allAllowedMatrix();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    cached = raw ? (JSON.parse(raw) as PermissionMatrix) : allAllowedMatrix();
+    cached = raw ? (JSON.parse(raw) as PermissionMatrix) : fallbackMatrix();
   } catch {
-    cached = allAllowedMatrix();
+    cached = fallbackMatrix();
   }
   return cached;
 }
@@ -172,12 +193,15 @@ export async function fetchMyPermissions(): Promise<PermissionMatrix> {
     const res = await apiFetch<{ data: { permissions: PermissionMatrix } }>(
       "/role-permissions/me",
     );
-    const matrix = res?.data?.permissions ?? allAllowedMatrix();
+    const matrix = res?.data?.permissions ?? fallbackMatrix();
     setPermissions(matrix);
     return matrix;
   } catch {
-    // On failure don't lock the user out — fall back to all-allowed.
-    const m = allAllowedMatrix();
+    // On failure keep what was loaded before. With nothing loaded, owners
+    // still see everything, but staff never do: a failed load must not open
+    // the owner's pages to them.
+    if (typeof window !== "undefined" && localStorage.getItem(STORAGE_KEY)) return readCache();
+    const m = fallbackMatrix();
     setPermissions(m);
     return m;
   }

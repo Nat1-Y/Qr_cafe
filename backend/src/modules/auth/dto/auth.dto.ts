@@ -47,6 +47,14 @@ export class LoginRequestDto {
     description: "Signing in on a business's own page (/<slug>): only that business's accounts are accepted.",
   })
   business_slug?: string;
+
+  @ApiProperty({
+    required: false,
+    enum: ["owner", "staff"],
+    description:
+      "Which sign-in page this is. owner: only owners get in. staff: owners are sent to the owner page. Left out (tills, cashier, waiter): anyone.",
+  })
+  portal?: "owner" | "staff";
 }
 
 export class AdminLoginRequestDto {
