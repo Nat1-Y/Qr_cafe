@@ -43,8 +43,8 @@ function AlertSettings() {
   );
   return (
     <div className="space-y-1 px-4 pb-3">
-      {row("sound", "Sound", "Play a short ring.")}
-      {row("vibrate", "Vibrate", "Shake the phone.", canVibrate())}
+      {row("sound", "Sound", "Ring loud for about 7 seconds. Tap to stop.")}
+      {row("vibrate", "Vibrate", "Shake the phone hard for about 7 seconds.", canVibrate())}
       <Button variant="secondary" size="sm" className="mt-1 w-full" onClick={() => announce()}>
         Try it
       </Button>
