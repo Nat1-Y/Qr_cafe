@@ -18,10 +18,10 @@ interface MenuItemCardProps {
 }
 
 /**
- * Touch-first menu tile in its department's colour: a soft wash of the
- * colour, the price in a deeper shade and a solid round "+". One tap
- * anywhere adds one. When the item is in the order the wash gets stronger,
- * a ring of the colour goes round it and the "+" shows how many.
+ * Touch-first menu tile, bold like the department chips: solid department
+ * colour with white text. The full item name always shows (no cut-off). One
+ * tap anywhere adds one. When the item is in the order the tile turns a
+ * deeper shade with a white ring inside and the "+" shows how many.
  */
 const MenuItemCard: React.FC<MenuItemCardProps> = ({ item, quantity = 0, onAddToCart, color, availability }) => {
   const isOut = availability?.status === "out";
@@ -31,13 +31,12 @@ const MenuItemCard: React.FC<MenuItemCardProps> = ({ item, quantity = 0, onAddTo
 
   const style = {
     "--c": c,
-    // Pale at the bottom, a little stronger at the top; stronger still once picked.
     backgroundImage: picked
-      ? "linear-gradient(160deg, color-mix(in oklab, var(--c) 26%, white) 0%, color-mix(in oklab, var(--c) 12%, white) 100%)"
-      : "linear-gradient(160deg, color-mix(in oklab, var(--c) 18%, white) 0%, color-mix(in oklab, var(--c) 6%, white) 100%)",
+      ? "linear-gradient(150deg, color-mix(in oklab, var(--c) 88%, black) 0%, color-mix(in oklab, var(--c) 72%, black) 100%)"
+      : "linear-gradient(150deg, color-mix(in oklab, var(--c) 88%, white) 0%, var(--c) 55%, color-mix(in oklab, var(--c) 90%, black) 100%)",
     boxShadow: picked
-      ? "0 0 0 2.5px var(--c), 0 14px 30px -16px color-mix(in srgb, var(--c) 60%, transparent)"
-      : "0 1px 2px color-mix(in srgb, var(--c) 8%, transparent), 0 12px 28px -18px color-mix(in srgb, var(--c) 45%, transparent)",
+      ? "inset 0 0 0 3px rgb(255 255 255 / 85%), 0 0 0 3px var(--background), 0 0 0 6px var(--c), 0 16px 30px -14px color-mix(in srgb, var(--c) 75%, transparent)"
+      : "0 14px 28px -16px color-mix(in srgb, var(--c) 70%, transparent), 0 2px 4px color-mix(in srgb, var(--c) 18%, transparent)",
   } as React.CSSProperties;
 
   return (
@@ -47,34 +46,32 @@ const MenuItemCard: React.FC<MenuItemCardProps> = ({ item, quantity = 0, onAddTo
       aria-label={`Add ${item.name}${picked ? `, ${quantity} in the order` : ""}`}
       style={style}
       className={cn(
-        "group relative isolate flex min-h-[118px] flex-col justify-between gap-3 overflow-hidden rounded-[1.5rem] p-4 text-left transition-[box-shadow,transform,filter] duration-200 outline-none select-none [touch-action:manipulation] hover:-translate-y-0.5 active:scale-[0.97] focus-visible:ring-4 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100",
-        isOut && "saturate-[0.35]",
+        "group relative isolate flex min-h-[124px] flex-col justify-between gap-3 overflow-hidden rounded-[1.5rem] p-4 text-left text-white transition-[box-shadow,transform,filter] duration-200 outline-none select-none [touch-action:manipulation] hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.97] focus-visible:ring-4 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100",
+        isOut && "saturate-[0.3]",
       )}>
-      {/* A soft glow of the colour in the top corner. */}
+      {/* A soft light in the top corner, for a little shine. */}
       <span
         aria-hidden
-        className="pointer-events-none absolute -top-10 -right-10 -z-10 size-28 rounded-full opacity-70 blur-xl transition-opacity duration-200 group-hover:opacity-100"
-        style={{ background: "color-mix(in oklab, var(--c) 30%, white)" }}
+        className="pointer-events-none absolute -top-12 -right-12 -z-10 size-32 rounded-full bg-white/20 blur-2xl"
       />
 
-      <span
-        className="line-clamp-2 pr-1 text-[15px] leading-snug font-semibold [overflow-wrap:anywhere]"
-        style={{ color: isOut ? "var(--muted-foreground)" : "color-mix(in oklab, var(--c) 35%, #10233a)" }}>
+      {/* The whole name, on as many lines as it needs. */}
+      <span className="text-base leading-snug font-bold break-words [text-shadow:0_1px_2px_rgb(0_0_0/18%)]">
         {item.name}
       </span>
 
       <span className="flex items-end justify-between gap-2">
         <span className="min-w-0">
-          <span className="block text-base font-bold" style={{ color: "color-mix(in oklab, var(--c) 82%, black)" }}>
+          <span className="block text-[17px] font-extrabold tracking-tight [text-shadow:0_1px_2px_rgb(0_0_0/18%)]">
             {formatETB(item.price)}
           </span>
           {/* A hint only: out-of-stock items stay orderable. */}
           {isOut ? (
-            <span className="mt-1 inline-block rounded-full bg-destructive-soft px-2 py-0.5 text-meta font-semibold text-destructive">
+            <span className="mt-1 inline-block rounded-full bg-white px-2 py-0.5 text-meta font-bold text-destructive">
               Out of stock
             </span>
           ) : isLow ? (
-            <span className="mt-1 inline-block rounded-full bg-warning-soft px-2 py-0.5 text-meta font-semibold text-warning">
+            <span className="mt-1 inline-block rounded-full bg-white px-2 py-0.5 text-meta font-bold text-warning">
               {availability!.makeable} left
             </span>
           ) : null}
@@ -84,21 +81,15 @@ const MenuItemCard: React.FC<MenuItemCardProps> = ({ item, quantity = 0, onAddTo
           <span
             key={quantity}
             aria-hidden
-            className="flex size-11 shrink-0 animate-pop items-center justify-center rounded-full text-base font-bold text-white ring-4 ring-white/70 motion-reduce:animate-none"
-            style={{
-              background: "var(--c)",
-              boxShadow: "0 10px 22px -10px color-mix(in srgb, var(--c) 75%, transparent)",
-            }}>
+            className="flex size-11 shrink-0 animate-pop items-center justify-center rounded-full bg-white text-lg font-extrabold shadow-md motion-reduce:animate-none"
+            style={{ color: "color-mix(in oklab, var(--c) 85%, black)" }}>
             {quantity}
           </span>
         ) : (
           <span
             aria-hidden
-            className="flex size-11 shrink-0 items-center justify-center rounded-full text-white transition-transform duration-200 group-hover:scale-110 motion-reduce:group-hover:scale-100"
-            style={{
-              background: "var(--c)",
-              boxShadow: "0 8px 18px -10px color-mix(in srgb, var(--c) 70%, transparent)",
-            }}>
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/95 shadow-md transition-transform duration-200 group-hover:scale-110 motion-reduce:group-hover:scale-100"
+            style={{ color: "var(--c)" }}>
             <PlusIcon className="size-5" />
           </span>
         )}
