@@ -2,7 +2,7 @@
 
 // The signed-in person's alerts (the bell): loaded from the server, pushed live
 // on the /notifications socket, with a slow poll when the socket is down. A
-// new alert rings, speaks and vibrates (see alert-sound.ts).
+// new alert rings and vibrates (see alert-sound.ts).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { apiBase } from "@/lib/staff/qr-live";
@@ -40,7 +40,7 @@ export function useNotifications(bearer: string | null, onNew?: (n: AppNotificat
   }, [onNew]);
 
   const fresh = useCallback((n: AppNotification) => {
-    announce(n.title, URGENT_KINDS.has(n.kind) ? "urgent" : "normal");
+    announce(URGENT_KINDS.has(n.kind) ? "urgent" : "normal");
     onNewRef.current?.(n);
   }, []);
 

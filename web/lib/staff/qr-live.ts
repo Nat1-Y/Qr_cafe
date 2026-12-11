@@ -110,11 +110,11 @@ export const qrStaffApi = {
 };
 
 /**
- * Ring for a new QR order or guest request: chime, spoken words and phone
+ * Ring for a new QR order or guest request: chime and phone
  * vibration, as this device's alert settings allow (see lib/notify).
  */
-export function playChime(say = "New alert"): void {
-  announce(say);
+export function playChime(): void {
+  announce();
 }
 
 const POLL_MS = 15_000;
@@ -172,7 +172,7 @@ export function useQrStaffFeed(
         if (!r) return;
         setRequests((prev) => [...prev.filter((x) => !(x.table_number === r.table_number && x.type === r.type)), r]);
         if (!shouldAlertRef.current || shouldAlertRef.current(r)) {
-          playChime(`Table ${r.table_number} ${r.type === "request_bill" ? "is asking for the bill" : "is calling a waiter"}`);
+          playChime();
         }
       });
       socket.on("assist_dismissed", (payload: { id?: string }) => {

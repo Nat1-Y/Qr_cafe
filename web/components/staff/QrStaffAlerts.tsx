@@ -35,7 +35,7 @@ export function QrStaffAlerts({
     (order: PushedOrder) => {
       if (!isMine(order.waiter_id)) return;
       const where = order.table_number != null ? `Table ${order.table_number}` : "a table";
-      playChime(`New QR order from ${where}`);
+      playChime();
       const who = order.employee_name ? ` · ${order.employee_name}` : "· no waiter";
       toast.info(`New QR order #${order.order_number ?? ""} from ${where}${who}`, { duration: 6000 });
       onNewQrOrder?.();

@@ -1,7 +1,8 @@
 "use client";
 
-// How a new alert gets attention: a chime, a short spoken message and a phone
-// vibration. Each can be switched off per device (saved in this browser).
+// How a new alert gets attention: a soft bell chime and a strong phone
+// vibration. No spoken words. Each can be switched off per device (saved in
+// this browser).
 //
 // Browsers only allow sound after the person has touched the page once, so
 // the first tap anywhere "unlocks" sound for the rest of the visit. Before
@@ -9,19 +10,21 @@
 
 export interface AlertPrefs {
   sound: boolean;
-  voice: boolean;
   vibrate: boolean;
 }
 
 const PREFS_KEY = "qr_alert_prefs";
-const DEFAULT_PREFS: AlertPrefs = { sound: true, voice: true, vibrate: true };
+const DEFAULT_PREFS: AlertPrefs = { sound: true, vibrate: true };
 const listeners = new Set<(p: AlertPrefs) => void>();
 
 export function getAlertPrefs(): AlertPrefs {
   if (typeof window === "undefined") return DEFAULT_PREFS;
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "null") as Partial<AlertPrefs> | null;
-    return { ...DEFAULT_PREFS, ...(saved ?? {}) };
+    return {
+      sound: saved?.sound ?? DEFAULT_PREFS.sound,
+      vibrate: saved?.vibrate ?? DEFAULT_PREFS.vibrate,
+    };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -69,12 +72,6 @@ export function unlockAlertSound(): void {
   const unlock = () => {
     const c = audio();
     if (c && c.state === "suspended") void c.resume().catch(() => undefined);
-    // iOS also wants speech started from a tap once.
-    try {
-      if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
-    } catch {
-      // ignore
-    }
   };
   window.addEventListener("pointerdown", unlock, { passive: true });
   window.addEventListener("keydown", unlock);
@@ -82,51 +79,60 @@ export function unlockAlertSound(): void {
 
 export type Tone = "normal" | "urgent";
 
-/** A short chime made in the browser (no sound file to load). */
+/**
+ * One soft bell note: a clean main tone with two quiet overtones, a fast
+ * start and a long gentle fade, like a desk bell.
+ */
+function bell(c: AudioContext, out: AudioNode, freq: number, at: number, loud: number) {
+  const parts: Array<[number, number, number]> = [
+    // [times the main tone, loudness, fade in seconds]
+    [1, 1, 1.1],
+    [2, 0.28, 0.6],
+    [3.01, 0.1, 0.35],
+  ];
+  for (const [mult, level, fade] of parts) {
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq * mult;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(loud * level, at + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + fade);
+    osc.connect(gain).connect(out);
+    osc.start(at);
+    osc.stop(at + fade + 0.05);
+  }
+}
+
+/**
+ * The alert chime, made in the browser (no sound file to load): two calm
+ * rising bell notes, played twice so nobody misses it. "urgent" is quicker,
+ * higher and plays three times.
+ */
 export function ring(tone: Tone = "normal"): void {
   const c = audio();
   if (!c) return;
   try {
     if (c.state === "suspended") void c.resume().catch(() => undefined);
-    const now = c.currentTime;
-    const notes = tone === "urgent" ? [880, 660, 880, 660] : [660, 880, 1046];
-    notes.forEach((freq, i) => {
-      const at = now + i * 0.16;
-      const osc = c.createOscillator();
-      const gain = c.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(0.3, at + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
-      osc.connect(gain).connect(c.destination);
-      osc.start(at);
-      osc.stop(at + 0.32);
-    });
+    // Keeps the chime loud without crackling on small phone speakers.
+    const squeeze = c.createDynamicsCompressor();
+    squeeze.threshold.value = -10;
+    squeeze.ratio.value = 4;
+    const master = c.createGain();
+    master.gain.value = 0.9;
+    squeeze.connect(master).connect(c.destination);
+
+    const start = c.currentTime + 0.02;
+    const urgent = tone === "urgent";
+    const notes = urgent ? [987.8, 1318.5] : [659.3, 987.8]; // B5→E6 / E5→B5
+    const gap = urgent ? 0.14 : 0.2;
+    const again = urgent ? 0.55 : 0.85;
+    const times = urgent ? 3 : 2;
+    for (let r = 0; r < times; r++) {
+      notes.forEach((f, i) => bell(c, squeeze, f, start + r * again + i * gap, 0.7));
+    }
   } catch {
     // Sound blocked: the toast still shows.
-  }
-}
-
-// ── Voice ──────────────────────────────────────────────────────────────────
-
-/** Read a short message out loud with the device's own voice. */
-export function speak(text: string): void {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  const words = text.replace(/\s+/g, " ").trim().slice(0, 200);
-  if (!words) return;
-  try {
-    const synth = window.speechSynthesis;
-    const u = new SpeechSynthesisUtterance(words);
-    u.lang = "en-US";
-    u.rate = 0.95;
-    u.volume = 1;
-    const voice = synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith("en"));
-    if (voice) u.voice = voice;
-    // Let the chime finish first.
-    window.setTimeout(() => synth.speak(u), 550);
-  } catch {
-    // no voice on this device
   }
 }
 
@@ -135,7 +141,8 @@ export function speak(text: string): void {
 export function buzz(tone: Tone = "normal"): void {
   if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
   try {
-    navigator.vibrate(tone === "urgent" ? [300, 120, 300, 120, 300] : [200, 100, 200]);
+    // Long, strong buzzes that match the chime.
+    navigator.vibrate(tone === "urgent" ? [500, 150, 500, 150, 500, 150, 500] : [450, 180, 450]);
   } catch {
     // not allowed here
   }
@@ -146,17 +153,12 @@ export function canVibrate(): boolean {
   return typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
 }
 
-export function canSpeak(): boolean {
-  return typeof window !== "undefined" && "speechSynthesis" in window;
-}
-
 /**
- * Get attention for a new alert: chime, spoken words and vibration, as this
- * device's settings allow. `say` is what is read out loud.
+ * Get attention for a new alert: chime and vibration, as this device's
+ * settings allow. Nothing is read out loud.
  */
-export function announce(say: string, tone: Tone = "normal"): void {
+export function announce(tone: Tone = "normal"): void {
   const p = getAlertPrefs();
   if (p.sound) ring(tone);
   if (p.vibrate) buzz(tone);
-  if (p.voice) speak(say);
 }

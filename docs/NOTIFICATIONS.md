@@ -17,10 +17,10 @@ settings button (saved in that browser).
   is down the web app asks `GET /api/notifications` every 30 s.
 - `GET /api/notifications` (newest 40), `POST /api/notifications/read`
   (`{ ids }`, or `{}` for all). A till with no signed-in person gets 401.
-- Web: `lib/notify/alert-sound.ts` (chime, voice, vibrate, per-device
+- Web: `lib/notify/alert-sound.ts` (bell chime and vibrate, no voice; per-device
   settings), `lib/notify/use-notifications.ts` (list, socket, poll),
   `components/notify/notification-bell.tsx`. QR orders and "call waiter" on
-  the cashier and waiter screens ring, speak and vibrate the same way.
+  the cashier and waiter screens ring and vibrate the same way.
 
 ## What sends what
 

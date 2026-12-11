@@ -12,7 +12,6 @@ import { timeAgo } from "@/lib/staff/qr-live";
 import { useNotifications, type AppNotification } from "@/lib/notify/use-notifications";
 import {
   announce,
-  canSpeak,
   canVibrate,
   getAlertPrefs,
   onAlertPrefs,
@@ -29,7 +28,7 @@ const KIND_DOT: Record<string, string> = {
   fine: "bg-orange-500",
 };
 
-/** Sound, voice and vibrate switches for this device. */
+/** Sound and vibrate switches for this device. */
 function AlertSettings() {
   const [prefs, setPrefs] = useState<AlertPrefs>(() => getAlertPrefs());
   useEffect(() => onAlertPrefs(setPrefs), []);
@@ -45,9 +44,8 @@ function AlertSettings() {
   return (
     <div className="space-y-1 px-4 pb-3">
       {row("sound", "Sound", "Play a short ring.")}
-      {row("voice", "Read out loud", "Say the alert in words.", canSpeak())}
       {row("vibrate", "Vibrate", "Shake the phone.", canVibrate())}
-      <Button variant="secondary" size="sm" className="mt-1 w-full" onClick={() => announce("This is how a new alert sounds.")}>
+      <Button variant="secondary" size="sm" className="mt-1 w-full" onClick={() => announce()}>
         Try it
       </Button>
     </div>
@@ -56,7 +54,7 @@ function AlertSettings() {
 
 /**
  * The bell: the signed-in person's alerts, with a count of the ones not read.
- * New alerts ring, speak and vibrate, and show a short message at the bottom.
+ * New alerts ring and vibrate, and show a short message at the bottom.
  * `canOpenLinks` is off in the cashier and waiter apps (dashboard links don't
  * open there).
  */
