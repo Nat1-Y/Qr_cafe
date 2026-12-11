@@ -61,6 +61,10 @@ export const Inventory = {
       window: null,
       stats: {},
     })),
+  // How many of each menu item can still be made from store stock (only items
+  // with a recipe; the same number waiters see).
+  menuAvailability: (): Promise<{ menu_item_id: string; makeable: number; status: string }[]> =>
+    apiFetch("/inventory/menu-availability").then((d) => d.data.items ?? []),
   create: (b: any) => apiFetch("/inventory", j(b)),
   update: (id: string, b: any) => apiFetch(`/inventory/${id}`, put(b)),
   // Bulk create/update. The backend upserts each item (and seeds/reconciles

@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/page-header";
 import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filter-bar";
-import { Orders, Payments, Menu } from "@/lib/resources";
+import { Orders, Payments, Menu, Inventory } from "@/lib/resources";
 import { formatETB, humanize } from "@/lib/format";
 import {
   exportItemsSoldPdf,
@@ -42,7 +42,13 @@ type AggregatedItemRow = {
   item: string;
   qtySold: number;
   revenue: number;
+  menuId: string | null;
 };
+
+/** What is left in the store for one item sold. null = not linked to the store. */
+type LeftInStore = { qty: number; low: boolean } | null;
+
+const nameKey = (s: unknown) => String(s ?? "").trim().toLowerCase();
 
 // A business unit counts as "beverages" when its name looks drink-related;
 // everything else is treated as food. Keyed off the menu item's main_category,
@@ -73,6 +79,10 @@ export default function PaymentsItemsPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [menuItems, setMenuItems] = useState<any[]>([]);
+  // Store numbers: how many can still be made (items with a recipe), and the
+  // store items themselves (for items whose name matches a store item).
+  const [availability, setAvailability] = useState<any[]>([]);
+  const [storeItems, setStoreItems] = useState<any[]>([]);
 
   const [dateRange, setDateRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
   const [viewingLabel, setViewingLabel] = useState("Today");
@@ -81,16 +91,21 @@ export default function PaymentsItemsPage() {
   const [search, setSearch] = useState("");
 
   const fetchData = async () => {
-    const [ord, pay, menu] = await Promise.all([
+    const [ord, pay, menu, avail, store] = await Promise.all([
       // Organization orders settle on their own credit ledger, not as cash
       // sales — never count them toward this items-sold report.
       Orders.list({ exclude_organization: "1" }).catch(() => []),
       Payments.history().catch(() => []),
       Menu.items().catch(() => []),
+      // People who may not read the store just get no "Left in store" numbers.
+      Inventory.menuAvailability().catch(() => []),
+      Inventory.list().catch(() => []),
     ]);
     setOrders(Array.isArray(ord) ? ord : []);
     setPayments(Array.isArray(pay) ? pay : []);
     setMenuItems(Array.isArray(menu) ? menu : []);
+    setAvailability(Array.isArray(avail) ? avail : []);
+    setStoreItems(Array.isArray(store) ? store : []);
   };
 
   useEffect(() => {
@@ -119,7 +134,7 @@ export default function PaymentsItemsPage() {
 
   const handleExportPdf = () => {
     try {
-      exportItemsSoldPdf(itemsRows, {
+      exportItemsSoldPdf(itemsRows.map((r) => ({ ...r, left: leftFor(r)?.qty ?? null })), {
         periodLabel: periodText,
         unitFilter,
         foodQty: counts.foodQty,
@@ -138,6 +153,44 @@ export default function PaymentsItemsPage() {
     () => makeGetItemDepartment(menuItems),
     [menuItems],
   );
+
+  // Menu item id by name, for order lines that carry no menu_item_id.
+  const menuIdByName = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const it of menuItems) {
+      const k = nameKey(it?.name);
+      if (k && it?.id != null && !m.has(k)) m.set(k, String(it.id));
+    }
+    return m;
+  }, [menuItems]);
+
+  const leftFor = useMemo(() => {
+    const byMenuId = new Map<string, { makeable: number; status: string }>();
+    for (const a of availability) {
+      if (a?.menu_item_id != null) byMenuId.set(String(a.menu_item_id), a);
+    }
+    // Store item with the same name: total in all places.
+    const byName = new Map<string, { qty: number; min: number }>();
+    for (const s of storeItems) {
+      const k = nameKey(s?.name);
+      if (!k || byName.has(k)) continue;
+      const qty = (s?.stock_by_location ?? []).reduce(
+        (sum: number, x: any) => sum + (Number(x?.quantity) || 0),
+        0,
+      );
+      byName.set(k, { qty, min: Number(s?.min_quantity) || 0 });
+    }
+    return (row: AggregatedItemRow): LeftInStore => {
+      const a = row.menuId ? byMenuId.get(row.menuId) : undefined;
+      if (a) {
+        const qty = Math.max(0, Number(a.makeable) || 0);
+        return { qty, low: a.status !== "in_stock" };
+      }
+      const s = byName.get(nameKey(row.item));
+      if (s) return { qty: s.qty, low: s.qty <= 0 || (s.min > 0 && s.qty <= s.min) };
+      return null;
+    };
+  }, [availability, storeItems]);
 
   const filteredOrders = useMemo(() => {
     const paid = payments.filter((p) => normalizeStatus(p?.status) === "paid");
@@ -176,8 +229,13 @@ export default function PaymentsItemsPage() {
         const qty = parseInt(it?.quantity, 10) || 0;
         const revenue = getItemSubtotal(it);
         const key = `${unit}__${name}`;
+        const menuId =
+          it?.menu_item_id != null && it.menu_item_id !== ""
+            ? String(it.menu_item_id)
+            : menuIdByName.get(nameKey(name)) ?? null;
         const prev =
-          map.get(key) || { unit, item: name, qtySold: 0, revenue: 0 };
+          map.get(key) || { unit, item: name, qtySold: 0, revenue: 0, menuId };
+        if (!prev.menuId && menuId) prev.menuId = menuId;
         prev.qtySold += qty;
         prev.revenue += Number.isFinite(revenue) ? revenue : 0;
         map.set(key, prev);
@@ -193,7 +251,7 @@ export default function PaymentsItemsPage() {
           ? b.qtySold - a.qtySold || b.revenue - a.revenue
           : b.revenue - a.revenue || b.qtySold - a.qtySold,
       );
-  }, [filteredOrders, getItemDepartment, unitFilter, sortBy]);
+  }, [filteredOrders, getItemDepartment, menuIdByName, unitFilter, sortBy]);
 
   const counts = useMemo(() => {
     let foodQty = 0;
@@ -385,12 +443,13 @@ export default function PaymentsItemsPage() {
                     <TableHead className="text-right">Number sold</TableHead>
                     <TableHead className="text-right">Money taken in</TableHead>
                     <TableHead className="text-right">Share of money</TableHead>
+                    <TableHead className="text-right">Left in store</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {shownRows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-muted-foreground py-12 text-center text-sm">
+                      <TableCell colSpan={8} className="text-muted-foreground py-12 text-center text-sm">
                         {itemsRows.length === 0
                           ? "Nothing was sold for these dates and section. Try other dates."
                           : "No item matches that name."}
@@ -402,6 +461,7 @@ export default function PaymentsItemsPage() {
                         const priceEach = r.qtySold > 0 ? r.revenue / r.qtySold : 0;
                         const share =
                           counts.totalRevenue > 0 ? (r.revenue / counts.totalRevenue) * 100 : 0;
+                        const left = leftFor(r);
                         return (
                           <TableRow key={`${r.unit}-${r.item}`}>
                             <TableCell className="text-muted-foreground text-right text-sm tabular-nums">
@@ -425,6 +485,24 @@ export default function PaymentsItemsPage() {
                             <TableCell className="text-muted-foreground text-right text-sm tabular-nums">
                               {share.toFixed(1)}%
                             </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {left === null ? (
+                                <span className="text-muted-foreground text-sm" title="Not linked to the store">
+                                  —
+                                </span>
+                              ) : (
+                                <span
+                                  className={
+                                    left.qty <= 0
+                                      ? "text-destructive font-semibold"
+                                      : left.low
+                                        ? "text-warning font-semibold"
+                                        : "text-foreground font-semibold"
+                                  }>
+                                  {left.qty <= 0 ? "None left" : left.qty.toLocaleString()}
+                                </span>
+                              )}
+                            </TableCell>
                           </TableRow>
                         );
                       })}
@@ -444,6 +522,7 @@ export default function PaymentsItemsPage() {
                             ? `${((shownTotals.money / counts.totalRevenue) * 100).toFixed(1)}%`
                             : "—"}
                         </TableCell>
+                        <TableCell />
                       </TableRow>
                     </>
                   )}
@@ -453,7 +532,9 @@ export default function PaymentsItemsPage() {
           </Card>
           <p className="text-muted-foreground text-xs">
             Price each = money taken in ÷ number sold. Only paid orders are counted. Orders
-            charged to an organisation account are not counted here.
+            charged to an organisation account are not counted here. Left in store = how many
+            you can still sell from the store right now (from the item&apos;s recipe, or the store
+            item with the same name). — means the item is not linked to the store.
           </p>
         </>
       )}

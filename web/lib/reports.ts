@@ -1216,6 +1216,8 @@ export interface ItemsSoldPdfRow {
   item: string;
   qtySold: number;
   revenue: number;
+  /** Left in store right now; null = not linked to the store. */
+  left?: number | null;
 }
 
 export function exportItemsSoldPdf(
@@ -1256,7 +1258,7 @@ export function exportItemsSoldPdf(
 
   autoTable(doc, {
     startY: 44,
-    head: [["#", "Item", "Section", "Price each", "Number sold", "Money taken in", "Share"]],
+    head: [["#", "Item", "Section", "Price each", "Number sold", "Money taken in", "Share", "Left in store"]],
     body: rows.map((r, i) => [
       String(i + 1),
       r.item,
@@ -1265,8 +1267,9 @@ export function exportItemsSoldPdf(
       r.qtySold.toLocaleString(),
       formatETB(r.revenue),
       share(r.revenue),
+      r.left == null ? "-" : r.left.toLocaleString(),
     ]),
-    foot: [["", "Total", "", "", meta.totalQty.toLocaleString(), formatETB(meta.totalRevenue), "100%"]],
+    foot: [["", "Total", "", "", meta.totalQty.toLocaleString(), formatETB(meta.totalRevenue), "100%", ""]],
     showFoot: "lastPage",
     styles: { fontSize: 9 },
     headStyles: { fillColor: [11, 114, 208] },
@@ -1277,6 +1280,7 @@ export function exportItemsSoldPdf(
       4: { halign: "right" },
       5: { halign: "right" },
       6: { halign: "right" },
+      7: { halign: "right" },
     },
   });
 
