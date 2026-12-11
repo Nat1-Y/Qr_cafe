@@ -233,6 +233,7 @@ const ROLE_LABELS: Record<string, string> = {
   accountant: "Accountant",
   housekeeping: "Housekeeping",
   buyer: "Buyer",
+  purchaser: "Purchaser",
 };
 
 export function roleLabel(role?: string | null): string {

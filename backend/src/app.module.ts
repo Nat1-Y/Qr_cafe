@@ -30,6 +30,7 @@ import { CustomerModule } from "./modules/customer/customer.module";
 import { BrandingModule } from "./modules/branding/branding.module";
 import { TelegramModule } from "./modules/telegram/telegram.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
+import { StoreRequestsModule } from "./modules/store-requests/store-requests.module";
 import { DbModule } from "./db/db.module";
 import { AppController } from "./app.controller";
 import { jwtSecret } from "./common/config/secrets";
@@ -69,6 +70,7 @@ import { jwtSecret } from "./common/config/secrets";
     BrandingModule,
     TelegramModule,
     NotificationsModule,
+    StoreRequestsModule,
   ],
   controllers: [AppController],
   providers: [],

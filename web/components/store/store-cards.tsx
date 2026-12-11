@@ -433,7 +433,7 @@ export function StoreTile({
           <h3 className="truncate text-2xl leading-tight font-semibold text-white" title={place.name}>
             {place.name}
           </h3>
-          <p className="text-sm text-white/85">{place.description || placeTypeLabel(place.location_type)}</p>
+          {place.description && <p className="text-sm text-white/85">{place.description}</p>}
         </div>
         {stats && (
           <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">

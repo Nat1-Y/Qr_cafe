@@ -31,21 +31,25 @@ test("owner adds a store, then items in it", async ({ page }) => {
   await page.waitForURL(/\/dashboard\/store\/locations$/);
 
   // A store of its own, so the test never touches real stock.
-  const place = `Test store ${Date.now()}`;
+  const first = `Test store ${Date.now()}`;
+  const place = `${first} B`;
   await page.getByRole("button", { name: "Add store" }).first().click();
   const addPlace = page.getByRole("dialog", { name: "Add store" });
-  await addPlace.getByRole("textbox").first().fill(place);
+  // Adding a store asks only for its name.
+  await expect(addPlace.getByRole("textbox")).toHaveCount(1);
+  await expect(addPlace.getByRole("combobox")).toHaveCount(0);
+  await addPlace.getByRole("textbox").fill(first);
   await addPlace.getByRole("button", { name: "Save" }).click();
-  const placeCard = page.getByRole("article", { name: place });
-  await expect(placeCard).toBeVisible();
+  await expect(page.getByRole("article", { name: first })).toBeVisible();
 
-  // Edit it: the type the server saves is the one picked.
-  await placeCard.getByRole("button", { name: `Edit ${place}` }).click();
+  // Rename it: the name the server saves is the one typed.
+  await page.getByRole("button", { name: `Edit ${first}` }).click();
   const editPlace = page.getByRole("dialog", { name: "Edit store" });
-  await editPlace.getByRole("combobox").selectOption("cold_storage");
+  await editPlace.getByRole("textbox").fill(place);
   await editPlace.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Store saved")).toBeVisible();
-  await expect(placeCard).toContainText("Fridge / cold room");
+  const placeCard = page.getByRole("article", { name: place });
+  await expect(placeCard).toBeVisible();
   await shot("2-locations");
 
   // Open the store.

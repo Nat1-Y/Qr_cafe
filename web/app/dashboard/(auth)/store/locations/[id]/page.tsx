@@ -14,7 +14,7 @@ import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { adjustBody, isTrackedAt, qtyAt, type StockItem, type StockPlace } from "@/lib/inventory/stock";
 import { AdjustStockDialog, type AdjustState } from "@/components/inventory/AdjustStockDialog";
-import { ItemCard, PlaceIcon, placeTypeLabel, type PlaceWithNote } from "@/components/store/store-cards";
+import { ItemCard, PlaceIcon, type PlaceWithNote } from "@/components/store/store-cards";
 import { AddMoreDialog, EditItemDialog, NewItemDialog } from "@/components/store/store-item-dialogs";
 import { useIsStorekeeper } from "@/components/store/store-shell";
 import { locationsSection, placeTones, statusTone, stockStatus, storeTools, toneFor } from "@/components/store/store-theme";
@@ -59,7 +59,9 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
     }
   }
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load when the page opens
     reload();
+     
   }, []);
 
   const place = places.find((p) => p.id === id) ?? null;
@@ -170,10 +172,11 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-3xl leading-tight font-semibold text-white">{place.name}</h1>
-            <p className="text-sm text-white/85">
-              {place.description || placeTypeLabel(place.location_type)}
-              {place.is_default && " · Main store"}
-            </p>
+            {(place.description || place.is_default) && (
+              <p className="text-sm text-white/85">
+                {[place.description, place.is_default && "Main store"].filter(Boolean).join(" · ")}
+              </p>
+            )}
           </div>
           {canAdd && (
             <Button

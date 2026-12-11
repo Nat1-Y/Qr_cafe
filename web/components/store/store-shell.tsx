@@ -17,6 +17,7 @@ export function useIsStorekeeper() {
 /** Where the small "back" link on top of a Store page goes. */
 function backFor(pathname: string, storekeeper: boolean): { href: string; title: string } | null {
   if (pathname === "/dashboard/store") return null;
+  if (pathname.startsWith("/dashboard/store/requests")) return { href: "/dashboard/store", title: "Store" };
   if (pathname === locationsSection.href) return storekeeper ? null : { href: "/dashboard/store", title: "Store" };
   return { href: locationsSection.href, title: storekeeper ? "My stores" : "Store locations" };
 }

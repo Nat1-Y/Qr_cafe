@@ -27,10 +27,12 @@ import {
   CalculatorIcon,
   BroomIcon,
   ShoppingCartIcon,
+  TruckIcon,
+  HistoryIcon,
   type IconType,
 } from "@/components/icons";
 import { getUser } from "@/lib/auth";
-import { can, isAllAccessRole, storekeeperMayOpen, type ResourceId } from "@/lib/permissions";
+import { can, isAllAccessRole, type ResourceId } from "@/lib/permissions";
 
 // The one list of places in the staff dashboard. The side menu and the home
 // page tiles are both drawn from it, so they always agree.
@@ -231,6 +233,19 @@ export const fbOverviewLink: NavLink = {
   icon: GaugeIcon,
 };
 
+// Storekeepers and purchasers get a tiny, fixed menu - nothing else.
+export const storekeeperLinks: NavLink[] = [
+  { title: "My stores", href: "/dashboard/store/locations", icon: WarehouseIcon },
+  { title: "Item request", href: "/dashboard/requests/items", icon: TruckIcon },
+  { title: "Purchase request", href: "/dashboard/requests/purchase", icon: ShoppingCartIcon },
+  { title: "History & report", href: "/dashboard/requests/history", icon: HistoryIcon },
+];
+
+export const purchaserLinks: NavLink[] = [
+  { title: "To buy", href: "/dashboard/purchases", icon: ShoppingCartIcon },
+  { title: "History & report", href: "/dashboard/requests/history", icon: HistoryIcon },
+];
+
 export type VisibleNav =
   | { kind: "platform"; links: NavLink[] }
   | { kind: "business"; top: NavLink[]; areas: NavArea[]; menuAreas: NavArea[] };
@@ -247,23 +262,15 @@ export function visibleNav(): VisibleNav {
   const allowed = (l: NavLink) =>
     all || (!l.ownerOnly && (!l.resource || can(l.resource, "read")));
 
+  if (role === "storekeeper") return { kind: "business", top: storekeeperLinks, areas: [], menuAreas: [] };
+  if (role === "purchaser") return { kind: "business", top: purchaserLinks, areas: [], menuAreas: [] };
+
   const top: NavLink[] = [];
   if (role === "fb_manager") top.push(fbOverviewLink);
   if (allowed(homeLink)) top.push(homeLink);
 
-  // Storekeepers: only their stores (and Buying, to receive goods).
-  const keeper = role === "storekeeper";
-  const keeperLink = (l: NavLink) =>
-    l.href === "/dashboard/store/locations" ? { ...l, title: "My stores" } : l;
   const areas = ownerAreas
-    .map((a) => ({
-      ...a,
-      items: a.items
-        .filter(allowed)
-        .filter((l) => !keeper || storekeeperMayOpen(l.href))
-        .filter((l) => !keeper || l.href !== "/dashboard/inventory/ledger")
-        .map((l) => (keeper ? keeperLink(l) : l)),
-    }))
+    .map((a) => ({ ...a, items: a.items.filter(allowed) }))
     .filter((a) => a.items.length > 0);
 
   // Areas reached from a home card leave the side menu when Home is there.

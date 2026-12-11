@@ -16,30 +16,16 @@ import { can } from "@/lib/permissions";
 import { placeStats, type StockItem } from "@/lib/inventory/stock";
 import { StoreTile, type PlaceWithNote } from "@/components/store/store-cards";
 import { useIsStorekeeper } from "@/components/store/store-shell";
-import { LOCATION_TYPES, placeTones, storeHref } from "@/components/store/store-theme";
+import { placeTones, storeHref } from "@/components/store/store-theme";
 
+// A store needs only its name.
 type Form = {
   /** null = a new store */
   id: string | null;
   name: string;
-  location_type: string;
-  description: string;
-  is_default: boolean;
-  /** It was the main store when the dialog opened. */
-  wasDefault: boolean;
 };
 
-const EMPTY: Form = {
-  id: null,
-  name: "",
-  location_type: "storage",
-  description: "",
-  is_default: false,
-  wasDefault: false,
-};
-
-const selectClass =
-  "h-10 w-full rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring";
+const EMPTY: Form = { id: null, name: "" };
 
 // Every store, each in its own colour. Tap one to open it.
 export default function StoreLocationsPage() {
@@ -71,7 +57,9 @@ export default function StoreLocationsPage() {
     }
   }
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load when the page opens
     reload();
+     
   }, []);
 
   const stats = useMemo(
@@ -81,14 +69,7 @@ export default function StoreLocationsPage() {
   const tones = useMemo(() => placeTones(places), [places]);
 
   function openEdit(p: PlaceWithNote) {
-    setForm({
-      id: p.id,
-      name: p.name,
-      location_type: LOCATION_TYPES.some((t) => t.value === p.location_type) ? p.location_type : "storage",
-      description: p.description ?? "",
-      is_default: p.is_default,
-      wasDefault: p.is_default,
-    });
+    setForm({ id: p.id, name: p.name });
   }
 
   async function save() {
@@ -97,13 +78,7 @@ export default function StoreLocationsPage() {
       toast.error("Enter a name.");
       return;
     }
-    const body = {
-      name: form.name.trim(),
-      location_type: form.location_type,
-      description: form.description,
-      // Only "make this the main one": the old main one then stops being main.
-      ...(form.is_default && !form.wasDefault ? { is_default: true } : {}),
-    };
+    const body = { name: form.name.trim() };
     setSaving(true);
     try {
       if (form.id) {
@@ -194,7 +169,13 @@ export default function StoreLocationsPage() {
             <DialogTitle>{form?.id ? "Edit store" : "Add store"}</DialogTitle>
           </DialogHeader>
           {form && (
-            <div className="space-y-4">
+            <form
+              id="store-form"
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                save();
+              }}>
               <div className="space-y-2">
                 <Label htmlFor="place-name">Name</Label>
                 <Input
@@ -205,52 +186,13 @@ export default function StoreLocationsPage() {
                   autoFocus
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="place-type">Type</Label>
-                <select
-                  id="place-type"
-                  value={form.location_type}
-                  onChange={(e) => setForm({ ...form, location_type: e.target.value })}
-                  className={selectClass}>
-                  {LOCATION_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="place-note">Note (optional)</Label>
-                <Input
-                  id="place-note"
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                />
-              </div>
-              <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-muted/50 px-4 py-3 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  checked={form.is_default}
-                  disabled={form.wasDefault}
-                  onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
-                  className="size-4 accent-[#0b7d86]"
-                />
-                <span>
-                  Main store
-                  {form.wasDefault && (
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      To change it, open another store and make it the main one.
-                    </span>
-                  )}
-                </span>
-              </label>
-            </div>
+            </form>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setForm(null)}>
               Cancel
             </Button>
-            <Button onClick={save} disabled={saving}>
+            <Button type="submit" form="store-form" disabled={saving}>
               Save
             </Button>
           </DialogFooter>

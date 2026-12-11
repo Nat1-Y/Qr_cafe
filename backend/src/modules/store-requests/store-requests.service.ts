@@ -1,0 +1,657 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { db } from "../../db/drizzle";
+import {
+  inventoryItems,
+  inventoryStock,
+  stockLocations,
+  storeRequestItems,
+  storeRequests,
+  users,
+} from "../../db/schema";
+import { getTenant, requireBranchId, requireBusinessId, tenantInsert } from "../../common/tenant/tenant-context";
+import { isAllAccessRole } from "../../common/permissions/permissions.constants";
+import { normalizeRole } from "../../common/permissions/roles";
+import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
+import { InventoryService } from "../inventory/inventory.service";
+import { NotificationsService, personName } from "../notifications/notifications.service";
+
+// Storekeeper requests (see store-requests.table.ts for the steps).
+//
+//   who                 may
+//   storekeeper         ask for its own stores; approve item requests that
+//                       take from its stores; receive bought goods
+//   owner               approve or send back anything; also do any step
+//   purchaser           see approved purchase requests and mark them bought
+
+export type Kind = "item" | "purchase";
+const KINDS = new Set<Kind>(["item", "purchase"]);
+
+type Caller = {
+  userId: string;
+  role: string;
+  /** The owner (or a business admin): gives the final OK. */
+  boss: boolean;
+  /** Stores of a storekeeper (empty for others). */
+  stores: string[];
+  keeper: boolean;
+  purchaser: boolean;
+};
+
+type LineIn = { inventory_item_id?: unknown; name?: unknown; unit?: unknown; quantity?: unknown };
+
+const MAX_LINES = 60;
+const LINK = {
+  owner: "/dashboard/store/requests",
+  item: "/dashboard/requests/items",
+  purchase: "/dashboard/requests/purchase",
+  purchaser: "/dashboard/purchases",
+};
+
+@Injectable()
+export class StoreRequestsService {
+  constructor(
+    private readonly inventory: InventoryService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  // ── who is asking ─────────────────────────────────────────────────────
+
+  private async caller(): Promise<Caller> {
+    const t = getTenant();
+    if (!t?.userId) throw new ForbiddenException("Please sign in first.");
+    const role = normalizeRole(t.role);
+    const boss = t.scope === "owner" || t.scope === "platform" || isAllAccessRole(role);
+    let stores: string[] = [];
+    if (role === "storekeeper") {
+      const [u] = await db.select({ meta: users.meta }).from(users).where(eq(users.id, t.userId)).limit(1);
+      stores = storeIdsFromMeta(u?.meta);
+    }
+    return { userId: t.userId, role, boss, stores, keeper: role === "storekeeper", purchaser: role === "purchaser" };
+  }
+
+  private canAsk(c: Caller) {
+    return c.boss || c.keeper;
+  }
+
+  // ── reading ───────────────────────────────────────────────────────────
+
+  /**
+   * scope "mine": what I asked for · "todo": what waits for me ·
+   * "all": everything I may see.
+   */
+  async list(scope: string, kind?: string) {
+    const c = await this.caller();
+    const branchId = requireBranchId();
+    const where = [eq(storeRequests.branch_id, branchId)];
+    if (kind && KINDS.has(kind as Kind)) where.push(eq(storeRequests.kind, kind));
+
+    const mineOrMyStores = () =>
+      c.stores.length
+        ? or(
+            eq(storeRequests.requested_by, c.userId),
+            inArray(storeRequests.to_location_id, c.stores),
+            inArray(storeRequests.from_location_id, c.stores),
+          )!
+        : eq(storeRequests.requested_by, c.userId);
+
+    if (scope === "mine") {
+      where.push(eq(storeRequests.requested_by, c.userId));
+    } else if (scope === "todo") {
+      const parts = [];
+      if (c.boss) parts.push(eq(storeRequests.status, "waiting_owner"));
+      if (c.keeper && c.stores.length) {
+        parts.push(
+          and(eq(storeRequests.status, "waiting_store"), inArray(storeRequests.from_location_id, c.stores)),
+          and(eq(storeRequests.status, "bought"), inArray(storeRequests.to_location_id, c.stores)),
+        );
+      }
+      if (c.purchaser || c.boss) parts.push(and(eq(storeRequests.kind, "purchase"), eq(storeRequests.status, "approved")));
+      if (!parts.length) return { requests: [] };
+      where.push(or(...parts)!);
+    } else {
+      // all
+      if (c.purchaser) {
+        where.push(
+          and(eq(storeRequests.kind, "purchase"), inArray(storeRequests.status, ["approved", "bought", "received"]))!,
+        );
+      } else if (!c.boss) {
+        where.push(mineOrMyStores());
+      }
+    }
+
+    const rows = await db
+      .select()
+      .from(storeRequests)
+      .where(and(...where))
+      .orderBy(desc(storeRequests.updated_at))
+      .limit(300);
+    return { requests: await this.dress(rows, c) };
+  }
+
+  async get(id: string) {
+    const c = await this.caller();
+    const row = await this.find(id);
+    const [dressed] = await this.dress([row], c);
+    return dressed;
+  }
+
+  /**
+   * What the request forms pick from: every store of the branch with its
+   * items and amounts, and which stores are "mine" (where items may go).
+   */
+  async catalog() {
+    const c = await this.caller();
+    if (!this.canAsk(c)) throw new ForbiddenException("Only a storekeeper or the owner can ask.");
+    const branchId = requireBranchId();
+    const stores = await db
+      .select({ id: stockLocations.id, name: stockLocations.name, is_default: stockLocations.is_default })
+      .from(stockLocations)
+      .where(and(eq(stockLocations.branch_id, branchId), eq(stockLocations.is_active, true)))
+      .orderBy(stockLocations.display_order, stockLocations.name);
+    const rows = await db
+      .select({
+        location_id: inventoryStock.location_id,
+        id: inventoryItems.id,
+        name: inventoryItems.name,
+        unit: inventoryItems.base_unit,
+        quantity: inventoryStock.quantity,
+      })
+      .from(inventoryStock)
+      .innerJoin(inventoryItems, eq(inventoryStock.inventory_item_id, inventoryItems.id))
+      .where(eq(inventoryStock.branch_id, branchId))
+      .orderBy(inventoryItems.name);
+    const mine = c.boss ? stores.map((s) => s.id) : c.stores.filter((id) => stores.some((s) => s.id === id));
+    return {
+      my_store_ids: mine,
+      stores: stores.map((s) => ({
+        ...s,
+        items: rows
+          .filter((r) => r.location_id === s.id)
+          .map((r) => ({ id: r.id, name: r.name, unit: r.unit || "piece", quantity: r.quantity })),
+      })),
+    };
+  }
+
+  /** Numbers for the menu badges. */
+  async summary() {
+    const { requests } = await this.list("todo");
+    const c = await this.caller();
+    const [back] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(storeRequests)
+      .where(
+        and(
+          eq(storeRequests.branch_id, requireBranchId()),
+          eq(storeRequests.requested_by, c.userId),
+          eq(storeRequests.status, "sent_back"),
+        ),
+      );
+    return {
+      todo: requests.length,
+      to_approve: requests.filter((r) => r.status === "waiting_owner" || r.status === "waiting_store").length,
+      to_buy: requests.filter((r) => r.status === "approved").length,
+      to_receive: requests.filter((r) => r.status === "bought").length,
+      sent_back: Number(back?.n ?? 0),
+    };
+  }
+
+  private async find(id: string) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new NotFoundException("We couldn't find that request.");
+    const [row] = await db
+      .select()
+      .from(storeRequests)
+      .where(and(eq(storeRequests.id, id), eq(storeRequests.branch_id, requireBranchId())))
+      .limit(1);
+    if (!row) throw new NotFoundException("We couldn't find that request.");
+    return row;
+  }
+
+  /** Names, items and "what can I do here" for each request. */
+  private async dress(rows: (typeof storeRequests.$inferSelect)[], c: Caller) {
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.id);
+    const lines = await db
+      .select()
+      .from(storeRequestItems)
+      .where(inArray(storeRequestItems.request_id, ids))
+      .orderBy(storeRequestItems.sort_order);
+    const placeIds = [...new Set(rows.flatMap((r) => [r.from_location_id, r.to_location_id]).filter(Boolean))] as string[];
+    const places = placeIds.length
+      ? await db.select({ id: stockLocations.id, name: stockLocations.name }).from(stockLocations).where(inArray(stockLocations.id, placeIds))
+      : [];
+    const userIds = [
+      ...new Set(
+        rows
+          .flatMap((r) => [r.requested_by, r.store_ok_by, r.owner_ok_by, r.bought_by, r.received_by, r.sent_back_by])
+          .filter(Boolean),
+      ),
+    ] as string[];
+    const people = userIds.length
+      ? await db
+          .select({ id: users.id, first_name: users.first_name, last_name: users.last_name, name: users.name, username: users.username })
+          .from(users)
+          .where(inArray(users.id, userIds))
+      : [];
+    const placeName = (id: string | null) => (id ? (places.find((p) => p.id === id)?.name ?? null) : null);
+    const who = (id: string | null) => {
+      const p = id ? people.find((x) => x.id === id) : null;
+      return p ? personName(p) : null;
+    };
+    const at = (d: Date | null) => (d ? d.toISOString() : null);
+
+    return rows.map((r) => ({
+      id: r.id,
+      number: r.number,
+      kind: r.kind as Kind,
+      status: r.status,
+      from: r.from_location_id ? { id: r.from_location_id, name: placeName(r.from_location_id) } : null,
+      to: r.to_location_id ? { id: r.to_location_id, name: placeName(r.to_location_id) } : null,
+      note: r.note,
+      back_note: r.back_note,
+      rounds: r.rounds,
+      requested_by: r.requested_by,
+      requested_by_name: who(r.requested_by),
+      store_ok_by_name: who(r.store_ok_by),
+      store_ok_at: at(r.store_ok_at),
+      owner_ok_by_name: who(r.owner_ok_by),
+      owner_ok_at: at(r.owner_ok_at),
+      bought_by_name: who(r.bought_by),
+      bought_at: at(r.bought_at),
+      bought_note: r.bought_note,
+      received_by_name: who(r.received_by),
+      received_at: at(r.received_at),
+      sent_back_by_name: who(r.sent_back_by),
+      created_at: at(r.created_at),
+      updated_at: at(r.updated_at),
+      items: lines
+        .filter((l) => l.request_id === r.id)
+        .map((l) => ({ id: l.id, inventory_item_id: l.inventory_item_id, name: l.name, unit: l.unit, quantity: l.quantity })),
+      can: this.actions(r, c),
+    }));
+  }
+
+  private actions(r: typeof storeRequests.$inferSelect, c: Caller) {
+    const mine = r.requested_by === c.userId;
+    const keeperOfFrom = !!r.from_location_id && c.stores.includes(r.from_location_id);
+    const keeperOfTo = !!r.to_location_id && c.stores.includes(r.to_location_id);
+    const decide =
+      (r.status === "waiting_owner" && c.boss) || (r.status === "waiting_store" && (keeperOfFrom || c.boss));
+    return {
+      approve: decide,
+      send_back: decide,
+      edit: r.status === "sent_back" && mine,
+      cancel: ["waiting_store", "waiting_owner", "sent_back", "approved"].includes(r.status) && (mine || c.boss),
+      bought: r.kind === "purchase" && r.status === "approved" && (c.purchaser || c.boss),
+      receive: r.kind === "purchase" && r.status === "bought" && (keeperOfTo || c.boss),
+    };
+  }
+
+  // ── asking ────────────────────────────────────────────────────────────
+
+  /** Check the request body and turn it into clean lines. */
+  private async clean(
+    c: Caller,
+    body: { kind?: unknown; from_location_id?: unknown; to_location_id?: unknown; note?: unknown; items?: unknown },
+  ) {
+    const branchId = requireBranchId();
+    const kind = String(body?.kind ?? "") as Kind;
+    if (!KINDS.has(kind)) throw new BadRequestException("Pick Item request or Purchase request.");
+    const to = String(body?.to_location_id ?? "");
+    const from = kind === "item" ? String(body?.from_location_id ?? "") : null;
+    if (!to) throw new BadRequestException("Pick your store.");
+    if (kind === "item" && !from) throw new BadRequestException("Pick the store to take items from.");
+    if (from && from === to) throw new BadRequestException("Pick a different store to take items from.");
+
+    const placeIds = [to, ...(from ? [from] : [])];
+    const found = await db
+      .select({ id: stockLocations.id })
+      .from(stockLocations)
+      .where(and(eq(stockLocations.branch_id, branchId), inArray(stockLocations.id, placeIds)));
+    if (found.length !== placeIds.length) throw new NotFoundException("We couldn't find that store.");
+    if (!c.boss && !c.stores.includes(to)) throw new ForbiddenException("You can only ask for your own store.");
+
+    const raw = Array.isArray(body?.items) ? (body.items as LineIn[]) : [];
+    if (!raw.length) throw new BadRequestException("Pick at least one item.");
+    if (raw.length > MAX_LINES) throw new BadRequestException(`You can ask for up to ${MAX_LINES} items at once.`);
+
+    const itemIds = raw.map((l) => String(l?.inventory_item_id ?? "")).filter(Boolean);
+    const known = itemIds.length
+      ? await db
+          .select({ id: inventoryItems.id, name: inventoryItems.name, base_unit: inventoryItems.base_unit, unit: inventoryItems.unit })
+          .from(inventoryItems)
+          .where(and(eq(inventoryItems.branch_id, branchId), inArray(inventoryItems.id, itemIds)))
+      : [];
+    const stock =
+      from && itemIds.length
+        ? await db
+            .select({ item: inventoryStock.inventory_item_id, qty: inventoryStock.quantity })
+            .from(inventoryStock)
+            .where(
+              and(
+                eq(inventoryStock.branch_id, branchId),
+                eq(inventoryStock.location_id, from),
+                inArray(inventoryStock.inventory_item_id, itemIds),
+              ),
+            )
+        : [];
+
+    const seen = new Set<string>();
+    const lines = raw.map((l, i) => {
+      const qty = Number(l?.quantity);
+      if (!Number.isInteger(qty) || qty <= 0) throw new BadRequestException("Each item needs how many, as a whole number.");
+      const id = String(l?.inventory_item_id ?? "");
+      if (id) {
+        const item = known.find((k) => k.id === id);
+        if (!item) throw new NotFoundException("We couldn't find one of the items.");
+        if (seen.has(id)) throw new BadRequestException(`"${item.name}" is in the list twice.`);
+        seen.add(id);
+        if (from) {
+          const has = stock.find((s) => s.item === id)?.qty ?? 0;
+          if (has < qty) throw new BadRequestException(`That store has only ${has} ${item.base_unit || item.unit} of ${item.name}.`);
+        }
+        return { inventory_item_id: id, name: item.name, unit: item.base_unit || item.unit || "piece", quantity: qty, sort_order: i };
+      }
+      if (kind === "item") throw new BadRequestException("Pick items from the store's list.");
+      const name = String(l?.name ?? "").replace(/\s+/g, " ").trim();
+      const unit = String(l?.unit ?? "").trim().toLowerCase();
+      if (!name) throw new BadRequestException("Enter the name of the new item.");
+      if (name.length > 200) throw new BadRequestException("The name is too long.");
+      if (!unit) throw new BadRequestException(`Pick a unit for ${name}.`);
+      return { inventory_item_id: null, name, unit: unit.slice(0, 50), quantity: qty, sort_order: i };
+    });
+
+    const note = String(body?.note ?? "").trim().slice(0, 1000) || null;
+    return { kind, from, to, note, lines };
+  }
+
+  /** Item requests first go to the keeper of the store they take from, if it has one. */
+  private async firstStep(kind: Kind, from: string | null, requester: string) {
+    if (kind === "purchase" || !from) return "waiting_owner";
+    const keepers = await this.keepersOf(from);
+    return keepers.some((id) => id !== requester) ? "waiting_store" : "waiting_owner";
+  }
+
+  async create(body: Parameters<StoreRequestsService["clean"]>[1]) {
+    const c = await this.caller();
+    if (!this.canAsk(c)) throw new ForbiddenException("Only a storekeeper or a manager can ask. Ask your manager.");
+    const v = await this.clean(c, body);
+    const status = await this.firstStep(v.kind, v.from, c.userId);
+    const branchId = requireBranchId();
+
+    const row = await db.transaction(async (tx) => {
+      // One number after another per branch (lock so two at once don't clash).
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"store_requests:" + branchId}))`);
+      const [{ n }] = await tx
+        .select({ n: sql<number>`coalesce(max(${storeRequests.number}), 0)::int` })
+        .from(storeRequests)
+        .where(eq(storeRequests.branch_id, branchId));
+      const [created] = await tx
+        .insert(storeRequests)
+        .values({
+          ...tenantInsert(),
+          number: Number(n) + 1,
+          kind: v.kind,
+          status,
+          from_location_id: v.from,
+          to_location_id: v.to,
+          note: v.note,
+          requested_by: c.userId,
+        })
+        .returning();
+      await tx.insert(storeRequestItems).values(v.lines.map((l) => ({ ...l, request_id: created.id })));
+      return created;
+    });
+    await this.tell(row, "sent");
+    return this.get(row.id);
+  }
+
+  /** Fix a request that was sent back, and send it again. */
+  async resend(id: string, body: Parameters<StoreRequestsService["clean"]>[1]) {
+    const c = await this.caller();
+    const row = await this.find(id);
+    if (!this.actions(row, c).edit) throw new ForbiddenException("You can only fix a request that was sent back to you.");
+    const v = await this.clean(c, { ...body, kind: row.kind });
+    const status = await this.firstStep(v.kind, v.from, row.requested_by ?? c.userId);
+    const [updated] = await db.transaction(async (tx) => {
+      await tx.delete(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+      await tx.insert(storeRequestItems).values(v.lines.map((l) => ({ ...l, request_id: id })));
+      return tx
+        .update(storeRequests)
+        .set({
+          status,
+          from_location_id: v.from,
+          to_location_id: v.to,
+          note: v.note,
+          rounds: row.rounds + 1,
+          store_ok_by: null,
+          store_ok_at: null,
+          updated_at: new Date(),
+        })
+        .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "sent_back")))
+        .returning();
+    });
+    if (!updated) throw new BadRequestException("This request changed. Please look again.");
+    await this.tell(updated, "sent");
+    return this.get(id);
+  }
+
+  // ── deciding ──────────────────────────────────────────────────────────
+
+  async approve(id: string) {
+    const c = await this.caller();
+    const row = await this.find(id);
+    if (!this.actions(row, c).approve) throw new ForbiddenException("This is not yours to approve.");
+
+    if (row.status === "waiting_store") {
+      const [u] = await db
+        .update(storeRequests)
+        .set({ status: "waiting_owner", store_ok_by: c.userId, store_ok_at: new Date(), back_note: null, updated_at: new Date() })
+        .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "waiting_store")))
+        .returning();
+      if (!u) throw new BadRequestException("This request changed. Please look again.");
+      await this.tell(u, "store_ok");
+      return this.get(id);
+    }
+
+    // waiting_owner — claim it first, so a double tap can't move stock twice.
+    const next = row.kind === "item" ? "done" : "approved";
+    const [u] = await db
+      .update(storeRequests)
+      .set({ status: next, owner_ok_by: c.userId, owner_ok_at: new Date(), back_note: null, updated_at: new Date() })
+      .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "waiting_owner")))
+      .returning();
+    if (!u) throw new BadRequestException("This request changed. Please look again.");
+
+    if (row.kind === "item") {
+      try {
+        const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+        const transfer = await this.inventory.createTransfer({
+          from_location_id: row.from_location_id,
+          to_location_id: row.to_location_id,
+          status: "received",
+          notes: `Item request #${row.number}`,
+          user_id: c.userId,
+          items: lines.map((l) => ({ inventory_item_id: l.inventory_item_id, quantity: l.quantity })),
+        });
+        await db.update(storeRequests).set({ transfer_id: transfer.id }).where(eq(storeRequests.id, id));
+      } catch (e) {
+        await db
+          .update(storeRequests)
+          .set({ status: "waiting_owner", owner_ok_by: null, owner_ok_at: null })
+          .where(eq(storeRequests.id, id));
+        throw e;
+      }
+    }
+    await this.tell(u, row.kind === "item" ? "moved" : "approved");
+    return this.get(id);
+  }
+
+  async sendBack(id: string, note: unknown) {
+    const c = await this.caller();
+    const text = String(note ?? "").trim();
+    if (!text) throw new BadRequestException("Write what to change.");
+    const row = await this.find(id);
+    if (!this.actions(row, c).send_back) throw new ForbiddenException("This is not yours to send back.");
+    const [u] = await db
+      .update(storeRequests)
+      .set({ status: "sent_back", back_note: text.slice(0, 1000), sent_back_by: c.userId, updated_at: new Date() })
+      .where(and(eq(storeRequests.id, id), eq(storeRequests.status, row.status)))
+      .returning();
+    if (!u) throw new BadRequestException("This request changed. Please look again.");
+    await this.tell(u, "sent_back");
+    return this.get(id);
+  }
+
+  async cancel(id: string) {
+    const c = await this.caller();
+    const row = await this.find(id);
+    if (!this.actions(row, c).cancel) throw new ForbiddenException("You can't cancel this request.");
+    const [u] = await db
+      .update(storeRequests)
+      .set({ status: "cancelled", updated_at: new Date() })
+      .where(and(eq(storeRequests.id, id), eq(storeRequests.status, row.status)))
+      .returning();
+    if (!u) throw new BadRequestException("This request changed. Please look again.");
+    return this.get(id);
+  }
+
+  // ── buying and receiving ──────────────────────────────────────────────
+
+  async bought(id: string, note: unknown) {
+    const c = await this.caller();
+    const row = await this.find(id);
+    if (!this.actions(row, c).bought) throw new ForbiddenException("Only the purchaser can mark this as bought.");
+    const [u] = await db
+      .update(storeRequests)
+      .set({
+        status: "bought",
+        bought_by: c.userId,
+        bought_at: new Date(),
+        bought_note: String(note ?? "").trim().slice(0, 1000) || null,
+        updated_at: new Date(),
+      })
+      .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "approved")))
+      .returning();
+    if (!u) throw new BadRequestException("This request changed. Please look again.");
+    await this.tell(u, "bought");
+    return this.get(id);
+  }
+
+  /** The storekeeper got the goods: they go into the store. */
+  async receive(id: string) {
+    const c = await this.caller();
+    const row = await this.find(id);
+    if (!this.actions(row, c).receive) throw new ForbiddenException("Only this store's storekeeper can receive it.");
+    const [u] = await db
+      .update(storeRequests)
+      .set({ status: "received", received_by: c.userId, received_at: new Date(), updated_at: new Date() })
+      .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "bought")))
+      .returning();
+    if (!u) throw new BadRequestException("This request changed. Please look again.");
+
+    const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+    const done: string[] = [];
+    try {
+      for (const l of lines) {
+        const { item } = await this.inventory.addToStore(
+          {
+            location_id: row.to_location_id,
+            name: l.name,
+            unit: l.unit,
+            quantity: l.quantity,
+            ...(l.inventory_item_id ? { item_id: l.inventory_item_id } : {}),
+          },
+          { movementType: "purchase", source: "purchase_request" },
+        );
+        done.push(l.id);
+        if (!l.inventory_item_id && item?.id) {
+          await db.update(storeRequestItems).set({ inventory_item_id: item.id }).where(eq(storeRequestItems.id, l.id));
+        }
+      }
+    } catch (e) {
+      // Nothing half-done is hidden: lines already added stay, the rest waits.
+      if (!done.length) {
+        await db
+          .update(storeRequests)
+          .set({ status: "bought", received_by: null, received_at: null })
+          .where(eq(storeRequests.id, id));
+      }
+      throw e;
+    }
+    await this.tell(u, "received");
+    return this.get(id);
+  }
+
+  // ── telling people ────────────────────────────────────────────────────
+
+  /** Active storekeepers who have this store. */
+  private async keepersOf(locationId: string): Promise<string[]> {
+    const rows = await db
+      .select({ id: users.id, meta: users.meta, is_active: users.is_active })
+      .from(users)
+      .where(and(eq(users.branch_id, requireBranchId()), eq(users.role, "storekeeper")));
+    return rows.filter((u) => u.is_active !== false && storeIdsFromMeta(u.meta).includes(locationId)).map((u) => u.id);
+  }
+
+  private async tell(
+    r: typeof storeRequests.$inferSelect,
+    event: "sent" | "store_ok" | "approved" | "moved" | "sent_back" | "bought" | "received",
+  ) {
+    try {
+      const businessId = requireBusinessId();
+      const branchId = requireBranchId();
+      const staff = await this.notifications.staffOf(businessId, branchId);
+      const bosses = staff.filter((s) => s.isOwner).map((s) => s.id);
+      const purchasers = staff.filter((s) => s.role === "purchaser").map((s) => s.id);
+      const [place] = r.to_location_id
+        ? await db.select({ name: stockLocations.name }).from(stockLocations).where(eq(stockLocations.id, r.to_location_id))
+        : [];
+      const [fromPlace] = r.from_location_id
+        ? await db.select({ name: stockLocations.name }).from(stockLocations).where(eq(stockLocations.id, r.from_location_id))
+        : [];
+      const store = place?.name ?? "the store";
+      const what = r.kind === "item" ? "Item request" : "Purchase request";
+      const kind = r.kind === "item" ? "transfer" : "buying";
+      const mineLink = r.kind === "item" ? LINK.item : LINK.purchase;
+      const key = `store-request:${r.id}:${event}:${r.rounds}`;
+      const base = { businessId, branchId, kind, key } as const;
+      const send = (to: (string | null)[], title: string, link: string, body?: string) =>
+        this.notifications.push(to, { ...base, kind, title, body: body ?? null, link });
+
+      switch (event) {
+        case "sent":
+          if (r.status === "waiting_store" && r.from_location_id) {
+            await send(await this.keepersOf(r.from_location_id), `${what} #${r.number}: ${store} asks for items from ${fromPlace?.name ?? "your store"}`, LINK.item);
+          } else {
+            await send(bosses, `${what} #${r.number} from ${store} needs your OK`, LINK.owner);
+          }
+          break;
+        case "store_ok":
+          await send(bosses, `${what} #${r.number} from ${store} needs your OK`, LINK.owner);
+          break;
+        case "approved":
+          await send([r.requested_by], `${what} #${r.number} was approved`, mineLink);
+          await send(purchasers, `New to buy: request #${r.number} for ${store}`, LINK.purchaser);
+          break;
+        case "moved":
+          await send([r.requested_by], `Item request #${r.number} is done. The items are in ${store}.`, mineLink);
+          break;
+        case "sent_back":
+          await send([r.requested_by], `${what} #${r.number} was sent back to you`, mineLink, r.back_note ?? undefined);
+          break;
+        case "bought": {
+          const keepers = r.to_location_id ? await this.keepersOf(r.to_location_id) : [];
+          await send([...keepers, r.requested_by], `Bought: request #${r.number} for ${store}. Please receive it.`, LINK.purchase, r.bought_note ?? undefined);
+          break;
+        }
+        case "received":
+          await send(bosses, `Received: request #${r.number} is in ${store}`, LINK.owner);
+          break;
+      }
+    } catch {
+      // An alert that fails must never undo the work itself.
+    }
+  }
+}
+

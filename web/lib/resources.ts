@@ -116,6 +116,72 @@ export const Inventory = {
   removeLink: (id: string) => apiFetch(`/inventory/links/${id}`, del),
 };
 
+// Storekeeper Item requests and Purchase requests.
+export type StoreRequestLine = {
+  id?: string;
+  inventory_item_id: string | null;
+  name: string;
+  unit: string;
+  quantity: number;
+};
+export type StoreRequest = {
+  id: string;
+  number: number;
+  kind: "item" | "purchase";
+  status: "waiting_store" | "waiting_owner" | "sent_back" | "approved" | "bought" | "received" | "done" | "cancelled";
+  from: { id: string; name: string | null } | null;
+  to: { id: string; name: string | null } | null;
+  note: string | null;
+  back_note: string | null;
+  rounds: number;
+  requested_by: string | null;
+  requested_by_name: string | null;
+  store_ok_by_name: string | null;
+  store_ok_at: string | null;
+  owner_ok_by_name: string | null;
+  owner_ok_at: string | null;
+  bought_by_name: string | null;
+  bought_at: string | null;
+  bought_note: string | null;
+  received_by_name: string | null;
+  received_at: string | null;
+  sent_back_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+  items: StoreRequestLine[];
+  can: { approve: boolean; send_back: boolean; edit: boolean; cancel: boolean; bought: boolean; receive: boolean };
+};
+export type StoreRequestBody = {
+  kind?: "item" | "purchase";
+  from_location_id?: string | null;
+  to_location_id: string;
+  note?: string;
+  items: { inventory_item_id?: string | null; name?: string; unit?: string; quantity: number }[];
+};
+const oneRequest = (d: any) => d.data.request as StoreRequest;
+export type CatalogStore = {
+  id: string;
+  name: string;
+  is_default: boolean;
+  items: { id: string; name: string; unit: string; quantity: number }[];
+};
+export const StoreRequests = {
+  catalog: (): Promise<{ my_store_ids: string[]; stores: CatalogStore[] }> =>
+    apiFetch("/store-requests/catalog").then((d) => d.data),
+  list: (scope: "mine" | "todo" | "all", kind?: "item" | "purchase"): Promise<StoreRequest[]> =>
+    apiFetch(`/store-requests${qs({ scope, ...(kind ? { kind } : {}) })}`).then((d) => d.data.requests ?? []),
+  summary: (): Promise<{ todo: number; to_approve: number; to_buy: number; to_receive: number; sent_back: number }> =>
+    apiFetch("/store-requests/summary").then((d) => d.data),
+  get: (id: string) => apiFetch(`/store-requests/${id}`).then(oneRequest),
+  create: (b: StoreRequestBody) => apiFetch("/store-requests", j(b)).then(oneRequest),
+  resend: (id: string, b: StoreRequestBody) => apiFetch(`/store-requests/${id}`, put(b)).then(oneRequest),
+  approve: (id: string) => apiFetch(`/store-requests/${id}/approve`, j({})).then(oneRequest),
+  sendBack: (id: string, note: string) => apiFetch(`/store-requests/${id}/send-back`, j({ note })).then(oneRequest),
+  cancel: (id: string) => apiFetch(`/store-requests/${id}/cancel`, j({})).then(oneRequest),
+  bought: (id: string, note?: string) => apiFetch(`/store-requests/${id}/bought`, j({ note })).then(oneRequest),
+  receive: (id: string) => apiFetch(`/store-requests/${id}/receive`, j({})).then(oneRequest),
+};
+
 export const StockLocations = {
   list: () => apiFetch("/stock-locations").then((d) => d.data.locations ?? []),
   create: (b: any) => apiFetch("/stock-locations", j(b)),

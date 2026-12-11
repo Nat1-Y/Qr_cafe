@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { ArrowRightIcon } from "@/components/icons";
+import { ArrowRightIcon, ClipboardListIcon } from "@/components/icons";
+import { tones as navTones } from "@/components/layout/sidebar/nav-data";
 import { PageHeader } from "@/components/page-header";
-import { Inventory, StockLocations } from "@/lib/resources";
+import { Inventory, StockLocations, StoreRequests } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ export default function StorePage() {
   const storekeeper = useIsStorekeeper();
   const [places, setPlaces] = useState<StockPlace[] | null>(null);
   const [items, setItems] = useState<StockItem[] | null>(null);
+  const [waiting, setWaiting] = useState<number | null>(null);
 
   // Storekeepers go straight to their own stores.
   useEffect(() => {
@@ -34,6 +36,9 @@ export default function StorePage() {
       .then(setPlaces)
       .catch((e) => toast.error(friendlyError(e)));
     if (can("inventory", "read")) Inventory.list().then(setItems).catch(() => setItems(null));
+    StoreRequests.summary()
+      .then((s) => setWaiting(s.to_approve))
+      .catch(() => setWaiting(0));
   }, []);
 
   const tones = useMemo(() => placeTones(places ?? []), [places]);
@@ -48,10 +53,11 @@ export default function StorePage() {
     <div className="space-y-8">
       <PageHeader title="Store" />
 
+      <div className="grid max-w-5xl gap-5 md:grid-cols-2">
       <Link
         href={locationsSection.href}
         className={cn(
-          "group relative flex min-h-64 max-w-xl flex-col justify-between gap-8 overflow-hidden rounded-card p-7 text-white outline-none",
+          "group relative flex min-h-64 flex-col justify-between gap-8 overflow-hidden rounded-card p-7 text-white outline-none",
           "shadow-soft transition-[transform,filter] duration-300 ease-out hover:brightness-110 motion-safe:hover:-translate-y-0.5",
           "focus-visible:ring-4 focus-visible:ring-ring",
           locationsSection.tone.bold,
@@ -91,6 +97,32 @@ export default function StorePage() {
           )}
         </div>
       </Link>
+
+      {/* What the storekeepers ask for */}
+      <Link
+        href="/dashboard/store/requests"
+        className={cn(
+          "group relative flex min-h-64 flex-col justify-between gap-8 overflow-hidden rounded-card p-7 text-white outline-none",
+          "shadow-soft transition-[transform,filter] duration-300 ease-out hover:brightness-110 motion-safe:hover:-translate-y-0.5",
+          "focus-visible:ring-4 focus-visible:ring-ring",
+          navTones.lilac.bold,
+        )}>
+        <span aria-hidden className="pointer-events-none absolute -top-14 -right-14 size-52 rounded-full bg-white/10" />
+        <div className="flex items-start justify-between gap-3">
+          <span className="grid size-14 place-items-center rounded-2xl bg-white/20">
+            <ClipboardListIcon className="size-7" />
+          </span>
+          <ArrowRightIcon className="size-6 opacity-70 transition-transform group-hover:translate-x-1" />
+        </div>
+        <div className="space-y-3">
+          <p className="text-2xl leading-tight font-semibold">Requests</p>
+          <p className="text-4xl leading-none font-semibold tabular-nums">
+            {waiting === null ? "…" : waiting === 0 ? "All done" : `${waiting} waiting`}
+          </p>
+          <p className="text-sm text-white/90">Item and purchase requests from storekeepers</p>
+        </div>
+      </Link>
+      </div>
     </div>
   );
 }

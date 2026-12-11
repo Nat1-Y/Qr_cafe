@@ -11,7 +11,7 @@ import {
   fetchMyPermissions,
   isAllAccessRole,
   landingRoute,
-  storekeeperMayOpen,
+  fixedRoleMayOpen,
   resourceForPath,
 } from "@/lib/permissions";
 
@@ -53,10 +53,11 @@ export function PermissionGate({ children }: { children: React.ReactNode }) {
       router.replace(landingRoute(role));
       return;
     }
-    if (role === "storekeeper" && !storekeeperMayOpen(pathname)) {
+    if (!fixedRoleMayOpen(role, pathname)) {
       router.replace(landingRoute(role));
       return;
     }
+    if (role === "storekeeper" || role === "purchaser") return;
     const resource = resourceForPath(pathname);
     if (resource && !can(resource, "read")) {
       toast.error("You can't open that page. Ask your manager.");

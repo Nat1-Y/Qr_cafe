@@ -50,3 +50,4 @@ export * from "./housekeeping.table";
 export * from "./transfer-receipts.table";
 export * from "./procurement.table";
 export * from "./notifications.table";
+export * from "./store-requests.table";

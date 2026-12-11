@@ -1482,7 +1482,7 @@ export class InventoryService {
    * added to it in this store; a new name makes a new item here. Anyone who
    * may use the store can do this, storekeepers included (it only adds).
    */
-  async addToStore(payload: any) {
+  async addToStore(payload: any, opts: { movementType?: string; source?: string } = {}) {
     const branchId = requireBranchId();
     const locationId = String(payload?.location_id || "");
     const name = String(payload?.name || "").replace(/\s+/g, " ").trim();
@@ -1545,8 +1545,8 @@ export class InventoryService {
         inventoryItemId: existing.id,
         locationId,
         delta: qty,
-        movementType: "restock",
-        meta: { source: "store_add", updateType: "store_add", delta: qty, notes: `Added ${qty} ${existing.base_unit}` },
+        movementType: opts.movementType ?? "restock",
+        meta: { source: opts.source ?? "store_add", updateType: "store_add", delta: qty, notes: `Added ${qty} ${existing.base_unit}` },
         createdBy: userId ?? undefined,
       });
     } else {

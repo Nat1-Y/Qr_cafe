@@ -107,6 +107,7 @@ const CONFIGURABLE_ROLE_VALUES = [
   "accountant",
   "housekeeping",
   "buyer",
+  "purchaser",
 ];
 
 export const CONFIGURABLE_ROLES: { value: string; readonly label: string }[] =
@@ -229,13 +230,24 @@ export function resourceForPath(pathname: string): ResourceId | null {
 // The dashboard route a role should land on after sign-in: its own dashboard
 // where possible, else the first page it's allowed to read.
 /**
- * Storekeepers see only their stores (plus receiving goods in Buying and
- * their own profile). Any other page sends them back to their stores.
+ * Storekeepers see only their stores, their requests and their profile;
+ * purchasers only what they must buy. Any other page sends them home.
  */
-export const STOREKEEPER_PAGES = ["/dashboard/store", "/dashboard/buying", "/dashboard/profile"];
+export const STOREKEEPER_PAGES = ["/dashboard/store", "/dashboard/requests", "/dashboard/profile"];
+export const PURCHASER_PAGES = ["/dashboard/purchases", "/dashboard/requests/history", "/dashboard/profile"];
+
+const under = (pages: string[], pathname: string) =>
+  pages.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
 export function storekeeperMayOpen(pathname: string): boolean {
-  return STOREKEEPER_PAGES.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  return under(STOREKEEPER_PAGES, pathname);
+}
+
+/** For roles with a fixed short list of pages: may they open this one? (true for other roles) */
+export function fixedRoleMayOpen(role: string | null | undefined, pathname: string): boolean {
+  if (role === "storekeeper") return under(STOREKEEPER_PAGES, pathname);
+  if (role === "purchaser") return under(PURCHASER_PAGES, pathname);
+  return true;
 }
 
 export function landingRoute(role?: string | null): string {
@@ -246,6 +258,7 @@ export function landingRoute(role?: string | null): string {
   if (role === "housekeeping" && can("housekeeping")) return "/dashboard/housekeeping";
   // Storekeepers start on their own stores; buyers on Buying.
   if (role === "storekeeper") return "/dashboard/store/locations";
+  if (role === "purchaser") return "/dashboard/purchases";
   if (role === "buyer" && can("procurement")) return "/dashboard/buying";
   for (const r of RESOURCES) {
     // Skip capability-only resources (no route of their own, e.g. cancel-orders).
