@@ -295,25 +295,32 @@ export const useWaiterCreateOrder = () => {
     setSelectedCategory("all");
   }, [selectedMainCategory]);
 
+  // The department (main category) an item belongs to, as a slug.
+  const getItemMainCategory = useCallback(
+    (item: any): string =>
+      normalizeMainCategory(
+        item.main_category ||
+          getItemCategories(item).find(
+            (category: any) => category.type === "main",
+          )?.slug ||
+          item.category,
+      ),
+    [getItemCategories],
+  );
+
   const getMainCategories = useCallback(() => {
     const seen = new Set<string>();
     const categories: string[] = [];
 
     menuItems.forEach((item) => {
-      const mainCategory =
-        item.main_category ||
-        getItemCategories(item).find(
-          (category: any) => category.type === "main",
-        )?.slug ||
-        item.category;
-      const category = normalizeMainCategory(mainCategory);
+      const category = getItemMainCategory(item);
       if (!category || seen.has(category)) return;
       seen.add(category);
       categories.push(category);
     });
 
     return categories;
-  }, [getItemCategories, menuItems]);
+  }, [getItemMainCategory, menuItems]);
 
   const getCategories = useCallback(() => {
     const seen = new Set<string>();
@@ -611,6 +618,7 @@ export const useWaiterCreateOrder = () => {
   );
 
   return {
+    getItemMainCategory,
     loading,
     isAddMode,
     existingOrder,

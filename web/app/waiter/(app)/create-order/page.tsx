@@ -59,6 +59,7 @@ export default function CreateOrderPage() {
     stockFilter,
     setStockFilter,
     outOfStockCount,
+    getItemMainCategory,
   } = useWaiterCreateOrder();
 
   // How many of each item are in the order, for the count on each tile.
@@ -70,11 +71,12 @@ export default function CreateOrderPage() {
 
   // The picked department's colour, or none for "All". The same colours as
   // the department chips, so the screen matches the chip that was tapped.
-  const themeColor = useMemo(() => {
-    if (!selectedMainCategory || selectedMainCategory === "all") return null;
-    const colors = departmentColors((mappedMainCategories ?? []).map((c: { id: string }) => c.id));
-    return colors[selectedMainCategory] ?? null;
-  }, [mappedMainCategories, selectedMainCategory]);
+  const deptColors = useMemo(
+    () => departmentColors((mappedMainCategories ?? []).map((c: { id: string }) => c.id)),
+    [mappedMainCategories],
+  );
+  const themeColor =
+    !selectedMainCategory || selectedMainCategory === "all" ? null : (deptColors[selectedMainCategory] ?? null);
 
   // Dress the whole screen in that colour. It goes on <html> so pop-ups
   // (cart, check order, tables) get it too, and comes off when the waiter
@@ -206,6 +208,7 @@ export default function CreateOrderPage() {
                   item={item}
                   quantity={quantityById[String(item.id)] ?? 0}
                   onAddToCart={addToOrder}
+                  color={themeColor ?? deptColors[getItemMainCategory(item)]}
                   availability={showAvailability ? availabilityByItem[String(item.id)] : undefined}
                 />
               ))}
