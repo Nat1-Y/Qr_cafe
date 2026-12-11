@@ -90,7 +90,7 @@ async function fetchLegacy(reference: string, suffix: string): Promise<CbeReceip
     timeoutMs: 30_000,
     insecureTls: cbeInsecureTls(),
   });
-  if (res.status >= 500 || res.status === 0 || res.status === 429) throw new ReceiptServiceDown(`CBE answered ${res.status}`);
+  if (res.status >= 500 || res.status === 0 || res.status === 429 || res.status === 401 || res.status === 403) throw new ReceiptServiceDown(`CBE answered ${res.status}`);
   if (res.status !== 200 || !res.body.subarray(0, 5).toString("latin1").startsWith("%PDF")) return null;
   try {
     return parseCbePdfText((await pdf(res.body)).text);
@@ -114,7 +114,7 @@ async function fetchNew(token: string): Promise<CbeReceipt | null> {
     insecureTls: cbeInsecureTls(),
   });
   if (res.status === 404) return null;
-  if (res.status >= 500 || res.status === 0 || res.status === 429) throw new ReceiptServiceDown(`CBE answered ${res.status}`);
+  if (res.status >= 500 || res.status === 0 || res.status === 429 || res.status === 401 || res.status === 403) throw new ReceiptServiceDown(`CBE answered ${res.status}`);
   if (res.status !== 200) return null;
   let d: Record<string, unknown>;
   try {

@@ -106,7 +106,7 @@ export async function fetchTelebirrReceipt(reference: string): Promise<TelebirrR
   const base = String(process.env.TELEBIRR_RECEIPT_URL ?? "").trim() || PRIMARY;
   const res = await httpsGet(`${base}${encodeURIComponent(reference)}`, { timeoutMs: 25_000 });
   if (res.status === 404) return null;
-  if (res.status >= 500 || res.status === 0 || res.status === 429) {
+  if (res.status >= 500 || res.status === 0 || res.status === 429 || res.status === 401 || res.status === 403) {
     throw new ReceiptServiceDown(`telebirr answered ${res.status}`);
   }
   if (res.status !== 200) return null;
