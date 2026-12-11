@@ -110,6 +110,16 @@ export const ownerAreas: NavArea[] = [
     ],
   },
   {
+    // Money waiters get for each item they sell (set per menu item). Owner only.
+    title: "Waiter wallet",
+    blurb: "Money for waiters, per item sold",
+    icon: WalletCardsIcon,
+    tone: tones.sea,
+    items: [
+      { title: "Waiter wallet", href: "/dashboard/waiter-wallet", icon: WalletCardsIcon, ownerOnly: true },
+    ],
+  },
+  {
     // Sales minus the cost percents (Rent 5%, Salaries 15%, ...) for each day.
     title: "Profit",
     blurb: "Sales minus expenses, every day",

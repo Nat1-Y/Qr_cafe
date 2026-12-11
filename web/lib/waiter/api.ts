@@ -100,6 +100,10 @@ export const waiterServices = {
   tables: {
     getAll: () => waiterApi.get("/tables"),
   },
+  wallet: {
+    // The signed-in waiter's own wallet. from/to: YYYY-MM-DD (default today).
+    mine: (params?: { from?: string; to?: string }) => waiterApi.get("/waiter-wallet/me", params),
+  },
   users: {
     // Public (no-auth) list of café waiters for the enrolled branch's business.
     // Scoped server-side by the x-device-token header.

@@ -18,6 +18,7 @@ import { QrTableOrders } from "@/components/waiter/dashboard/QrTableOrders";
 import { getDeviceToken } from "@/lib/waiter/device";
 import { getWaiterToken } from "@/lib/waiter/auth";
 import { NotificationBell } from "@/components/notify/notification-bell";
+import { WalletCard } from "@/components/waiter/dashboard/WalletCard";
 
 /** Waiter home: hello, one big New order button, QR tables, and today's orders. */
 export default function WaiterDashboardPage() {
@@ -87,6 +88,9 @@ export default function WaiterDashboardPage() {
         <Figure label="My orders today" value={String(stats.ordersCreated)} />
         <Figure label="Still to pay" value={formatETB(stats.pendingBalance)} />
       </div>
+
+      {/* Money I get for the items I sell */}
+      <WalletCard />
 
       <QrTableOrders auth={qrAuth} waiterId={user?.id ? String(user.id) : null} />
 
