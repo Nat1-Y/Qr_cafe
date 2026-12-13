@@ -17,7 +17,8 @@ export function parseReceiptQr(text: string): ReceiptQr | null {
   try {
     url = new URL(s);
   } catch {
-    return null;
+    const telebirr = telebirrQrReference(s);
+    return telebirr ? { method: "telebirr", reference: telebirr } : null;
   }
   const host = url.hostname.toLowerCase();
   // CBE: the new receipt link (mbreciept.cbe.com.et/<token>) or the old PDF link (apps.cbe.com.et:100/?id=FT…).
@@ -31,6 +32,62 @@ export function parseReceiptQr(text: string): ReceiptQr | null {
   if (host === "transactioninfo.ethiotelecom.et") {
     const id = url.pathname.split("/").filter(Boolean).pop()?.toUpperCase() ?? "";
     return /^[A-Z0-9]{10,12}$/.test(id) ? { method: "telebirr", reference: id } : null;
+  }
+  return null;
+}
+
+/** CRC-16/CCITT-FALSE, as EMV payment QR codes use (field 63). */
+function crc16(text: string): string {
+  let c = 0xffff;
+  for (let i = 0; i < text.length; i++) {
+    c ^= text.charCodeAt(i) << 8;
+    for (let b = 0; b < 8; b++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff;
+  }
+  return c.toString(16).toUpperCase().padStart(4, "0");
+}
+
+/** EMV-style fields: 2-character tag, 2-digit length, value. null if it doesn't split cleanly. */
+function emvFields(s: string): Map<string, string> | null {
+  const out = new Map<string, string>();
+  let i = 0;
+  while (i < s.length) {
+    const tag = s.slice(i, i + 2);
+    const len = s.slice(i + 2, i + 4);
+    if (!/^\d{2}$/.test(len)) return null;
+    const value = s.slice(i + 4, i + 4 + Number(len));
+    if (value.length !== Number(len)) return null;
+    out.set(tag, value);
+    i += 4 + Number(len);
+  }
+  return out;
+}
+
+/**
+ * The transaction number in the QR code on telebirr's receipt page. It isn't
+ * a link: it's base64 of EMV-style fields ending in a checksum (63), and field
+ * 81 holds "00", the length in hex, then the number as hex bytes. Checked on a
+ * real receipt (2026-12-13): "ODAx…Qw==" → "8018…8124000A444b55…630479BC" →
+ * "DKU5UV2WZP". Anything that doesn't fit exactly is null (the guest types it).
+ */
+export function telebirrQrReference(text: string): string | null {
+  const candidates = [text.trim()];
+  if (/^[A-Za-z0-9+/]+=*$/.test(text.trim())) {
+    try {
+      candidates.push(atob(text.trim()));
+    } catch {
+      // not base64
+    }
+  }
+  for (const s of candidates) {
+    if (!/^[0-9A-Za-z]+$/.test(s)) continue;
+    const fields = emvFields(s);
+    const crc = fields?.get("63");
+    // The checksum must be the last field and match everything before it.
+    if (!fields || !crc || !s.endsWith(`6304${crc}`) || crc16(s.slice(0, -4)) !== crc.toUpperCase()) continue;
+    const m = fields.get("81")?.match(/^00([0-9A-Fa-f]{2})((?:[0-9A-Fa-f]{2})+)$/);
+    if (!m || m[2].length !== parseInt(m[1], 16) * 2) continue;
+    const id = m[2].replace(/../g, (h) => String.fromCharCode(parseInt(h, 16))).toUpperCase();
+    if (/^[A-Z0-9]{10,12}$/.test(id)) return id;
   }
   return null;
 }

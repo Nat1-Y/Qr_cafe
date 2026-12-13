@@ -142,6 +142,72 @@ describe("transfer: telebirr receipts", () => {
     });
     expect(matchTelebirr("CHU8KX3A1B", r, { ...input, totalBirr: 1450 }).ok).toBe(true);
   });
+
+  // The live page's layout (receipt checked by hand 2026-12-13, names changed): the
+  // status label's cell has no </td>, and empty rows sit between filled ones.
+  it("reads telebirr's real page, where the status label's cell isn't closed", () => {
+    const html = `
+      <tr><td style="width: 390px; text-align: left;">
+        የከፋይ ስም/Payer Name
+      </td>
+      <td style="text-align: left"> Sara Tesfaye</td></tr>
+      <tr><td class="auto-style3" style="text-align: left; width: 300px;">
+        የከፋይ ቲን ቁ./ Payer TIN No
+      </td>
+      <td class="auto-style3" style="text-align: left"> </td></tr>
+      <tr><td style="text-align: left; width: 300px;">
+
+        የገንዘብ ተቀባይ ስም/Credited Party name
+      </td>
+      <td style="text-align: left">  Abebe Kebede</label></td></tr>
+      <tr><td class="auto-style3" style="text-align: left; width: 300px;">
+        የገንዘብ ተቀባይ ቴሌብር ቁ./Credited party account no
+      </td>
+      <td class="auto-style3" style="text-align: left"> 2519****3344
+      </td></tr>
+
+      <tr>
+      <tr><td style="text-align: left; width: 300px;">
+        የክፍያው ሁኔታ/transaction status
+      <td style="text-align: left">Completed</td></tr>
+      </table>
+      <table>
+      <tr><td class="receipttableTd receipttableTd2">
+        የክፍያ ቁጥር/Invoice No.
+      </td><td class="receipttableTd">
+        የክፍያ ቀን/Payment date
+      </td><td class="receipttableTd">
+        የተከፈለው መጠን/Settled Amount
+      </td></tr>
+      <tr><td class="receipttableTd receipttableTd2"> CHU8KX3A1B</td>
+      <td class="receipttableTd"> 10-12-2026 13:05:10</td>
+      <td class="receipttableTd"> 4,160 Birr</td></tr>
+      <tr><td>&nbsp;</td><td class="receipttableTd1">
+        ጠቅላላ የተከፈለ/Total Paid Amount &nbsp;&nbsp;
+      </td>
+      <td class="receipttableTd receipttableTd2"> 4,166 Birr</td></tr>`;
+    const r = parseTelebirrReceipt(html);
+    expect(r).toEqual({
+      payerName: "Sara Tesfaye",
+      payerTelebirrNo: "",
+      creditedPartyName: "Abebe Kebede",
+      creditedPartyAccountNo: "2519****3344",
+      transactionStatus: "Completed",
+      receiptNo: "CHU8KX3A1B",
+      paymentDate: "10-12-2026 13:05:10",
+      settledAmount: "4,160 Birr",
+      totalPaidAmount: "4,166 Birr",
+      bankName: "",
+    });
+    expect(matchTelebirr("CHU8KX3A1B", r, { ...input, totalBirr: 4160 }).ok).toBe(true);
+  });
+
+  it("reads a label with no value cell as empty, not as the next row's text", () => {
+    const html = `
+      <tr><td>የክፍያው ሁኔታ/transaction status</td></tr>
+      <tr><td>Completed</td></tr>`;
+    expect(parseTelebirrReceipt(html).transactionStatus).toBe("");
+  });
 });
 
 describe("transfer: CBE receipts", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReceiptQr } from "@/lib/receipt-qr";
+import { parseReceiptQr, telebirrQrReference } from "@/lib/receipt-qr";
 
 describe("parseReceiptQr", () => {
   it("reads a CBE mobile banking receipt link", () => {
@@ -17,6 +17,20 @@ describe("parseReceiptQr", () => {
       method: "telebirr",
       reference: "CHU8KX3A1B",
     });
+  });
+
+  it("takes the transaction number from the QR code on telebirr's receipt page", () => {
+    // Read off a real receipt's QR code (2026-12-13).
+    const real = "ODAxODAwMDIwNjAxMDI5MTAyMDEzMTgxMjQwMDBBNDQ0YjU1MzU1NTU2MzI1NzVhNTA2MzA0NzlCQw==";
+    expect(parseReceiptQr(real)).toEqual({ method: "telebirr", reference: "DKU5UV2WZP" });
+    expect(telebirrQrReference(atob(real))).toBe("DKU5UV2WZP");
+  });
+
+  it("ignores a telebirr-looking code whose checksum is wrong", () => {
+    const tampered = "80180002060102910201318124000A444b5535555632575a50630479BD";
+    expect(telebirrQrReference(tampered)).toBeNull();
+    expect(telebirrQrReference(btoa(tampered))).toBeNull();
+    expect(telebirrQrReference("hello")).toBeNull();
   });
 
   it("reads a Bank of Abyssinia slip link", () => {

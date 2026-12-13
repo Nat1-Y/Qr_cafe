@@ -93,9 +93,9 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
       .then((d) => {
         setDetails(d);
         setMethod(d.methods[0]?.id ?? null);
+        // Every guest starts at "How will you pay?", even one coming back with a
+        // receipt attached; the receipt stays attached after they choose.
         setHasPhoto(d.has_photo);
-        // Coming back with a receipt already attached: they've chosen already.
-        if (d.has_photo) setPicked(true);
         // Already paid (e.g. the guest came back here): straight back to the café.
         if (d.status === "succeeded" && d.return_url) window.location.replace(d.return_url);
       })
