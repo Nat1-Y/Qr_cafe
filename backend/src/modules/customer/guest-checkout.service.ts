@@ -56,6 +56,8 @@ export interface CheckoutStatus {
   order: GuestOrder | null;
   /** Paid, but the order couldn't be placed: staff must help (and refund). */
   needs_help: boolean;
+  /** Still open: where the guest goes to finish paying. null once it's over. */
+  checkout_url: string | null;
 }
 
 /**
@@ -226,7 +228,8 @@ export class GuestCheckoutService {
       ? await runWithTenant(this.tenantOf(intent), () => this.orderService.findById(after.order_id!))
       : null;
     const order = full ? toGuestOrder(full as Record<string, unknown>) : null;
-    return { status, order, needs_help: status === "succeeded" && !order };
+    const stillOpen = !TERMINAL_INTENT_STATUS.has(status);
+    return { status, order, needs_help: status === "succeeded" && !order, checkout_url: stillOpen ? intent.checkout_url : null };
   }
 
   /**

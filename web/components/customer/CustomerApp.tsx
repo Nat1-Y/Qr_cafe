@@ -120,7 +120,12 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
   const retrySend = useRef<() => void>(() => {});
   const [celebrate, setCelebrate] = useState<{ id: string; kind: "sent" | "added" | "paid" } | null>(null);
   // Paying: opening the payment page, confirming on return, or stuck.
-  const [paying, setPaying] = useState<{ phase: "opening" | "confirming" | "waiting" | "help"; intentId: string } | null>(null);
+  const [paying, setPaying] = useState<{
+    phase: "opening" | "confirming" | "waiting" | "help";
+    intentId: string;
+    /** Where to finish paying, while it's still open. */
+    checkoutUrl?: string | null;
+  } | null>(null);
   const [payNotice, setPayNotice] = useState<string | null>(null);
   const confirmStarted = useRef(false);
   // The guest's choice of how to pay, when the café offers several.
@@ -361,9 +366,19 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
       if (!session) return;
       setPaying({ phase: "confirming", intentId });
       const deadline = Date.now() + 45_000;
+      let checkoutUrl: string | null = null;
       for (;;) {
         try {
           const st = await guestApi.checkoutStatus(token, session, intentId);
+          checkoutUrl = st.checkout_url ?? checkoutUrl;
+          // Paying on our own page (transfer): no gateway will confirm it
+          // meanwhile, so don't keep the guest waiting; let them finish there.
+          if (st.status === "pending" || st.status === "created") {
+            if (checkoutUrl?.startsWith("/")) {
+              setPaying({ phase: "waiting", intentId, checkoutUrl });
+              return;
+            }
+          }
           if (st.status === "succeeded") {
             removeKey(storageKeys.checkout(token));
             if (!st.order) {
@@ -395,7 +410,7 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
           }
         }
         if (Date.now() > deadline) {
-          setPaying({ phase: "waiting", intentId });
+          setPaying({ phase: "waiting", intentId, checkoutUrl });
           return;
         }
         await new Promise((r) => window.setTimeout(r, 1500));
@@ -520,8 +535,13 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
         <PaymentScreen
           phase={paying.phase}
           intentId={paying.intentId}
+          checkoutUrl={paying.checkoutUrl}
           onRetry={() => void confirmCheckout(paying.intentId)}
           onDone={() => {
+            // Leaving an unfinished payment: stop resuming it on every visit. It
+            // expires by itself; the dishes stay in the basket, and paying again
+            // for the same basket picks the same payment back up.
+            if (paying.phase === "waiting") removeKey(storageKeys.checkout(token));
             setPaying(null);
             go("menu", { replace: true });
           }}

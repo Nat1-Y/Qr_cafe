@@ -14,6 +14,7 @@ import {
 import { BigButton } from "@/components/customer/bits";
 import { GuestApiError, transferPayment, type TransferDetails, type TransferMethod } from "@/lib/customer/api";
 import { ImagePrepError, RECEIPT_SHAPE, prepareImage } from "@/lib/image-prep";
+import { readReceiptQr, type ReceiptQr } from "@/lib/receipt-qr";
 import { cn } from "@/lib/utils";
 
 const METHOD: Record<TransferMethod, { name: string; accountLabel: string; refLabel: string; refHint: string; placeholder: string }> = {
@@ -60,6 +61,9 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
   const [hasPhoto, setHasPhoto] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [reference, setReference] = useState("");
+  /** The receipt's QR code was read: no typing needed (unless the guest asks to). */
+  const [fromQr, setFromQr] = useState<ReceiptQr | null>(null);
+  const [typing, setTyping] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [paid, setPaid] = useState(false);
@@ -100,25 +104,39 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
     if (!file) return;
     setError(null);
     setUploading(true);
+    setFromQr(null);
+    setTyping(false);
+    let qr: ReceiptQr | null = null;
     try {
-      const image = await prepareImage(file, RECEIPT_SHAPE);
+      // Read the QR code from the full-size picture while the small copy uploads.
+      const [image, read] = await Promise.all([prepareImage(file, RECEIPT_SHAPE), readReceiptQr(file)]);
       await transferPayment.photo(ref, image);
       setPhotoUrl(URL.createObjectURL(image));
       setHasPhoto(true);
+      if (read && details?.methods.some((m) => m.id === read.method)) {
+        qr = read;
+        setMethod(read.method);
+        setReference(read.reference);
+        setFromQr(read);
+      } else if (read) {
+        setError(`This is a ${METHOD[read.method].name} receipt, but ${details?.merchant ?? "the café"} doesn't take ${METHOD[read.method].name} transfers.`);
+      }
     } catch (e) {
       setError(e instanceof ImagePrepError ? e.message : errorText(e, "Couldn't attach the photo. Please try again."));
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
     }
+    // Everything we need is on the receipt: check it straight away.
+    if (qr) await check(qr.method, qr.reference);
   };
 
-  const check = async () => {
-    if (!method || !reference.trim()) return;
+  const check = async (m: TransferMethod | null = method, typed: string = reference) => {
+    if (!m || !typed.trim()) return;
     setError(null);
     setChecking(true);
     try {
-      const r = await transferPayment.verify(ref, method, reference.trim());
+      const r = await transferPayment.verify(ref, m, typed.trim());
       if (r.status === "succeeded") {
         setPaid(true);
         const back = r.return_url ?? details?.return_url;
@@ -191,8 +209,14 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
                       role="radio"
                       aria-checked={method === m.id}
                       onClick={() => {
+                        if (m.id === method) return;
                         setMethod(m.id);
                         setError(null);
+                        // A receipt read for the other bank doesn't apply any more.
+                        if (fromQr) {
+                          setFromQr(null);
+                          setReference("");
+                        }
                       }}
                       className={cn(
                         "h-11 rounded-full text-sm font-semibold transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
@@ -248,9 +272,38 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
               </BigButton>
             </Panel>
 
-            {/* 3. The transaction number */}
+            {/* 3. The transaction number: read from the receipt's QR code, typed only when it can't be. */}
+            {hasPhoto && fromQr && !typing && (
+              <Panel className="mt-4 p-5">
+                <Step n={3} title="Payment details" done />
+                <p className="mt-2 text-sm text-body">
+                  We read the {METHOD[fromQr.method].name} receipt
+                  {fromQr.method === "telebirr" && (
+                    <>
+                      {" "}
+                      <span className="font-mono font-semibold text-foreground">{fromQr.reference}</span>
+                    </>
+                  )}{" "}
+                  from your photo. Nothing to type.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTyping(true);
+                    setReference("");
+                    setError(null);
+                  }}
+                  className="mt-2 text-sm font-medium text-primary underline-offset-2 hover:underline">
+                  Type the number instead
+                </button>
+              </Panel>
+            )}
+            {hasPhoto && (!fromQr || typing) && (
             <Panel className="mt-4 p-5">
               <Step n={3} title="Enter the transaction number" />
+              {photoUrl && !fromQr && !typing && (
+                <p className="mt-2 text-sm text-body">We couldn&apos;t read the code on this receipt, so please type the number.</p>
+              )}
               {info && (
                 <label className="mt-3 block">
                   <span className="mb-1.5 block text-sm font-medium">{info.refLabel}</span>
@@ -270,6 +323,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
                 </label>
               )}
             </Panel>
+            )}
 
             {error && (
               <p role="alert" className="mt-4 rounded-2xl bg-destructive-soft px-4 py-3 text-sm text-destructive">
@@ -282,7 +336,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
               disabled={checking || uploading || !hasPhoto || !reference.trim() || !method}
               onClick={() => void check()}>
               {checking ? <Loader2Icon className="animate-spin" /> : <ShieldCheckIcon />}
-              {checking ? `Checking with ${info?.name ?? "the bank"}…` : "Confirm payment"}
+              {checking ? `Checking with ${info?.name ?? "the bank"}…` : error && fromQr && !typing ? "Check again" : "Confirm payment"}
             </BigButton>
             {!hasPhoto && <p className="mt-2 text-center text-xs text-muted-foreground">Attach your receipt first.</p>}
           </>
