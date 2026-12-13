@@ -22,6 +22,11 @@ export function parseReceiptQr(text: string): ReceiptQr | null {
   const host = url.hostname.toLowerCase();
   // CBE: the new receipt link (mbreciept.cbe.com.et/<token>) or the old PDF link (apps.cbe.com.et:100/?id=FT…).
   if (host === "mbreciept.cbe.com.et" || host === "apps.cbe.com.et") return { method: "cbe", reference: s };
+  // Bank of Abyssinia: a cs.bankofabyssinia.com slip link holding the FT reference (+ 5 digits).
+  if (host === "bankofabyssinia.com" || host.endsWith(".bankofabyssinia.com")) {
+    const values = [...url.searchParams.values(), ...url.pathname.split("/")];
+    return values.some((v) => /^FT[A-Z0-9]{10}(\d{5})?$/i.test(v.trim())) ? { method: "boa", reference: s } : null;
+  }
   // telebirr: transactioninfo.ethiotelecom.et/receipt/<transaction number>
   if (host === "transactioninfo.ethiotelecom.et") {
     const id = url.pathname.split("/").filter(Boolean).pop()?.toUpperCase() ?? "";

@@ -13,12 +13,16 @@ import {
 import { parseTelebirrReceipt, type TelebirrReceipt } from "../src/modules/payment/transfer/telebirr";
 import { parseCbeInput, parseCbePdfText, type CbeReceipt } from "../src/modules/payment/transfer/cbe";
 import { transferAccountWrites } from "../src/modules/payment/transfer/transfer-accounts";
+import { mapBoaRow, parseBoaInput, type BoaReceipt } from "../src/modules/payment/transfer/boa";
+import { boaDateCandidates, matchBoa, maskedAccountMatches } from "../src/modules/payment/transfer/match";
 
 const accounts = {
   telebirrPhone: "0911223344",
   telebirrName: "Abebe Kebede",
   cbeAccount: "1000123455678",
   cbeName: "Abebe Kebede Cafe",
+  boaAccount: "81234567",
+  boaName: "Abebe Kebede Cafe",
 };
 const startedAt = new Date("2026-12-10T10:00:00Z"); // 13:00 in Addis Ababa
 const input: MatchInput = { totalBirr: 450, accounts, startedAt, now: new Date("2026-12-10T10:20:00Z") };
@@ -195,5 +199,87 @@ describe("transfer: the café's accounts", () => {
     expect(() => transferAccountWrites({ transferAccounts: { telebirrPhone: "12345" } })).toThrow();
     expect(() => transferAccountWrites({ transferAccounts: { cbeAccount: "abc" } })).toThrow();
     expect(transferAccountWrites({})).toEqual([]);
+  });
+});
+
+describe("transfer: Bank of Abyssinia receipts", () => {
+  const boa = (over: Partial<BoaReceipt> = {}): BoaReceipt => ({
+    payer: "Sara Tesfaye",
+    payerAccount: "7****1111",
+    receiver: "ABEBE KEBEDE CAFE",
+    receiverAccount: "8****4567",
+    amount: 450,
+    dateText: "10/12/26 13:05",
+    reference: "FT26344ABC12",
+    reason: null,
+    ...over,
+  });
+
+  it("reads the reference from what the guest typed or the receipt link", () => {
+    expect(parseBoaInput("ft26344abc12")).toEqual({ reference: "FT26344ABC12", suffix: null });
+    expect(parseBoaInput("FT26344ABC12 34567")).toEqual({ reference: "FT26344ABC12", suffix: "34567" });
+    expect(parseBoaInput("https://cs.bankofabyssinia.com/slip/?trx=FT26344ABC1234567")).toEqual({
+      reference: "FT26344ABC12",
+      suffix: "34567",
+    });
+    expect(parseBoaInput("https://evil.example/slip/?trx=FT26344ABC1234567")).toBeNull();
+    expect(parseBoaInput("CHU8KX3A1B")).toBeNull();
+  });
+
+  it("maps BOA's rows and refuses one without a reference or amount", () => {
+    expect(
+      mapBoaRow({
+        "Transaction Reference": "ft26344abc12",
+        "Transferred Amount": "1,450.00 ETB",
+        "Receiver's Name": "Abebe Kebede Cafe",
+        "Receiver's Account": "8****4567",
+        "Transaction Date": "10/12/26 13:05",
+      }),
+    ).toMatchObject({ reference: "FT26344ABC12", amount: 1450, receiverAccount: "8****4567" });
+    expect(mapBoaRow({ "Transferred Amount": "450" })).toBeNull();
+    expect(mapBoaRow({ "Transaction Reference": "FT26344ABC12" })).toBeNull();
+  });
+
+  it("matches masked accounts of any bank, fail-closed", () => {
+    expect(maskedAccountMatches("8****4567", "81234567")).toBe(true);
+    expect(maskedAccountMatches("812***567", "81234567")).toBe(true);
+    expect(maskedAccountMatches("81234567", "81234567")).toBe(true);
+    expect(maskedAccountMatches("9****4567", "81234567")).toBe(false);
+    expect(maskedAccountMatches("****67", "81234567")).toBe(false);
+    expect(maskedAccountMatches("", "81234567")).toBe(false);
+  });
+
+  it("reads BOA dates as Ethiopian time", () => {
+    const at = (s: string) => boaDateCandidates(s).map((d) => d.toISOString());
+    expect(at("13-Dec-2026 09:51")).toEqual(["2026-12-13T06:51:00.000Z"]);
+    expect(at("Dec 13, 2026 9:51 AM")).toEqual(["2026-12-13T06:51:00.000Z"]);
+    expect(at("13/12/26 09:51")).toEqual(["2026-12-13T06:51:00.000Z"]);
+    expect(at("2026-12-13T06:51:00Z")).toEqual(["2026-12-13T06:51:00.000Z"]);
+    expect(at("yesterday")).toEqual([]);
+  });
+
+  it("accepts a payment to the café made for this order", () => {
+    expect(matchBoa(boa(), "FT26344ABC12", input)).toMatchObject({ ok: true, reference: "FT26344ABC12", amount: 450 });
+  });
+
+  it("refuses everything else", () => {
+    const no = (r: BoaReceipt, ref = "FT26344ABC12") => matchBoa(r, ref, input).ok;
+    expect(no(boa(), "FT26344ZZZ99")).toBe(false);
+    expect(no(boa({ receiverAccount: null }))).toBe(false); // never skip the receiver check
+    expect(no(boa({ receiverAccount: "8****9999" }))).toBe(false);
+    expect(no(boa({ receiver: "Someone Else" }))).toBe(false);
+    expect(no(boa({ amount: 400 }))).toBe(false);
+    expect(no(boa({ amount: null }))).toBe(false);
+    expect(no(boa({ dateText: "01/12/26 09:00" }))).toBe(false); // before the order
+    expect(no(boa({ dateText: null }))).toBe(false);
+    expect(matchBoa(boa(), "FT26344ABC12", { ...input, accounts: { ...accounts, boaAccount: "" } }).ok).toBe(false);
+  });
+
+  it("stores the BOA account as digits", () => {
+    expect(transferAccountWrites({ transferAccounts: { boaAccount: "8123 4567", boaName: " Abebe  Cafe " } })).toEqual([
+      ["transfer_boa_account", "81234567"],
+      ["transfer_boa_name", "Abebe Cafe"],
+    ]);
+    expect(() => transferAccountWrites({ transferAccounts: { boaAccount: "12ab" } })).toThrow();
   });
 });

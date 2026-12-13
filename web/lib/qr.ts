@@ -44,6 +44,9 @@ export interface TransferAccounts {
   telebirrName: string;
   cbeAccount: string;
   cbeName: string;
+  /** Bank of Abyssinia. */
+  boaAccount: string;
+  boaName: string;
 }
 
 export interface QrSettingsResponse {

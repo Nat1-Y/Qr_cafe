@@ -202,7 +202,7 @@ export const testGateway = {
   },
 };
 
-export type TransferMethod = "telebirr" | "cbe";
+export type TransferMethod = "telebirr" | "cbe" | "boa";
 
 export interface TransferDetails {
   reference: string;
@@ -236,5 +236,9 @@ export const transferPayment = {
       method: "POST",
       body: JSON.stringify({ method, reference }),
     });
+  },
+  /** "My bank isn't here": a waiter comes to the table. */
+  help(ref: string) {
+    return call<{ received: boolean }>(`/public/payments/transfer/${encodeURIComponent(ref)}/help`, { method: "POST" });
   },
 };

@@ -17,9 +17,13 @@ import { ImagePrepError, RECEIPT_SHAPE, prepareImage } from "@/lib/image-prep";
 import { readReceiptQr, type ReceiptQr } from "@/lib/receipt-qr";
 import { cn } from "@/lib/utils";
 
-const METHOD: Record<TransferMethod, { name: string; accountLabel: string; refLabel: string; refHint: string; placeholder: string }> = {
+const METHOD: Record<
+  TransferMethod,
+  { name: string; app: string; accountLabel: string; refLabel: string; refHint: string; placeholder: string }
+> = {
   telebirr: {
     name: "telebirr",
+    app: "telebirr app or *127#",
     accountLabel: "telebirr number",
     refLabel: "Transaction number",
     refHint: "It's on your telebirr receipt and in the confirmation SMS: 10 letters and numbers.",
@@ -27,10 +31,19 @@ const METHOD: Record<TransferMethod, { name: string; accountLabel: string; refLa
   },
   cbe: {
     name: "CBE",
+    app: "Commercial Bank of Ethiopia: CBE Mobile",
     accountLabel: "CBE account",
     refLabel: "Reference or receipt link",
     refHint: "The reference on your CBE receipt starts with FT. You can also paste the receipt link.",
     placeholder: "e.g. FT26344ABCDE",
+  },
+  boa: {
+    name: "Bank of Abyssinia",
+    app: "BoA Mobile banking",
+    accountLabel: "Bank of Abyssinia account",
+    refLabel: "Reference",
+    refHint: "The reference on your Bank of Abyssinia receipt starts with FT.",
+    placeholder: "e.g. FT26344ABC12",
   },
 };
 
@@ -46,16 +59,21 @@ function errorText(e: unknown, fallback: string): string {
 }
 
 /**
- * Paying a QR order by transfer to the café's own telebirr or CBE account:
- * send the money, attach the receipt, type the transaction number. The
- * server looks the number up with the bank and only then places the order
- * (see backend transfer-checkout.service.ts).
+ * Paying a QR order by transfer to the café's own account: choose the bank
+ * (or call a waiter when it isn't listed), send the money, attach the
+ * receipt. The receipt's QR code gives the transaction number (typed only
+ * when it can't be read); the server looks it up with the bank and only then
+ * places the order (see backend transfer-checkout.service.ts).
  */
 export default function TransferPaymentPage({ params }: { params: Promise<{ ref: string }> }) {
   const { ref } = use(params);
   const [details, setDetails] = useState<TransferDetails | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [method, setMethod] = useState<TransferMethod | null>(null);
+  /** The guest has said which bank they pay with (the first screen). */
+  const [picked, setPicked] = useState(false);
+  /** "My bank isn't here": asking a waiter / asked. */
+  const [help, setHelp] = useState<"idle" | "sending" | "sent">("idle");
   const [copied, setCopied] = useState(false);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [hasPhoto, setHasPhoto] = useState(false);
@@ -76,6 +94,8 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
         setDetails(d);
         setMethod(d.methods[0]?.id ?? null);
         setHasPhoto(d.has_photo);
+        // Coming back with a receipt already attached: they've chosen already.
+        if (d.has_photo) setPicked(true);
         // Already paid (e.g. the guest came back here): straight back to the café.
         if (d.status === "succeeded" && d.return_url) window.location.replace(d.return_url);
       })
@@ -151,6 +171,37 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
     }
   };
 
+  /** The guest says which bank they pay with. */
+  const choose = (m: TransferMethod) => {
+    if (m !== method) {
+      setMethod(m);
+      // A receipt read for another bank doesn't apply any more.
+      if (fromQr && fromQr.method !== m) {
+        setFromQr(null);
+        setReference("");
+      }
+    }
+    setError(null);
+    setPicked(true);
+  };
+
+  /** "My bank isn't here": a waiter comes over. */
+  const askWaiter = async () => {
+    setError(null);
+    setHelp("sending");
+    try {
+      await transferPayment.help(ref);
+      setHelp("sent");
+    } catch (e) {
+      // Already asked a moment ago: they're on their way.
+      if (e instanceof GuestApiError && e.status === 429) setHelp("sent");
+      else {
+        setHelp("idle");
+        setError(errorText(e, "Couldn't call a waiter. Please wave to a member of staff."));
+      }
+    }
+  };
+
   const goBack = () => {
     if (details?.return_url) window.location.replace(details.return_url);
     else history.back();
@@ -197,148 +248,178 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
               <p className="mt-2 text-xs text-muted-foreground">Your order goes to the kitchen as soon as the payment is confirmed.</p>
             </Panel>
 
-            {/* 1. Send the money */}
-            <Panel className="mt-4 p-5">
-              <Step n={1} title="Send the money" />
-              {details.methods.length > 1 && (
-                <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pay with">
+            {!picked ? (
+              /* 0. Which bank: the café's accounts, or a waiter when theirs isn't here. */
+              <Panel className="mt-4 p-5">
+                <h2 className="text-[15px] font-semibold">How will you pay?</h2>
+                <p className="mt-1 text-sm text-body">Choose the bank or wallet you&apos;ll send the money with.</p>
+                <div className="mt-4 flex flex-col gap-2.5">
                   {details.methods.map((m) => (
                     <button
                       key={m.id}
                       type="button"
-                      role="radio"
-                      aria-checked={method === m.id}
-                      onClick={() => {
-                        if (m.id === method) return;
-                        setMethod(m.id);
-                        setError(null);
-                        // A receipt read for the other bank doesn't apply any more.
-                        if (fromQr) {
-                          setFromQr(null);
-                          setReference("");
-                        }
-                      }}
-                      className={cn(
-                        "h-11 rounded-full text-sm font-semibold transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
-                        method === m.id ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground hover:bg-muted",
-                      )}>
-                      {METHOD[m.id].name}
+                      onClick={() => choose(m.id)}
+                      className="flex min-h-16 items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-3 text-left transition-colors hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none">
+                      <span>
+                        <span className="block text-[15px] font-semibold">{METHOD[m.id].name}</span>
+                        <span className="block text-xs text-muted-foreground">{METHOD[m.id].app}</span>
+                      </span>
+                      <ArrowLeftIcon className="size-4 shrink-0 rotate-180 text-muted-foreground" aria-hidden />
                     </button>
                   ))}
                 </div>
-              )}
-              {current && info && (
-                <div className="mt-4 rounded-2xl bg-secondary px-4 py-3.5">
-                  <p className="text-xs text-muted-foreground">{info.accountLabel}</p>
-                  <div className="mt-0.5 flex items-center justify-between gap-3">
-                    <span className="font-mono text-lg font-semibold tracking-wide break-all">{current.account}</span>
-                    <button
-                      type="button"
-                      onClick={copyAccount}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-soft hover:text-primary">
-                      {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-                      {copied ? "Copied" : "Copy"}
-                    </button>
-                  </div>
-                  {current.name && <p className="mt-1 text-sm text-body">{current.name}</p>}
-                </div>
-              )}
-              <p className="mt-3 text-sm text-body">
-                Send <strong className="font-semibold text-foreground">{money(details.amount, details.currency)}</strong>
-                {info ? ` with ${info.name}` : ""}. Keep the receipt.
-              </p>
-            </Panel>
 
-            {/* 2. The receipt photo */}
-            <Panel className="mt-4 p-5">
-              <Step n={2} title="Attach your receipt" done={hasPhoto} />
-              <p className="mt-2 text-sm text-body">A screenshot or a photo of the payment receipt.</p>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={(e) => void pickPhoto(e.target.files?.[0])}
-                aria-label="Receipt photo"
-              />
-              {photoUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photoUrl} alt="Your receipt" className="mt-3 max-h-56 w-full rounded-xl bg-secondary object-contain" />
-              )}
-              {hasPhoto && !photoUrl && <p className="mt-3 text-sm text-success">Receipt attached.</p>}
-              <BigButton variant="secondary" size="lg" className="mt-3" disabled={uploading} onClick={() => fileRef.current?.click()}>
-                {uploading ? <Loader2Icon className="animate-spin" /> : <CameraIcon />}
-                {uploading ? "Attaching…" : hasPhoto ? "Choose another photo" : "Choose photo"}
-              </BigButton>
-            </Panel>
-
-            {/* 3. The transaction number: read from the receipt's QR code, typed only when it can't be. */}
-            {hasPhoto && fromQr && !typing && (
-              <Panel className="mt-4 p-5">
-                <Step n={3} title="Payment details" done />
-                <p className="mt-2 text-sm text-body">
-                  We read the {METHOD[fromQr.method].name} receipt
-                  {fromQr.method === "telebirr" && (
+                <div className="mt-5 border-t pt-4">
+                  {help === "sent" ? (
+                    <p role="status" className="rounded-2xl bg-success/10 px-4 py-3 text-sm text-success">
+                      A waiter is on the way to your table to help you pay.
+                    </p>
+                  ) : (
                     <>
-                      {" "}
-                      <span className="font-mono font-semibold text-foreground">{fromQr.reference}</span>
+                      <p className="text-sm text-body">Your bank isn&apos;t here?</p>
+                      <BigButton variant="secondary" size="lg" className="mt-2" disabled={help === "sending"} onClick={() => void askWaiter()}>
+                        {help === "sending" ? <Loader2Icon className="animate-spin" /> : null}
+                        Call a waiter for help
+                      </BigButton>
                     </>
-                  )}{" "}
-                  from your photo. Nothing to type.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTyping(true);
-                    setReference("");
-                    setError(null);
-                  }}
-                  className="mt-2 text-sm font-medium text-primary underline-offset-2 hover:underline">
-                  Type the number instead
-                </button>
+                  )}
+                </div>
+                {error && (
+                  <p role="alert" className="mt-4 rounded-2xl bg-destructive-soft px-4 py-3 text-sm text-destructive">
+                    {error}
+                  </p>
+                )}
               </Panel>
-            )}
-            {hasPhoto && (!fromQr || typing) && (
-            <Panel className="mt-4 p-5">
-              <Step n={3} title="Enter the transaction number" />
-              {photoUrl && !fromQr && !typing && (
-                <p className="mt-2 text-sm text-body">We couldn&apos;t read the code on this receipt, so please type the number.</p>
-              )}
-              {info && (
-                <label className="mt-3 block">
-                  <span className="mb-1.5 block text-sm font-medium">{info.refLabel}</span>
-                  <input
-                    value={reference}
-                    onChange={(e) => setReference(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void check();
+            ) : (
+              <>
+              {/* 1. Send the money */}
+              <Panel className="mt-4 p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <Step n={1} title="Send the money" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPicked(false);
+                      setError(null);
                     }}
-                    autoCapitalize="characters"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder={info.placeholder}
-                    className="h-12 w-full rounded-field bg-card px-4 font-mono text-[15px] uppercase shadow-soft outline-none placeholder:font-sans placeholder:normal-case placeholder:text-muted-foreground focus-visible:ring-4 focus-visible:ring-ring"
-                  />
-                  <span className="mt-1.5 block text-xs text-muted-foreground">{info.refHint}</span>
-                </label>
+                    className="text-sm font-medium text-primary underline-offset-2 hover:underline">
+                    Change bank
+                  </button>
+                </div>
+                {current && info && (
+                  <div className="mt-4 rounded-2xl bg-secondary px-4 py-3.5">
+                    <p className="text-xs text-muted-foreground">{info.accountLabel}</p>
+                    <div className="mt-0.5 flex items-center justify-between gap-3">
+                      <span className="font-mono text-lg font-semibold tracking-wide break-all">{current.account}</span>
+                      <button
+                        type="button"
+                        onClick={copyAccount}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-soft hover:text-primary">
+                        {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+                        {copied ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                    {current.name && <p className="mt-1 text-sm text-body">{current.name}</p>}
+                  </div>
+                )}
+                <p className="mt-3 text-sm text-body">
+                  Send <strong className="font-semibold text-foreground">{money(details.amount, details.currency)}</strong>
+                  {info ? ` with ${info.name}` : ""}. Keep the receipt.
+                </p>
+              </Panel>
+
+              {/* 2. The receipt photo */}
+              <Panel className="mt-4 p-5">
+                <Step n={2} title="Attach your receipt" done={hasPhoto} />
+                <p className="mt-2 text-sm text-body">A screenshot or a photo of the payment receipt.</p>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => void pickPhoto(e.target.files?.[0])}
+                  aria-label="Receipt photo"
+                />
+                {photoUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photoUrl} alt="Your receipt" className="mt-3 max-h-56 w-full rounded-xl bg-secondary object-contain" />
+                )}
+                {hasPhoto && !photoUrl && <p className="mt-3 text-sm text-success">Receipt attached.</p>}
+                <BigButton variant="secondary" size="lg" className="mt-3" disabled={uploading} onClick={() => fileRef.current?.click()}>
+                  {uploading ? <Loader2Icon className="animate-spin" /> : <CameraIcon />}
+                  {uploading ? "Attaching…" : hasPhoto ? "Choose another photo" : "Choose photo"}
+                </BigButton>
+              </Panel>
+
+              {/* 3. The transaction number: read from the receipt's QR code, typed only when it can't be. */}
+              {hasPhoto && fromQr && !typing && (
+                <Panel className="mt-4 p-5">
+                  <Step n={3} title="Payment details" done />
+                  <p className="mt-2 text-sm text-body">
+                    We read the {METHOD[fromQr.method].name} receipt
+                    {fromQr.method === "telebirr" && (
+                      <>
+                        {" "}
+                        <span className="font-mono font-semibold text-foreground">{fromQr.reference}</span>
+                      </>
+                    )}{" "}
+                    from your photo. Nothing to type.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTyping(true);
+                      setReference("");
+                      setError(null);
+                    }}
+                    className="mt-2 text-sm font-medium text-primary underline-offset-2 hover:underline">
+                    Type the number instead
+                  </button>
+                </Panel>
               )}
-            </Panel>
-            )}
+              {hasPhoto && (!fromQr || typing) && (
+              <Panel className="mt-4 p-5">
+                <Step n={3} title="Enter the transaction number" />
+                {photoUrl && !fromQr && !typing && (
+                  <p className="mt-2 text-sm text-body">We couldn&apos;t read the code on this receipt, so please type the number.</p>
+                )}
+                {info && (
+                  <label className="mt-3 block">
+                    <span className="mb-1.5 block text-sm font-medium">{info.refLabel}</span>
+                    <input
+                      value={reference}
+                      onChange={(e) => setReference(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void check();
+                      }}
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder={info.placeholder}
+                      className="h-12 w-full rounded-field bg-card px-4 font-mono text-[15px] uppercase shadow-soft outline-none placeholder:font-sans placeholder:normal-case placeholder:text-muted-foreground focus-visible:ring-4 focus-visible:ring-ring"
+                    />
+                    <span className="mt-1.5 block text-xs text-muted-foreground">{info.refHint}</span>
+                  </label>
+                )}
+              </Panel>
+              )}
 
-            {error && (
-              <p role="alert" className="mt-4 rounded-2xl bg-destructive-soft px-4 py-3 text-sm text-destructive">
-                {error}
-              </p>
-            )}
+              {error && (
+                <p role="alert" className="mt-4 rounded-2xl bg-destructive-soft px-4 py-3 text-sm text-destructive">
+                  {error}
+                </p>
+              )}
 
-            <BigButton
-              className="mt-5"
-              disabled={checking || uploading || !hasPhoto || !reference.trim() || !method}
-              onClick={() => void check()}>
-              {checking ? <Loader2Icon className="animate-spin" /> : <ShieldCheckIcon />}
-              {checking ? `Checking with ${info?.name ?? "the bank"}…` : error && fromQr && !typing ? "Check again" : "Confirm payment"}
-            </BigButton>
-            {!hasPhoto && <p className="mt-2 text-center text-xs text-muted-foreground">Attach your receipt first.</p>}
+              <BigButton
+                className="mt-5"
+                disabled={checking || uploading || !hasPhoto || !reference.trim() || !method}
+                onClick={() => void check()}>
+                {checking ? <Loader2Icon className="animate-spin" /> : <ShieldCheckIcon />}
+                {checking ? `Checking with ${info?.name ?? "the bank"}…` : error && fromQr && !typing ? "Check again" : "Confirm payment"}
+              </BigButton>
+              {!hasPhoto && <p className="mt-2 text-center text-xs text-muted-foreground">Attach your receipt first.</p>}
+              </>
+            )}
           </>
         )}
       </main>
