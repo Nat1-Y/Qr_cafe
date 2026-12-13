@@ -84,16 +84,17 @@ export function cbeAccountMatches(onReceipt: string, cafeAccount: string): boole
 
 /**
  * Any bank's account as printed on a receipt against the café's: in full, or
- * masked with *s ("1****5678", "1023***678"). The visible start and at least
- * 3 end characters must match.
+ * masked with *s ("1****5678", "1023***678", BOA's "1*****57"). The visible
+ * start and end must match: at least 3 end characters, or 2 when the start
+ * shows too (BOA shows only the first digit and the last 2).
  */
 export function maskedAccountMatches(onReceipt: string, cafeAccount: string): boolean {
   const cafe = cafeAccount.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
   if (cafe.length < 5) return false;
   const shown = onReceipt.replace(/[^A-Za-z0-9*]/g, "").toUpperCase();
   if (shown.includes("*")) {
-    const m = shown.match(/^([A-Z0-9]*)\*+([A-Z0-9]{3,})$/);
-    if (!m) return false;
+    const m = shown.match(/^([A-Z0-9]*)\*+([A-Z0-9]{2,})$/);
+    if (!m || (m[2].length < 3 && !m[1])) return false;
     return cafe.startsWith(m[1]) && cafe.endsWith(m[2]);
   }
   return shown === cafe;
@@ -166,7 +167,7 @@ export function matchTelebirr(reference: string, r: TelebirrReceipt, input: Matc
   if (!/complet/i.test(r.transactionStatus)) {
     return { ok: false, reason: "telebirr says this payment isn't completed." };
   }
-  if (r.bankName) return { ok: false, reason: "This payment went to a bank account, not to the café's telebirr." };
+  if (r.bankName) return { ok: false, reason: "This telebirr payment went to a bank account, not to the café's telebirr number." };
   if (!r.creditedPartyAccountNo || !telebirrAccountMatches(r.creditedPartyAccountNo, accounts.telebirrPhone)) {
     return { ok: false, reason: "This payment didn't go to the café's telebirr number." };
   }
@@ -231,14 +232,12 @@ export function boaDateCandidates(text: string): Date[] {
     return Number.isNaN(d.getTime()) ? null : d;
   };
   const out: Date[] = [];
-  // 13/12/26 09:51, 13-12-2026 9:51 PM
+  // BOA's own: day first, "11/12/26 08:53" = 11 Dec 2026 (seen on a real
+  // receipt, whose payment reference 20261211085312 confirms the order). Also 13-12-2026 9:51 PM.
   let m = t.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M)?$/i);
   if (m) {
-    for (const [mon, day] of [[m[2], m[1]], [m[1], m[2]]]) {
-      const d = at(m[3], mon, day, m[4], m[5], m[6], m[7]);
-      if (d) out.push(d);
-    }
-    return out;
+    const d = at(m[3], m[2], m[1], m[4], m[5], m[6], m[7]);
+    return d ? [d] : [];
   }
   // 13-Dec-2026 09:51 / 13 Dec 2026 9:51 AM
   m = t.match(/^(\d{1,2})[-\s]([A-Za-z]{3})[A-Za-z]*[-\s,]+(\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M)?$/i);

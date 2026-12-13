@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReceiptQr, telebirrQrReference } from "@/lib/receipt-qr";
+import { boaQrReference, parseReceiptQr, readBoaQr, telebirrQrReference } from "@/lib/receipt-qr";
 
 describe("parseReceiptQr", () => {
   it("reads a CBE mobile banking receipt link", () => {
@@ -31,6 +31,21 @@ describe("parseReceiptQr", () => {
     expect(telebirrQrReference(tampered)).toBeNull();
     expect(telebirrQrReference(btoa(tampered))).toBeNull();
     expect(telebirrQrReference("hello")).toBeNull();
+  });
+
+  it("decrypts the QR code on Bank of Abyssinia's receipt page", async () => {
+    // Read off a real receipt's QR code (2026-12-14).
+    const real = "VHqc3fATc7swLJeRbOJbWSyL1/iLcWNBy+zV87IOCWBf03VF5GQFaL2svpk66KwDHh9w3F3A/oGYEbKQ60WtxvPAeKrv4JZRaR6CB0uTiJ0=";
+    expect(await readBoaQr(real)).toBe("FT26345457BR");
+    expect(boaQrReference("--,--,ETB 22500.00,FT26345457BR,11/12/26 08:53,1*****57,YODAHE TESHOME ASSEFA")).toBe("FT26345457BR");
+  });
+
+  it("ignores codes that aren't Bank of Abyssinia's", async () => {
+    // telebirr's code is base64 too, but not encrypted with BOA's key.
+    expect(await readBoaQr("ODAxODAwMDIwNjAxMDI5MTAyMDEzMTgxMjQwMDBBNDQ0YjU1MzU1NTU2MzI1NzVhNTA2MzA0NzlCQw==")).toBeNull();
+    expect(await readBoaQr("AAAAAAAAAAAAAAAAAAAAAA==")).toBeNull();
+    expect(await readBoaQr("hello")).toBeNull();
+    expect(boaQrReference("a,b,c,not-a-ref,d")).toBeNull();
   });
 
   it("reads a Bank of Abyssinia slip link", () => {

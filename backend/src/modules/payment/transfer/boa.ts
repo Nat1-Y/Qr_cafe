@@ -33,7 +33,8 @@ export interface BoaInput {
 }
 
 const BOA_REF = /^FT[A-Z0-9]{10}$/;
-const BOA_COMBINED = /^(FT[A-Z0-9]{10})(\d{5})$/;
+// BOA's own links sometimes repeat the reference at the end: FT…12345FT….
+const BOA_COMBINED = /^(FT[A-Z0-9]{10})(\d{5})(?:\1)?$/;
 
 /** "FT23062669JJ", "FT23062669JJ12345", or a cs.bankofabyssinia.com receipt link holding one. null = not a BOA reference. */
 export function parseBoaInput(raw: string): BoaInput | null {
@@ -85,18 +86,34 @@ export function mapBoaRow(row: Row): BoaReceipt | null {
 }
 
 /**
+ * The 5 digits BOA's lookup wants after the reference: those of the account
+ * the money left. A real telebirr → BOA receipt (2026-12-14) needed 10104 —
+ * not the receiver's account, nor anything on the receipt or in its QR code;
+ * most likely telebirr's own account at BOA, so the same for every
+ * telebirr → BOA payment (one receipt seen so far).
+ */
+const TELEBIRR_AT_BOA = "10104";
+
+/**
  * Look the transaction up at BOA's public slip service. BOA wants the FT
- * reference followed by 5 digits of an account; when the guest didn't give
- * them (a QR link carries them), the café's own account (the receiver) is
- * used. Which party's account BOA means isn't confirmed (guide §5.4): check
- * with a real receipt. null = no such receipt. Throws ReceiptServiceDown when
- * BOA can't be reached.
+ * reference followed by 5 digits of the sending account. A pasted receipt link
+ * carries them; otherwise try the café's own account (a transfer between its
+ * own accounts) and then telebirr's. A wrong guess only gets "Invalid reference
+ * number", and whatever comes back is still checked in full (match.ts).
+ * null = no such receipt. Throws ReceiptServiceDown when BOA can't be reached.
  */
 export async function fetchBoaReceipt(input: BoaInput, cafeAccount: string): Promise<BoaReceipt | null> {
   const digits = cafeAccount.replace(/\D/g, "");
-  const suffix = input.suffix ?? (digits.length >= 5 ? digits.slice(-5) : null);
-  if (!suffix) return null;
-  const res = await httpsGet(`https://cs.bankofabyssinia.com/api/onlineSlip/getDetails/?id=${input.reference}${suffix}`, {
+  const suffixes = input.suffix ? [input.suffix] : [...new Set([...(digits.length >= 5 ? [digits.slice(-5)] : []), TELEBIRR_AT_BOA])];
+  for (const suffix of suffixes) {
+    const r = await lookupBoa(input.reference, suffix);
+    if (r) return r;
+  }
+  return null;
+}
+
+async function lookupBoa(reference: string, suffix: string): Promise<BoaReceipt | null> {
+  const res = await httpsGet(`https://cs.bankofabyssinia.com/api/onlineSlip/getDetails/?id=${reference}${suffix}`, {
     headers: {
       Accept: "application/json, text/plain, */*",
       "Accept-Language": "en-US,en;q=0.9",

@@ -93,6 +93,54 @@ export function telebirrQrReference(text: string): string | null {
 }
 
 /**
+ * The FT reference in a decrypted Bank of Abyssinia QR code: "source account,
+ * source name, ETB amount, reference, date, receiver's account, receiver's
+ * name" (e.g. "--,--,ETB 22500.00,FT26345457BR,11/12/26 08:53,1*****57,NAME").
+ */
+export function boaQrReference(plain: string): string | null {
+  const ref = plain.split(",")[3]?.trim().toUpperCase() ?? "";
+  return /^FT[A-Z0-9]{10}$/.test(ref) ? ref : null;
+}
+
+// Bank of Abyssinia's receipt page (cs.bankofabyssinia.com/slip) encrypts its QR
+// code with this fixed passphrase, which is in that page's public script:
+// AES-256-CBC, key = PBKDF2-SHA1(passphrase, "salt", 10 000 rounds), fixed IV.
+// It hides nothing; the server still looks the payment up with BOA.
+const BOA_QR_PASSPHRASE = "ELqVy2g4pGWLUIKSa+1ijwpPy6eDxBFBLBPrJ24v/IA=";
+const BOA_QR_IV = "1234567890123456";
+let boaKey: Promise<CryptoKey> | null = null;
+
+/** The reference in a Bank of Abyssinia receipt's QR code, or null when it isn't one. */
+export async function readBoaQr(text: string): Promise<string | null> {
+  const s = text.trim();
+  // base64 of whole AES blocks
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(s) || s.length % 4 !== 0) return null;
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return null; // only on https (or localhost)
+  try {
+    const bytes = Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
+    if (bytes.length < 16 || bytes.length % 16 !== 0) return null;
+    const enc = new TextEncoder();
+    boaKey ??= subtle
+      .importKey("raw", enc.encode(BOA_QR_PASSPHRASE), "PBKDF2", false, ["deriveKey"])
+      .then((base) =>
+        subtle.deriveKey(
+          { name: "PBKDF2", salt: enc.encode("salt"), iterations: 10_000, hash: "SHA-1" },
+          base,
+          { name: "AES-CBC", length: 256 },
+          false,
+          ["decrypt"],
+        ),
+      );
+    const plain = await subtle.decrypt({ name: "AES-CBC", iv: enc.encode(BOA_QR_IV) }, await boaKey, bytes);
+    return boaQrReference(new TextDecoder().decode(plain));
+  } catch {
+    // not encrypted with BOA's key
+    return null;
+  }
+}
+
+/**
  * Reads the QR code on a receipt screenshot or photo. null when there is none
  * or it can't be read (the guest then types the number). Loads the QR reader
  * only when a photo is chosen.
@@ -102,8 +150,11 @@ export async function readReceiptQr(file: Blob): Promise<ReceiptQr | null> {
     const { readBarcodes } = await import("zxing-wasm/reader");
     const found = await readBarcodes(file, { formats: ["QRCode"], tryHarder: true, maxNumberOfSymbols: 4 });
     for (const b of found) {
-      const r = b.isValid ? parseReceiptQr(b.text) : null;
+      if (!b.isValid) continue;
+      const r = parseReceiptQr(b.text);
       if (r) return r;
+      const boa = await readBoaQr(b.text);
+      if (boa) return { method: "boa", reference: boa };
     }
   } catch {
     // reader failed to load or decode: fall back to typing

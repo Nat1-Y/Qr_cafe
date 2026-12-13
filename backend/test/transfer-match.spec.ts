@@ -288,8 +288,38 @@ describe("transfer: Bank of Abyssinia receipts", () => {
       reference: "FT26344ABC12",
       suffix: "34567",
     });
+    // BOA's links sometimes repeat the reference at the end.
+    expect(parseBoaInput("https://cs.bankofabyssinia.com/slip/?trx=FT26344ABC1234567FT26344ABC12")).toEqual({
+      reference: "FT26344ABC12",
+      suffix: "34567",
+    });
     expect(parseBoaInput("https://evil.example/slip/?trx=FT26344ABC1234567")).toBeNull();
     expect(parseBoaInput("CHU8KX3A1B")).toBeNull();
+  });
+
+  // The shape of BOA's real answer for a telebirr → BOA payment (checked by
+  // hand 2026-12-14; names and numbers changed).
+  it("reads BOA's real answer and accepts it for the café's account", () => {
+    const r = mapBoaRow({
+      "VAT (15%)": "0",
+      "Transferred Amount in word": "FOUR HUNDRED FIFTY ETB ONLY",
+      "Transaction Type": "Acct Transfer Telebirr to Accounts",
+      "Receiver's Account": "8*****67",
+      "Service Charge": "0",
+      "Payment Reference": "20261210130512",
+      "Tel.": "+251****51",
+      Narrative: "Transfer",
+      "Transferred Amount": "450.00",
+      currency: "ETB",
+      "Transaction Reference": "FT26344ABC12",
+      "Transaction Date": "10/12/26 13:05",
+      "Receiver's Name": "ABEBE KEBEDE CAFE",
+      "Total Amount including VAT": "450.00",
+    });
+    expect(r).toMatchObject({ reference: "FT26344ABC12", amount: 450, receiverAccount: "8*****67", payer: null });
+    expect(matchBoa(r!, "FT26344ABC12", input)).toMatchObject({ ok: true, amount: 450 });
+    // BOA's answer for a wrong reference has no amount: not a receipt.
+    expect(mapBoaRow({ "Tel.": "+251****51", "Payer's Name": "Invalid reference number" })).toBeNull();
   });
 
   it("maps BOA's rows and refuses one without a reference or amount", () => {
@@ -312,6 +342,11 @@ describe("transfer: Bank of Abyssinia receipts", () => {
     expect(maskedAccountMatches("81234567", "81234567")).toBe(true);
     expect(maskedAccountMatches("9****4567", "81234567")).toBe(false);
     expect(maskedAccountMatches("****67", "81234567")).toBe(false);
+    // BOA's receipts show the first digit and the last 2 (seen on a real one).
+    expect(maskedAccountMatches("8*****67", "81234567")).toBe(true);
+    expect(maskedAccountMatches("8*****57", "81234567")).toBe(false);
+    expect(maskedAccountMatches("9*****67", "81234567")).toBe(false);
+    expect(maskedAccountMatches("8*****7", "81234567")).toBe(false);
     expect(maskedAccountMatches("", "81234567")).toBe(false);
   });
 
@@ -320,6 +355,8 @@ describe("transfer: Bank of Abyssinia receipts", () => {
     expect(at("13-Dec-2026 09:51")).toEqual(["2026-12-13T06:51:00.000Z"]);
     expect(at("Dec 13, 2026 9:51 AM")).toEqual(["2026-12-13T06:51:00.000Z"]);
     expect(at("13/12/26 09:51")).toEqual(["2026-12-13T06:51:00.000Z"]);
+    // Day first only: a real receipt's "11/12/26 08:53" is 11 December, never 12 November.
+    expect(at("11/12/26 08:53")).toEqual(["2026-12-11T05:53:00.000Z"]);
     expect(at("2026-12-13T06:51:00Z")).toEqual(["2026-12-13T06:51:00.000Z"]);
     expect(at("yesterday")).toEqual([]);
   });
