@@ -4,7 +4,7 @@ import api from "@/application";
 import { isOnline } from "@/infrastructure/api/http-client";
 import { syncEngine } from "@/infrastructure/sync/sync-engine";
 import { useSyncRefetch } from "@/hooks/useSyncRefetch";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import { friendlyError } from '@/lib/errors';
 import { isGuestOnlinePayment } from '@/lib/payments';
 

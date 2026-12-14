@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -80,7 +81,7 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({
 
           <div className="space-y-2">
             <Label>
-              Confirm {isWaiter ? 'PIN' : 'Password'}
+              {isWaiter ? t('Confirm PIN') : t('Confirm password')}
             </Label>
             <Input
               type={isWaiter ? 'tel' : 'password'}

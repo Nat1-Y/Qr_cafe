@@ -3,7 +3,7 @@ import axios, {
   AxiosResponse,
   AxiosError,
 } from "axios";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import { getSessionUser } from "@/shared/utils/sessionUser";
 import { getApproximateServerNow } from "@/shared/utils/serverTime";
 import { getDeviceToken } from "@/shared/utils/deviceToken";

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Users, DollarSign, TrendingDown } from "@/components/icons";
 import StatsCard from '@/components/common/StatsCard';
@@ -14,14 +15,14 @@ export const EmployeeStats: React.FC<EmployeeStatsProps> = ({ activeSummary }) =
       <StatsCard
         title="Orders total"
         value={`${formatETB(activeSummary?.orders_total)}`}
-        subtitle={`${activeSummary?.orders_count ?? 0} orders`}
+        subtitle={t("{value} orders", { value: activeSummary?.orders_count ?? 0 })}
         icon={<Users className="h-5 w-5" />}
         variant="default"
       />
       <StatsCard
         title="Paid total"
         value={`${formatETB(activeSummary?.paid_total)}`}
-        subtitle={`${activeSummary?.payments_count ?? 0} payments`}
+        subtitle={t("{value} payments", { value: activeSummary?.payments_count ?? 0 })}
         icon={<DollarSign className="h-5 w-5" />}
         variant="success"
       />

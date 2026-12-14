@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { createElement } from "react";
 import { ChefHatIcon, PencilIcon, Trash2Icon } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,7 @@ export function MenuItemCard({
       <button
         type="button"
         onClick={onEdit}
-        aria-label={`Edit ${item.name}`}
+        aria-label={t("Edit {name}", { name: item.name })}
         className="flex flex-1 items-start gap-4 p-5 text-left outline-none focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-inset">
         <span className={cn("grid size-14 shrink-0 place-items-center rounded-2xl", tone.tile)}>
           <CategoryPicture name={item.category || item.name} className={cn("size-7", tone.ink)} />

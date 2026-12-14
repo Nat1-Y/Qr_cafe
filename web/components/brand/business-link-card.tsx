@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useState, useSyncExternalStore } from "react";
 import { CheckIcon, CopyIcon, ExternalLinkIcon, Loader2Icon, PencilIcon } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -125,7 +126,7 @@ export function BusinessLinkCard({
               </Button>
             </div>
             <p className={valid || !draft ? "text-xs text-muted-foreground" : "text-xs text-destructive"}>
-              {valid ? <>Letters, numbers and dashes. It will be: {businessLinkUrl(clean)}</> : "Use letters, numbers and dashes, like tomoca-bole."}
+              {valid ? <>{t("Letters, numbers and dashes. It will be: {businessLinkUrl}", { businessLinkUrl: businessLinkUrl(clean) })}</> : "Use letters, numbers and dashes, like tomoca-bole."}
             </p>
           </form>
         ) : (
@@ -169,9 +170,7 @@ export function OwnerLinkCard({ role }: { role?: string | null }) {
     <Card className="max-w-2xl">
       <CardHeader>
         <CardTitle>Your sign-in page</CardTitle>
-        <CardDescription>
-          {tenant.name}&apos;s own sign-in page, in your logo and colours. Bookmark it, or open it on your phone and add it to the home screen.
-        </CardDescription>
+        <CardDescription>{t("{name}'s own sign-in page, in your logo and colours. Bookmark it, or open it on your phone and add it to the home screen.", { name: tenant.name })}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-2">
         <a

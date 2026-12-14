@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import api from "@/application";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import { Payment, Order } from "@/types/api.types";
 
 export interface ReceiptFormat {

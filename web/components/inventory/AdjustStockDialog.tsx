@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { MinusIcon, PackageIcon, PlusIcon, RefreshCwIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -122,9 +123,7 @@ export function AdjustStockDialog({
                 </span>
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">
-                This replaces the current amount of {current} {baseUnit}.
-              </p>
+              <p className="text-xs text-muted-foreground">{t("This replaces the current amount of {current} {baseUnit}.", { current, baseUnit })}</p>
             )}
 
             {adjust?.unit === "purchase" && pieces > 1 && (

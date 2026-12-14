@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { RevenueTrendPoint } from '../types';
@@ -27,7 +28,7 @@ export const RevenueTrend: React.FC<RevenueTrendProps> = ({ points }) => {
                   <div
                     className="w-full max-w-10 rounded-t-[3px] bg-chart-1"
                     style={{ height: `${Math.max(8, (point.revenue / maxRevenue) * 100)}%` }}
-                    title={`${formatETB(point.revenue)}`}
+                    title={t("{amount}", { amount: formatETB(point.revenue) })}
                   />
                 </div>
                 <div className="text-xs font-semibold text-muted-foreground truncate w-full text-center">{point.label}</div>

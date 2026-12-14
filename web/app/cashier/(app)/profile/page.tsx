@@ -3,7 +3,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { ArrowLeft, Loader2, Save, KeyRound } from "@/components/icons";
 import {
   Card,

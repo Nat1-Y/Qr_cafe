@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { AlertTriangleIcon, ReceiptTextIcon, WalletIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -111,7 +112,7 @@ export default function BillsPage() {
                       )}
                     </p>
                     {Math.abs(diff) >= 0.01 && !b.is_void && (
-                      <p className="text-xs font-medium text-destructive">{diff > 0 ? `${formatETB(diff)} more` : `${formatETB(-diff)} less`} than the goods that came in</p>
+                      <p className="text-xs font-medium text-destructive">{diff > 0 ? t("{amount} more than the goods that came in", { amount: formatETB(diff) }) : t("{amount} less than the goods that came in", { amount: formatETB(-diff) })}</p>
                     )}
                   </div>
                 </div>

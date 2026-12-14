@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import {
   BarChart2,
   Download,
@@ -174,7 +174,7 @@ export default function ReportsPage() {
 
       <Card>
         <CardContent className="pt-6">
-          <DateFilterBar
+          <DateFilterBar
             viewingPrefix="Showing:"
             onChange={(range) => {
               setDateFrom(range.from ?? "");

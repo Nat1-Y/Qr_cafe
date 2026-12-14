@@ -1,7 +1,8 @@
 "use client";
 
+import { tn } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import {
   ChevronRight,
   Coins,
@@ -527,8 +528,7 @@ export default function WaiterEarningsPage() {
                 </div>
                 {open.cancelledCount > 0 && (
                   <p className="text-muted-foreground text-xs">
-                    {open.cancelledCount} cancelled {open.cancelledCount === 1 ? "order is" : "orders are"} not
-                    counted in the money.
+                    {tn(open.cancelledCount, "{n} cancelled order is not counted in the money.", "{n} cancelled orders are not counted in the money.")}
                   </p>
                 )}
 

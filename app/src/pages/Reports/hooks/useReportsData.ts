@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '@/application';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import * as XLSX from 'xlsx';
 import { getApproximateServerDateString } from '@/shared/utils/serverTime';
 import { ReportData, SourceData } from '../types';

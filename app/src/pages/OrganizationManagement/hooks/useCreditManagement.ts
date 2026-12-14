@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import api from '@/application';
 import { Payment, Transaction, TransactionHistoryData, ServiceRow } from '../types';
 import { DEFAULT_HISTORY_LIMIT } from '../constants';

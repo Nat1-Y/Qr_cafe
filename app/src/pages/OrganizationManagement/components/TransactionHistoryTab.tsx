@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -90,7 +91,7 @@ export const TransactionHistoryTab = ({
                         </TableCell>
                         <TableCell>
                           {txn.payment_id ? (
-                            <Badge variant="secondary">Payment #{txn.payment_id}</Badge>
+                            <Badge variant="secondary">{t("Payment #{payment_id}", { payment_id: txn.payment_id })}</Badge>
                           ) : (
                             <span className="text-muted-foreground text-sm">Not from a payment</span>
                           )}
@@ -105,9 +106,7 @@ export const TransactionHistoryTab = ({
 
                 {historyData.totalPages > 1 && (
                   <div className="flex items-center justify-between pt-4">
-                    <div className="text-sm text-muted-foreground">
-                      Page {historyData.page} of {historyData.totalPages} ({historyData.count} total)
-                    </div>
+                    <div className="text-sm text-muted-foreground">{t("Page {page} of {totalPages} ({count} total)", { page: historyData.page, totalPages: historyData.totalPages, count: historyData.count })}</div>
                     <div className="flex gap-2">
                       <Button
                         variant="outline"

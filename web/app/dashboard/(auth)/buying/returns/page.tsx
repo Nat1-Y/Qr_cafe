@@ -1,10 +1,11 @@
 "use client";
+import { t } from "@/lib/i18n";
 /* eslint-disable react-hooks/set-state-in-effect -- forms reset when a dialog opens; lists reload when a filter changes */
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { CheckCircle2Icon, PencilIcon, Undo2Icon, XCircleIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -84,9 +85,7 @@ function Returns() {
                       {r.supplier_name} <span className="font-normal text-muted-foreground">· {r.code}</span>
                     </p>
                     <p className="truncate text-sm text-muted-foreground">{r.reason}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {dayText(r.created_at)} · by {r.created_by_name ?? "staff"} · {r.order_code}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{t("{dayText} · by {value} · {order_code}", { dayText: dayText(r.created_at), value: r.created_by_name ?? "staff", order_code: r.order_code })}</p>
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
@@ -165,7 +164,7 @@ function ReturnSheet({ id, onClose, onChanged }: { id: string | null; onClose: (
                 <p className="text-2xl font-semibold tabular-nums">{formatETB(r.total)}</p>
               </div>
               <DecisionNote status={r.status} note={r.decision_note} by={r.decided_by_name} />
-              {r.reason && <p className={cn("rounded-2xl p-4 text-sm whitespace-pre-line", tones.peach.tile)}>Why: {r.reason}</p>}
+              {r.reason && <p className={cn("rounded-2xl p-4 text-sm whitespace-pre-line", tones.peach.tile)}>{t("Why: {reason}", { reason: r.reason })}</p>}
               <ul className="space-y-2">
                 {d.items.map((i) => (
                   <li key={i.id} className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 p-3.5 text-sm">
@@ -213,8 +212,8 @@ function ReturnSheet({ id, onClose, onChanged }: { id: string | null; onClose: (
           <DecideDialog
             open={deciding !== null}
             startWith={deciding}
-            title={`Decide on ${r.code}`}
-            description={`${r.supplier_name} · ${formatETB(r.total)}`}
+            title={t("Decide on {code}", { code: r.code })}
+            description={t("{supplier_name} · {amount}", { supplier_name: r.supplier_name, amount: formatETB(r.total) })}
             onClose={() => setDeciding(null)}
             onDecide={async (decision, note) => {
               setD(await Buying.decideReturn(r.id, { decision, note: note || undefined }));
@@ -239,7 +238,7 @@ function ReturnSheet({ id, onClose, onChanged }: { id: string | null; onClose: (
           )}
           <ConfirmDialog
             open={cancelling}
-            title={`Cancel ${r.code}?`}
+            title={t("Cancel {code}?", { code: r.code })}
             confirm="Cancel return"
             danger
             noteLabel="Why?"

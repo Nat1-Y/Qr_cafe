@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { PlusIcon, Trash2Icon } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

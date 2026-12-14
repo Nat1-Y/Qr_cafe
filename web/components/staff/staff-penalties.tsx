@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { AlertTriangle, DollarSign, PencilIcon, PlusIcon, Trash2Icon } from "@/components/icons";
 
 import { Badge } from "@/components/ui/badge";
@@ -264,7 +264,7 @@ export function StaffPenalties() {
           )}
         </CardHeader>
         <CardContent>
-          <DateFilterBar
+          <DateFilterBar
             viewingPrefix="Showing:"
             onChange={(range) => {
               setDateFrom(range.from ?? "");

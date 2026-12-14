@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, Package, MapPin, Receipt, MonitorSmartphone, Eraser } from "@/components/icons";
 import { Button } from '@/components/ui/button';
@@ -5,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import PageHeader from '@/components/layout/PageHeader';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import apiService from '@/application';
-import { toast } from 'react-hot-toast';
+import { toast } from "@/i18n/toast";
 import { getLocalDb, localDbTables, clearAllLocalData } from '@/db/localDb';
 import OfflineBanner from '@/components/OfflineBanner';
 import { useSyncOnline } from '@/hooks/useSyncOnline';
@@ -360,9 +361,7 @@ const DataManagement = () => {
                                 <h4 className="font-medium text-sm">
                                     {enrollment?.deviceName || 'Set up'}
                                 </h4>
-                                <p className="text-xs text-muted-foreground font-mono">
-                                    Branch: {enrollment?.branchId || '—'}
-                                </p>
+                                <p className="text-xs text-muted-foreground font-mono">{t("Branch: {value}", { value: enrollment?.branchId || '—' })}</p>
                                 <p className="text-xs text-muted-foreground">
                                     Clearing signs this device out of the branch and goes back to the setup screen, so you can set it up again. All data on this device is cleared.
                                 </p>

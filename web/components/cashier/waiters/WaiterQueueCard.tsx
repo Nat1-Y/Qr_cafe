@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { CheckCircle2, RefreshCw, XCircle } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -90,10 +91,10 @@ export function WaiterQueueCard({
                   <p className="text-xs font-semibold text-foreground">
                     #{order.order_number ?? "—"}
                     {order.table_number ? (
-                      <span className="ml-2 font-medium text-muted-foreground">Table {order.table_number}</span>
+                      <span className="ml-2 font-medium text-muted-foreground">{t("Table {table_number}", { table_number: order.table_number })}</span>
                     ) : null}
                   </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{formatETB(order.total_amount)} total</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{t("{amount} total", { amount: formatETB(order.total_amount) })}</p>
                 </div>
 
                 {canAddItems(order) && (

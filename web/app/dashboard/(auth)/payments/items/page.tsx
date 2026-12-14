@@ -1,8 +1,9 @@
 "use client";
 
+import { t, tn } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Coffee, Coins, Download, PackageIcon, RefreshCw, TrendingUp } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -491,9 +492,7 @@ export default function PaymentsItemsPage() {
           </Card>
 
           {storeError && (
-            <p className="bg-warning-soft text-warning rounded-2xl px-4 py-3 text-sm font-semibold">
-              Left in store can&apos;t be shown right now: {storeError}
-            </p>
+            <p className="bg-warning-soft text-warning rounded-2xl px-4 py-3 text-sm font-semibold">{t("Left in store can't be shown right now: {storeError}", { storeError })}</p>
           )}
 
           {/* Totals, split into paid and unpaid */}
@@ -530,8 +529,7 @@ export default function PaymentsItemsPage() {
               <div className="space-y-2">
                 <CardTitle>Each item</CardTitle>
                 <CardDescription>
-                  {periodText} · {sectionText} · {itemsRows.length.toLocaleString()} different{" "}
-                  {itemsRows.length === 1 ? "item" : "items"}.{" "}
+                  {periodText} · {sectionText} · {tn(itemsRows.length, "{n} different item.", "{n} different items.")}{" "}
                   {sortBy === "qty" ? "Most sold first." : "Most money first."}
                 </CardDescription>
                 <div className="flex flex-wrap gap-1.5">
@@ -586,7 +584,7 @@ export default function PaymentsItemsPage() {
                   {/* Total */}
                   <div className="bg-primary/5 mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-4">
                     <p className="font-semibold">
-                      Total{search.trim() ? " (items shown)" : ""}
+                      {search.trim() ? t("Total (items shown)") : t("Total")}
                     </p>
                     <div className="flex flex-wrap items-center gap-6">
                       <div className="text-right">
@@ -727,9 +725,7 @@ function ItemCard({
           <p className="text-foreground truncate text-base font-semibold" title={row.item}>
             {row.item}
           </p>
-          <p className="text-muted-foreground text-xs">
-            {humanize(row.unit)} · {row.qtySold > 0 ? formatETB(priceEach) : "—"} each
-          </p>
+          <p className="text-muted-foreground text-xs">{t("{humanize} · {value} each", { humanize: humanize(row.unit), value: row.qtySold > 0 ? formatETB(priceEach) : "—" })}</p>
         </div>
       </div>
 

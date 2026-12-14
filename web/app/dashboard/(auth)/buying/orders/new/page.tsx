@@ -1,9 +1,10 @@
 "use client";
+import { t } from "@/lib/i18n";
 /* eslint-disable react-hooks/set-state-in-effect -- forms reset when a dialog opens; lists reload when a filter changes */
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { CheckIcon, ClipboardListIcon, Loader2, PlusIcon, SendIcon, ShieldCheckIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -311,7 +312,7 @@ function NewOrder() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="text-sm text-muted-foreground">
             <p>
-              {plural(lines.length, "item")} · before VAT {formatETB(sums.subtotal)} · VAT {formatETB(sums.vat)}
+              {plural(lines.length, "item")} · {t("before VAT {amount}", { amount: formatETB(sums.subtotal) })} · {t("VAT {amount}", { amount: formatETB(sums.vat) })}
             </p>
             <p className={cn("mt-1 inline-flex items-center gap-1.5 font-medium", autoOk ? tones.mint.ink : tones.sun.ink)}>
               <ShieldCheckIcon className="size-4" />

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React from "react";
 import { PlusIcon } from "@/components/icons";
@@ -71,9 +72,7 @@ const MenuItemCard: React.FC<MenuItemCardProps> = ({ item, quantity = 0, onAddTo
               Out of stock
             </span>
           ) : isLow ? (
-            <span className="mt-1 inline-block rounded-full bg-white px-2 py-0.5 text-meta font-bold text-warning">
-              {availability!.makeable} left
-            </span>
+            <span className="mt-1 inline-block rounded-full bg-white px-2 py-0.5 text-meta font-bold text-warning">{t("{makeable} left", { makeable: availability!.makeable })}</span>
           ) : null}
         </span>
 

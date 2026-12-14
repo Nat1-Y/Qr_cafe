@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '@/application';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { getLocalDb, localDbTables } from '@/db/localDb';
 import { useHistoryLookbackDays } from '@/shared/hooks/useHistoryLookbackDays';
 import { humanize } from '@/lib/format';

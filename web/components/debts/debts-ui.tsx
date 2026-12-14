@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import {
   ArrowDownIcon,
@@ -707,7 +708,7 @@ export function PersonSheet({
                               {e.note && <p className="text-sm break-words">{e.note}</p>}
                               <p className="text-xs text-muted-foreground">
                                 {longDate(e.entry_date)}
-                                {e.by ? ` · by ${e.by}` : ""} · owed {formatETB(e.owes_after)} after
+                                {e.by ? ` · ${t("by {by}", { by: e.by })}` : ""} · {t("owed {amount} after", { amount: formatETB(e.owes_after) })}
                               </p>
                             </div>
                             {confirmLine !== e.id && (
@@ -743,10 +744,10 @@ export function PersonSheet({
               {/* Take off the list */}
               <div className="mt-auto pt-2">
                 {owes > 0 ? (
-                  <p className="text-xs text-muted-foreground">You can take {p.name} off the list once they owe nothing.</p>
+                  <p className="text-xs text-muted-foreground">{t("You can take {name} off the list once they owe nothing.", { name: p.name })}</p>
                 ) : confirmRemove ? (
                   <div className="flex items-center justify-end gap-2">
-                    <span className="mr-auto text-sm">Take {p.name} off the list? The history is kept.</span>
+                    <span className="mr-auto text-sm">{t("Take {name} off the list? The history is kept.", { name: p.name })}</span>
                     <Button variant="ghost" size="sm" onClick={() => setConfirmRemove(false)} disabled={busy}>
                       No
                     </Button>

@@ -1,10 +1,11 @@
 "use client";
+import { t } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { EyeIcon, EyeOffIcon, MonitorSmartphoneIcon, QrCodeIcon, XIcon } from "@/components/icons";
 import { Scanner, type IDetectedBarcode } from "@yudiel/react-qr-scanner";
 
@@ -118,7 +119,7 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
 
   return (
     <AuthSplitLayout
-      headline={business ? <>{business.name}, from the back office.</> : "Your branch, from the back office."}
+      headline={business ? <>{t("{name}, from the back office.", { name: business.name })}</> : "Your branch, from the back office."}
       subline="Set this device up once, then sign in to look after orders, menu, staff and reports.">
       {enrollment && business && enrollment.businessId !== business.businessId ? (
         // Set up earlier for a different business: say so plainly.
@@ -126,9 +127,7 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
           <div>
             <p className="eyebrow mb-1">This device</p>
             <h1 className="text-title text-foreground">Set up for another business</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              This device was set up for a different business. To use it for {business.name}, set it up again with {business.name}&apos;s setup code.
-            </p>
+            <p className="mt-2 text-sm text-muted-foreground">{t("This device was set up for a different business. To use it for {name}, set it up again with {name}'s setup code.", { name: business.name })}</p>
           </div>
           <Button type="button" size="lg" className="w-full" onClick={onChangeDevice}>
             <MonitorSmartphoneIcon />

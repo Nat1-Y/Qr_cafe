@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { formatOrderNumber } from "@/lib/utils";
 import React from 'react';
 import { Order } from '@/types/api.types';
@@ -52,7 +53,7 @@ export const ReceiptSelector: React.FC<ReceiptSelectorProps> = ({
                     }`}
                 >
                   <div className="flex justify-between items-center">
-                    <span className="font-medium">Order {formatOrderNumber(order)}</span>
+                    <span className="font-medium">{t("Order {amount}", { amount: formatOrderNumber(order) })}</span>
                     <span className="text-sm text-muted-foreground">
                       {formatETB(parseFloat(String(order.total_amount)))}
                     </span>

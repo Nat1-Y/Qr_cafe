@@ -1,4 +1,4 @@
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import { syncTasks, type SyncTask, type SyncTaskResult } from "./tasks";
 import { getSessionUser } from "@/shared/utils/sessionUser";
 import {

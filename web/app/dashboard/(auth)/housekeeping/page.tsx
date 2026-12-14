@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import {
   BroomIcon,
@@ -416,9 +417,7 @@ function HistoryView() {
                     className={cn(
                       "rounded-full px-3 py-1 text-xs font-semibold",
                       all ? cn(tones.mint.tile, tones.mint.ink) : d.missed.length ? cn(tones.peach.tile, tones.peach.ink) : cn(tones.sea.tile, tones.sea.ink),
-                    )}>
-                    {d.day_done} of {d.day_total} every-day jobs done
-                  </span>
+                    )}>{t("{day_done} of {day_total} every-day jobs done", { day_done: d.day_done, day_total: d.day_total })}</span>
                 )}
               </div>
 

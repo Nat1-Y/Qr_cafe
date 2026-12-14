@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import {
   Dialog,
@@ -43,20 +44,16 @@ const ConfirmOrgPaymentModal: React.FC<ConfirmOrgPaymentModalProps> = ({
         </DialogHeader>
 
         <div className="bg-muted/40 p-4 rounded-xl space-y-1.5">
-          <div className="font-semibold text-sm">Order #{order?.id}</div>
+          <div className="font-semibold text-sm">{t("Order #{id}", { id: order?.id })}</div>
           <p className="text-xs text-muted-foreground font-semibold">
             {order?.__orgName ? `${order.__orgName} • ` : ''}
-            {order?.type === 'cafe' ? 'Café' : 'Bakery'} Order
+            {order?.type === 'cafe' ? t('Café order') : t('Bakery order')}
           </p>
           {order?.meta?.org_customer_name && (
-            <p className="text-xs text-muted-foreground">
-              For: {order.meta.org_customer_name}
-            </p>
+            <p className="text-xs text-muted-foreground">{t("For: {org_customer_name}", { org_customer_name: order.meta.org_customer_name })}</p>
           )}
           {order?.meta?.org_customer_phone && (
-            <p className="text-xs text-muted-foreground">
-              Phone: {order.meta.org_customer_phone}
-            </p>
+            <p className="text-xs text-muted-foreground">{t("Phone: {org_customer_phone}", { org_customer_phone: order.meta.org_customer_phone })}</p>
           )}
           {order?.meta?.org_customer_notes && (
             <p className="text-xs text-muted-foreground italic">

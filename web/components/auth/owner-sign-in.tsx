@@ -1,9 +1,10 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { ArrowRightIcon, EyeIcon, EyeOffIcon, UsersRoundIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,7 @@ export function OwnerSignIn({ business }: { business?: { slug: string; name: str
 
   return (
     <AuthSplitLayout
-      headline={business ? <>Welcome back to {business.name}.</> : "Every branch, one place to look after them."}
+      headline={business ? <>{t("Welcome back to {name}.", { name: business.name })}</> : "Every branch, one place to look after them."}
       subline={
         business
           ? "Sign in to see today's orders, money in and every branch."
@@ -49,7 +50,7 @@ export function OwnerSignIn({ business }: { business?: { slug: string; name: str
       <div className="mb-8">
         <h1 className="text-title text-foreground">Sign in</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {business ? <>Use your {business.name} owner account.</> : "Use your owner account."}
+          {business ? <>{t("Use your {name} owner account.", { name: business.name })}</> : "Use your owner account."}
         </p>
       </div>
 
@@ -123,7 +124,7 @@ export function OwnerSignIn({ business }: { business?: { slug: string; name: str
             </span>
           </Link>
           <p className="mt-6 text-sm text-muted-foreground">
-            Not {business.name}?{" "}
+            {t("Not {name}?", { name: business.name })}{" "}
             <Link href="/login" className="font-semibold text-primary underline-offset-4 hover:underline">
               Main sign-in
             </Link>

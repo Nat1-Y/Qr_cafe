@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { Plus } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/layout/PageHeader';
@@ -28,7 +29,7 @@ const TableManagement = () => {
     <div className="p-4 md:p-8 space-y-6">
       <PageHeader
         title="Tables"
-        description={`${tables.length} tables · ${available} free right now`}
+        description={t("{tablesCount} tables · {available} free right now", { tablesCount: tables.length, available })}
         actions={
           <>
             {syncStatus.online ? <TableQrCodes /> : null}

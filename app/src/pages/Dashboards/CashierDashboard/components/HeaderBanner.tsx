@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Eye, EyeOff, RefreshCw } from '@/components/icons';
 import { cn } from '@/lib/utils';
@@ -45,9 +46,7 @@ export const HeaderBanner: React.FC<HeaderBannerProps> = ({
   return (
     <header className="space-y-4">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <h1 className="text-[26px] font-medium leading-tight tracking-[-0.025em] text-foreground sm:text-title">
-          Hello{name ? `, ${name}` : ''}
-        </h1>
+        <h1 className="text-[26px] font-medium leading-tight tracking-[-0.025em] text-foreground sm:text-title">{t("Hello{value}", { value: name ? `, ${name}` : '' })}</h1>
 
         <div className="flex items-center gap-2">
           <Figure label="To pay" value={toPay} />

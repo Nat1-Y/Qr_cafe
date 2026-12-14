@@ -1,3 +1,4 @@
+import { tn } from '@/i18n';
 import {
   ArrowLeftRight,
   Link2,
@@ -91,7 +92,7 @@ export function stockStatus(qty: number, min: unknown): StockStatus {
 /** Plain number: no long tails after the dot. */
 export const qtyText = (n: number) => String(Number((Number(n) || 0).toFixed(2)));
 
-export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = one + 's') => tn(n, `{n} ${one}`, `{n} ${many}`);
 
 export type StoreLink = {
   key: string;

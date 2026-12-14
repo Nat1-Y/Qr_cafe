@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRightIcon, PlusIcon, Trash2Icon } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -227,10 +228,9 @@ export default function PackContentsPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="pack-factor">
-                How many inside one pack
                 {sourceItem && targetItem
-                  ? ` (${targetItem.base_unit ?? "unit"} per ${sourceItem.base_unit ?? "unit"})`
-                  : ""}
+                  ? t("How many inside one pack ({inside} per {pack})", { inside: targetItem.base_unit ?? t("unit"), pack: sourceItem.base_unit ?? t("unit") })
+                  : t("How many inside one pack")}
               </Label>
               <Input
                 id="pack-factor"

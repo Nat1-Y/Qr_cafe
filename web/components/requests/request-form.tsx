@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { CheckIcon, Loader2Icon, MinusIcon, PlusIcon, SearchIcon, SendIcon, XIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -246,7 +247,7 @@ export function RequestForm({ kind, editId, backHref }: { kind: Kind; editId?: s
     <div className="space-y-8 pb-24">
       {editing?.back_note && (
         <div className="rounded-card bg-[#fdebef] px-5 py-4 text-[#a3304d]">
-          <p className="font-semibold">Sent back{editing.sent_back_by_name ? ` by ${editing.sent_back_by_name}` : ""}:</p>
+          <p className="font-semibold">{editing.sent_back_by_name ? t("Sent back by {name}:", { name: editing.sent_back_by_name }) : t("Sent back:")}</p>
           <p>{editing.back_note}</p>
         </div>
       )}

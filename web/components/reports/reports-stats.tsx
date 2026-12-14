@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useMemo } from "react";
 import { CalendarRange } from "@/components/icons";
 
@@ -86,14 +87,14 @@ export function ReportsStats({
         </div>
 
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Metric label="Orders" value={stats.totalOrders} subtitle={`${stats.pendingOrders} waiting`} />
+          <Metric label="Orders" value={stats.totalOrders} subtitle={t("{pendingOrders} waiting", { pendingOrders: stats.pendingOrders })} />
           <Metric
             label="Money in"
             value={formatETB(stats.paidRevenue || 0)}
             subtitle="Paid orders only"
             accent="success"
           />
-          <Metric label="Paid orders" value={stats.paidOrders} subtitle={`${stats.voidedOrders} cancelled`} />
+          <Metric label="Paid orders" value={stats.paidOrders} subtitle={t("{voidedOrders} cancelled", { voidedOrders: stats.voidedOrders })} />
           <Metric label="Average paid order" value={formatETB(stats.avgPaidOrderValue || 0)} />
         </div>
       </CardContent>

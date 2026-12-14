@@ -1,9 +1,10 @@
 "use client";
+import { t } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { ArrowLeft, RefreshCw } from "@/components/icons";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -118,7 +119,7 @@ export default function CashierOrganizationOrdersPage() {
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
       <PageHeader
         title="Company account orders"
-        description={`${activeCount} open · the company pays later, not in cash now. Only the owner can mark one as paid.`}
+        description={t("{activeCount} open · the company pays later, not in cash now. Only the owner can mark one as paid.", { activeCount })}
         action={
           <>
             <Button variant="outline" onClick={load} disabled={loading}>
@@ -192,10 +193,7 @@ export default function CashierOrganizationOrdersPage() {
                         </span>
                       </p>
                       {order.meta?.org_customer_name ? (
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          For: {order.meta.org_customer_name}
-                          {order.meta?.org_customer_phone ? ` • ${order.meta.org_customer_phone}` : ""}
-                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{t("For: {org_customer_name}{value}", { org_customer_name: order.meta.org_customer_name, value: order.meta?.org_customer_phone ? ` • ${order.meta.org_customer_phone}` : "" })}</p>
                       ) : null}
                       {order.meta?.org_customer_notes ? (
                         <p className="mt-0.5 text-xs italic text-muted-foreground">

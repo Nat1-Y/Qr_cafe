@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import api from '@/application';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import {
   getApproximateServerDate,
   getApproximateServerDateString,

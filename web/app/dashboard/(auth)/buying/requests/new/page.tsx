@@ -1,8 +1,9 @@
 "use client";
 
+import { tn } from "@/lib/i18n";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { CalendarIcon, Loader2, SendIcon, SparklesIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -137,7 +138,7 @@ function Ask() {
             <SparklesIcon className="size-5" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold">{plural(lowCount, "item is", "items are")} running low</span>
+            <span className="block font-semibold">{tn(lowCount, "{n} item is running low", "{n} items are running low")}</span>
             <span className="block text-sm text-muted-foreground">Tap to add them all with a good amount. You can change it.</span>
           </span>
         </button>

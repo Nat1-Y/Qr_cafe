@@ -1,6 +1,7 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,9 +70,9 @@ export function CancelOrderDialog({
         <DialogHeader>
           <DialogTitle>Cancel order</DialogTitle>
           <DialogDescription>
-            Cancel order #{order?.order_number ?? ""}
-            {order?.table_number != null ? ` (Table ${order.table_number})` : ""}? The order will be
-            cancelled. You can&apos;t undo this.
+            {order?.table_number != null
+            ? t("Cancel order #{number} (Table {table})? The order will be cancelled. You can't undo this.", { number: order?.order_number ?? "", table: order.table_number })
+            : t("Cancel order #{number}? The order will be cancelled. You can't undo this.", { number: order?.order_number ?? "" })}
           </DialogDescription>
         </DialogHeader>
         {pinRequired ? (

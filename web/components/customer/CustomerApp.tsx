@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { I18nProvider, stageLabelKey, useI18n, type MessageKey } from "@/lib/customer/i18n";
 import { guestApi, GuestApiError } from "@/lib/customer/api";
 import { readJSON, removeKey, storageKeys, writeJSON } from "@/lib/customer/storage";

@@ -12,7 +12,7 @@ import {
   CheckCircle2Icon,
   XCircleIcon,
 } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

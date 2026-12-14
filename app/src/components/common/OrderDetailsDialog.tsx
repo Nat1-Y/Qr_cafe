@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -119,7 +120,7 @@ export const OrderDetailsDialog: React.FC<OrderDetailsDialogProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent side="right">
         <DialogHeader>
-          <DialogTitle>Order details {formatOrderNumber(order)}</DialogTitle>
+          <DialogTitle>{t("Order details {amount}", { amount: formatOrderNumber(order) })}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4 text-sm bg-muted/30 p-3 rounded-md">
@@ -150,9 +151,7 @@ export const OrderDetailsDialog: React.FC<OrderDetailsDialogProps> = ({
           </div>
           <div className="rounded-md border p-4 space-y-4">
             <div>
-              <p className="text-xs font-semibold text-muted-foreground mb-2">
-                Order placed{order.created_at ? ` — ${new Date(order.created_at).toLocaleString()}` : ''}
-              </p>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">{t("Order placed{value}", { value: order.created_at ? ` — ${new Date(order.created_at).toLocaleString()}` : '' })}</p>
               <div className="space-y-3">
                 {originalItems.map((item: any, i: number) => (
                   <div key={i} className="flex justify-between items-center text-sm">
@@ -170,10 +169,7 @@ export const OrderDetailsDialog: React.FC<OrderDetailsDialogProps> = ({
 
             {chronologicalAdditions.map((addition: any) => (
               <div key={addition.id} className="pt-3 border-t border-dashed">
-                <p className="text-xs font-semibold text-muted-foreground mb-2">
-                  Added by {addition.added_by_name || 'Unknown'}
-                  {addition.added_at ? ` — ${new Date(addition.added_at).toLocaleString()}` : ''}
-                </p>
+                <p className="text-xs font-semibold text-muted-foreground mb-2">{t("Added by {value}{value2}", { value: addition.added_by_name || 'Unknown', value2: addition.added_at ? ` — ${new Date(addition.added_at).toLocaleString()}` : '' })}</p>
                 <div className="space-y-3">
                   {(addition.items || []).map((item: any, idx: number) => (
                     <div key={idx} className="flex justify-between items-center text-sm">

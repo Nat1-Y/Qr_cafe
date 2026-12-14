@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { BanknoteIcon, Coins, TrendingUp, WalletIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -183,7 +184,7 @@ function WaiterCard({ waiter: w, onOpen, onPay }: { waiter: WalletWaiter; onOpen
         <p className="truncate text-base font-semibold">{w.name}</p>
         <p className="truncate text-sm text-muted-foreground">
           {w.earned_today > 0 ? (
-            <span className={cn("font-medium", tones.mint.ink)}>+{formatETB(w.earned_today)} today</span>
+            <span className={cn("font-medium", tones.mint.ink)}>{t("+{amount} today", { amount: formatETB(w.earned_today) })}</span>
           ) : (
             "Nothing today yet"
           )}

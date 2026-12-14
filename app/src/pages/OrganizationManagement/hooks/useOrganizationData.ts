@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import api from '@/application';
 import { Organization, OrgFormState } from '../types';
 import { EMPTY_FORM } from '../constants';

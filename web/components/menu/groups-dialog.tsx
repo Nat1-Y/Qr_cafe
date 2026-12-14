@@ -1,8 +1,9 @@
 "use client";
 
+import { tn } from "@/lib/i18n";
 import { useState } from "react";
 import { XIcon } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,7 +122,7 @@ export function GroupsDialog({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-foreground">{c.name}</span>
                       <span className={cn("text-xs", tone.ink)}>
-                        {count} item{count === 1 ? "" : "s"}
+                        {tn(count, "{n} item", "{n} items")}
                       </span>
                     </span>
                     <button

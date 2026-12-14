@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { DeleteIcon } from "@/components/icons";
 
 import { cn } from "@/lib/utils";
@@ -60,7 +61,7 @@ export function PinDots({
   className?: string;
 }) {
   return (
-    <div className={cn("flex gap-4", className)} aria-label={`${filled} of ${length} numbers typed`}>
+    <div className={cn("flex gap-4", className)} aria-label={t("{filled} of {length} numbers typed", { filled, length })}>
       {Array.from({ length }).map((_, i) => (
         <span
           key={i}

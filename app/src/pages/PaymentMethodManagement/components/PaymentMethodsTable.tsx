@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Edit3, Trash2, DollarSign, Wifi, Smartphone, CreditCard } from "@/components/icons";
 import { Button } from '@/components/ui/button';
@@ -58,7 +59,7 @@ export const PaymentMethodsTable: React.FC<PaymentMethodsTableProps> = ({
 
               <div className="flex-1 min-w-0">
                 <div className="font-semibold text-sm">{method.display_name}</div>
-                <div className="text-xs text-muted-foreground font-medium">Code name: {method.name}</div>
+                <div className="text-xs text-muted-foreground font-medium">{t("Code name: {name}", { name: method.name })}</div>
                 {method.description && (
                   <div className="text-xs text-muted-foreground mt-0.5">{method.description}</div>
                 )}

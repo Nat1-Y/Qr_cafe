@@ -1,9 +1,10 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PhoneIcon, Undo2Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -92,8 +93,8 @@ export default function SupplierPage() {
             <p className="text-sm text-white/85">{b.owes >= 0 ? "We owe them" : "They owe us"}</p>
             <p className="text-[38px] leading-none font-semibold tabular-nums">{formatETB(Math.abs(b.owes))}</p>
             <p className="mt-1 text-sm text-white/85">
-              Bills {formatETB(b.billed)} · paid {formatETB(b.paid)}
-              {b.returned ? ` · sent back ${formatETB(b.returned)}` : ""}
+              {t("Bills {amount} · paid {amount2}", { amount: formatETB(b.billed), amount2: formatETB(b.paid) })}
+                {b.returned ? ` · ${t("sent back {amount}", { amount: formatETB(b.returned) })}` : ""}
             </p>
           </div>
           {me?.abilities.pay && b.owes > 0 && (

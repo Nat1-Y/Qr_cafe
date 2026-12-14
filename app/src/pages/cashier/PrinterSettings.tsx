@@ -1,6 +1,8 @@
+import { tn } from '@/i18n';
+import { t } from "@/i18n";
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import api from '@/application';
 import {
   Printer,
@@ -325,7 +327,7 @@ const PrinterSettingsContent: React.FC = () => {
         sections,
       } as any);
 
-      toast.success(`Test page sent to "${printerName}"`, { duration: 2000 });
+      toast.success(t('Test page sent to "{printer}"', { printer: printerName }), { duration: 2000 });
     } catch (err: any) {
       console.error('[PrinterSettings] Test print failed:', err);
       toast.error("The test page didn't print. Check the printer is on and has paper.", { duration: 2000 });
@@ -444,7 +446,7 @@ const PrinterSettingsContent: React.FC = () => {
               ? 'Looking for printers…'
               : printers.length === 0
                 ? 'No printers found yet.'
-                : `${printers.length} printer${printers.length !== 1 ? 's' : ''} found. Print a test page to check each one.`
+                : tn(printers.length, '{n} printer found. Print a test page to check each one.', '{n} printers found. Print a test page to check each one.')
           }
         />
 
@@ -491,12 +493,10 @@ const PrinterSettingsContent: React.FC = () => {
                       {printer.name}
                     </p>
                     {printer.interface_type && (
-                      <p className="text-meta text-muted-foreground">Connected by {printer.interface_type}</p>
+                      <p className="text-meta text-muted-foreground">{t("Connected by {interface_type}", { interface_type: printer.interface_type })}</p>
                     )}
                     {printer.identifier && (
-                      <p className="truncate text-meta text-muted-foreground" title={printer.identifier}>
-                        Printer code: {printer.identifier}
-                      </p>
+                      <p className="truncate text-meta text-muted-foreground" title={printer.identifier}>{t("Printer code: {identifier}", { identifier: printer.identifier })}</p>
                     )}
                   </div>
 
@@ -536,7 +536,7 @@ const PrinterSettingsContent: React.FC = () => {
               const tone = toneCycle[i % toneCycle.length];
               const status =
                 stations.length > 0
-                  ? `${stations.length} place${stations.length !== 1 ? 's' : ''}`
+                  ? tn(stations.length, '{n} place', '{n} places')
                   : config.printer
                     ? 'One ticket'
                     : 'No printer set';
@@ -597,13 +597,13 @@ const PrinterSettingsContent: React.FC = () => {
                                 >
                                   {idx + 1}
                                 </span>
-                                <span className="flex-1 text-sm font-semibold text-foreground">Place {idx + 1}</span>
+                                <span className="flex-1 text-sm font-semibold text-foreground">{t("Place {value}", { value: idx + 1 })}</span>
                                 <Button
                                   variant="ghost"
                                   size="icon-sm"
                                   className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                   onClick={() => handleRemoveStation(dept.slug, station.id)}
-                                  aria-label={`Remove place ${idx + 1}`}
+                                  aria-label={t("Remove place {value}", { value: idx + 1 })}
                                 >
                                   <Trash2 />
                                 </Button>
@@ -632,7 +632,7 @@ const PrinterSettingsContent: React.FC = () => {
                                     <option key={p.name} value={p.name}>{p.name}</option>
                                   ))}
                                   {station.printer && !printers.some((p) => p.name === station.printer) && (
-                                    <option value={station.printer}>{station.printer} (not connected)</option>
+                                    <option value={station.printer}>{t("{printer} (not connected)", { printer: station.printer })}</option>
                                   )}
                                 </select>
                               </div>

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Plus, Trash2 } from "@/components/icons";
 import { Button } from '@/components/ui/button';
@@ -68,7 +69,7 @@ export const TablesGrid: React.FC<TablesGridProps> = ({
                 onClick={() => onDelete(table)}
                 disabled={occupied}
                 title={occupied ? "You can't delete a table while it's in use" : 'Delete table'}
-                aria-label={`Delete table ${table.number}`}
+                aria-label={t("Delete table {number}", { number: table.number })}
               >
                 <Trash2 />
               </Button>

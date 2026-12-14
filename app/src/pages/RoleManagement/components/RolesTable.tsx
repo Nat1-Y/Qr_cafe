@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Edit3, Trash2, Shield, Users } from "@/components/icons";
 import { Button } from '@/components/ui/button';
@@ -58,7 +59,7 @@ export const RolesTable: React.FC<RolesTableProps> = ({
                     <Badge variant="outline" className="border-none text-muted-foreground">built-in</Badge>
                   )}
                 </div>
-                <div className="text-xs text-muted-foreground font-medium">Code name: {role.name}</div>
+                <div className="text-xs text-muted-foreground font-medium">{t("Code name: {name}", { name: role.name })}</div>
                 {role.description && (
                   <div className="text-xs text-muted-foreground mt-0.5">{role.description}</div>
                 )}

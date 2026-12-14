@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { formatOrderNumber, getOrderSource, displayStatus } from "@/lib/utils";
 import StatusBadge from '@/components/common/StatusBadge';
 import React, { useState } from 'react';
@@ -83,7 +84,7 @@ export const OrdersList: React.FC<OrdersListProps> = ({
 
                 <TableCell>
                   {order.table_number ? (
-                    <span className="font-medium text-foreground">Table {order.table_number}</span>
+                    <span className="font-medium text-foreground">{t("Table {table_number}", { table_number: order.table_number })}</span>
                   ) : (
                     <span className="text-muted-foreground text-sm">No table</span>
                   )}

@@ -1,10 +1,11 @@
 "use client";
+import { tn } from "@/lib/i18n";
 /* eslint-disable react-hooks/set-state-in-effect -- forms reset when a dialog opens; lists reload when a filter changes */
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { CheckIcon, ClipboardListIcon, PlusIcon, ShoppingCartIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -113,7 +114,7 @@ function Requests() {
 
       {canOrder && picked.size > 0 && (
         <div className={cn("glass sticky top-20 z-20 flex flex-wrap items-center gap-3 rounded-card p-4 shadow-pop")}>
-          <p className="flex-1 font-semibold">{plural(picked.size, "request")} chosen</p>
+          <p className="flex-1 font-semibold">{tn(picked.size, "{n} request chosen", "{n} requests chosen")}</p>
           <Button asChild className={cn("text-white", tones.berry.bold)}>
             <Link href={`/dashboard/buying/orders/new?requests=${[...picked].join(",")}`}>
               <ShoppingCartIcon /> Make one buy order

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { ReceiptFormat } from '../../hooks/useReceiptData';
 
@@ -218,9 +219,7 @@ export const ReceiptFormatSettings: React.FC<ReceiptFormatSettingsProps> = ({
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-foreground mb-1">
-            Discount amount ({format.currency})
-          </label>
+          <label className="block text-sm font-medium text-foreground mb-1">{t("Discount amount ({currency})", { currency: format.currency })}</label>
           <input
             type="number"
             min="0"

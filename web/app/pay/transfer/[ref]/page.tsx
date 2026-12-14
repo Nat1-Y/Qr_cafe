@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { use, useEffect, useRef, useState } from "react";
 import {
   ArrowLeftIcon,
@@ -163,7 +164,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
         setReference(read.reference);
         setFromQr(read);
       } else if (read) {
-        setError(`This is a ${METHOD[read.method].name} receipt, but ${details?.merchant ?? "the café"} doesn't take ${METHOD[read.method].name} transfers.`);
+        setError(t("This is a {bank} receipt, but {merchant} doesn't take {bank} transfers.", { bank: METHOD[read.method].name, merchant: details?.merchant ?? t("the café") }));
       }
     } catch (e) {
       setError(e instanceof ImagePrepError ? e.message : errorText(e, "Couldn't attach the photo. Please try again."));
@@ -241,7 +242,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
           <Panel className="p-8 text-center" role="status">
             <CheckCircle2Icon className="mx-auto size-12 text-success" />
             <p className="mt-4 text-lg font-semibold">Payment confirmed</p>
-            <p className="mt-1 text-sm text-muted-foreground">Your order is on its way. Taking you back to {details.merchant}…</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("Your order is on its way. Taking you back to {merchant}…", { merchant: details.merchant })}</p>
           </Panel>
         ) : !details.open ? (
           <Panel className="p-6 text-center">
@@ -261,7 +262,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
             </button>
 
             <Panel className="p-5">
-              <p className="text-sm text-muted-foreground">Pay {details.merchant}</p>
+              <p className="text-sm text-muted-foreground">{t("Pay {merchant}", { merchant: details.merchant })}</p>
               <p className="mt-1 text-[2rem] leading-tight font-semibold tracking-tight">{money(details.amount, details.currency)}</p>
               <p className="mt-2 text-xs text-muted-foreground">Your order goes to the kitchen as soon as the payment is confirmed.</p>
             </Panel>
@@ -270,7 +271,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
             <Panel className="mt-4 p-5">
               <Step n={1} title="Send the money" />
               <p className="mt-2 text-sm text-body">
-                Send <strong className="font-semibold text-foreground">{money(details.amount, details.currency)}</strong>{" "}
+                {t("Send this amount:")} <strong className="font-semibold text-foreground">{money(details.amount, details.currency)}</strong>{" "}
                 {details.methods.length > 1 ? "to one of these accounts:" : "to this account:"}
               </p>
               <div className="mt-3 flex flex-col gap-2.5">
@@ -284,7 +285,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
                       <button
                         type="button"
                         onClick={() => void copyAccount(m)}
-                        aria-label={`Copy the ${METHOD[m.id].accountLabel}`}
+                        aria-label={t("Copy the {label}", { label: t(METHOD[m.id].accountLabel) })}
                         className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-soft hover:text-primary">
                         {copied === m.id ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
                         {copied === m.id ? "Copied" : "Copy"}
@@ -330,14 +331,14 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
               <Panel className="mt-4 p-5">
                 <Step n={3} title="Payment details" done />
                 <p className="mt-2 text-sm text-body">
-                  We read the {METHOD[fromQr.method].name} receipt
+                  {t("We read the {bank} receipt", { bank: METHOD[fromQr.method].name })}
                   {fromQr.method === "telebirr" && (
                     <>
                       {" "}
                       <span className="font-mono font-semibold text-foreground">{fromQr.reference}</span>
                     </>
                   )}{" "}
-                  from your photo. Nothing to type.
+                  {t("from your photo. Nothing to type.")}
                 </p>
                 <button
                   type="button"
@@ -357,7 +358,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
                 {photoUrl && !fromQr && !typing && (
                   <p className="mt-2 text-sm text-body">
                     {qrBankOnly
-                      ? `This is a ${METHOD[qrBankOnly].name} receipt. Its code doesn't include the number, so please type it.`
+                      ? t("This is a {bank} receipt. Its code doesn't include the number, so please type it.", { bank: METHOD[qrBankOnly].name })
                       : "We couldn't read the code on this receipt, so please type the number."}
                   </p>
                 )}
@@ -431,7 +432,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
               disabled={checking || uploading || !hasPhoto || !reference.trim() || !method}
               onClick={() => void check()}>
               {checking ? <Loader2Icon className="animate-spin" /> : <ShieldCheckIcon />}
-              {checking ? `Checking with ${info?.name ?? "the bank"}…` : error && fromQr && !typing ? "Check again" : "Confirm payment"}
+              {checking ? t("Checking with {x}…", { x: info?.name ?? t("the bank") }) : error && fromQr && !typing ? "Check again" : "Confirm payment"}
             </BigButton>
             {!hasPhoto && <p className="mt-2 text-center text-xs text-muted-foreground">Attach your receipt first.</p>}
             {hasPhoto && !method && !fromQr && (

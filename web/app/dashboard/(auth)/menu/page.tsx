@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { Layers as LayersIcon, PlusIcon, SmartphoneIcon, UploadIcon, UtensilsIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
@@ -318,7 +319,7 @@ export default function MenuPage() {
       <Dialog open={!!toDelete} onOpenChange={(v) => !v && setToDelete(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete {toDelete?.name}?</DialogTitle>
+            <DialogTitle>{t("Delete {name}?", { name: toDelete?.name })}</DialogTitle>
             <DialogDescription>
               It leaves the menu, and its recipe and guest photo go too. Old orders stay as they are.
             </DialogDescription>

@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { CheckIcon, ImageUpIcon, Loader2Icon, SmartphoneIcon, Trash2Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -201,9 +202,7 @@ export function GuestPageCard({ data, onData }: { data: QrSettingsResponse; onDa
               }}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             />
-            <p className="text-sm text-muted-foreground">
-              Shown under your logo as “Welcome to {shownName}”. Leave empty to use the branch name.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("Shown under your logo as “Welcome to {shownName}”. Leave empty to use the branch name.", { shownName })}</p>
           </section>
 
           {/* Welcome message */}

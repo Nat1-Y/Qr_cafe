@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import api from '@/application';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { ArrowLeftIcon } from "@/components/icons";

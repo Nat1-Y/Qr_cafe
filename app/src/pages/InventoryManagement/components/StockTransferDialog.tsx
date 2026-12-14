@@ -1,3 +1,5 @@
+import { tn } from "@/i18n";
+import { t } from "@/i18n";
 import React, { useEffect, useState } from 'react';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -315,9 +317,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
           {/* ── Line items list ── */}
           {transferData.lines.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">
-                Items to move ({transferData.lines.length})
-              </p>
+              <p className="text-xs font-medium text-muted-foreground">{t("Items to move ({linesCount})", { linesCount: transferData.lines.length })}</p>
 
               {/* Summary badge */}
               {transferData.from_location && transferData.to_location && (
@@ -344,19 +344,12 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-medium truncate">{lineItem?.name ?? 'Unknown'}</span>
                           {overStock && (
-                            <Badge variant="destructive">More than {fromLocName} has</Badge>
+                            <Badge variant="destructive">{t("More than {fromLocName} has", { fromLocName })}</Badge>
                           )}
                         </div>
-                        <div className="text-xs text-muted-foreground mt-0.5">
-                          {lineBaseQty} {lineItem?.base_unit || 'pieces'}
-                          {line.quantity_unit === 'purchase' ? ` (${line.quantity} ${lineItem?.unit || 'box'})` : ''}
-                          {' · '}{fromLocName} has {lineAvail} {lineItem?.base_unit || 'pieces'}
-                        </div>
+                        <div className="text-xs text-muted-foreground mt-0.5">{t("{lineBaseQty} {value}{value2} · {fromLocName} has {lineAvail} {value}", { lineBaseQty, value: lineItem?.base_unit || t('pieces'), value2: line.quantity_unit === 'purchase' ? ` (${line.quantity} ${lineItem?.unit || t('box')})` : '', fromLocName, lineAvail })}</div>
                         {lineItem?.transfer_link && (
-                          <div className="text-xs text-primary mt-0.5">
-                            Received as {lineItem.transfer_link.target_item_name ?? 'item inside'}{' '}
-                            (+{lineBaseQty * Math.max(1, Number(lineItem.transfer_link.conversion_factor) || 1)})
-                          </div>
+                          <div className="text-xs text-primary mt-0.5">{t("Received as {value} (+{value2})", { value: lineItem.transfer_link.target_item_name ?? 'item inside', value2: lineBaseQty * Math.max(1, Number(lineItem.transfer_link.conversion_factor) || 1) })}</div>
                         )}
                       </div>
 
@@ -382,7 +375,7 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
                           type="button"
                           variant="ghost"
                           size="icon"
-                          aria-label={`Remove ${lineItem?.name ?? 'item'}`}
+                          aria-label={t("Remove {value}", { value: lineItem?.name ?? 'item' })}
                           className="h-10 w-10 text-destructive hover:text-destructive"
                           onClick={() => handleRemoveLine(idx)}
                         >
@@ -416,7 +409,9 @@ export const StockTransferDialog: React.FC<StockTransferDialogProps> = ({
             >
               {isSubmitting
                 ? 'Moving…'
-                : `Move items${transferData.lines.length > 0 ? ` (${transferData.lines.length} item${transferData.lines.length > 1 ? 's' : ''})` : ''}`}
+                : transferData.lines.length > 0
+                  ? tn(transferData.lines.length, 'Move items ({n} item)', 'Move items ({n} items)')
+                  : t('Move items')}
             </Button>
           </DialogFooter>
         </form>

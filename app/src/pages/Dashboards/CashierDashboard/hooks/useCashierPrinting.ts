@@ -1,6 +1,7 @@
+import { t } from "@/i18n";
 import { useState, useEffect, useRef, useCallback } from "react";
 import api from "@/application";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import { getActivePrinterName } from "@/pages/cashier/PrinterSettings";
 import { getApproximateServerNow } from "@/shared/utils/serverTime";
 import { orderSocket } from "@/infrastructure/realtime/order-socket";
@@ -479,8 +480,9 @@ export const useCashierPrinting = ({
         if (order?.source === "qr") {
           playChime();
           // The table's assigned waiter (QR orders are attributed to them).
-          const waiter = order?.employee_name ? ` · ${order.employee_name}` : "· no waiter";
-          toast(`New QR order #${order.order_number ?? ""} · Table ${order.table_number ?? "?"}${waiter}`, {
+          const msg = t("New QR order #{n} · Table {table}", { n: order.order_number ?? "", table: order.table_number ?? "?" });
+          const waiter = order?.employee_name ? ` · ${order.employee_name}` : ` · ${t("no waiter")}`;
+          toast(`${msg}${waiter}`, {
             duration: 5000,
           });
         }
@@ -577,7 +579,7 @@ export const useCashierPrinting = ({
       });
       await (api.orders as any).testPrintNative(getActivePrinterName());
       toast.success(
-        `Test page sent to ${getActivePrinterName() || "the main printer"}`,
+        t("Test page sent to {printer}", { printer: getActivePrinterName() || t("the main printer") }),
         { id: "tauri-test" },
       );
       setQzStatus({ connected: true, error: null });

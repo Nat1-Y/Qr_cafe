@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { AlertTriangleIcon, ChefHatIcon, ClockIcon, MessageSquareTextIcon, PlusIcon, SendIcon, UsersIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -271,10 +272,7 @@ export default function TelegramSettingsPage() {
                 <CardTitle className="flex items-center gap-2">
                   <UsersIcon className="size-5 text-muted-foreground" /> Staff group
                 </CardTitle>
-                <CardDescription>
-                  A Telegram group for {data.branch?.name ?? "this branch"}&rsquo;s waiters and cashiers: new QR orders and
-                  &ldquo;Call waiter&rdquo; requests. Sales numbers never go here.
-                </CardDescription>
+                <CardDescription>{t("A Telegram group for {value}’s waiters and cashiers: new QR orders and “Call waiter” requests. Sales numbers never go here.", { value: data.branch?.name ?? "this branch" })}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 {staffGroups.map(card)}

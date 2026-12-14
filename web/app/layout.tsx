@@ -11,6 +11,9 @@ import { TenantBrandProvider } from "@/components/brand/tenant-brand";
 import { Toaster } from "@/components/ui/sonner";
 import { TopLoader } from "@/components/top-loader";
 import { PWARegister } from "@/components/pwa-register";
+import { cookies } from "next/headers";
+import { LangProvider } from "@/lib/i18n/lang-provider";
+import { langFromCookie, LANG_COOKIE } from "@/lib/i18n";
 
 // Light, open letters with room inside them: part of the "fresh air" look.
 const latin = Figtree({
@@ -46,21 +49,25 @@ export const viewport: Viewport = {
   themeColor: BRAND.canvas,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Amharic unless this device chose English (see lib/i18n).
+  const lang = langFromCookie(`${LANG_COOKIE}=${(await cookies()).get(LANG_COOKIE)?.value ?? ""}`);
   return (
-    <html lang="en" className={cn(latin.variable, ethiopic.variable)} suppressHydrationWarning>
+    <html lang={lang} className={cn(latin.variable, ethiopic.variable)} suppressHydrationWarning>
       {/* No background here: the sky behind every screen is drawn in globals.css. */}
       <body suppressHydrationWarning className="font-sans">
-        <AppThemeProvider>
-          <TenantBrandProvider>{children}</TenantBrandProvider>
-          <PWARegister />
-          <Toaster position="top-center" />
-          <TopLoader />
-        </AppThemeProvider>
+        <LangProvider lang={lang}>
+          <AppThemeProvider>
+            <TenantBrandProvider>{children}</TenantBrandProvider>
+            <PWARegister />
+            <Toaster position="top-center" />
+            <TopLoader />
+          </AppThemeProvider>
+        </LangProvider>
       </body>
     </html>
   );

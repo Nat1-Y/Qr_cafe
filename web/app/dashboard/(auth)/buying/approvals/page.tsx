@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { ArrowRightIcon, CheckCircle2Icon, ClipboardListIcon, ShoppingCartIcon, Undo2Icon, XCircleIcon, type IconType } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export default function ApprovalsPage() {
                 <DecideCard
                   key={r.id}
                   href={`/dashboard/buying/requests/${r.id}`}
-                  title={`${r.requested_by_name ?? "Staff"} asks for`}
+                  title={t("{value} asks for", { value: r.requested_by_name ?? "Staff" })}
                   code={r.code}
                   sub={[dayText(r.sent_at), r.needed_by ? `needed by ${dayText(r.needed_by)}` : null, r.rounds > 1 ? `sent ${r.rounds} times` : null].filter(Boolean).join(" · ")}
                   chips={r.items.map((i) => `${i.name} ${qtyText(i.quantity)} ${i.unit ?? ""}`)}
@@ -81,7 +82,7 @@ export default function ApprovalsPage() {
                 <DecideCard
                   key={r.id}
                   href={`/dashboard/buying/returns?open=${r.id}`}
-                  title={`Send back to ${r.supplier_name ?? "supplier"}`}
+                  title={t("Send back to {value}", { value: r.supplier_name ?? "supplier" })}
                   code={r.code}
                   amount={r.total}
                   sub={[`by ${r.created_by_name ?? "staff"}`, r.order_code, dayText(r.created_at)].filter(Boolean).join(" · ")}
@@ -98,7 +99,7 @@ export default function ApprovalsPage() {
       <DecideDialog
         open={target !== null}
         startWith={target?.start ?? null}
-        title={`Decide on ${target?.code ?? ""}`}
+        title={t("Decide on {value}", { value: target?.code ?? "" })}
         description={target ? `From ${target.who}` : undefined}
         onClose={() => setTarget(null)}
         onDecide={async (decision, note) => {

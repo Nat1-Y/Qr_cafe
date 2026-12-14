@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { CheckIcon, Loader2Icon, WarehouseIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -143,7 +144,7 @@ export function StorekeeperStoresAction({ userId, userName }: { userId: string; 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Stores — {userName}</DialogTitle>
+            <DialogTitle>{t("Stores — {userName}", { userName })}</DialogTitle>
             <DialogDescription>Tap the stores this storekeeper works in. They see only these.</DialogDescription>
           </DialogHeader>
           {picked === null ? (

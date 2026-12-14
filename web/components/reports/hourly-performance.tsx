@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,7 +31,7 @@ export function HourlyPerformance({ items }: { items: HourlyPerformanceItem[] })
       <CardHeader className="border-b pb-3">
         <CardTitle>Sales by hour</CardTitle>
         <CardDescription>
-          Paid sales through the day{peak ? ` · busiest ${peak.hour}` : ""}
+          {t("Paid sales through the day")}{peak ? ` · ${t("busiest {hour}", { hour: peak.hour })}` : ""}
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-6">
@@ -62,9 +63,7 @@ export function HourlyPerformance({ items }: { items: HourlyPerformanceItem[] })
                         <span className="text-foreground font-mono font-medium tabular-nums">
                           {formatETB(Number(value))}
                         </span>
-                        <span className="text-muted-foreground">
-                          {(item?.payload as any)?.orders} orders
-                        </span>
+                        <span className="text-muted-foreground">{t("{orders} orders", { orders: (item?.payload as any)?.orders })}</span>
                       </div>
                     )}
                   />

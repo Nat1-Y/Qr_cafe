@@ -1,9 +1,10 @@
 "use client";
+import { t } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Layers, Loader2 } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -103,7 +104,7 @@ export function CashierDepartmentsAction({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Sections — {userName}</DialogTitle>
+            <DialogTitle>{t("Sections — {userName}", { userName })}</DialogTitle>
             <DialogDescription>
               Pick the sections this cashier takes payment for. They only see their
               section&apos;s part of each order. Leave all empty to let them take payment

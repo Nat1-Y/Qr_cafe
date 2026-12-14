@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -14,7 +15,7 @@ import {
   BanknoteIcon,
   UsersIcon,
 } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -313,13 +314,13 @@ export default function BusinessDetailPage() {
           label="Orders"
           icon={ReceiptTextIcon}
           value={biz.stats.orders.toLocaleString()}
-          sub={`${biz.stats.orders_today.toLocaleString()} today`}
+          sub={t("{localeString} today", { localeString: biz.stats.orders_today.toLocaleString() })}
         />
         <StatCard
           label="Money in"
           icon={BanknoteIcon}
           value={formatETB(biz.stats.revenue)}
-          sub={`${formatETB(biz.stats.revenue_today)} today`}
+          sub={t("{amount} today", { amount: formatETB(biz.stats.revenue_today) })}
         />
         <StatCard
           label="Staff"
@@ -487,7 +488,7 @@ export default function BusinessDetailPage() {
       <Dialog open={addUserOpen} onOpenChange={setAddUserOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add user to {biz.name}</DialogTitle>
+            <DialogTitle>{t("Add user to {name}", { name: biz.name })}</DialogTitle>
           </DialogHeader>
           <form onSubmit={submitUser} className="space-y-4">
             <div className="space-y-1.5">
@@ -535,7 +536,7 @@ export default function BusinessDetailPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">
-                  Branch{roleNeedsBranch ? "" : " (n/a)"}
+                  {roleNeedsBranch ? t("Branch") : t("Branch (not needed)")}
                 </label>
                 <select
                   className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"

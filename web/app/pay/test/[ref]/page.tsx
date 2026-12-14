@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { use, useEffect, useState } from "react";
 import { CheckCircle2Icon, CreditCardIcon, FlaskConicalIcon, Loader2Icon, LockIcon, SmartphoneIcon, XCircleIcon } from "@/components/icons";
 import { testGateway, GuestApiError } from "@/lib/customer/api";
@@ -93,28 +94,28 @@ export default function TestPaymentCheckout({ params }: { params: Promise<{ ref:
                 <p className="mt-4 text-lg font-semibold">
                   {method === "card" ? "Processing your card…" : `Approve the payment in ${METHODS.find((m) => m.id === method)?.name}`}
                 </p>
-                <p className="mt-1 text-sm text-[#4b5563]">{money(details.amount, details.currency)} to {details.merchant}</p>
+                <p className="mt-1 text-sm text-[#4b5563]">{t("{amount} to {merchant}", { amount: money(details.amount, details.currency), merchant: details.merchant })}</p>
               </>
             ) : result === "success" ? (
               <>
                 <CheckCircle2Icon className="mx-auto size-12 text-[#4f46e5]" />
                 <p className="mt-4 text-lg font-semibold">Payment successful</p>
-                <p className="mt-1 text-sm text-[#4b5563]">Taking you back to {details.merchant}…</p>
+                <p className="mt-1 text-sm text-[#4b5563]">{t("Taking you back to {merchant}…", { merchant: details.merchant })}</p>
               </>
             ) : (
               <>
                 <XCircleIcon className="mx-auto size-12 text-[#c0392b]" />
                 <p className="mt-4 text-lg font-semibold">{result === "failed" ? "Payment failed" : "Payment cancelled"}</p>
-                <p className="mt-1 text-sm text-[#4b5563]">Taking you back to {details.merchant}…</p>
+                <p className="mt-1 text-sm text-[#4b5563]">{t("Taking you back to {merchant}…", { merchant: details.merchant })}</p>
               </>
             )}
           </div>
         ) : (
           <>
             <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-black/5">
-              <p className="text-sm text-[#4b5563]">Pay {details.merchant}</p>
+              <p className="text-sm text-[#4b5563]">{t("Pay {merchant}", { merchant: details.merchant })}</p>
               <p className="mt-1 text-[2rem] leading-tight font-semibold tracking-tight">{money(details.amount, details.currency)}</p>
-              <p className="mt-2 text-xs text-[#6b7280]">Reference {details.reference.slice(0, 8).toUpperCase()}</p>
+              <p className="mt-2 text-xs text-[#6b7280]">{t("Reference {upperCase}", { upperCase: details.reference.slice(0, 8).toUpperCase() })}</p>
             </section>
 
             <section className="mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-black/5" aria-label="Payment method">

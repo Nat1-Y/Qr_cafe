@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import {
   ArrowDownIcon,
@@ -104,7 +105,7 @@ export function ProgressCard({ done, total }: { done: number; total: number }) {
             {all ? "Everything is clean. Well done!" : "Done so far"}
           </p>
           <p className="text-3xl leading-tight font-semibold tabular-nums">
-            {done} <span className="text-lg font-medium text-muted-foreground">of {total} jobs</span>
+            {done} <span className="text-lg font-medium text-muted-foreground">{t("of {total} jobs", { total })}</span>
           </p>
         </div>
         <p className={cn("text-2xl font-semibold tabular-nums", all ? tones.mint.ink : tones.sea.ink)}>{pct}%</p>
@@ -175,11 +176,11 @@ export function JobCard({
                 {job.place}
               </span>
             )}
-            {job.how_often === "week" && <span>{job.place ? "· " : ""}Once a week</span>}
+            {job.how_often === "week" && <span>{t("{value}Once a week", { value: job.place ? "· " : "" })}</span>}
           </p>
           {done && !editing && (
             <p className={cn("text-sm font-medium", tones.mint.ink)}>
-              Done{done.by ? ` by ${done.by}` : ""} at {timeOf(done.at)}
+              {done.by ? t("Done by {name} at {time}", { name: done.by, time: timeOf(done.at) }) : t("Done at {time}", { time: timeOf(done.at) })}
               {job.how_often === "week" ? ` (${new Date(done.at).toLocaleDateString("en-GB", { weekday: "short" })})` : ""}
             </p>
           )}
@@ -189,16 +190,16 @@ export function JobCard({
       <div className="flex shrink-0 items-center justify-end gap-1.5">
         {editing ? (
           <>
-            <Button variant="ghost" size="icon" onClick={() => onMove("up")} disabled={first || busy} aria-label={`Move ${job.name} up`}>
+            <Button variant="ghost" size="icon" onClick={() => onMove("up")} disabled={first || busy} aria-label={t("Move {name} up", { name: job.name })}>
               <ArrowUpIcon />
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => onMove("down")} disabled={last || busy} aria-label={`Move ${job.name} down`}>
+            <Button variant="ghost" size="icon" onClick={() => onMove("down")} disabled={last || busy} aria-label={t("Move {name} down", { name: job.name })}>
               <ArrowDownIcon />
             </Button>
             <Button variant="outline" onClick={onEdit} disabled={busy}>
               <PencilIcon /> Change
             </Button>
-            <Button variant="destructive" size="icon" onClick={onRemove} disabled={busy} aria-label={`Remove ${job.name}`}>
+            <Button variant="destructive" size="icon" onClick={onRemove} disabled={busy} aria-label={t("Remove {name}", { name: job.name })}>
               <Trash2Icon />
             </Button>
           </>
@@ -354,7 +355,7 @@ export function RemoveJobDialog({ job, onClose, onRemoved }: { job: Job; onClose
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Remove &ldquo;{job.name}&rdquo;?</DialogTitle>
+          <DialogTitle>{t("Remove “{name}”?", { name: job.name })}</DialogTitle>
           <DialogDescription>It leaves the list. Days it was done stay in the history.</DialogDescription>
         </DialogHeader>
         <DialogFooter>

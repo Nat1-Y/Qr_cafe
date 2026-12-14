@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getUser } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { t, tr } from "@/lib/i18n";
 import { useIsClient } from "@/hooks/use-is-client";
 import { visibleNav, type NavArea } from "@/components/layout/sidebar/nav-data";
 
@@ -44,7 +45,7 @@ export default function HomePage() {
     const name = (u?.full_name || u?.username || "").trim().split(/\s+/)[0];
     const nav = visibleNav();
     return {
-      hello: `${greeting(new Date().getHours())}${name ? `, ${name}` : ""}`,
+      hello: name ? t("{hi}, {name}", { hi: tr(greeting(new Date().getHours())), name }) : greeting(new Date().getHours()),
       areas: nav.kind === "business" ? nav.areas : [],
     };
   }, [isClient]);

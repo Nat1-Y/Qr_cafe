@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React, { createElement } from 'react';
 import { ChefHat, Pencil, Trash2 } from '@/components/icons';
 import { cn } from '@/lib/utils';
@@ -40,7 +41,7 @@ export function MenuItemCard({
       <button
         type="button"
         onClick={onEdit}
-        aria-label={`Edit ${item.name}`}
+        aria-label={t("Edit {name}", { name: item.name })}
         className="flex flex-1 items-start gap-4 p-5 text-left outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <span className={cn('grid size-14 shrink-0 place-items-center rounded-2xl', tone.tile)}>

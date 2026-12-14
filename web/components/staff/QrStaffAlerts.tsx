@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { BellRingIcon, CheckIcon, PrinterIcon, QrCodeIcon, ReceiptTextIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,13 +60,10 @@ export function QrStaffAlerts({
             className="flex flex-wrap items-center gap-3 rounded-card border border-warning/40 bg-warning-soft px-4 py-3 text-warning">
             <Icon className="size-5 shrink-0" aria-hidden />
             <p className="min-w-0 flex-1 text-sm">
-              <span className="font-semibold">
-                Table {r.table_number}
-                {r.table_label ? ` (${r.table_label})` : ""}
-              </span>
-              {r.waiter_name ? ` · ${r.waiter_name}'s table` : ""}{" "}
-              {bill ? "is asking for the bill" : "is calling a waiter"}
-              {r.order_numbers.length ? ` · order ${r.order_numbers.map((n) => `#${n}`).join(", ")}` : ""}
+              <span className="font-semibold">{t("Table {table_number}{value}", { table_number: r.table_number, value: r.table_label ? ` (${r.table_label})` : "" })}</span>
+              {r.waiter_name ? ` · ${t("{name}'s table", { name: r.waiter_name })}` : ""}{" "}
+              {bill ? t("is asking for the bill") : t("is calling a waiter")}
+              {r.order_numbers.length ? ` · ${t("order {numbers}", { numbers: r.order_numbers.map((n) => `#${n}`).join(", ") })}` : ""}
               <span className="ml-1 opacity-80">· {timeAgo(r.created_at)}</span>
             </p>
             <Button size="sm" variant="outline" onClick={() => void dismiss(r.id)}>

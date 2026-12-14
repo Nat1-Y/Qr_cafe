@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { AlertTriangleIcon, CheckCircle2Icon, KeyRoundIcon, ReceiptTextIcon, WalletCardsIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -137,7 +138,7 @@ function GatewayCard({ gateway, onSaved }: { gateway: Gateway; onSaved: (next: G
               checked={gateway.enabled}
               disabled={busy != null || (!gateway.enabled && !gateway.complete)}
               onCheckedChange={(v) => void put({ enabled: v }, "toggle")}
-              aria-label={`Guests can pay with ${gateway.name}`}
+              aria-label={t("Guests can pay with {name}", { name: gateway.name })}
             />
           </label>
         </div>
@@ -178,7 +179,7 @@ function GatewayCard({ gateway, onSaved }: { gateway: Gateway; onSaved: (next: G
 
         {gateway.notice_urls ? (
           <div className="space-y-1.5 rounded-xl bg-muted/60 px-3.5 py-3 text-sm">
-            <p className="font-medium text-foreground">Give {gateway.name} these addresses for payment notices</p>
+            <p className="font-medium text-foreground">{t("Give {name} these addresses for payment notices", { name: gateway.name })}</p>
             {gateway.id === "chapa" ? (
               <p className="text-muted-foreground">
                 Webhook URL: <code className="break-all text-foreground">{gateway.notice_urls.webhook}</code>

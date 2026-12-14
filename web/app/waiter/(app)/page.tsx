@@ -1,5 +1,7 @@
 "use client";
 
+import { LanguageSwitch } from "@/components/language-switch";
+import { t } from "@/lib/i18n";
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -53,12 +55,11 @@ export default function WaiterDashboardPage() {
       {/* Hello, and profile / sign out */}
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground sm:text-title">
-            Hello{firstName ? `, ${firstName}` : ""}
-          </h1>
+          <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground sm:text-title">{t("Hello{value}", { value: firstName ? `, ${firstName}` : "" })}</h1>
           <BranchBadge className="mt-1.5" />
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          <LanguageSwitch />
           <NotificationBell bearer={qrAuth.bearer} canOpenLinks={false} />
           <Button variant="ghost" size="icon-lg" asChild aria-label="My profile" title="My profile">
             <Link href="/waiter/profile">

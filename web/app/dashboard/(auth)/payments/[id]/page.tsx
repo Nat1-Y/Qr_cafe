@@ -1,9 +1,10 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, ExternalLinkIcon, TriangleAlertIcon } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -103,7 +104,7 @@ export default function PaymentDetailPage({
     <div className="space-y-6">
       <PageHeader
         title="Payment details"
-        description={`Payment #${uuidToDisplayId(id)}`}
+        description={t("Payment #{uuidToDisplayId}", { uuidToDisplayId: uuidToDisplayId(id) })}
         action={
           <Button asChild variant="outline">
             <Link href="/dashboard/payments">
@@ -159,11 +160,7 @@ export default function PaymentDetailPage({
                   <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
                   <div>
                     <p className="font-medium">Amount didn&apos;t match</p>
-                    <p className="text-warning">
-                      The till sent {formatETB(payment.meta.client_sent_amount ?? null)}, but the
-                      order total was {formatETB(payment.meta.order_total_at_payment ?? null)}.
-                      We saved the order total.
-                    </p>
+                    <p className="text-warning">{t("The till sent {amount}, but the order total was {amount2}. We saved the order total.", { amount: formatETB(payment.meta.client_sent_amount ?? null), amount2: formatETB(payment.meta.order_total_at_payment ?? null) })}</p>
                   </div>
                 </div>
               )}

@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { AlertTriangleIcon, DatabaseIcon, Trash2Icon } from "@/components/icons";
 
 import {
@@ -109,9 +110,8 @@ export default function DataManagementPage() {
           <DialogHeader>
             <DialogTitle>Delete all orders and payments?</DialogTitle>
             <DialogDescription>
-              This deletes every order and payment for this branch for good. You
-              can&apos;t undo this. Type <strong>DELETE</strong> to
-              confirm.
+              {t("This deletes every order and payment for this branch for good. You can't undo this.")}{" "}
+              {t("To confirm, type {word}.", { word: "DELETE" })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

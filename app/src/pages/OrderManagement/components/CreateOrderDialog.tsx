@@ -1,6 +1,7 @@
+import { t } from "@/i18n";
 import React, { useEffect, useRef, useState } from 'react';
 import api from '@/application';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { Plus } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -224,7 +225,7 @@ export const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
                   </SelectTrigger>
                   <SelectContent>
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(num => (
-                      <SelectItem key={num} value={String(num)}>Table {num}</SelectItem>
+                      <SelectItem key={num} value={String(num)}>{t("Table {num}", { num })}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

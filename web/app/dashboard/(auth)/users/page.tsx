@@ -1,9 +1,10 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PlusIcon } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -430,12 +431,9 @@ export default function PlatformUsersPage() {
         }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              Set new password
-              {resetTarget
+            <DialogTitle>{t("Set new password{value}", { value: resetTarget
                 ? ` — ${resetTarget.username ?? resetTarget.name}`
-                : ""}
-            </DialogTitle>
+                : "" })}</DialogTitle>
           </DialogHeader>
           <div className="space-y-2">
             <label className="text-sm font-medium">New password</label>

@@ -1,3 +1,4 @@
+import { t as tx, tn } from "@/i18n";
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ReceiptText, RefreshCw, X } from "@/components/icons";
@@ -149,9 +150,9 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
       {tableNumberFilter && (
         <div className={cn('flex flex-wrap items-center justify-between gap-4 rounded-card p-5 text-white shadow-soft', tones.sky.bold)}>
           <div>
-            <p className="text-lg font-semibold">Table {tableNumberFilter}</p>
+            <p className="text-lg font-semibold">{tx("Table {n}", { n: tableNumberFilter })}</p>
             <p className="text-meta text-white/85">
-              {orders.length} {orders.length === 1 ? 'order' : 'orders'} · {formatCurrency(visibleOrdersTotal)} to pay
+              {tn(orders.length, "{n} order", "{n} orders")} · {tx("{amount} to pay", { amount: formatCurrency(visibleOrdersTotal) })}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -170,7 +171,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
               onClick={onOpenSettleTable}
             >
               {settlingBatch ? <RefreshCw className="animate-spin" /> : null}
-              Pay all for Table {tableNumberFilter}
+              {tx("Pay all for Table {n}", { n: tableNumberFilter })}
             </Button>
           </div>
         </div>

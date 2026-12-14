@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import {
   ArrowRightIcon,
@@ -239,7 +240,7 @@ export function RequestCard({
 
         {r.status === "sent_back" && r.back_note && (
           <div className="rounded-2xl bg-[#fdebef] px-4 py-3 text-sm text-[#a3304d]">
-            <p className="font-semibold">Sent back{r.sent_back_by_name ? ` by ${r.sent_back_by_name}` : ""}:</p>
+            <p className="font-semibold">{r.sent_back_by_name ? t("Sent back by {name}:", { name: r.sent_back_by_name }) : t("Sent back:")}</p>
             <p>{r.back_note}</p>
           </div>
         )}

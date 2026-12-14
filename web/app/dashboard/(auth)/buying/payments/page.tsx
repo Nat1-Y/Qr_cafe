@@ -2,7 +2,7 @@
 /* eslint-disable react-hooks/set-state-in-effect -- forms reset when a dialog opens; lists reload when a filter changes */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { BanknoteIcon, PlusIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";

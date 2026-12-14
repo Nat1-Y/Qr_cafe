@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { BanknoteIcon, InfoIcon, Loader2, PlusIcon, RefreshCwIcon, Trash2Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -181,7 +182,7 @@ export default function CostPercentsPage() {
                     />
                     <div className="relative">
                       <Input
-                        aria-label={`Percent for ${r.name || "this cost"}`}
+                        aria-label={t("Percent for {value}", { value: r.name || "this cost" })}
                         type="number"
                         inputMode="decimal"
                         min={0}
@@ -201,7 +202,7 @@ export default function CostPercentsPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        title={`Remove ${r.name || "this cost"}`}
+                        title={t("Remove {value}", { value: r.name || "this cost" })}
                         onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
                         <Trash2Icon className="text-destructive" />
                       </Button>

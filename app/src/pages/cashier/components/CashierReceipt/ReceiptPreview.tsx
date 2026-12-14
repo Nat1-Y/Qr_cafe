@@ -1,9 +1,10 @@
+import { t } from "@/i18n";
 
 import React, { useRef, useState, useEffect } from 'react';
 import { Order } from '@/types/api.types';
 import { ReceiptFormat } from '../../hooks/useReceiptData';
 import { Button } from '@/components/ui/button';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { Printer, ChevronDown } from "@/components/icons";
 
 interface ReceiptPreviewProps {
@@ -318,7 +319,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             )}
             {format.showServiceCharge && serviceCharge > 0 && (
               <div className="flex justify-between">
-                <span>Service charge ({format.serviceChargeRate}%):</span>
+                <span>{t("Service charge ({serviceChargeRate}%):", { serviceChargeRate: format.serviceChargeRate })}</span>
                 <span>{serviceCharge.toFixed(2)} {format.currency}</span>
               </div>
             )}
@@ -330,7 +331,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             )}
             {format.showTax && tax > 0 && (
               <div className="flex justify-between">
-                <span>Tax ({format.taxRate}%):</span>
+                <span>{t("Tax ({taxRate}%):", { taxRate: format.taxRate })}</span>
                 <span>{tax.toFixed(2)} {format.currency}</span>
               </div>
             )}
@@ -369,9 +370,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             )}
 
             {order?.updated_at && (
-              <p className="text-muted-foreground mt-2">
-                Paid: {new Date(order.updated_at).toLocaleString()}
-              </p>
+              <p className="text-muted-foreground mt-2">{t("Paid: {localeString}", { localeString: new Date(order.updated_at).toLocaleString() })}</p>
             )}
           </div>
         </div>

@@ -1,9 +1,10 @@
+import { t } from "@/i18n";
 import React, { useCallback, useEffect, useState } from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Link2, Trash2, ArrowRight, Plus } from "@/components/icons";
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { NormalizedInventoryItem, InventoryItemLink } from '../types';
 import api from '@/application';
 import { friendlyError } from '@/lib/errors';
@@ -193,7 +194,7 @@ export const ItemLinksTab: React.FC<ItemLinksTabProps> = ({ items, online, onCha
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Remove ${pack}`}
+                    aria-label={t("Remove {pack}", { pack })}
                     title="Remove"
                     className="text-destructive hover:bg-destructive/10"
                     onClick={() => handleDelete(link)}

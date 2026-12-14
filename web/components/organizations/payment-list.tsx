@@ -1,5 +1,6 @@
 "use client";
 
+import { tn } from "@/lib/i18n";
 import { useState } from "react";
 import { ChevronDownIcon, ChevronUpIcon } from "@/components/icons";
 
@@ -82,7 +83,7 @@ export function PaymentList({
                   <div className="flex items-center gap-2">
                     {linked.length > 0 && (
                       <Badge variant="outline">
-                        {linked.length} uses{linked.length > 1 ? "s" : ""}
+                        {tn(linked.length, "{n} use", "{n} uses")}
                       </Badge>
                     )}
                     {isOpen ? (

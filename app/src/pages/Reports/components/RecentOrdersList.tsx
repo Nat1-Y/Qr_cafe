@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { formatOrderNumber } from "@/lib/utils";
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -25,9 +26,7 @@ export const RecentOrdersList: React.FC<RecentOrdersListProps> = ({ recentOrders
             >
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-semibold text-xs text-foreground">
-                    Order {formatOrderNumber(order)}
-                  </span>
+                  <span className="font-semibold text-xs text-foreground">{t("Order {amount}", { amount: formatOrderNumber(order) })}</span>
                   <Badge variant="secondary">
                     {String(order.type || '').trim().toLowerCase() === 'bakery' ? 'Cafe' : humanize(order.type)}
                   </Badge>
@@ -35,9 +34,7 @@ export const RecentOrdersList: React.FC<RecentOrdersListProps> = ({ recentOrders
                 <p className="text-xs text-muted-foreground">
                   {new Date(order.created_at).toLocaleString()}
                 </p>
-                <p className="text-xs text-muted-foreground font-semibold">
-                  Waiter: {String(order?.waiter_name || order?.employee_name || '').trim() || (order?.employee_id != null ? `#${order.employee_id}` : '—')}
-                </p>
+                <p className="text-xs text-muted-foreground font-semibold">{t("Waiter: {value}", { value: String(order?.waiter_name || order?.employee_name || '').trim() || (order?.employee_id != null ? `#${order.employee_id}` : '—') })}</p>
               </div>
               <div className="text-right space-y-1">
                 <p className="font-semibold text-xs text-foreground">

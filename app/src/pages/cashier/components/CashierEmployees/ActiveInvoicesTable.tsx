@@ -1,3 +1,4 @@
+import { t as tx, tn } from "@/i18n";
 import { formatOrderNumber, orderPlaceLabel } from "@/lib/utils";
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -83,9 +84,9 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
       {selectedTable && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 bg-highlight/50 px-6 py-4">
           <div>
-            <p className="font-semibold text-foreground">Table {selectedTable}</p>
+            <p className="font-semibold text-foreground">{tx("Table {n}", { n: selectedTable })}</p>
             <p className="text-meta text-muted-foreground">
-              {ordersForPaymentSorted.length} {ordersForPaymentSorted.length === 1 ? 'order' : 'orders'} · {formatCurrency(pendingSettleTotal)} to pay
+              {tn(ordersForPaymentSorted.length, "{n} order", "{n} orders")} · {tx("{amount} to pay", { amount: formatCurrency(pendingSettleTotal) })}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -97,7 +98,7 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
               disabled={settlingAll || ordersForPaymentSorted.length === 0}
             >
               {settlingAll ? <RefreshCw className="animate-spin" /> : null}
-              Confirm all for Table {selectedTable}
+              {tx("Confirm all for Table {n}", { n: selectedTable })}
             </Button>
           </div>
         </div>
@@ -107,7 +108,7 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
         <div className="flex justify-end px-6 py-3">
           <Button onClick={openSettleAllConfirm} disabled={settlingAll}>
             {settlingAll ? <RefreshCw className="animate-spin" /> : null}
-            Confirm all {ordersForPaymentSorted.length} · {formatCurrency(pendingSettleTotal)}
+            {tx("Confirm all {n} · {amount}", { n: ordersForPaymentSorted.length, amount: formatCurrency(pendingSettleTotal) })}
           </Button>
         </div>
       )}

@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { CheckIcon, PlusIcon, XIcon } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -309,7 +310,7 @@ export function ItemDialog({
                       type="button"
                       onClick={() => set({ notes: draft.notes.filter((n) => n !== note) })}
                       className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                      aria-label={`Remove ${note}`}>
+                      aria-label={t("Remove {note}", { note })}>
                       <XIcon className="size-3.5" />
                     </button>
                   </span>

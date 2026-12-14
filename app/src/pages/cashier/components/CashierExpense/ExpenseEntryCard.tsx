@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Save } from "@/components/icons";
 import { Button } from '@/components/ui/button';
@@ -29,9 +30,7 @@ export const ExpenseEntryCard: React.FC<ExpenseEntryCardProps> = ({
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle>New expense</CardTitle>
-        <div className="text-sm font-semibold rounded-md border bg-muted/50 px-3 py-1.5">
-          Total: {formatETB(total)}
-        </div>
+        <div className="text-sm font-semibold rounded-md border bg-muted/50 px-3 py-1.5">{t("Total: {amount}", { amount: formatETB(total) })}</div>
       </CardHeader>
       <CardContent className="space-y-4">
         <ExpenseRowEditor rows={rows} onChange={onRowsChange} total={total} showTotal={false} />

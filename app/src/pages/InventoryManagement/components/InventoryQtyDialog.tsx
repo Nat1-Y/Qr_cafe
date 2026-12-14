@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -239,9 +240,7 @@ export const InventoryQtyDialog: React.FC<InventoryQtyDialogProps> = ({
                   <option value="purchase">{selectedItem?.unit || 'box'}</option>
                 </select>
               </div>
-              <div className="text-xs text-muted-foreground">
-                This replaces the current amount of {currentStock} {selectedItem?.base_unit || 'pieces'}
-              </div>
+              <div className="text-xs text-muted-foreground">{t("This replaces the current amount of {currentStock} {value}", { currentStock, value: selectedItem?.base_unit || t('pieces') })}</div>
               {currentUnit === 'purchase' && piecesPerUnit > 1 && (
                 <div className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
                   We will save: <strong>{qtyData.quantity || 0} {selectedItem?.base_unit || 'pieces'}</strong>

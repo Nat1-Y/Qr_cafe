@@ -1,9 +1,10 @@
 "use client";
+import { t } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import React, { useEffect, useState } from "react";
 import { KeyRound, Loader2 } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -107,7 +108,7 @@ export function ManageAccessAction({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent onClick={(e) => e.stopPropagation()}>
           <DialogHeader>
-            <DialogTitle>PIN and job — {userName}</DialogTitle>
+            <DialogTitle>{t("PIN and job — {userName}", { userName })}</DialogTitle>
             <DialogDescription>
               Give them a new 4-number PIN, or change their job. Leave the PIN empty to
               keep the one they have.

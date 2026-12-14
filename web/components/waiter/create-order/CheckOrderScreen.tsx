@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
+import { t } from "@/lib/i18n";
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, CheckIcon, Loader2, MapPin } from "@/components/icons";
@@ -184,9 +185,7 @@ export function CheckOrderScreen({
                   </div>
                 </div>
                 {note ? (
-                  <p className="mt-3 rounded-xl bg-warning-soft px-4 py-2.5 text-lg font-semibold text-warning [overflow-wrap:anywhere]">
-                    Note: {note}
-                  </p>
+                  <p className="mt-3 rounded-xl bg-warning-soft px-4 py-2.5 text-lg font-semibold text-warning [overflow-wrap:anywhere]">{t("Note: {note}", { note })}</p>
                 ) : null}
               </li>
             );

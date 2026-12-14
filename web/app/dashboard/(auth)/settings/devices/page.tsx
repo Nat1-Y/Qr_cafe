@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import {
   MonitorSmartphoneIcon,
   CopyIcon,
@@ -306,9 +307,7 @@ export default function DevicesPage() {
                       <div className="font-medium">
                         {d.name ?? "Unnamed device"}
                       </div>
-                      <div className="text-muted-foreground text-xs">
-                        Last seen {relativeTime(d.last_seen_at)}
-                      </div>
+                      <div className="text-muted-foreground text-xs">{t("Last seen {date}", { date: relativeTime(d.last_seen_at) })}</div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -369,10 +368,7 @@ export default function DevicesPage() {
                     <div className="font-medium">
                       {r.device_name ?? "Unnamed device"}
                     </div>
-                    <div className="text-muted-foreground text-xs">
-                      Requested {relativeTime(r.requested_at)}
-                      {r.reason ? ` · ${r.reason}` : ""}
-                    </div>
+                    <div className="text-muted-foreground text-xs">{t("Requested {date}{value}", { date: relativeTime(r.requested_at), value: r.reason ? ` · ${r.reason}` : "" })}</div>
                   </div>
                   {r.status === "pending" ? (
                     <div className="flex shrink-0 items-center gap-2">
@@ -418,12 +414,7 @@ export default function DevicesPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Clear the data on this device?</DialogTitle>
-            <DialogDescription>
-              {toWipe?.name ?? "This device"} will send its last updates, then
-              clear all its data, and this branch&apos;s orders and payments
-              will be deleted. The device stays set up and downloads the menu,
-              staff and settings again after. You can&apos;t undo this.
-            </DialogDescription>
+            <DialogDescription>{t("{value} will send its last updates, then clear all its data, and this branch's orders and payments will be deleted. The device stays set up and downloads the menu, staff and settings again after. You can't undo this.", { value: toWipe?.name ?? "This device" })}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>
@@ -454,11 +445,7 @@ export default function DevicesPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Clear and sign out this device?</DialogTitle>
-            <DialogDescription>
-              {toKick?.name ?? "This device"} will be removed and signed out
-              now. It goes back to the setup screen and needs the setup code (or
-              a QR scan) to join again. You can&apos;t undo this.
-            </DialogDescription>
+            <DialogDescription>{t("{value} will be removed and signed out now. It goes back to the setup screen and needs the setup code (or a QR scan) to join again. You can't undo this.", { value: toKick?.name ?? "This device" })}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>

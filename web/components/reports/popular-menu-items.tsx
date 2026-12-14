@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatETB } from "@/lib/format";
@@ -30,9 +31,7 @@ export function PopularMenuItems({ topItems }: { topItems: TopItem[] }) {
                     </p>
                   </div>
                 </div>
-                <Badge variant="secondary">
-                  {item.sold} sold
-                </Badge>
+                <Badge variant="secondary">{t("{sold} sold", { sold: item.sold })}</Badge>
               </div>
             ))
           ) : (

@@ -7,6 +7,8 @@
  * an image. The bundled font lives at /public/fonts/NotoSansEthiopic-Regular.ttf.
  */
 
+import { tr } from "@/i18n";
+
 export type ReceiptAlign = "left" | "center" | "right";
 
 export type ReceiptBlock =
@@ -30,6 +32,13 @@ export type ReceiptBlock =
       /** Draw a horizontal line through the middle of this row (voided/cancelled item). */
       strike?: boolean;
     };
+
+/** The same block with its words in the chosen language (see src/i18n). */
+function translateBlock(b: ReceiptBlock): ReceiptBlock {
+  if (b.kind === "title" || b.kind === "text") return { ...b, text: tr(b.text) };
+  if (b.kind === "row") return { ...b, cells: b.cells.map((c) => tr(c)) };
+  return b;
+}
 
 const PRINT_WIDTH = 576; // 80mm @ 203 dpi printable dots
 const PADDING = 16;
@@ -198,6 +207,8 @@ export async function renderReceiptImages(
   blocks: ReceiptBlock[],
 ): Promise<string[]> {
   await ensureEthiopicFont();
+  // Every ticket and receipt line is put in the chosen language here, once.
+  blocks = blocks.map(translateBlock);
 
   const chunks: ReceiptBlock[][] = [];
   let current: ReceiptBlock[] = [];

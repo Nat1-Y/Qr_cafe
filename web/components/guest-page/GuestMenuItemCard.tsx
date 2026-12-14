@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { memo, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import {
   EyeIcon,
   EyeOffIcon,
@@ -231,7 +232,7 @@ export const GuestMenuItemCard = memo(function GuestMenuItemCard({
               variant="secondary"
               className="bg-card/90 text-destructive shadow-sm backdrop-blur hover:text-destructive"
               onClick={() => void removePhoto()}
-              aria-label={`Remove the photo of ${item.name}`}>
+              aria-label={t("Remove the photo of {name}", { name: item.name })}>
               <Trash2Icon />
             </Button>
           </div>

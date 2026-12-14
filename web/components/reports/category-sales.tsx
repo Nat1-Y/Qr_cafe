@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,9 +64,7 @@ export function CategorySales({ items }: { items: CategorySalesItem[] }) {
                         <span className="text-foreground font-mono font-medium tabular-nums">
                           {formatETB(Number(value))}
                         </span>
-                        <span className="text-muted-foreground">
-                          {(item?.payload as any)?.quantity} sold
-                        </span>
+                        <span className="text-muted-foreground">{t("{quantity} sold", { quantity: (item?.payload as any)?.quantity })}</span>
                       </div>
                     )}
                   />

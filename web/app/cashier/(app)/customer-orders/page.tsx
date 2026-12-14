@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { ArrowLeft, CheckCircle2, ChefHatIcon, Clock, QrCode, RefreshCw, XCircle } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,7 @@ function OrderCard({ order }: { order: CustomerOrder }) {
           <p className="text-xl leading-tight font-semibold tracking-tight text-foreground tabular-nums">
             #{order.order_number ?? "—"}
             {order.table_number != null ? (
-              <span className="font-medium text-muted-foreground"> · Table {order.table_number}</span>
+              <span className="font-medium text-muted-foreground">{" "}{t("· Table {table_number}", { table_number: order.table_number })}</span>
             ) : null}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -113,9 +114,9 @@ function OrderCard({ order }: { order: CustomerOrder }) {
           </p>
         ) : null}
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <span>Waiter: {order.waiter_name ?? "No waiter assigned"}</span>
-          {order.customer_name ? <span>Guest: {order.customer_name}</span> : null}
-          {order.printed_at ? <span>Printed {clock(order.printed_at)}</span> : null}
+          <span>{t("Waiter: {value}", { value: order.waiter_name ?? "No waiter assigned" })}</span>
+          {order.customer_name ? <span>{t("Guest: {customer_name}", { customer_name: order.customer_name })}</span> : null}
+          {order.printed_at ? <span>{t("Printed {clock}", { clock: clock(order.printed_at) })}</span> : null}
         </div>
       </div>
     </Card>

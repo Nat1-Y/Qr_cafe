@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { AlertTriangleIcon, PhoneIcon, PlusIcon, TruckIcon, WalletIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";

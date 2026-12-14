@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import api from "@/application";
 import { useAuth } from "@/context/AuthContext";
 import { syncEngine } from "@/infrastructure/sync/sync-engine";

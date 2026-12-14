@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { EyeIcon, EyeOffIcon, KeyRoundIcon, Loader2Icon } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,8 +60,7 @@ export function OwnerPasswordCard({
         <CardDescription>
           {owner ? (
             <>
-              Set a new password for <span className="font-medium text-foreground">{ownerLabel}</span> if they forgot theirs. Their old password stops
-              working straight away.
+              {t("Set a new password for {name} if they forgot theirs. Their old password stops working straight away.", { name: ownerLabel })}
             </>
           ) : (
             "This business has no owner account yet."

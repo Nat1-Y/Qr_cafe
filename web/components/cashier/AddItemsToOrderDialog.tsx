@@ -1,8 +1,9 @@
 "use client";
+import { t } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import React, { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { Plus, Minus, X, Search, Loader2 } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -153,7 +154,7 @@ export const AddItemsToOrderDialog: React.FC<AddItemsToOrderDialogProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add items — order {formatOrderNumber(order)}</DialogTitle>
+          <DialogTitle>{t("Add items — order {amount}", { amount: formatOrderNumber(order) })}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-3">

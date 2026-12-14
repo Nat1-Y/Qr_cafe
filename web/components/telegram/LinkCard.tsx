@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { AlertTriangleIcon, SendIcon, Trash2Icon, UsersIcon, UserIcon, ChefHatIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -104,7 +105,7 @@ export function LinkCard({
               {link.is_active ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
             </p>
             {subtitle ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
-            {link.last_sent_at ? <p className="text-xs text-muted-foreground">Last message: {when(link.last_sent_at)}</p> : null}
+            {link.last_sent_at ? <p className="text-xs text-muted-foreground">{t("Last message: {when}", { when: when(link.last_sent_at) })}</p> : null}
           </div>
         </div>
         {editable ? (

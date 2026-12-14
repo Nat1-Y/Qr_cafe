@@ -1,6 +1,7 @@
+import { tn } from "@/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import {
   ArrowLeft,
   Download,
@@ -410,7 +411,7 @@ const BulkMenuImport = () => {
             ) : (
               <Upload />
             )}
-            Add all {validRows.length} item{validRows.length === 1 ? "" : "s"}
+            {tn(validRows.length, "Add {n} item", "Add all {n} items")}
           </Button>
         </div>
       )}

@@ -22,18 +22,18 @@ const num = (n: number) => new Intl.NumberFormat("en-US").format(n);
 export function placeText(lang: Lang, place: Place) {
   if (place.table) return lang === "am" ? `ጠረጴዛ ${place.table}` : `Table ${place.table}`;
   if (place.noTable) return lang === "am" ? "ጠረጴዛ የለም" : "No table";
-  return lang === "am" ? "ይዞ መሄድ" : "Takeaway";
+  return lang === "am" ? "ቴክአዌይ" : "Takeaway";
 }
 
 function orderNo(lang: Lang, n: number | null) {
-  if (n == null) return lang === "am" ? "ትዕዛዝ" : "Order";
-  return lang === "am" ? `ትዕዛዝ #${n}` : `Order #${n}`;
+  if (n == null) return lang === "am" ? "ኦርደር" : "Order";
+  return lang === "am" ? `ኦርደር #${n}` : `Order #${n}`;
 }
 
 /** Payment method key → words ("cash" → "Cash", "telebirr" → "telebirr"). */
 export function methodText(lang: Lang, method: string) {
   if (lang === "am") {
-    const am: Record<string, string> = { cash: "ጥሬ ገንዘብ", card: "ካርድ", bank: "ባንክ", bank_transfer: "የባንክ ዝውውር", credit: "ዱቤ", org_credit: "የድርጅት ሂሳብ" };
+    const am: Record<string, string> = { cash: "ካሽ", card: "ካርድ", bank: "ባንክ", bank_transfer: "የባንክ ዝውውር", credit: "ዱቤ", org_credit: "የድርጅት ሂሳብ" };
     if (am[method.toLowerCase()]) return am[method.toLowerCase()];
   }
   return humanize(method);
@@ -62,14 +62,14 @@ const W = {
     allBranches: "All branches",
   },
   am: {
-    orders: "ትዕዛዞች",
+    orders: "ኦርደሮች",
     cancelled: "የተሰረዙ",
     moneyIn: "የገባ ገንዘብ",
     notPaid: "ያልተከፈለ",
-    ordersWord: (n: number) => `${num(n)} ትዕዛዝ`,
+    ordersWord: (n: number) => `${num(n)} ኦርደር`,
     howPaid: "የክፍያ መንገዶች",
     topItems: "በብዛት የተሸጡ",
-    bestWaiter: "ምርጥ አስተናጋጅ",
+    bestWaiter: "ምርጥ ዌይተር",
     expenses: "ወጪዎች",
     leftAfter: "ከወጪ በኋላ የቀረ",
     noSales: "እስካሁን ሽያጭ የለም።",
@@ -130,10 +130,10 @@ export function weeklyText(lang: Lang, s: WeeklySummary): string {
     "",
     `${am ? "የገባ ገንዘብ" : "Money in"}: <b>${money(s.thisWeek.amount)}</b> ${pct(s.thisWeek.amount, s.lastWeek.amount)}`,
     `${am ? "ያለፈው ሳምንት" : "Week before"}: ${money(s.lastWeek.amount)}`,
-    `${am ? "ትዕዛዞች" : "Orders"}: <b>${num(s.thisWeek.orders)}</b> ${pct(s.thisWeek.orders, s.lastWeek.orders)}`,
+    `${am ? "ኦርደሮች" : "Orders"}: <b>${num(s.thisWeek.orders)}</b> ${pct(s.thisWeek.orders, s.lastWeek.orders)}`,
   ];
   if (s.bestDay) lines.push(`${am ? "ምርጥ ቀን" : "Best day"}: <b>${esc(s.bestDay.label)}</b> — ${money(s.bestDay.amount)}`);
-  if (s.bestWaiter) lines.push(`${am ? "ምርጥ አስተናጋጅ" : "Best waiter"}: <b>${esc(s.bestWaiter.name)}</b> — ${money(s.bestWaiter.amount)}`);
+  if (s.bestWaiter) lines.push(`${am ? "ምርጥ ዌይተር" : "Best waiter"}: <b>${esc(s.bestWaiter.name)}</b> — ${money(s.bestWaiter.amount)}`);
   if (s.expenses > 0) {
     lines.push(`${am ? "ወጪዎች" : "Expenses"}: ${money(s.expenses)}`);
     lines.push(`${am ? "ከወጪ በኋላ የቀረ" : "Left after expenses"}: <b>${money(s.thisWeek.amount - s.expenses)}</b>`);
@@ -162,11 +162,11 @@ export function lowStockText(lang: Lang, branchName: string, items: LowStockItem
 
 export function openOrdersText(lang: Lang, branchName: string, orders: OpenOrder[], total: { count: number; amount: number }): string {
   const am = lang === "am";
-  if (!total.count) return am ? `🧾 <b>${esc(branchName)}</b>\nክፍት ትዕዛዝ የለም።` : `🧾 <b>${esc(branchName)}</b>\nNo open orders.`;
+  if (!total.count) return am ? `🧾 <b>${esc(branchName)}</b>\nክፍት ኦርደር የለም።` : `🧾 <b>${esc(branchName)}</b>\nNo open orders.`;
   const lines = [
-    `🧾 <b>${am ? "ክፍት ትዕዛዞች" : "Open orders"} — ${esc(branchName)}</b>`,
+    `🧾 <b>${am ? "ክፍት ኦርደሮች" : "Open orders"} — ${esc(branchName)}</b>`,
     am
-      ? `${num(total.count)} ትዕዛዝ ገና አልተከፈለም፤ ${money(total.amount)}`
+      ? `${num(total.count)} ኦርደር ገና አልተከፈለም፤ ${money(total.amount)}`
       : `${W.en.ordersWord(total.count)} not paid yet, ${money(total.amount)}`,
     "",
   ];
@@ -191,17 +191,17 @@ function minutes(lang: Lang, m: number) {
 export function voidText(lang: Lang, v: VoidAlert): string {
   const am = lang === "am";
   const lines = [
-    `❌ <b>${am ? "ትዕዛዝ ተሰርዟል" : "Order cancelled"} — ${esc(v.branchName)}</b>`,
+    `❌ <b>${am ? "ኦርደር ተሰርዟል" : "Order cancelled"} — ${esc(v.branchName)}</b>`,
     `${esc(orderNo(lang, v.orderNumber))} · ${esc(placeText(lang, v.place))} · <b>${money(v.amount)}</b>`,
     `${am ? "የሰረዘው" : "By"}: ${esc(v.by ?? (am ? "አይታወቅም" : "not known"))}`,
   ];
-  if (v.wasPaid) lines.push(am ? "⚠️ ይህ ትዕዛዝ ተከፍሎበት ነበር።" : "⚠️ This order had been paid.");
+  if (v.wasPaid) lines.push(am ? "⚠️ ይህ ኦርደር ተከፍሎበት ነበር።" : "⚠️ This order had been paid.");
   return lines.join("\n");
 }
 
 export function manyVoidsText(lang: Lang, branchName: string, who: string, count: number, amount: number): string {
   return lang === "am"
-    ? `⚠️ <b>ብዙ የተሰረዙ ትዕዛዞች — ${esc(branchName)}</b>\n<b>${esc(who)}</b> ዛሬ ${num(count)} ትዕዛዞችን ሰርዟል (${money(amount)})።`
+    ? `⚠️ <b>ብዙ የተሰረዙ ኦርደሮች — ${esc(branchName)}</b>\n<b>${esc(who)}</b> ዛሬ ${num(count)} ኦርደሮችን ሰርዟል (${money(amount)})።`
     : `⚠️ <b>Many cancelled orders — ${esc(branchName)}</b>\n<b>${esc(who)}</b> cancelled ${num(count)} orders today (${money(amount)}).`;
 }
 
@@ -221,7 +221,7 @@ export function expenseText(
 
 export function deviceOfflineText(lang: Lang, branchName: string, device: string, mins: number): string {
   return lang === "am"
-    ? `📴 <b>የካሽ ማሽን ከመስመር ውጭ ነው — ${esc(branchName)}</b>\n“${esc(device)}” ለ${minutes(lang, mins)} ከሰርቨሩ ጋር አልተገናኘም።\nበሱ ላይ የሚወሰዱ ትዕዛዞች ተቀምጠዋል፤ ሲገናኝ ይላካሉ። ኢንተርኔቱን እና ኮምፒውተሩን ያረጋግጡ።`
+    ? `📴 <b>የካሽ ማሽን ከመስመር ውጭ ነው — ${esc(branchName)}</b>\n“${esc(device)}” ለ${minutes(lang, mins)} ከሰርቨሩ ጋር አልተገናኘም።\nበሱ ላይ የሚወሰዱ ኦርደሮች ተቀምጠዋል፤ ሲገናኝ ይላካሉ። ኢንተርኔቱን እና ኮምፒውተሩን ያረጋግጡ።`
     : `📴 <b>Till offline — ${esc(branchName)}</b>\n“${esc(device)}” has not reached the server for ${minutes(lang, mins)}.\nOrders taken on it are kept and will be sent when it is back. Check its internet and power.`;
 }
 
@@ -260,7 +260,7 @@ export function buyingWaitingText(
   const am = lang === "am";
   const what = {
     request: am ? "የግዢ ጥያቄ" : "Buying request",
-    order: am ? "የግዢ ትዕዛዝ" : "Buy order",
+    order: am ? "የግዢ ኦርደር" : "Buy order",
     return: am ? "እቃ መመለስ" : "Return to supplier",
   }[b.what];
   const lines = [
@@ -401,8 +401,8 @@ function orderLines(lines: string[], items: OrderAlert["lines"]) {
 
 export function newQrOrderText(lang: Lang, o: OrderAlert): string {
   const am = lang === "am";
-  const lines = [`🆕 <b>${am ? "አዲስ የQR ትዕዛዝ" : "New QR order"}${o.orderNumber != null ? ` #${o.orderNumber}` : ""}</b> · ${esc(placeText(lang, o.place))}`];
-  if (o.waiterName) lines.push(`${am ? "አስተናጋጅ" : "Waiter"}: ${esc(o.waiterName)}`);
+  const lines = [`🆕 <b>${am ? "አዲስ የQR ኦርደር" : "New QR order"}${o.orderNumber != null ? ` #${o.orderNumber}` : ""}</b> · ${esc(placeText(lang, o.place))}`];
+  if (o.waiterName) lines.push(`${am ? "ዌይተር" : "Waiter"}: ${esc(o.waiterName)}`);
   lines.push("");
   orderLines(lines, o.lines);
   if (o.note) lines.push(`📝 <i>${esc(o.note)}</i>`);
@@ -417,7 +417,7 @@ export function kitchenTicketText(lang: Lang, o: OrderAlert, added: boolean): st
     ? `➕ <b>${am ? "ወደ" : "Added to"} ${esc(orderNo(lang, o.orderNumber))}${am ? " ተጨምሯል" : ""}</b> · ${esc(placeText(lang, o.place))}`
     : `🍳 <b>${esc(orderNo(lang, o.orderNumber))}</b> · ${esc(placeText(lang, o.place))}`;
   const lines = [head];
-  if (o.waiterName) lines.push(`${am ? "አስተናጋጅ" : "Waiter"}: ${esc(o.waiterName)}`);
+  if (o.waiterName) lines.push(`${am ? "ዌይተር" : "Waiter"}: ${esc(o.waiterName)}`);
   lines.push("");
   orderLines(lines, o.lines);
   if (o.note) lines.push(`📝 <i>${esc(o.note)}</i>`);
@@ -432,10 +432,10 @@ export function assistText(
   const head =
     a.type === "request_bill"
       ? am ? `🧾 <b>${esc(placeText(lang, a.place))} ሂሳብ መክፈል ይፈልጋል</b>` : `🧾 <b>${esc(placeText(lang, a.place))} wants to pay</b>`
-      : am ? `🔔 <b>${esc(placeText(lang, a.place))} አስተናጋጅ እየጠራ ነው</b>` : `🔔 <b>${esc(placeText(lang, a.place))} is calling a waiter</b>`;
+      : am ? `🔔 <b>${esc(placeText(lang, a.place))} ዌይተር እየጠራ ነው</b>` : `🔔 <b>${esc(placeText(lang, a.place))} is calling a waiter</b>`;
   const lines = [head];
-  if (a.waiterName) lines.push(`${am ? "አስተናጋጅ" : "Waiter"}: ${esc(a.waiterName)}`);
-  if (a.orderNumbers.length) lines.push(`${am ? "ትዕዛዞች" : "Orders"}: ${a.orderNumbers.map((n) => `#${n}`).join(", ")}`);
+  if (a.waiterName) lines.push(`${am ? "ዌይተር" : "Waiter"}: ${esc(a.waiterName)}`);
+  if (a.orderNumbers.length) lines.push(`${am ? "ኦርደሮች" : "Orders"}: ${a.orderNumbers.map((n) => `#${n}`).join(", ")}`);
   return lines.join("\n");
 }
 
@@ -445,7 +445,7 @@ export function assistTakenText(lang: Lang, original: string, who: string): stri
 
 export function lateOrdersText(lang: Lang, branchName: string, orders: OpenOrder[]): string {
   const am = lang === "am";
-  const lines = [`⏰ <b>${am ? "ረጅም ጊዜ የጠበቁ ትዕዛዞች" : "Orders waiting too long"} — ${esc(branchName)}</b>`, ""];
+  const lines = [`⏰ <b>${am ? "ረጅም ጊዜ የጠበቁ ኦርደሮች" : "Orders waiting too long"} — ${esc(branchName)}</b>`, ""];
   for (const o of orders) {
     const who = o.waiterName ? ` · ${esc(o.waiterName)}` : "";
     lines.push(`• ${esc(orderNo(lang, o.orderNumber))} · ${esc(placeText(lang, o.place))} · ${minutes(lang, o.minutes)}${who}`);
@@ -505,24 +505,24 @@ export const BOT_TEXT = {
     reject: "❌ አትፍቀድ",
     alreadyHandled: "ይህ ቀድሞ ተስተናግዷል።",
     notAllowed: "ይህን ማድረግ አይችሉም። ባለቤቱን ይጠይቁ።",
-    notLinkedHere: "ይህ ቻት አልተገናኘም። በዳሽቦርዱ ውስጥ Settings → Telegram ከፍተው Connect ይጫኑ።",
+    notLinkedHere: "ይህ ቻት አልተገናኘም። በዳሽቦርዱ ውስጥ ሴቲንግ → ቴሌግራም ከፍተው <b>ቴሌግራሜን አገናኝ</b> ይጫኑ።",
     hello:
-      "👋 ሰላም! ይህ ቦት QR Café ለሚጠቀሙ ካፌዎች ማሳወቂያ ይልካል።\n\nለመገናኘት በዳሽቦርዱ <b>Settings → Telegram</b> ከፍተው <b>Connect my Telegram</b> ይጫኑ።",
-    codeBad: "ይህ ሊንክ ጊዜው አልፏል ወይም ተጠቅመውበታል። በዳሽቦርዱ አዲስ ይስሩ፦ <b>Settings → Telegram</b>።",
+      "👋 ሰላም! ይህ ቦት QR Café ለሚጠቀሙ ካፌዎች ማሳወቂያ ይልካል።\n\nለመገናኘት በዳሽቦርዱ <b>ሴቲንግ → ቴሌግራም</b> ከፍተው <b>ቴሌግራሜን አገናኝ</b> ይጫኑ።",
+    codeBad: "ይህ ሊንክ ጊዜው አልፏል ወይም ተጠቅመውበታል። በዳሽቦርዱ አዲስ ይስሩ፦ <b>ሴቲንግ → ቴሌግራም</b>።",
     codeNeedsPrivate: "ይህ ሊንክ ከቦቱ ጋር ላለዎት የግል ቻት ነው። በስልክዎ ከፍተው <b>Start</b> ይጫኑ።",
-    codeNeedsGroup: "ይህ ሊንክ ለግሩፕ ነው። በዳሽቦርዱ <b>Add to a group</b> ተጠቅመው ግሩፑን ይምረጡ።",
+    codeNeedsGroup: "ይህ ሊንክ ለግሩፕ ነው። በዳሽቦርዱ <b>ወደ ግሩፕ ጨምር</b> ተጠቅመው ግሩፑን ይምረጡ።",
     connectedPerson: (biz: string, scope: string) =>
       `✅ <b>ተገናኝቷል።</b>\nለ<b>${esc(biz)}</b> (${esc(scope)}) ማሳወቂያ ይደርስዎታል።\n\nምን መጠየቅ እንደሚችሉ ለማየት /help ይጻፉ።`,
     connectedStaff: (branch: string) =>
-      `✅ <b>ይህ ግሩፕ የ${esc(branch)} የሰራተኞች ግሩፕ ሆኗል።</b>\nአዲስ የQR ትዕዛዞች እና “አስተናጋጅ ጥሪ” ይደርሱታል።`,
+      `✅ <b>ይህ ግሩፕ የ${esc(branch)} የሰራተኞች ግሩፕ ሆኗል።</b>\nአዲስ የQR ኦርደሮች እና “ዌይተር ጥሪ” ይደርሱታል።`,
     connectedKitchen: (branch: string, sections: string) =>
       `✅ <b>ይህ ግሩፕ በ${esc(branch)} የሚሰራውን ይቀበላል።</b>\nክፍሎች፦ ${esc(sections)}`,
     allSections: "ሁሉም",
     everyBranch: "ሁሉም ቅርንጫፎች",
     helpPerson:
-      "<b>መጠየቅ የሚችሉት</b>\n/today — የዛሬ ሽያጭ\n/yesterday — የትናንት ሽያጭ\n/week — የዚህ ሳምንት\n/month — የዚህ ወር\n/branches — ዛሬ በየቅርንጫፉ\n/stock — ዝቅ ያሉ እቃዎች\n/open — ያልተከፈሉ ትዕዛዞች\n/language — English ወይም አማርኛ\n/stop — ማሳወቂያ አቁም",
+      "<b>መጠየቅ የሚችሉት</b>\n/today — የዛሬ ሽያጭ\n/yesterday — የትናንት ሽያጭ\n/week — የዚህ ሳምንት\n/month — የዚህ ወር\n/branches — ዛሬ በየቅርንጫፉ\n/stock — ዝቅ ያሉ እቃዎች\n/open — ያልተከፈሉ ኦርደሮች\n/language — English ወይም አማርኛ\n/stop — ማሳወቂያ አቁም",
     helpGroup:
-      "ይህ ግሩፕ ከQR Café ማሳወቂያ ይቀበላል።\nባለቤቱ በዳሽቦርዱ ይቀይራቸዋል፦ <b>Settings → Telegram</b>።\nየግሩፑ አድሚን /stop ብሎ ማቆም ይችላል።",
+      "ይህ ግሩፕ ከQR Café ማሳወቂያ ይቀበላል።\nባለቤቱ በዳሽቦርዱ ይቀይራቸዋል፦ <b>ሴቲንግ → ቴሌግራም</b>።\nየግሩፑ አድሚን /stop ብሎ ማቆም ይችላል።",
     stopped: "ከአሁን በኋላ ማሳወቂያ አይደርስዎትም። እንደገና ለመገናኘት ዳሽቦርዱን ይጠቀሙ።",
     stoppedGroup: "ይህ ግሩፕ ከአሁን በኋላ ማሳወቂያ አይደርሰውም።",
     onlyAdmins: "ይህን ማድረግ የሚችለው የግሩፑ አድሚን ብቻ ነው።",

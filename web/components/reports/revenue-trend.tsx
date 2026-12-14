@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,9 +28,7 @@ export function RevenueTrend({ points }: { points: RevenueTrendPoint[] }) {
     <Card>
       <CardHeader className="border-b pb-3">
         <CardTitle>Money in over time</CardTitle>
-        <CardDescription>
-          Paid sales each day · {formatETB(total)} total
-        </CardDescription>
+        <CardDescription>{t("Paid sales each day · {amount} total", { amount: formatETB(total) })}</CardDescription>
       </CardHeader>
       <CardContent className="pt-6">
         {points.length > 0 ? (

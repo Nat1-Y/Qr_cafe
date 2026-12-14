@@ -1,4 +1,6 @@
 "use client";
+import { LanguageSwitch } from "@/components/language-switch";
+import { t } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -90,9 +92,7 @@ function StockDialog({ items }: { items: WaiterVisibleItem[] }) {
                 <li key={item.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{item.name}</p>
-                    <p className="text-meta text-muted-foreground">
-                      {item.quantity} {item.base_unit || item.unit || ""} left
-                    </p>
+                    <p className="text-meta text-muted-foreground">{t("{quantity} {value} left", { quantity: item.quantity, value: item.base_unit || item.unit || "" })}</p>
                   </div>
                   {out ? (
                     <StatusBadge kind="stock" status="out" />
@@ -258,6 +258,7 @@ export default function WaiterLoginPage() {
 
   return (
     <div className="flex min-h-dvh flex-col items-center px-4 pt-10 pb-5 sm:pt-14">
+      <LanguageSwitch className="fixed top-4 right-4 z-40" />
       <style>{`
         @keyframes wp-shake {
           0%, 100% { transform: translateX(0); }

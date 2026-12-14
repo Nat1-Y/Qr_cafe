@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,7 +23,7 @@ export function PhonePreview({
   return (
     <div
       role="img"
-      aria-label={`Preview of your guest page: Welcome to ${name}`}
+      aria-label={t("Preview of your guest page: Welcome to {name}", { name })}
       className={cn("relative w-[248px] shrink-0 select-none", className)}>
       {/* Phone body */}
       <div className="rounded-[2.4rem] bg-[#1a1210] p-[9px] shadow-[0_24px_48px_-20px_rgb(40_20_10/45%),inset_0_0_0_1.5px_rgb(255_255_255/8%)]">
@@ -45,9 +46,7 @@ export function PhonePreview({
                   {initial}
                 </span>
               )}
-              <p className="text-[15px] leading-tight font-semibold tracking-tight break-words text-foreground [overflow-wrap:anywhere]">
-                Welcome to {name || "your café"}
-              </p>
+              <p className="text-[15px] leading-tight font-semibold tracking-tight break-words text-foreground [overflow-wrap:anywhere]">{t("Welcome to {value}", { value: name || "your café" })}</p>
               <p className="line-clamp-3 px-2 text-[10px] leading-snug text-muted-foreground">
                 {message || "Order from your phone. We'll bring it to your table."}
               </p>

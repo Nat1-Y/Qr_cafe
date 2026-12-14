@@ -1,3 +1,5 @@
+import { tn } from "@/i18n";
+import { t } from "@/i18n";
 import React, { useEffect, useState } from 'react';
 import {
   Dialog,
@@ -10,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { RefreshCw } from "@/components/icons";
 import api from '@/application';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { humanize } from '@/lib/format';
 
 interface PaymentMethodOption {
@@ -86,7 +88,7 @@ const SettleAllPaymentsModal: React.FC<SettleAllPaymentsModalProps> = ({
           <p className="eyebrow">Confirm all</p>
           <DialogTitle className="text-[22px] leading-tight">{employeeName || 'Every order shown'}</DialogTitle>
           <DialogDescription>
-            {count} {count === 1 ? 'order' : 'orders'} will be marked paid. You can&apos;t undo this.
+            {tn(count, "{n} order will be marked paid. You can't undo this.", "{n} orders will be marked paid. You can't undo this.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -126,9 +128,7 @@ const SettleAllPaymentsModal: React.FC<SettleAllPaymentsModalProps> = ({
                 })}
               </div>
             )}
-            <p className="mt-2 text-meta text-muted-foreground">
-              Each order is saved as paid with {selectedMethodLabel}.
-            </p>
+            <p className="mt-2 text-meta text-muted-foreground">{t("Each order is saved as paid with {selectedMethodLabel}.", { selectedMethodLabel })}</p>
           </div>
 
           {progress ? (

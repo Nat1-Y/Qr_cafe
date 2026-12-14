@@ -1,7 +1,8 @@
+import { t } from "@/i18n";
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RefreshCw } from "@/components/icons";
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { Button } from '@/components/ui/button';
 import { SearchInput } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -218,7 +219,7 @@ export const OrganizationOrders: React.FC<OrganizationOrdersProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge variant="secondary">{activeCount} active</Badge>
+          <Badge variant="secondary">{t("{activeCount} active", { activeCount })}</Badge>
           <Button variant="outline" onClick={load} disabled={loading}>
             <RefreshCw
               className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`}

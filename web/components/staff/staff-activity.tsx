@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { Users, DollarSign, TrendingDown, Eye } from "@/components/icons";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -247,13 +248,13 @@ export function StaffActivity() {
         <StatCard
           title="Orders total"
           value={formatETB(activeSummary.orders_total)}
-          subtitle={`${activeSummary.orders_count} orders`}
+          subtitle={t("{orders_count} orders", { orders_count: activeSummary.orders_count })}
           icon={<Users className="size-5" />}
         />
         <StatCard
           title="Paid total"
           value={formatETB(activeSummary.paid_total)}
-          subtitle={`${activeSummary.payments_count} payments`}
+          subtitle={t("{payments_count} payments", { payments_count: activeSummary.payments_count })}
           icon={<DollarSign className="size-5" />}
           variant="success"
         />
@@ -399,9 +400,7 @@ export function StaffActivity() {
       <Dialog open={!!detailOrder} onOpenChange={(open) => !open && setDetailOrder(null)}>
         <DialogContent side="right">
           <DialogHeader>
-            <DialogTitle>
-              Order {detailOrder ? formatOrderNumber(detailOrder) : ""}
-            </DialogTitle>
+            <DialogTitle>{t("Order {value}", { value: detailOrder ? formatOrderNumber(detailOrder) : "" })}</DialogTitle>
             <DialogDescription>
               {detailOrder?.employee_name} ·{" "}
               {detailOrder?.created_at

@@ -1,4 +1,5 @@
 "use client";
+import { t, tn } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 // The cashier's Waiters page: pick a waiter, see their orders, take payment.
@@ -7,7 +8,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { ArrowLeft, CheckCircle2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/input";
@@ -373,8 +374,9 @@ export default function CashierEmployeesPage() {
         title="Pay all waiting orders"
         description={
           <>
-            Take payment for {payAllTasks.length} order{payAllTasks.length === 1 ? "" : "s"} from{" "}
-            {selectedEmployee?.full_name || "this waiter"}. You can&apos;t undo this.
+            {tn(payAllTasks.length, "Take payment for {n} order from {name}. You can't undo this.", "Take payment for {n} orders from {name}. You can't undo this.", {
+                name: selectedEmployee?.full_name || t("this waiter"),
+              })}
           </>
         }
         count={payAllTasks.length}

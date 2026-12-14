@@ -1,10 +1,12 @@
 "use client";
+import { getLang, switchLang } from "@/lib/i18n";
+import { tn } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { Building2, EllipsisVerticalIcon, Eye, EyeOff, LogOut, QrCode, UserCog, Users, X } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -408,6 +410,9 @@ export default function CashierQueuePage() {
                   My profile
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuItem data-no-translate onSelect={() => switchLang(getLang() === "am" ? "en" : "am")}>
+                {getLang() === "am" ? "English" : "አማርኛ"}
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={onLogout}>
                 <LogOut />
@@ -453,8 +458,12 @@ export default function CashierQueuePage() {
               <div>
                 <p className="text-lg font-semibold">Table {selectedTable}</p>
                 <p className="text-meta opacity-85">
-                  {filteredOrders.length} {filteredOrders.length === 1 ? "order" : "orders"} ·{" "}
-                  {formatETB(tableSettleTotal)} to pay{isAttached ? " for your section" : ""}
+                  {tn(
+                    filteredOrders.length,
+                    isAttached ? "{n} order · {amount} to pay for your section" : "{n} order · {amount} to pay",
+                    isAttached ? "{n} orders · {amount} to pay for your section" : "{n} orders · {amount} to pay",
+                    { amount: formatETB(tableSettleTotal) },
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -567,8 +576,11 @@ export default function CashierQueuePage() {
         title={`Table ${selectedTable}`}
         description={
           <>
-            {tableSettleTasks.length} {tableSettleTasks.length === 1 ? "payment" : "payments"}
-            {isAttached ? " for your section" : ""} will be saved. You can&apos;t undo this.
+            {tn(
+                tableSettleTasks.length,
+                isAttached ? "{n} payment for your section will be saved. You can't undo this." : "{n} payment will be saved. You can't undo this.",
+                isAttached ? "{n} payments for your section will be saved. You can't undo this." : "{n} payments will be saved. You can't undo this.",
+              )}
           </>
         }
         count={tableSettleTasks.length}

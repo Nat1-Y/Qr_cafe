@@ -1,8 +1,9 @@
 "use client";
+import { t } from "@/lib/i18n";
 /* eslint-disable react-hooks/set-state-in-effect -- forms reset when a dialog opens; lists reload when a filter changes */
 
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import {
   BanknoteIcon,
@@ -197,9 +198,7 @@ export function ReceiveDialog({
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Goods came in</DialogTitle>
-          <DialogDescription>
-            {order?.code} · {order?.supplier_name}. Count what came. Write what you didn&apos;t take and why.
-          </DialogDescription>
+          <DialogDescription>{t("{code} · {supplier_name}. Count what came. Write what you didn't take and why.", { code: order?.code, supplier_name: order?.supplier_name })}</DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
@@ -219,18 +218,18 @@ export function ReceiveDialog({
                   <div className="flex items-end gap-2">
                     <div className="text-center">
                       <p className={cn("mb-1 text-xs font-semibold", tones.mint.ink)}>Took</p>
-                      <NumBox id={`took-${l.id}`} label={`${l.name} took`} value={c.took} onChange={(v) => set(l.id, { took: v })} />
+                      <NumBox id={`took-${l.id}`} label={t("{name} took", { name: l.name })} value={c.took} onChange={(v) => set(l.id, { took: v })} />
                     </div>
                     <div className="text-center">
                       <p className={cn("mb-1 text-xs font-semibold", tones.rose.ink)}>Didn&apos;t take</p>
-                      <NumBox id={`ref-${l.id}`} label={`${l.name} didn't take`} value={c.refused} onChange={(v) => set(l.id, { refused: v })} />
+                      <NumBox id={`ref-${l.id}`} label={t("{name} didn't take", { name: l.name })} value={c.refused} onChange={(v) => set(l.id, { refused: v })} />
                     </div>
                   </div>
                 </div>
                 {(Number(c.refused) || 0) > 0 && (
                   <Input
                     className="mt-3"
-                    aria-label={`Why you didn't take ${l.name}`}
+                    aria-label={t("Why you didn't take {name}", { name: l.name })}
                     placeholder="Why? Example: torn sack, wrong size"
                     value={c.reason}
                     onChange={(e) => set(l.id, { reason: e.target.value })}
@@ -421,11 +420,9 @@ export function ReturnDialog({
               <Letter text={l.name} tone={toneOf(l.inventory_item_id ?? l.name)} className="size-10 text-base" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{l.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  Up to {qtyText(can(l))} {l.unit} · {formatETB(l.gross_price)} each
-                </p>
+                <p className="text-xs text-muted-foreground">{t("Up to {qtyText} {unit} · {amount} each", { qtyText: qtyText(can(l)), unit: l.unit, amount: formatETB(l.gross_price) })}</p>
               </div>
-              <NumBox id={`ret-${l.id}`} label={`${l.name} to send back`} value={qty[l.id] ?? ""} onChange={(v) => setQty((q) => ({ ...q, [l.id]: v }))} />
+              <NumBox id={`ret-${l.id}`} label={t("{name} to send back", { name: l.name })} value={qty[l.id] ?? ""} onChange={(v) => setQty((q) => ({ ...q, [l.id]: v }))} />
             </div>
           ))}
         </div>
@@ -436,7 +433,7 @@ export function ReturnDialog({
           <span className={cn("text-sm font-medium", tones.peach.ink)}>Money back from the supplier</span>
           <span className="text-xl font-semibold tabular-nums">{formatETB(total)}</span>
         </div>
-        {tooMuch && <p className="text-sm font-medium text-destructive">{tooMuch.name}: you can send back up to {qtyText(can(tooMuch))}.</p>}
+        {tooMuch && <p className="text-sm font-medium text-destructive">{t("{name}: you can send back up to {qtyText}.", { name: tooMuch.name, qtyText: qtyText(can(tooMuch)) })}</p>}
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             Cancel

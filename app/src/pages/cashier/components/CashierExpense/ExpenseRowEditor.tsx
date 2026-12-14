@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Plus, Trash2 } from "@/components/icons";
 import { Button } from '@/components/ui/button';
@@ -80,7 +81,7 @@ export const ExpenseRowEditor: React.FC<ExpenseRowEditorProps> = ({
           Add row
         </Button>
         {showTotal && (
-          <span className="text-sm font-semibold">Total: {formatETB(total)}</span>
+          <span className="text-sm font-semibold">{t("Total: {amount}", { amount: formatETB(total) })}</span>
         )}
       </div>
     </div>
