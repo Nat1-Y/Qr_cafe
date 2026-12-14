@@ -81,7 +81,7 @@ describe("the background payment check", () => {
     expect((await intentRow(fresh.intentId)).status).toBe("pending");
     expect((await intentRow(stale.intentId)).status).toBe("expired");
     expect(await ordersFor(stale.orderId)).toHaveLength(0);
-    expect((await g.checkoutStatus(A, s, stale.intentId).expect(200)).body.data).toEqual({ status: "expired", order: null, needs_help: false });
+    expect((await g.checkoutStatus(A, s, stale.intentId).expect(200)).body.data).toEqual({ status: "expired", order: null, needs_help: false, checkout_url: null });
   });
 
   it("a payment that goes through after we gave up still becomes its order", async () => {
@@ -152,7 +152,7 @@ describe("the background payment check", () => {
     expect(await ordersFor(first.orderId)).toHaveLength(1);
     expect(await paymentsFor(first.orderId)).toHaveLength(1);
     // That guest is told staff will help (and refund).
-    expect((await g.checkoutStatus(A, s, first.intentId).expect(200)).body.data).toEqual({ status: "succeeded", order: null, needs_help: true });
+    expect((await g.checkoutStatus(A, s, first.intentId).expect(200)).body.data).toEqual({ status: "succeeded", order: null, needs_help: true, checkout_url: null });
   });
 
   it("two payments for the same basket confirmed at the same moment still make one order and flag one refund", async () => {

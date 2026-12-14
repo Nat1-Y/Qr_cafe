@@ -85,7 +85,7 @@ describe("payment providers", () => {
   it("online gateways, plus a 'pay at the counter' testing switch that is off by default; unknown ones 404", async () => {
     const reg = app.get(PaymentProviderRegistry);
     const described = await reg.describe(A.branchId);
-    expect(described.map((p) => p.id).sort()).toEqual(["chapa", "counter", "ethswitch", "mock"]);
+    expect(described.map((p) => p.id).sort()).toEqual(["chapa", "counter", "ethswitch", "mock", "transfer"]);
     // Nothing real is set up: only the test gateway is offered (outside production).
     expect(described.filter((p) => p.enabled).map((p) => p.id)).toEqual(["mock"]);
     expect(await reg.enabledOptions(A.branchId)).toEqual([{ id: "mock", name: "Online payment (test)" }]);

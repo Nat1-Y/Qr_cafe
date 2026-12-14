@@ -104,7 +104,7 @@ describe("guests always pay first", () => {
     expect(intent).toMatchObject({ order_id: null, provider: "mock", amount_cents: 27000, status: "pending" });
     const clientOrderId = (intent.checkout as { client_order_id: string }).client_order_id;
     expect(await db.select().from(orders).where(eq(orders.id, clientOrderId))).toHaveLength(0);
-    expect((await statusOf(A, s, intent_id).expect(200)).body.data).toEqual({ status: "pending", order: null, needs_help: false });
+    expect((await statusOf(A, s, intent_id).expect(200)).body.data).toEqual({ status: "pending", order: null, needs_help: false, checkout_url });
 
     // The test checkout page sees what's being paid and where to go back to.
     const page = await http().get(`/api/public/payments/mock-gateway/${intent_id}`).expect(200);
@@ -147,7 +147,7 @@ describe("guests always pay first", () => {
       expect((await pay(intent_id, outcome).expect(200)).body.data.status).toBe(outcome);
       const [intent] = await db.select().from(paymentIntents).where(eq(paymentIntents.id, intent_id));
       expect(intent.order_id).toBeNull();
-      expect((await statusOf(A, s, intent_id).expect(200)).body.data).toEqual({ status: outcome, order: null, needs_help: false });
+      expect((await statusOf(A, s, intent_id).expect(200)).body.data).toEqual({ status: outcome, order: null, needs_help: false, checkout_url: null });
     }
   });
 
@@ -176,7 +176,7 @@ describe("guests always pay first", () => {
     await pay(intent_id, "success").expect(200);
     const [intent] = await db.select().from(paymentIntents).where(eq(paymentIntents.id, intent_id));
     expect(intent.raw).toMatchObject({ needs_refund: true, reason: "order_failed" });
-    expect((await statusOf(A, s, intent_id).expect(200)).body.data).toEqual({ status: "succeeded", order: null, needs_help: true });
+    expect((await statusOf(A, s, intent_id).expect(200)).body.data).toEqual({ status: "succeeded", order: null, needs_help: true, checkout_url: null });
   });
 
   it("only sends guests back to the café's own page, and keeps payments private to their guest", async () => {
