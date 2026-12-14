@@ -247,6 +247,10 @@ export const money: Record<string, string> = {
   "{humanize} · {value} each": "{humanize} · እያንዳንዱ {value}",
   "Sold": "የተሸጠ",
   "Left in store": "በስቶር የቀረ",
+  "Was in store": "የነበረ",
+  "Left": "ቀሪ",
+  "For each item: what was in the store, how many sold, and what is left. Paid and unpaid are shown apart.": "ለእያንዳንዱ አይነት፦ በስቶር የነበረው፣ የተሸጠውና ቀሪው። የተከፈለና ያልተከፈለ ለየብቻ ይታያሉ።",
+  "Was in store − Sold = Left. Paid = the order has been paid. Unpaid = the order is still open. Cancelled orders and orders charged to an organisation account are not counted. The store numbers come from the item's recipe, or the store item with the same name (each card says which). Items added to the store during these days are counted in Was in store. \"No recipe or store item\" means the item is not linked to the store yet: add a recipe to it in Menu, or give the store item the same name.": "የነበረ − የተሸጠ = ቀሪ። ተከፍሏል = ኦርደሩ ተከፍሏል። ያልተከፈለ = ኦርደሩ ገና ክፍት ነው። የተሰረዙና በድርጅት አካውንት የገቡ ኦርደሮች አይቆጠሩም። የስቶር ቁጥሮቹ ከአይነቱ ሬሲፒ፣ ወይም በተመሳሳይ ስም ካለው የስቶር እቃ ይመጣሉ (እያንዳንዱ ካርድ የትኛው እንደሆነ ይናገራል)። በእነዚህ ቀኖች ስቶር ውስጥ የገቡ እቃዎች በ“የነበረ” ውስጥ ይቆጠራሉ። \"ሬሲፒ ወይም የስቶር እቃ የለውም\" ማለት አይነቱ ገና ከስቶር ጋር አልተገናኘም፦ በሜኑ ውስጥ ሬሲፒ ይጨምሩለት፣ ወይም የስቶር እቃውን በተመሳሳይ ስም ይሰይሙት።",
 
   // Payments (staff)
   "The till sent {null}, but the order total was {x}. We saved the order total.": "ካሹ {null} ላከ፣ የኦርደሩ ድምር ግን {x} ነበር። የኦርደሩን ድምር አስቀምጠናል።",

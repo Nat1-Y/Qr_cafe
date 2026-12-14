@@ -66,6 +66,8 @@ English. Read the Amharic out loud: if a waiter would not say it, rewrite it.
 | menu | ሜኑ | not ምናሌ |
 | menu item | የሜኑ አይነት | "items" on a menu: አይነቶች |
 | stock item (store) | እቃ | |
+| was in store (before sales) | የነበረ | Items sold cards: የነበረ − የተሸጠ = ቀሪ |
+| left (after sales) | ቀሪ | |
 | category | ምድብ | |
 | table | ጠረጴዛ | |
 | bill | ቢል | |
