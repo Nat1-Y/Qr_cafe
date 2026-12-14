@@ -33,12 +33,30 @@ const BANKS: Array<{
     placeholder: "Digits only",
     note: "New: try one real payment before relying on it.",
   },
+  {
+    title: "Awash Bank",
+    account: "awashAccount",
+    name: "awashName",
+    accountLabel: "Account number",
+    inputMode: "numeric",
+    placeholder: "01320123458800",
+    note: "New: try one real payment before relying on it. Awash receipts for money sent to your CBE account are accepted too.",
+  },
+  {
+    title: "Dashen Bank",
+    account: "dashenAccount",
+    name: "dashenName",
+    accountLabel: "Account number",
+    inputMode: "numeric",
+    placeholder: "5173123456011",
+    note: "New: try one real payment before relying on it. Dashen receipts for money sent to your CBE account are accepted too.",
+  },
 ];
 
 /**
- * "Pay by transfer": the café's own accounts. Guests pick the bank they paid
- * with, send the money there and attach the receipt; the server checks the
- * transaction with that bank before the order goes in.
+ * "Pay by transfer": the café's own accounts. Guests send the money to one of
+ * them and attach the receipt; the server checks the transaction with the bank
+ * before the order goes in.
  */
 export function TransferAccountsCard({
   accounts,
@@ -80,9 +98,9 @@ export function TransferAccountsCard({
           <BanknoteIcon className="size-5 text-muted-foreground" /> Pay by transfer
         </CardTitle>
         <CardDescription>
-          Guests choose the bank they pay with, send the money to your account there and attach the receipt. We check the
-          transaction with that bank before the order goes in: right account, full amount, and never used before. Fill in
-          the banks you take; leave a bank empty to hide it from guests. Guests whose bank isn&apos;t listed can call a waiter.
+          Guests see your accounts, send the money and attach the receipt. We check the transaction with the bank before
+          the order goes in: right account, full amount, and never used before. Fill in the banks you take; leave a bank
+          empty to hide it from guests. Guests who can&apos;t pay this way can call a waiter.
         </CardDescription>
       </CardHeader>
       <CardContent>

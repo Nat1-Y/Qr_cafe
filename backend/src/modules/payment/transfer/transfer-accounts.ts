@@ -14,6 +14,10 @@ export const TRANSFER_KEYS = {
   cbeName: "transfer_cbe_name",
   boaAccount: "transfer_boa_account",
   boaName: "transfer_boa_name",
+  awashAccount: "transfer_awash_account",
+  awashName: "transfer_awash_name",
+  dashenAccount: "transfer_dashen_account",
+  dashenName: "transfer_dashen_name",
 } as const satisfies Record<keyof TransferAccounts, string>;
 
 const NAME_MAX = 80;
@@ -25,13 +29,31 @@ export const NO_ACCOUNTS: TransferAccounts = {
   cbeName: "",
   boaAccount: "",
   boaName: "",
+  awashAccount: "",
+  awashName: "",
+  dashenAccount: "",
+  dashenName: "",
 };
 
 /** The café's account for one way of paying ("" = not taken), and its name. */
 export function accountFor(a: TransferAccounts, method: TransferMethod): { account: string; name: string } {
   if (method === "telebirr") return { account: a.telebirrPhone, name: a.telebirrName };
   if (method === "cbe") return { account: a.cbeAccount, name: a.cbeName };
+  if (method === "awash") return { account: a.awashAccount, name: a.awashName };
+  if (method === "dashen") return { account: a.dashenAccount, name: a.dashenName };
   return { account: a.boaAccount, name: a.boaName };
+}
+
+/**
+ * Whether the café takes this bank's receipts: those whose money can land in
+ * one of its accounts. Each bank's own account, and Awash's and Dashen's
+ * receipts also for money sent from them to the café's CBE account (see
+ * matchAwash, matchDashen).
+ */
+export function receiptAccepted(a: TransferAccounts, method: TransferMethod): boolean {
+  if (method === "awash") return Boolean(a.awashAccount || a.cbeAccount);
+  if (method === "dashen") return Boolean(a.dashenAccount || a.cbeAccount);
+  return Boolean(accountFor(a, method).account);
 }
 
 export async function readTransferAccounts(branchId: string): Promise<TransferAccounts> {
@@ -78,7 +100,17 @@ export function transferAccountWrites(body: Record<string, unknown>): Array<[str
     if (v && !/^\d{6,16}$/.test(v)) throw new BadRequestException("Enter the Bank of Abyssinia account number, digits only.");
     writes.push([TRANSFER_KEYS.boaAccount, v]);
   }
-  for (const k of ["telebirrName", "cbeName", "boaName"] as const) {
+  if (raw.awashAccount !== undefined) {
+    const v = text(raw.awashAccount).replace(/[\s-]/g, "");
+    if (v && !/^\d{10,16}$/.test(v)) throw new BadRequestException("Enter the Awash Bank account number, digits only (like 01320123458800).");
+    writes.push([TRANSFER_KEYS.awashAccount, v]);
+  }
+  if (raw.dashenAccount !== undefined) {
+    const v = text(raw.dashenAccount).replace(/[\s-]/g, "");
+    if (v && !/^\d{10,16}$/.test(v)) throw new BadRequestException("Enter the Dashen Bank account number, digits only (like 5173123456011).");
+    writes.push([TRANSFER_KEYS.dashenAccount, v]);
+  }
+  for (const k of ["telebirrName", "cbeName", "boaName", "awashName", "dashenName"] as const) {
     if (raw[k] === undefined) continue;
     const v = text(raw[k]);
     if (v.length > NAME_MAX) throw new BadRequestException(`Keep the account name under ${NAME_MAX} characters.`);

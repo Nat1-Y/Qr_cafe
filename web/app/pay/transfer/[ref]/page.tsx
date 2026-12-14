@@ -42,7 +42,27 @@ const METHOD: Record<
     refHint: "The reference on your Bank of Abyssinia receipt starts with FT.",
     placeholder: "e.g. FT26344ABC12",
   },
+  awash: {
+    name: "Awash Bank",
+    accountLabel: "Awash Bank account",
+    refLabel: "Receipt link",
+    refHint: "Paste the receipt link from Awash Bank's SMS. It starts with awashpay.awashbank.com.",
+    placeholder: "awashpay.awashbank.com:8225/…",
+  },
+  dashen: {
+    name: "Dashen Bank",
+    accountLabel: "Dashen Bank account",
+    refLabel: "Transaction Reference",
+    refHint: "It's on your Dashen receipt, like 173WDTS2631301Yz. Type it exactly, small and capital letters as shown, or paste the receipt link.",
+    placeholder: "e.g. 173WDTS2631301Yz",
+  },
 };
+
+/** Whose receipts the café takes (older servers: just its accounts' banks). */
+const receiptsOf = (d: TransferDetails | null): TransferMethod[] => d?.receipts ?? d?.methods.map((m) => m.id) ?? [];
+
+/** Pasted links keep their letters as they are; references are shown in capitals. */
+const isLink = (m: TransferMethod | null) => m === "cbe" || m === "awash" || m === "dashen";
 
 const money = (n: number, currency: string) =>
   `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency === "ETB" ? "Birr" : currency}`;
@@ -81,6 +101,8 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
   const [reference, setReference] = useState("");
   /** The receipt's QR code was read: no typing needed (unless the guest asks to). */
   const [fromQr, setFromQr] = useState<ReceiptQr | null>(null);
+  /** The QR code said which bank, but not the number (Dashen's): the guest types it. */
+  const [qrBankOnly, setQrBankOnly] = useState<TransferMethod | null>(null);
   const [typing, setTyping] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +115,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
       .then((d) => {
         setDetails(d);
         // One bank only: that's the receipt's bank. Otherwise the QR code (or the guest) says.
-        setMethod(d.methods.length === 1 ? d.methods[0].id : null);
+        setMethod(receiptsOf(d).length === 1 ? receiptsOf(d)[0] : null);
         setHasPhoto(d.has_photo);
         // Already paid (e.g. the guest came back here): straight back to the café.
         if (d.status === "succeeded" && d.return_url) window.location.replace(d.return_url);
@@ -122,6 +144,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
     setError(null);
     setUploading(true);
     setFromQr(null);
+    setQrBankOnly(null);
     setTyping(false);
     let qr: ReceiptQr | null = null;
     try {
@@ -130,7 +153,11 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
       await transferPayment.photo(ref, image);
       setPhotoUrl(URL.createObjectURL(image));
       setHasPhoto(true);
-      if (read && details?.methods.some((m) => m.id === read.method)) {
+      if (read && !read.reference && receiptsOf(details).includes(read.method)) {
+        setMethod(read.method);
+        setReference("");
+        setQrBankOnly(read.method);
+      } else if (read && receiptsOf(details).includes(read.method)) {
         qr = read;
         setMethod(read.method);
         setReference(read.reference);
@@ -328,24 +355,28 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
               <Panel className="mt-4 p-5">
                 <Step n={3} title="Enter the transaction number" />
                 {photoUrl && !fromQr && !typing && (
-                  <p className="mt-2 text-sm text-body">We couldn&apos;t read the code on this receipt, so please type the number.</p>
+                  <p className="mt-2 text-sm text-body">
+                    {qrBankOnly
+                      ? `This is a ${METHOD[qrBankOnly].name} receipt. Its code doesn't include the number, so please type it.`
+                      : "We couldn't read the code on this receipt, so please type the number."}
+                  </p>
                 )}
-                {details.methods.length > 1 && (
+                {receiptsOf(details).length > 1 && (
                   <div className="mt-3">
                     <p className="mb-1.5 text-sm font-medium">Which app did you pay with?</p>
                     <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Which app did you pay with?">
-                      {details.methods.map((m) => (
+                      {receiptsOf(details).map((id) => (
                         <button
-                          key={m.id}
+                          key={id}
                           type="button"
                           role="radio"
-                          aria-checked={method === m.id}
-                          onClick={() => choose(m.id)}
+                          aria-checked={method === id}
+                          onClick={() => choose(id)}
                           className={cn(
                             "rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none",
-                            method === m.id ? "bg-primary text-primary-foreground" : "bg-secondary hover:bg-muted",
+                            method === id ? "bg-primary text-primary-foreground" : "bg-secondary hover:bg-muted",
                           )}>
-                          {METHOD[m.id].name}
+                          {METHOD[id].name}
                         </button>
                       ))}
                     </div>
@@ -360,11 +391,15 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
                       onKeyDown={(e) => {
                         if (e.key === "Enter") void check();
                       }}
-                      autoCapitalize="characters"
+                      autoCapitalize={isLink(method) ? "none" : "characters"}
                       autoComplete="off"
                       spellCheck={false}
                       placeholder={info.placeholder}
-                      className="h-12 w-full rounded-field bg-card px-4 font-mono text-[15px] uppercase shadow-soft outline-none placeholder:font-sans placeholder:normal-case placeholder:text-muted-foreground focus-visible:ring-4 focus-visible:ring-ring"
+                      className={cn(
+                        "h-12 w-full rounded-field bg-card px-4 font-mono text-[15px] shadow-soft",
+                        !isLink(method) && "uppercase",
+                        "outline-none placeholder:font-sans placeholder:normal-case placeholder:text-muted-foreground focus-visible:ring-4 focus-visible:ring-ring",
+                      )}
                     />
                     <span className="mt-1.5 block text-xs text-muted-foreground">{info.refHint}</span>
                   </label>

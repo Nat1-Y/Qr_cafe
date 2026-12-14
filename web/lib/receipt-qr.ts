@@ -3,12 +3,16 @@ import type { TransferMethod } from "@/lib/customer/api";
 /** What a receipt's QR code tells us: which bank and the reference to check. */
 export interface ReceiptQr {
   method: TransferMethod;
+  /** "" when the code only says which bank (Dashen's): the guest types the number. */
   reference: string;
 }
 
+/** Dashen's QR code: a code only Dashen's own app can open. It tells us the bank, not the number. */
+const DASHEN_APP_CODE = /^superappreceipt_[0-9a-f]{16,64}\.[0-9a-f]{16,64}$/i;
+
 /**
  * The bank and reference in a receipt QR code's text, or null when it isn't
- * a CBE or telebirr receipt. The server still looks the payment up with the
+ * a receipt from a bank we check (telebirr, CBE, BOA, Awash, Dashen). The server still looks the payment up with the
  * bank; this only saves the guest typing it.
  */
 export function parseReceiptQr(text: string): ReceiptQr | null {
@@ -17,6 +21,7 @@ export function parseReceiptQr(text: string): ReceiptQr | null {
   try {
     url = new URL(s);
   } catch {
+    if (DASHEN_APP_CODE.test(s)) return { method: "dashen", reference: "" };
     const telebirr = telebirrQrReference(s);
     return telebirr ? { method: "telebirr", reference: telebirr } : null;
   }
@@ -27,6 +32,16 @@ export function parseReceiptQr(text: string): ReceiptQr | null {
   if (host === "bankofabyssinia.com" || host.endsWith(".bankofabyssinia.com")) {
     const values = [...url.searchParams.values(), ...url.pathname.split("/")];
     return values.some((v) => /^FT[A-Z0-9]{10}(\d{5})?$/i.test(v.trim())) ? { method: "boa", reference: s } : null;
+  }
+  // Awash: its QR code (and SMS) holds the receipt page's link, awashpay.awashbank.com:8225/<code>.
+  if (host === "awashpay.awashbank.com") {
+    const code = url.pathname.replace(/^\/+|\/+$/g, "");
+    return /^[A-Za-z0-9-]{8,64}$/.test(code) ? { method: "awash", reference: `https://awashpay.awashbank.com:8225/${code}` } : null;
+  }
+  // Dashen: a receipt link, receipts.dashenbanksc.com/receipt/<reference>.
+  if (host === "receipts.dashenbanksc.com") {
+    const id = url.pathname.match(/^\/receipt\/([A-Za-z0-9]{10,40})\/?$/)?.[1];
+    return id ? { method: "dashen", reference: id } : null;
   }
   // telebirr: transactioninfo.ethiotelecom.et/receipt/<transaction number>
   if (host === "transactioninfo.ethiotelecom.et") {

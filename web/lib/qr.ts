@@ -47,6 +47,10 @@ export interface TransferAccounts {
   /** Bank of Abyssinia. */
   boaAccount: string;
   boaName: string;
+  awashAccount: string;
+  awashName: string;
+  dashenAccount: string;
+  dashenName: string;
 }
 
 export interface QrSettingsResponse {

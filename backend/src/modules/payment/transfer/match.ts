@@ -4,10 +4,12 @@
 import type { TelebirrReceipt } from "./telebirr";
 import type { CbeReceipt } from "./cbe";
 import type { BoaReceipt } from "./boa";
+import type { AwashReceipt } from "./awash";
+import type { DashenReceipt } from "./dashen";
 
-export type TransferMethod = "telebirr" | "cbe" | "boa";
+export type TransferMethod = "telebirr" | "cbe" | "boa" | "awash" | "dashen";
 
-export const TRANSFER_METHODS: readonly TransferMethod[] = ["telebirr", "cbe", "boa"];
+export const TRANSFER_METHODS: readonly TransferMethod[] = ["telebirr", "cbe", "boa", "awash", "dashen"];
 
 /** Where the café takes transfers (Settings › QR ordering). */
 export interface TransferAccounts {
@@ -18,6 +20,10 @@ export interface TransferAccounts {
   /** Bank of Abyssinia. */
   boaAccount: string;
   boaName: string;
+  awashAccount: string;
+  awashName: string;
+  dashenAccount: string;
+  dashenName: string;
 }
 
 export interface MatchInput {
@@ -252,6 +258,73 @@ export function boaDateCandidates(text: string): Date[] {
     return d ? [d] : [];
   }
   return [];
+}
+
+/**
+ * An Awash receipt pays when the money went to the café's Awash account, or
+ * from Awash to the café's CBE account (Awash's receipt names the receiver
+ * either way). Awash → CBE isn't confirmed on a real receipt yet: if the
+ * receiver shows differently, it is refused, never wrongly accepted.
+ */
+export function matchAwash(r: AwashReceipt, input: MatchInput): MatchResult {
+  const { accounts } = input;
+  const targets = [
+    { account: accounts.awashAccount, name: accounts.awashName },
+    { account: accounts.cbeAccount, name: accounts.cbeName },
+  ].filter((t) => t.account);
+  if (targets.length === 0) return { ok: false, reason: "This café doesn't take Awash Bank transfers." };
+  if (!r.successful) return { ok: false, reason: "Awash Bank says this transfer didn't go through." };
+  const receiverAccount = r.receiverAccount;
+  if (!receiverAccount || !targets.some((t) => maskedAccountMatches(receiverAccount, t.account) && nameMatches(r.receiver, t.name))) {
+    return { ok: false, reason: "This payment didn't go to the café's account." };
+  }
+  if (r.amount === null) return { ok: false, reason: "We couldn't read the amount on the receipt." };
+  if (r.amount + 0.005 < input.totalBirr) {
+    return { ok: false, reason: `The receipt is for ${money(r.amount)}, but the order is ${money(input.totalBirr)}.` };
+  }
+  // "2026-12-04 06:14:16": ISO without a zone, Ethiopian time.
+  const dates = r.dateText ? cbeDateCandidates(r.dateText) : [];
+  if (dates.length === 0) return { ok: false, reason: "We couldn't read the date on the receipt." };
+  const paidAt = dates.find((d) => inWindow(d, input));
+  if (!paidAt) return { ok: false, reason: "This receipt is from before you placed this order." };
+  return { ok: true, reference: r.reference, amount: r.amount, paidAt: paidAt.toISOString(), payer: r.payer };
+}
+
+/**
+ * A Dashen receipt pays when the money went to the café's Dashen account, or
+ * from Dashen to the café's CBE account. Dashen names the receiving bank, so
+ * each account only counts with its own bank's name on the receipt. Dashen →
+ * CBE isn't confirmed on a real receipt yet: shown differently, it is refused.
+ */
+export function matchDashen(r: DashenReceipt, expectedRef: string, input: MatchInput): MatchResult {
+  const { accounts } = input;
+  const targets = [
+    { account: accounts.dashenAccount, name: accounts.dashenName, bank: /dashen/i },
+    { account: accounts.cbeAccount, name: accounts.cbeName, bank: /commercial bank of ethiopia|\bcbe\b/i },
+  ].filter((t) => t.account);
+  if (targets.length === 0) return { ok: false, reason: "This café doesn't take Dashen Bank transfers." };
+  if (r.reference.toUpperCase() !== expectedRef.toUpperCase()) {
+    return { ok: false, reason: "That transaction reference doesn't match Dashen Bank's receipt." };
+  }
+  const receiverAccount = r.receiverAccount;
+  const bank = r.receiverBank ?? "";
+  if (
+    !receiverAccount ||
+    !targets.some((t) => t.bank.test(bank) && maskedAccountMatches(receiverAccount, t.account) && nameMatches(r.receiver, t.name))
+  ) {
+    return { ok: false, reason: "This payment didn't go to the café's account." };
+  }
+  if (r.amount === null) return { ok: false, reason: "We couldn't read the amount on the receipt." };
+  if (r.amount + 0.005 < input.totalBirr) {
+    return { ok: false, reason: `The receipt is for ${money(r.amount)}, but the order is ${money(input.totalBirr)}.` };
+  }
+  // "Nov 8, 2026, 05:56:39 pm": Ethiopian time.
+  const dates = r.dateText ? boaDateCandidates(r.dateText) : [];
+  if (dates.length === 0) return { ok: false, reason: "We couldn't read the date on the receipt." };
+  const paidAt = dates.find((d) => inWindow(d, input));
+  if (!paidAt) return { ok: false, reason: "This receipt is from before you placed this order." };
+  // Upper case, so the same transaction can't be used twice by changing its letters' case.
+  return { ok: true, reference: r.reference.toUpperCase(), amount: r.amount, paidAt: paidAt.toISOString(), payer: r.payer };
 }
 
 export function matchBoa(r: BoaReceipt, expectedRef: string, input: MatchInput): MatchResult {

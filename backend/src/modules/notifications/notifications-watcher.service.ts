@@ -411,7 +411,7 @@ export class NotificationsWatcher implements OnApplicationBootstrap, OnModuleDes
       const table = typeof checkout.table_number === "number" ? checkout.table_number : null;
       const waiter = typeof checkout.waiter_id === "string" ? checkout.waiter_id : null;
       const amount = (r.amount_cents ?? 0) / 100;
-      const how = r.method === "cbe" ? "CBE" : r.method === "telebirr" ? "telebirr" : "transfer";
+      const how = ({ cbe: "CBE", telebirr: "telebirr", boa: "Bank of Abyssinia", awash: "Awash Bank", dashen: "Dashen Bank" } as Record<string, string>)[r.method ?? ""] ?? "transfer";
       const where = table != null ? `Table ${table}` : "A guest";
       await this.notes.push([...ids(staff, can.cashier), waiter], {
         ...this.base(branch),

@@ -48,6 +48,23 @@ describe("parseReceiptQr", () => {
     expect(boaQrReference("a,b,c,not-a-ref,d")).toBeNull();
   });
 
+  it("reads an Awash receipt link (its QR code and SMS hold it)", () => {
+    const link = "https://awashpay.awashbank.com:8225/-2KL7HM344O-6QGJAP";
+    expect(parseReceiptQr(link)).toEqual({ method: "awash", reference: link });
+    expect(parseReceiptQr("https://awashpay.awashbank.com/-2KL7HM344O-6QGJAP")).toEqual({ method: "awash", reference: link });
+    expect(parseReceiptQr("https://awashpay.awashbank.com:8225/awashbirrpro/receipts/x.png")).toBeNull();
+  });
+
+  it("knows a Dashen receipt from its code, and reads Dashen's receipt link", () => {
+    // Read off a real receipt's QR code (2026-12-14): Dashen's app opens it, we can't.
+    expect(parseReceiptQr("superappreceipt_979a6542b99816c38abdf211f3ea4039.edef8861a7497da775a80b97ca8cb427")).toEqual({
+      method: "dashen",
+      reference: "",
+    });
+    expect(parseReceiptQr("https://receipts.dashenbanksc.com/receipt/173WDTS2631301Yz")).toEqual({ method: "dashen", reference: "173WDTS2631301Yz" });
+    expect(parseReceiptQr("https://receipts.dashenbanksc.com/other/173WDTS2631301Yz")).toBeNull();
+  });
+
   it("reads a Bank of Abyssinia slip link", () => {
     const link = "https://cs.bankofabyssinia.com/slip/?trx=FT26344ABC1234567";
     expect(parseReceiptQr(link)).toEqual({ method: "boa", reference: link });

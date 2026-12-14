@@ -202,7 +202,7 @@ export const testGateway = {
   },
 };
 
-export type TransferMethod = "telebirr" | "cbe" | "boa";
+export type TransferMethod = "telebirr" | "cbe" | "boa" | "awash" | "dashen";
 
 export interface TransferDetails {
   reference: string;
@@ -215,6 +215,8 @@ export interface TransferDetails {
   return_url: string | null;
   /** The café's own accounts to send the money to. */
   methods: Array<{ id: TransferMethod; account: string; name: string }>;
+  /** Whose receipts the café takes: those banks, plus Awash and Dashen for money sent to the café's CBE. */
+  receipts?: TransferMethod[];
   has_photo: boolean;
 }
 
