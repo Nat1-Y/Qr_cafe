@@ -3,17 +3,15 @@
 import { LanguageSwitch } from "@/components/language-switch";
 import { t } from "@/lib/i18n";
 import React, { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ListIcon, LogOutIcon, PlusIcon, UserIcon } from "@/components/icons";
+import { ListIcon, LogOutIcon, PlusIcon } from "@/components/icons";
 
 import BranchBadge from "@/components/waiter/BranchBadge";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
 import { useWaiterData } from "@/components/waiter/dashboard/useWaiterData";
 import { useWaiterStats } from "@/components/waiter/dashboard/useWaiterStats";
-import RecentOrdersPanel from "@/components/waiter/dashboard/RecentOrdersPanel";
 import { todayIso } from "@/components/date-filter-bar";
 import { formatETB } from "@/lib/format";
 import { QrTableOrders } from "@/components/waiter/dashboard/QrTableOrders";
@@ -22,7 +20,7 @@ import { getWaiterToken } from "@/lib/waiter/auth";
 import { NotificationBell } from "@/components/notify/notification-bell";
 import { WalletCard } from "@/components/waiter/dashboard/WalletCard";
 
-/** Waiter home: hello, one big New order button, QR tables, and today's orders. */
+/** Waiter home: hello, one big New order button, QR tables, and a link to my orders. */
 export default function WaiterDashboardPage() {
   const { user, logout } = useWaiterAuth();
   const router = useRouter();
@@ -31,7 +29,7 @@ export default function WaiterDashboardPage() {
   const [qrAuth] = useState(() => ({ deviceToken: getDeviceToken(), bearer: getWaiterToken() }));
 
   const { loading, dashboardData } = useWaiterData(user?.id);
-  const { rangeOrders, stats } = useWaiterStats(dashboardData.myOrders, today);
+  const { stats } = useWaiterStats(dashboardData.myOrders, today);
 
   const handleLogout = () => {
     logout();
@@ -52,7 +50,7 @@ export default function WaiterDashboardPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
-      {/* Hello, and profile / sign out */}
+      {/* Hello, and sign out (My profile is on the New order screen) */}
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground sm:text-title">{t("Hello{value}", { value: firstName ? `, ${firstName}` : "" })}</h1>
@@ -61,11 +59,6 @@ export default function WaiterDashboardPage() {
         <div className="flex shrink-0 items-center gap-1">
           <LanguageSwitch />
           <NotificationBell bearer={qrAuth.bearer} canOpenLinks={false} />
-          <Button variant="ghost" size="icon-lg" asChild aria-label="My profile" title="My profile">
-            <Link href="/waiter/profile">
-              <UserIcon className="size-5" />
-            </Link>
-          </Button>
           <Button
             variant="ghost"
             size="icon-lg"
@@ -94,8 +87,6 @@ export default function WaiterDashboardPage() {
       <WalletCard />
 
       <QrTableOrders auth={qrAuth} waiterId={user?.id ? String(user.id) : null} />
-
-      <RecentOrdersPanel orders={rangeOrders} />
 
       <Button variant="outline" size="lg" className="w-full" onClick={() => router.push("/waiter/order-history")}>
         <ListIcon />
