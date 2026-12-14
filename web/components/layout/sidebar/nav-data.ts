@@ -90,8 +90,11 @@ export const ownerAreas: NavArea[] = [
     blurb: "Orders, payments and tables",
     icon: ReceiptTextIcon,
     tone: tones.sky,
-    // The home card opens a page with two big cards: Orders and Money in.
+    // Owners open Daily work from its home card: one coloured card per page
+    // below, and a tap opens that page right under the cards. Staff without
+    // Home still get these links in the side menu.
     home: "/dashboard/daily",
+    homeOnly: true,
     items: [
       { title: "Orders", href: "/dashboard/orders", icon: ReceiptTextIcon, resource: "orders" },
       { title: "Payments", href: "/dashboard/payments", icon: CreditCardIcon, resource: "payments" },

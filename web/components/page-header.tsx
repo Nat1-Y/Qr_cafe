@@ -1,3 +1,14 @@
+"use client";
+
+import { createContext, useContext } from "react";
+
+/**
+ * True when a page is drawn inside another page (the Daily work cards open
+ * Orders, Money in… right under the cards). Its card already shows the name,
+ * and the opened part has its own heading, so the title is left out.
+ */
+export const EmbeddedPage = createContext(false);
+
 export function PageHeader({
   title,
   description,
@@ -12,13 +23,17 @@ export function PageHeader({
   /** Right side: a pill search and one primary pill action. */
   action?: React.ReactNode;
 }) {
+  const embedded = useContext(EmbeddedPage);
+  if (embedded && !description && !action) return null;
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0">
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-        <h1 className="text-[26px] leading-tight font-medium tracking-[-0.025em] text-foreground sm:text-title">
-          {title}
-        </h1>
+        {!embedded && (
+          <h1 className="text-[26px] leading-tight font-medium tracking-[-0.025em] text-foreground sm:text-title">
+            {title}
+          </h1>
+        )}
         {description && <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>}
       </div>
       {action && (
