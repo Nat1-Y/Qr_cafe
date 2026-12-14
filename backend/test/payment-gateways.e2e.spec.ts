@@ -218,7 +218,7 @@ describe("Chapa", () => {
     expect(await intentRow(intentId)).toMatchObject({ provider: "chapa", provider_ref: intentId, status: "pending", amount_cents: 27000 });
 
     // Chapa doesn't know the payment yet: still waiting, nothing ordered.
-    expect((await g.checkoutStatus(A, s, intentId).expect(200)).body.data).toEqual({ status: "pending", order: null, needs_help: false });
+    expect((await g.checkoutStatus(A, s, intentId).expect(200)).body.data).toEqual({ status: "pending", order: null, needs_help: false, checkout_url: data.checkout_url });
     expect(await ordersFor(orderId)).toHaveLength(0);
 
     chapa.pay(intentId, "270.00");
@@ -250,7 +250,7 @@ describe("Chapa", () => {
   it("never counts a payment for less than the order, or one Chapa says failed", async () => {
     const short = await startCheckout();
     chapa.pay(short.intentId, "10.00");
-    expect((await g.checkoutStatus(A, short.s, short.intentId).expect(200)).body.data).toEqual({ status: "failed", order: null, needs_help: false });
+    expect((await g.checkoutStatus(A, short.s, short.intentId).expect(200)).body.data).toEqual({ status: "failed", order: null, needs_help: false, checkout_url: null });
     expect(await ordersFor(short.orderId)).toHaveLength(0);
 
     const wrongCurrency = await startCheckout();
@@ -261,7 +261,7 @@ describe("Chapa", () => {
     for (const outcome of ["failed", "cancelled"] as const) {
       const c = await startCheckout();
       chapa.pay(c.intentId, "270.00", outcome);
-      expect((await g.checkoutStatus(A, c.s, c.intentId).expect(200)).body.data).toEqual({ status: outcome, order: null, needs_help: false });
+      expect((await g.checkoutStatus(A, c.s, c.intentId).expect(200)).body.data).toEqual({ status: outcome, order: null, needs_help: false, checkout_url: null });
       expect(await ordersFor(c.orderId)).toHaveLength(0);
     }
   });
@@ -396,7 +396,7 @@ describe("EthSwitch", () => {
     expect(eth.orders.has(intent.provider_ref!)).toBe(true);
     expect(data).toMatchObject({ provider: "ethswitch", status: "pending", checkout_url: `https://ecom.ethswitch.test/payment/merchants/test/payment_en.html?mdOrder=${intent.provider_ref}` });
 
-    expect((await g.checkoutStatus(A, s, intentId).expect(200)).body.data).toEqual({ status: "pending", order: null, needs_help: false });
+    expect((await g.checkoutStatus(A, s, intentId).expect(200)).body.data).toEqual({ status: "pending", order: null, needs_help: false, checkout_url: data.checkout_url });
     expect(await ordersFor(orderId)).toHaveLength(0);
 
     eth.pay(intent.provider_ref!);
