@@ -83,7 +83,7 @@ export default function WaiterDashboardPage() {
         <Figure label="Still to pay" value={formatETB(stats.pendingBalance)} />
       </div>
 
-      {/* Money I get for the items I sell */}
+      {/* Money I get for the items I sell: one line */}
       <WalletCard />
 
       <QrTableOrders auth={qrAuth} waiterId={user?.id ? String(user.id) : null} />
