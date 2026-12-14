@@ -1,11 +1,14 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { HouseIcon, MapPin, SearchIcon, X } from "@/components/icons";
+import { HistoryIcon, HouseIcon, MapPin, SearchIcon, UserCog, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 interface WaiterHeaderProps {
   onNavigateToDashboard: () => void;
+  onNavigateToHistory: () => void;
+  /** My profile: change PIN and my details. */
+  onNavigateToProfile: () => void;
   /** "Table 4", "Takeaway", or null when nothing is picked. */
   tableLabel: string | null;
   /** Nothing picked yet and the business needs a table: make the pill call out. */
@@ -18,9 +21,16 @@ interface WaiterHeaderProps {
 const ICON_BTN =
   "flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-card hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring sm:size-12";
 
-/** One calm bar: Home, where the order goes, and search. */
+/** Coloured round chip with a word next to it from tablet size up. */
+const NAV_BTN =
+  "inline-flex h-12 shrink-0 items-center gap-2 rounded-full pr-1 pl-1 text-base font-semibold text-foreground transition-colors outline-none hover:bg-card focus-visible:ring-4 focus-visible:ring-ring sm:pr-4";
+const CHIP = "flex size-10 shrink-0 items-center justify-center rounded-full";
+
+/** One calm bar: Home and My orders side by side, where the order goes, search, and My profile. */
 export const WaiterHeader: React.FC<WaiterHeaderProps> = ({
   onNavigateToDashboard,
+  onNavigateToHistory,
+  onNavigateToProfile,
   tableLabel,
   tableNeeded = false,
   onOpenTablePicker,
@@ -71,13 +81,20 @@ export const WaiterHeader: React.FC<WaiterHeaderProps> = ({
       ) : null}
 
       <div className={cn("flex w-full min-w-0 items-center gap-2 sm:gap-3", searchOpen && "hidden sm:flex")}>
-        <button
-          type="button"
-          onClick={onNavigateToDashboard}
-          className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full px-3 text-base font-semibold text-foreground transition-colors outline-none hover:bg-card focus-visible:ring-4 focus-visible:ring-ring sm:px-4">
-          <HouseIcon className="size-5" />
-          Home
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button type="button" onClick={onNavigateToDashboard} aria-label="Home" title="Home" className={NAV_BTN}>
+            <span className={cn(CHIP, "bg-highlight text-highlight-foreground")}>
+              <HouseIcon className="size-5" />
+            </span>
+            <span className="hidden sm:inline">Home</span>
+          </button>
+          <button type="button" onClick={onNavigateToHistory} aria-label="My orders" title="My orders" className={NAV_BTN}>
+            <span className={cn(CHIP, "bg-success-soft text-success")}>
+              <HistoryIcon className="size-5" />
+            </span>
+            <span className="hidden sm:inline">My orders</span>
+          </button>
+        </div>
 
         <button
           type="button"
@@ -97,9 +114,17 @@ export const WaiterHeader: React.FC<WaiterHeaderProps> = ({
         <div className="hidden max-w-xl flex-1 sm:flex">{renderSearch(false)}</div>
         <div className="flex-1 sm:hidden" />
 
-        <nav className="flex shrink-0 items-center">
+        <nav className="flex shrink-0 items-center gap-1">
           <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search the menu" className={cn(ICON_BTN, "sm:hidden")}>
             <SearchIcon className="size-5" />
+          </button>
+          <button
+            type="button"
+            onClick={onNavigateToProfile}
+            aria-label="My profile"
+            title="My profile"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning transition-colors outline-none hover:bg-warning hover:text-warning-foreground focus-visible:ring-4 focus-visible:ring-ring sm:size-12">
+            <UserCog className="size-5" />
           </button>
         </nav>
       </div>

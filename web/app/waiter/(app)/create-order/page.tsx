@@ -161,6 +161,8 @@ export default function CreateOrderPage() {
       />
       <WaiterHeader
         onNavigateToDashboard={() => router.push("/waiter")}
+        onNavigateToHistory={() => router.push("/waiter/order-history")}
+        onNavigateToProfile={() => router.push("/waiter/profile")}
         tableLabel={tableLabel}
         tableNeeded={tableRequirementUnmet && hasItems}
         onOpenTablePicker={openTablePicker}
