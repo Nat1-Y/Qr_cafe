@@ -12,11 +12,14 @@ import { BigButton } from "./bits";
 export function PaymentScreen({
   phase,
   intentId,
+  checkoutUrl,
   onRetry,
   onDone,
 }: {
   phase: "opening" | "confirming" | "waiting" | "help";
   intentId: string;
+  /** Where to finish paying while the payment is still open. */
+  checkoutUrl?: string | null;
   onRetry: () => void;
   onDone: () => void;
 }) {
@@ -41,18 +44,28 @@ export function PaymentScreen({
   }
 
   const waiting = phase === "waiting";
+  // Our own page (pay by transfer): nothing outside will confirm it; the guest has to finish there.
+  const ownPage = Boolean(checkoutUrl?.startsWith("/"));
   return (
     <main aria-busy={!waiting} className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 text-center">
       <span className="relative flex size-16 items-center justify-center rounded-full bg-highlight/60 text-primary">
         {waiting ? <ShieldCheckIcon className="size-7" aria-hidden /> : <Loader2Icon className="size-7 animate-spin" aria-hidden />}
       </span>
       <h1 role="status" className="text-xl font-semibold tracking-tight text-foreground">
-        {phase === "opening" ? t("openingPayment") : waiting ? t("stillWaiting") : t("confirmingPayment")}
+        {phase === "opening" ? t("openingPayment") : waiting ? t(ownPage ? "notPaidYet" : "stillWaiting") : t("confirmingPayment")}
       </h1>
       {waiting ? (
-        <BigButton onClick={onRetry} className="mt-2">
-          {t("checkAgain")}
-        </BigButton>
+        <div className="mt-2 flex w-full flex-col gap-2.5">
+          {checkoutUrl && (
+            <BigButton onClick={() => window.location.assign(checkoutUrl)}>{t("continuePaying")}</BigButton>
+          )}
+          <BigButton variant={checkoutUrl ? "secondary" : "primary"} onClick={onRetry}>
+            {t("checkAgain")}
+          </BigButton>
+          <BigButton variant="secondary" size="lg" onClick={onDone}>
+            {t("backToMenu")}
+          </BigButton>
+        </div>
       ) : (
         <p className="text-sm text-muted-foreground">{t("confirmingHint")}</p>
       )}

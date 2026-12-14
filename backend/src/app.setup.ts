@@ -52,7 +52,8 @@ export function configureApp(app: INestApplication) {
       cb(null, {
         origin: isAllowedPublicOrigin(origin),
         credentials: false,
-        methods: ["GET", "POST", "OPTIONS"],
+        // PUT: the guest's receipt photo (/public/payments/transfer/:ref/photo)
+        methods: ["GET", "POST", "PUT", "OPTIONS"],
         allowedHeaders: ["Content-Type", "Accept", "If-None-Match", "X-Customer-Session"],
         exposedHeaders: ["ETag", "Retry-After"],
       });

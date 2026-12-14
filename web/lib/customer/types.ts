@@ -117,6 +117,8 @@ export interface CheckoutState {
   order: GuestOrder | null;
   /** Paid, but the order couldn't be placed — staff will help. */
   needs_help: boolean;
+  /** Still open: where to go to finish paying (older servers don't send it). */
+  checkout_url?: string | null;
 }
 
 export type ChangeReason = "sold_out" | "unavailable" | "price_changed";

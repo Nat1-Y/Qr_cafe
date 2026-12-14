@@ -48,4 +48,15 @@ export class TransferCheckoutController {
     this.limiter.consume(`transfer:check:${ref}`, RATE_RULES.transferCheckPerPayment, wait);
     return { status: "success", data: await this.transfers.verify(ref, body) };
   }
+
+  /** "My bank isn't here": a waiter comes to the guest's table. */
+  @Post(":ref/help")
+  @HttpCode(200)
+  async help(@Param("ref", new ParseUUIDPipe()) ref: string, @Req() req: Request) {
+    const wait = "We've let the staff know. Please give them a minute.";
+    this.limiter.consume(`transfer:help:ip:${req.ip}`, RATE_RULES.transferCheckPerIp, wait);
+    this.limiter.consume(`transfer:help:${ref}`, RATE_RULES.assistPerSession, wait);
+    await this.transfers.help(ref);
+    return { status: "success", data: { received: true } };
+  }
 }

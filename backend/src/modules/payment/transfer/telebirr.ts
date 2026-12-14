@@ -46,9 +46,17 @@ function clean(s: string | undefined | null): string {
     .trim();
 }
 
+/**
+ * The next cell after a label's cell. telebirr doesn't always close the label's
+ * cell (the "transaction status" row has no </td>), so the </td> is optional;
+ * the search may pass other tags in the label's cell but never another cell or
+ * row, so a missing value reads as "" instead of the next row's text.
+ */
 function valueAfter(html: string, label: string): string {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const m = html.match(new RegExp(`${escaped}.*?<\\/td>\\s*<td[^>]*>\\s*([^<]+)`, "is"));
+  const m = html.match(
+    new RegExp(`${escaped}(?:[^<]|<(?!\\/?t[dr]\\b)[^>]*>)*?(?:<\\/td>\\s*)?<td[^>]*>\\s*([^<]*)`, "i"),
+  );
   return clean(m?.[1]);
 }
 

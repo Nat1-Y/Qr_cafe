@@ -13,12 +13,22 @@ import {
 import { parseTelebirrReceipt, type TelebirrReceipt } from "../src/modules/payment/transfer/telebirr";
 import { parseCbeInput, parseCbePdfText, type CbeReceipt } from "../src/modules/payment/transfer/cbe";
 import { transferAccountWrites } from "../src/modules/payment/transfer/transfer-accounts";
+import { mapBoaRow, parseBoaInput, type BoaReceipt } from "../src/modules/payment/transfer/boa";
+import { boaDateCandidates, matchAwash, matchBoa, matchDashen, maskedAccountMatches } from "../src/modules/payment/transfer/match";
+import { parseAwashInput, parseAwashReceipt } from "../src/modules/payment/transfer/awash";
+import { parseDashenInput, parseDashenReceipt } from "../src/modules/payment/transfer/dashen";
 
 const accounts = {
   telebirrPhone: "0911223344",
   telebirrName: "Abebe Kebede",
   cbeAccount: "1000123455678",
   cbeName: "Abebe Kebede Cafe",
+  boaAccount: "81234567",
+  boaName: "Abebe Kebede Cafe",
+  awashAccount: "",
+  awashName: "",
+  dashenAccount: "",
+  dashenName: "",
 };
 const startedAt = new Date("2026-12-10T10:00:00Z"); // 13:00 in Addis Ababa
 const input: MatchInput = { totalBirr: 450, accounts, startedAt, now: new Date("2026-12-10T10:20:00Z") };
@@ -138,6 +148,72 @@ describe("transfer: telebirr receipts", () => {
     });
     expect(matchTelebirr("CHU8KX3A1B", r, { ...input, totalBirr: 1450 }).ok).toBe(true);
   });
+
+  // The live page's layout (receipt checked by hand 2026-12-13, names changed): the
+  // status label's cell has no </td>, and empty rows sit between filled ones.
+  it("reads telebirr's real page, where the status label's cell isn't closed", () => {
+    const html = `
+      <tr><td style="width: 390px; text-align: left;">
+        የከፋይ ስም/Payer Name
+      </td>
+      <td style="text-align: left"> Sara Tesfaye</td></tr>
+      <tr><td class="auto-style3" style="text-align: left; width: 300px;">
+        የከፋይ ቲን ቁ./ Payer TIN No
+      </td>
+      <td class="auto-style3" style="text-align: left"> </td></tr>
+      <tr><td style="text-align: left; width: 300px;">
+
+        የገንዘብ ተቀባይ ስም/Credited Party name
+      </td>
+      <td style="text-align: left">  Abebe Kebede</label></td></tr>
+      <tr><td class="auto-style3" style="text-align: left; width: 300px;">
+        የገንዘብ ተቀባይ ቴሌብር ቁ./Credited party account no
+      </td>
+      <td class="auto-style3" style="text-align: left"> 2519****3344
+      </td></tr>
+
+      <tr>
+      <tr><td style="text-align: left; width: 300px;">
+        የክፍያው ሁኔታ/transaction status
+      <td style="text-align: left">Completed</td></tr>
+      </table>
+      <table>
+      <tr><td class="receipttableTd receipttableTd2">
+        የክፍያ ቁጥር/Invoice No.
+      </td><td class="receipttableTd">
+        የክፍያ ቀን/Payment date
+      </td><td class="receipttableTd">
+        የተከፈለው መጠን/Settled Amount
+      </td></tr>
+      <tr><td class="receipttableTd receipttableTd2"> CHU8KX3A1B</td>
+      <td class="receipttableTd"> 10-12-2026 13:05:10</td>
+      <td class="receipttableTd"> 4,160 Birr</td></tr>
+      <tr><td>&nbsp;</td><td class="receipttableTd1">
+        ጠቅላላ የተከፈለ/Total Paid Amount &nbsp;&nbsp;
+      </td>
+      <td class="receipttableTd receipttableTd2"> 4,166 Birr</td></tr>`;
+    const r = parseTelebirrReceipt(html);
+    expect(r).toEqual({
+      payerName: "Sara Tesfaye",
+      payerTelebirrNo: "",
+      creditedPartyName: "Abebe Kebede",
+      creditedPartyAccountNo: "2519****3344",
+      transactionStatus: "Completed",
+      receiptNo: "CHU8KX3A1B",
+      paymentDate: "10-12-2026 13:05:10",
+      settledAmount: "4,160 Birr",
+      totalPaidAmount: "4,166 Birr",
+      bankName: "",
+    });
+    expect(matchTelebirr("CHU8KX3A1B", r, { ...input, totalBirr: 4160 }).ok).toBe(true);
+  });
+
+  it("reads a label with no value cell as empty, not as the next row's text", () => {
+    const html = `
+      <tr><td>የክፍያው ሁኔታ/transaction status</td></tr>
+      <tr><td>Completed</td></tr>`;
+    expect(parseTelebirrReceipt(html).transactionStatus).toBe("");
+  });
 });
 
 describe("transfer: CBE receipts", () => {
@@ -195,5 +271,286 @@ describe("transfer: the café's accounts", () => {
     expect(() => transferAccountWrites({ transferAccounts: { telebirrPhone: "12345" } })).toThrow();
     expect(() => transferAccountWrites({ transferAccounts: { cbeAccount: "abc" } })).toThrow();
     expect(transferAccountWrites({})).toEqual([]);
+  });
+});
+
+describe("transfer: Bank of Abyssinia receipts", () => {
+  const boa = (over: Partial<BoaReceipt> = {}): BoaReceipt => ({
+    payer: "Sara Tesfaye",
+    payerAccount: "7****1111",
+    receiver: "ABEBE KEBEDE CAFE",
+    receiverAccount: "8****4567",
+    amount: 450,
+    dateText: "10/12/26 13:05",
+    reference: "FT26344ABC12",
+    reason: null,
+    ...over,
+  });
+
+  it("reads the reference from what the guest typed or the receipt link", () => {
+    expect(parseBoaInput("ft26344abc12")).toEqual({ reference: "FT26344ABC12", suffix: null });
+    expect(parseBoaInput("FT26344ABC12 34567")).toEqual({ reference: "FT26344ABC12", suffix: "34567" });
+    expect(parseBoaInput("https://cs.bankofabyssinia.com/slip/?trx=FT26344ABC1234567")).toEqual({
+      reference: "FT26344ABC12",
+      suffix: "34567",
+    });
+    // BOA's links sometimes repeat the reference at the end.
+    expect(parseBoaInput("https://cs.bankofabyssinia.com/slip/?trx=FT26344ABC1234567FT26344ABC12")).toEqual({
+      reference: "FT26344ABC12",
+      suffix: "34567",
+    });
+    expect(parseBoaInput("https://evil.example/slip/?trx=FT26344ABC1234567")).toBeNull();
+    expect(parseBoaInput("CHU8KX3A1B")).toBeNull();
+  });
+
+  // The shape of BOA's real answer for a telebirr → BOA payment (checked by
+  // hand 2026-12-14; names and numbers changed).
+  it("reads BOA's real answer and accepts it for the café's account", () => {
+    const r = mapBoaRow({
+      "VAT (15%)": "0",
+      "Transferred Amount in word": "FOUR HUNDRED FIFTY ETB ONLY",
+      "Transaction Type": "Acct Transfer Telebirr to Accounts",
+      "Receiver's Account": "8*****67",
+      "Service Charge": "0",
+      "Payment Reference": "20261210130512",
+      "Tel.": "+251****51",
+      Narrative: "Transfer",
+      "Transferred Amount": "450.00",
+      currency: "ETB",
+      "Transaction Reference": "FT26344ABC12",
+      "Transaction Date": "10/12/26 13:05",
+      "Receiver's Name": "ABEBE KEBEDE CAFE",
+      "Total Amount including VAT": "450.00",
+    });
+    expect(r).toMatchObject({ reference: "FT26344ABC12", amount: 450, receiverAccount: "8*****67", payer: null });
+    expect(matchBoa(r!, "FT26344ABC12", input)).toMatchObject({ ok: true, amount: 450 });
+    // BOA's answer for a wrong reference has no amount: not a receipt.
+    expect(mapBoaRow({ "Tel.": "+251****51", "Payer's Name": "Invalid reference number" })).toBeNull();
+  });
+
+  it("maps BOA's rows and refuses one without a reference or amount", () => {
+    expect(
+      mapBoaRow({
+        "Transaction Reference": "ft26344abc12",
+        "Transferred Amount": "1,450.00 ETB",
+        "Receiver's Name": "Abebe Kebede Cafe",
+        "Receiver's Account": "8****4567",
+        "Transaction Date": "10/12/26 13:05",
+      }),
+    ).toMatchObject({ reference: "FT26344ABC12", amount: 1450, receiverAccount: "8****4567" });
+    expect(mapBoaRow({ "Transferred Amount": "450" })).toBeNull();
+    expect(mapBoaRow({ "Transaction Reference": "FT26344ABC12" })).toBeNull();
+  });
+
+  it("matches masked accounts of any bank, fail-closed", () => {
+    expect(maskedAccountMatches("8****4567", "81234567")).toBe(true);
+    expect(maskedAccountMatches("812***567", "81234567")).toBe(true);
+    expect(maskedAccountMatches("81234567", "81234567")).toBe(true);
+    expect(maskedAccountMatches("9****4567", "81234567")).toBe(false);
+    expect(maskedAccountMatches("****67", "81234567")).toBe(false);
+    // BOA's receipts show the first digit and the last 2 (seen on a real one).
+    expect(maskedAccountMatches("8*****67", "81234567")).toBe(true);
+    expect(maskedAccountMatches("8*****57", "81234567")).toBe(false);
+    expect(maskedAccountMatches("9*****67", "81234567")).toBe(false);
+    expect(maskedAccountMatches("8*****7", "81234567")).toBe(false);
+    expect(maskedAccountMatches("", "81234567")).toBe(false);
+  });
+
+  it("reads BOA dates as Ethiopian time", () => {
+    const at = (s: string) => boaDateCandidates(s).map((d) => d.toISOString());
+    expect(at("13-Dec-2026 09:51")).toEqual(["2026-12-13T06:51:00.000Z"]);
+    expect(at("Dec 13, 2026 9:51 AM")).toEqual(["2026-12-13T06:51:00.000Z"]);
+    expect(at("13/12/26 09:51")).toEqual(["2026-12-13T06:51:00.000Z"]);
+    // Day first only: a real receipt's "11/12/26 08:53" is 11 December, never 12 November.
+    expect(at("11/12/26 08:53")).toEqual(["2026-12-11T05:53:00.000Z"]);
+    expect(at("2026-12-13T06:51:00Z")).toEqual(["2026-12-13T06:51:00.000Z"]);
+    expect(at("yesterday")).toEqual([]);
+  });
+
+  it("accepts a payment to the café made for this order", () => {
+    expect(matchBoa(boa(), "FT26344ABC12", input)).toMatchObject({ ok: true, reference: "FT26344ABC12", amount: 450 });
+  });
+
+  it("refuses everything else", () => {
+    const no = (r: BoaReceipt, ref = "FT26344ABC12") => matchBoa(r, ref, input).ok;
+    expect(no(boa(), "FT26344ZZZ99")).toBe(false);
+    expect(no(boa({ receiverAccount: null }))).toBe(false); // never skip the receiver check
+    expect(no(boa({ receiverAccount: "8****9999" }))).toBe(false);
+    expect(no(boa({ receiver: "Someone Else" }))).toBe(false);
+    expect(no(boa({ amount: 400 }))).toBe(false);
+    expect(no(boa({ amount: null }))).toBe(false);
+    expect(no(boa({ dateText: "01/12/26 09:00" }))).toBe(false); // before the order
+    expect(no(boa({ dateText: null }))).toBe(false);
+    expect(matchBoa(boa(), "FT26344ABC12", { ...input, accounts: { ...accounts, boaAccount: "" } }).ok).toBe(false);
+  });
+
+  it("stores the BOA account as digits", () => {
+    expect(transferAccountWrites({ transferAccounts: { boaAccount: "8123 4567", boaName: " Abebe  Cafe " } })).toEqual([
+      ["transfer_boa_account", "81234567"],
+      ["transfer_boa_name", "Abebe Cafe"],
+    ]);
+    expect(() => transferAccountWrites({ transferAccounts: { boaAccount: "12ab" } })).toThrow();
+  });
+});
+
+// Awash's public receipt page, laid out as a real one (checked by hand 2026-12-14;
+// names and numbers changed): rows of label | ":" | value, and the title.
+const awashPage = (over: { title?: string; receiver?: string; account?: string; amount?: string; date?: string } = {}) => `
+<html><head><title>${over.title ?? "Transfer successful"}</title><style>td { padding: 2px; }</style></head><body>
+<table class="info-table">
+<tr><td><tt><span>Customer Name </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>SARA TESFAYE ALEMU</span></tt></td></tr>
+<tr><td><tt><span>Account No </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>01320******200/BANK</span></tt></td></tr>
+</table>
+<table class="info-table">
+<tr><td><tt><span>Transaction Date </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>${over.date ?? "2026-12-10 13:05:10"}</span></tt></td></tr>
+<tr><td><tt><span>Transaction Type </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>Send To Bank</span></tt></td></tr>
+<tr><td><tt><span>Amount </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>${over.amount ?? "1,450 ETB"}</span></tt></td></tr>
+<tr><td><tt><span>Charge </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>4.00 ETB</span></tt></td></tr>
+<tr><td><tt><span>Sender Account </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>01320******200/BANK</span></tt></td></tr>
+<tr><td><tt><span>Sender Name </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>SARA TESFAYE ALEMU</span></tt></td></tr>
+<tr><td><tt><span>Receiver Account </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>${over.account ?? "01320******8800"}</span></tt></td></tr>
+<tr><td><tt><span>Receiver Name </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>${over.receiver ?? "ABEBE KEBEDE CAFE"}</span></tt></td></tr>
+<tr><td><tt><span>Reason </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>Order</span></tt></td></tr>
+<tr><td><tt><span>Transaction ID </span></tt></td><td><tt><span>: </span></tt></td><td><tt><span>261210130510184</span></tt></td></tr>
+</table></body></html>`;
+
+describe("transfer: Awash receipts", () => {
+  const awashAccounts = { ...accounts, awashAccount: "013201234568800", awashName: "Abebe Kebede Cafe" };
+  const awashInput: MatchInput = { ...input, totalBirr: 1450, accounts: awashAccounts };
+
+  it("reads Awash's receipt page", () => {
+    expect(parseAwashReceipt(awashPage())).toEqual({
+      successful: true,
+      transactionType: "Send To Bank",
+      payer: "SARA TESFAYE ALEMU",
+      payerAccount: "01320******200/BANK",
+      receiver: "ABEBE KEBEDE CAFE",
+      receiverAccount: "01320******8800",
+      amount: 1450,
+      dateText: "2026-12-10 13:05:10",
+      reference: "261210130510184",
+      reason: "Order",
+    });
+    expect(parseAwashReceipt("<html><title>Error</title></html>")).toBeNull();
+  });
+
+  it("accepts a payment to the café's Awash account made for this order", () => {
+    expect(matchAwash(parseAwashReceipt(awashPage())!, awashInput)).toMatchObject({ ok: true, reference: "261210130510184", amount: 1450 });
+  });
+
+  it("accepts Awash → the café's CBE account (the receiver is the CBE account)", () => {
+    const r = parseAwashReceipt(awashPage({ account: "10001******5678" }))!;
+    expect(matchAwash(r, { ...awashInput, accounts: { ...accounts, awashAccount: "", awashName: "" } }).ok).toBe(true);
+  });
+
+  it.each([
+    ["not successful", { title: "Transfer failed" }, /didn't go through/],
+    ["another account", { account: "01320******9900" }, /café's account/],
+    ["another name", { receiver: "SOMEONE ELSE" }, /café's account/],
+    ["less than the order", { amount: "1,000 ETB" }, /receipt is for 1,000.00/],
+    ["an old receipt", { date: "2026-12-01 09:00:00" }, /before you placed/],
+    ["no date", { date: "" }, /date/],
+  ])("refuses %s", (_label, over, reason) => {
+    const r = matchAwash(parseAwashReceipt(awashPage(over))!, awashInput);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toMatch(reason);
+  });
+
+  it("refuses everything when the café has no Awash or CBE account", () => {
+    const none = { ...accounts, cbeAccount: "", awashAccount: "", awashName: "" };
+    expect(matchAwash(parseAwashReceipt(awashPage())!, { ...awashInput, accounts: none }).ok).toBe(false);
+  });
+
+  it("only ever fetches Awash's receipt page", () => {
+    const link = "https://awashpay.awashbank.com:8225/-2KL7HM344O-6QGJAP";
+    expect(parseAwashInput(`${link}.`)).toBe(link); // the SMS puts a full stop after it
+    expect(parseAwashInput("awashpay.awashbank.com:8225/-2KL7HM344O-6QGJAP")).toBe(link);
+    expect(parseAwashInput("https://evil.example:8225/-2KL7HM344O-6QGJAP")).toBeNull();
+    expect(parseAwashInput("https://awashpay.awashbank.com:9999/-2KL7HM344O-6QGJAP")).toBeNull();
+    expect(parseAwashInput("https://awashpay.awashbank.com:8225/awashbirrpro/receipts/x")).toBeNull();
+    expect(parseAwashInput("261204061430184")).toBeNull();
+  });
+
+  it("stores the Awash account as digits", () => {
+    expect(transferAccountWrites({ transferAccounts: { awashAccount: "0132 0123 4568 800", awashName: " Abebe  Cafe " } })).toEqual([
+      ["transfer_awash_account", "013201234568800"],
+      ["transfer_awash_name", "Abebe Cafe"],
+    ]);
+    expect(() => transferAccountWrites({ transferAccounts: { awashAccount: "12ab" } })).toThrow();
+  });
+});
+
+// Dashen's public receipt page, laid out as a real one (checked by hand
+// 2026-12-14; names and numbers changed).
+const dashenPage = (over: { bank?: string; account?: string; receiver?: string; amount?: string; date?: string; ref?: string } = {}) => `
+<html><head><title>Receipt</title></head><body><section><div>
+<p><strong>Sender Name:</strong> Sara Tesfaye Alemu</p><p><strong>Sender Account Number:</strong> 5002******011</p><p><strong>Service Type:</strong> Transfer to Dashen Bank</p><p><strong>Transaction Channel:</strong> Dashen Bank Super App</p><p><strong>Narrative:</strong> Transfer to Dashen Bank</p><p><strong>Receiver Name:</strong> ${over.receiver ?? "Abebe Kebede Cafe"}</p><p><strong>Beneficiary Bank Name: </strong> ${over.bank ?? "Dashen Bank Sc"}</p><p><strong>Institution Name: </strong> Dashen Bank sc</p><p><strong>Receiver Account Number: </strong> ${over.account ?? "5173******011"}</p><p><strong>Transaction Reference:</strong> ${over.ref ?? "173WDTS2634401Ab"}</p><p><strong>Transfer Reference:</strong> WDTS3176504701240938668</p><p><strong>Transaction Date:</strong> ${over.date ?? "Dec 10, 2026, 01:05:39 pm"}</p>
+</div></section>
+<table><tr>
+<td>Transaction Amount</td>
+<td >${over.amount ?? "ETB 1450.00"}</td>
+</tr><tr><td>Service Charge</td><td >ETB 0.00</td></tr>
+<tr class="total"><td>Total</td><td>ETB 1,450.00</td></tr></table></body></html>`;
+
+describe("transfer: Dashen receipts", () => {
+  const dashenInput: MatchInput = { ...input, totalBirr: 1450, accounts: { ...accounts, dashenAccount: "5173123456011", dashenName: "Abebe Kebede Cafe" } };
+  const ref = "173WDTS2634401Ab";
+
+  it("reads Dashen's receipt page", () => {
+    expect(parseDashenReceipt(dashenPage())).toEqual({
+      payer: "Sara Tesfaye Alemu",
+      payerAccount: "5002******011",
+      receiver: "Abebe Kebede Cafe",
+      receiverAccount: "5173******011",
+      receiverBank: "Dashen Bank Sc",
+      serviceType: "Transfer to Dashen Bank",
+      amount: 1450,
+      dateText: "Dec 10, 2026, 01:05:39 pm",
+      reference: ref,
+    });
+    expect(parseDashenReceipt("<html>prod app!</html>")).toBeNull();
+  });
+
+  it("accepts a payment to the café's Dashen account, in capitals so it can't be reused by changing case", () => {
+    const r = parseDashenReceipt(dashenPage())!;
+    expect(matchDashen(r, ref, dashenInput)).toMatchObject({ ok: true, reference: "173WDTS2634401AB", amount: 1450 });
+    expect(matchDashen(r, ref.toLowerCase(), dashenInput)).toMatchObject({ ok: true, reference: "173WDTS2634401AB" });
+  });
+
+  it("accepts Dashen → the café's CBE account only when the receipt names CBE", () => {
+    const toCbe = parseDashenReceipt(dashenPage({ bank: "Commercial Bank of Ethiopia", account: "10001******5678" }))!;
+    expect(matchDashen(toCbe, ref, dashenInput).ok).toBe(true);
+    // CBE-looking digits, but the receipt says the money went to Dashen.
+    const cafeCbeOnly = { ...dashenInput, accounts: { ...accounts, cbeAccount: "5173123456011" } };
+    expect(matchDashen(parseDashenReceipt(dashenPage())!, ref, cafeCbeOnly).ok).toBe(false);
+  });
+
+  it.each([
+    ["another account", { account: "5173******999" }, /café's account/],
+    ["another bank", { bank: "Awash Bank" }, /café's account/],
+    ["another name", { receiver: "Someone Else" }, /café's account/],
+    ["less than the order", { amount: "ETB 1000.00" }, /receipt is for 1,000.00/],
+    ["an old receipt", { date: "Dec 1, 2026, 09:00:00 am" }, /before you placed/],
+    ["a different reference", { ref: "173WDTS2634401Zz" }, /doesn't match/],
+  ])("refuses %s", (_label, over, reason) => {
+    const r = matchDashen(parseDashenReceipt(dashenPage(over))!, ref, dashenInput);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toMatch(reason);
+  });
+
+  it("takes a typed reference or Dashen's receipt link, and nothing else", () => {
+    expect(parseDashenInput(" 173WDTS2634401Ab ")).toBe(ref);
+    expect(parseDashenInput("https://receipts.dashenbanksc.com/receipt/173WDTS2634401Ab")).toBe(ref);
+    expect(parseDashenInput("https://evil.example/receipt/173WDTS2634401Ab")).toBeNull();
+    expect(parseDashenInput("https://receipts.dashenbanksc.com/other/173WDTS2634401Ab")).toBeNull();
+    expect(parseDashenInput("superappreceipt_979a.edef")).toBeNull();
+  });
+
+  it("stores the Dashen account as digits", () => {
+    expect(transferAccountWrites({ transferAccounts: { dashenAccount: "5173 1234 56011", dashenName: " Abebe  Cafe " } })).toEqual([
+      ["transfer_dashen_account", "5173123456011"],
+      ["transfer_dashen_name", "Abebe Cafe"],
+    ]);
+    expect(() => transferAccountWrites({ transferAccounts: { dashenAccount: "12ab" } })).toThrow();
   });
 });

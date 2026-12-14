@@ -114,6 +114,11 @@ async function fetchNew(token: string): Promise<CbeReceipt | null> {
     insecureTls: cbeInsecureTls(),
   });
   if (res.status === 404) return null;
+  // CBE answers 400 "Missing Headers" when CBE_APP_ID / CBE_APP_VERSION aren't
+  // set (or are no longer accepted): our setup, not the guest's receipt.
+  if (res.status === 400 && /x-app-id|missing headers/i.test(res.body.toString("utf8"))) {
+    throw new ReceiptServiceDown("CBE wants X-App-ID and X-App-Version: set CBE_APP_ID and CBE_APP_VERSION in the backend .env");
+  }
   if (res.status >= 500 || res.status === 0 || res.status === 429 || res.status === 401 || res.status === 403) throw new ReceiptServiceDown(`CBE answered ${res.status}`);
   if (res.status !== 200) return null;
   let d: Record<string, unknown>;

@@ -21,7 +21,7 @@ export const transferReceipts = pgTable(
     intent_id: uuid("intent_id")
       .notNull()
       .references(() => paymentIntents.id, { onDelete: "cascade" }),
-    // telebirr | cbe
+    // telebirr | cbe | boa | awash | dashen
     method: varchar("method", { length: 20 }),
     // The transaction number as the bank knows it, upper case (CBE tokens as given).
     reference: varchar("reference", { length: 80 }),

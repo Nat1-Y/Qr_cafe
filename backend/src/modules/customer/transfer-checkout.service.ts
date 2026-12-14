@@ -16,10 +16,14 @@ import { PaymentIntentsService } from "../payment/providers/payment-intents.serv
 import { ReceiptServiceDown } from "../payment/transfer/http";
 import { fetchTelebirrReceipt, TELEBIRR_REF } from "../payment/transfer/telebirr";
 import { fetchCbeReceipt, parseCbeInput } from "../payment/transfer/cbe";
-import { matchCbe, matchTelebirr, type MatchResult, type TransferMethod } from "../payment/transfer/match";
-import { readTransferAccounts } from "../payment/transfer/transfer-accounts";
+import { fetchBoaReceipt, parseBoaInput } from "../payment/transfer/boa";
+import { fetchAwashReceipt, parseAwashInput } from "../payment/transfer/awash";
+import { fetchDashenReceipt, parseDashenInput } from "../payment/transfer/dashen";
+import { matchAwash, matchBoa, matchDashen, matchCbe, matchTelebirr, TRANSFER_METHODS, type MatchResult, type TransferMethod } from "../payment/transfer/match";
+import { accountFor, readTransferAccounts, receiptAccepted } from "../payment/transfer/transfer-accounts";
+import { AssistService } from "../order/assist.service";
 import { sniffImage } from "./branch-images.service";
-import { CustomerAccessService } from "./customer-access.service";
+import { CustomerAccessService, type CafeAccess } from "./customer-access.service";
 import { GuestCheckoutService, LATE_PAYMENT_WINDOW_MS } from "./guest-checkout.service";
 import { isUniqueViolation } from "./customer-order.service";
 
@@ -32,10 +36,10 @@ type IntentRow = typeof paymentIntents.$inferSelect & { age_ms: number };
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const MAX_ATTEMPTS_KEPT = 10;
-const METHOD_NAME: Record<TransferMethod, string> = { telebirr: "telebirr", cbe: "CBE" };
+const METHOD_NAME: Record<TransferMethod, string> = { telebirr: "telebirr", cbe: "CBE", boa: "Bank of Abyssinia", awash: "Awash Bank", dashen: "Dashen Bank" };
 
 /**
- * A guest paying by transfer to the café's own telebirr or CBE account (see
+ * A guest paying by transfer to the café's own telebirr, CBE, Bank of Abyssinia, Awash or Dashen account (see
  * TransferProvider). The guest attaches a photo of the receipt, then gives the
  * transaction number, which we look up at the bank's own receipt service and
  * match to the order: the café's account, at least the order total, completed,
@@ -51,6 +55,7 @@ export class TransferCheckoutService {
     private readonly intents: PaymentIntentsService,
     private readonly checkout: GuestCheckoutService,
     private readonly access: CustomerAccessService,
+    private readonly assist: AssistService,
   ) {}
 
   async details(ref: string) {
@@ -63,9 +68,10 @@ export class TransferCheckoutService {
       .from(transferReceipts)
       .where(eq(transferReceipts.intent_id, intent.id))
       .limit(1);
-    const methods: Array<{ id: TransferMethod; account: string; name: string }> = [];
-    if (a.telebirrPhone) methods.push({ id: "telebirr", account: a.telebirrPhone, name: a.telebirrName });
-    if (a.cbeAccount) methods.push({ id: "cbe", account: a.cbeAccount, name: a.cbeName });
+    // Every account the café takes, in a fixed order (telebirr, CBE, BOA, Awash, Dashen).
+    const methods = TRANSFER_METHODS.map((id) => ({ id, ...accountFor(a, id) })).filter((m) => m.account);
+    // Whose receipts it takes: those banks, and Awash's and Dashen's also for money sent to the café's CBE.
+    const receipts = TRANSFER_METHODS.filter((id) => receiptAccepted(a, id));
     return {
       reference: intent.id,
       merchant: settings.displayName || branch?.name || "Café",
@@ -75,6 +81,7 @@ export class TransferCheckoutService {
       open: this.isOpen(intent),
       return_url: this.returnUrl(intent),
       methods,
+      receipts,
       has_photo: Boolean(row?.photo_bytes),
     };
   }
@@ -105,10 +112,10 @@ export class TransferCheckoutService {
     if (intent.status === "succeeded") return this.done(intent.id);
     if (!this.isOpen(intent)) throw new ConflictException("This payment has timed out. Go back and start your order again.");
 
-    const method = body?.method === "telebirr" || body?.method === "cbe" ? (body.method as TransferMethod) : null;
-    if (!method) throw new BadRequestException("Choose telebirr or CBE.");
+    const method = TRANSFER_METHODS.find((m) => m === body?.method) ?? null;
+    if (!method) throw new BadRequestException("Choose how you paid.");
     const accounts = await readTransferAccounts(intent.branch_id);
-    if ((method === "telebirr" && !accounts.telebirrPhone) || (method === "cbe" && !accounts.cbeAccount)) {
+    if (!receiptAccepted(accounts, method)) {
       throw new BadRequestException(`This café doesn't take ${METHOD_NAME[method]} transfers.`);
     }
     const [row] = await db.select().from(transferReceipts).where(eq(transferReceipts.intent_id, intent.id)).limit(1);
@@ -131,6 +138,30 @@ export class TransferCheckoutService {
         const r = await fetchTelebirrReceipt(reference);
         receipt = r;
         result = r ? matchTelebirr(reference, r, matchInput) : { ok: false, reason: "telebirr has no payment with that number. Check it and try again." };
+      } else if (method === "awash") {
+        const link = parseAwashInput(typed);
+        if (!link) throw new BadRequestException("Paste the receipt link from Awash Bank's SMS (it starts with awashpay.awashbank.com).");
+        const r = await fetchAwashReceipt(link);
+        receipt = r;
+        result = r ? matchAwash(r, matchInput) : { ok: false, reason: "Awash Bank has no receipt at that link. Check it and try again." };
+        // The link doesn't show the transaction ID: check it once Awash has given it.
+        if (result.ok) await this.assertUnused(method, result.reference, intent.id);
+      } else if (method === "dashen") {
+        const reference = parseDashenInput(typed);
+        if (!reference) throw new BadRequestException("Enter the Transaction Reference from your Dashen Bank receipt, like 173WDTS2631301Yz.");
+        await this.assertUnused(method, reference.toUpperCase(), intent.id);
+        const r = await fetchDashenReceipt(reference);
+        receipt = r;
+        result = r ? matchDashen(r, reference, matchInput) : { ok: false, reason: "Dashen Bank has no payment with that reference. Check it, letter for letter, and try again." };
+      } else if (method === "boa") {
+        const input = parseBoaInput(typed);
+        if (!input) throw new BadRequestException("Enter the Bank of Abyssinia reference (it starts with FT).");
+        await this.assertUnused(method, input.reference, intent.id);
+        const r = await fetchBoaReceipt(input, accounts.boaAccount);
+        receipt = r;
+        result = r
+          ? matchBoa(r, input.reference, matchInput)
+          : { ok: false, reason: "Bank of Abyssinia has no payment with that reference. Check it and try again." };
       } else {
         const input = parseCbeInput(typed);
         if (!input) {
@@ -179,6 +210,26 @@ export class TransferCheckoutService {
     await this.checkout.fulfill(intent.id);
     this.logger.log(`Transfer ${method} ${result.reference} paid checkout ${intent.id}`);
     return this.done(intent.id);
+  }
+
+  /**
+   * "My bank isn't here": call a waiter to the guest's table, like the guest
+   * app's Call waiter button.
+   */
+  async help(ref: string): Promise<void> {
+    const intent = await this.find(ref);
+    const tableId = ((intent.checkout ?? {}) as { table_id?: string }).table_id;
+    if (!tableId) throw new BadRequestException("Please ask a member of staff for help.");
+    // Only the branch is needed to find the table; the rest of CafeAccess isn't used for that.
+    const table = await this.access.table({ branchId: intent.branch_id } as CafeAccess, tableId);
+    this.assist.raise(intent.branch_id, {
+      type: "call_waiter",
+      table_number: table.tableNumber,
+      table_label: table.label,
+      waiter_id: table.assignedWaiterId,
+      waiter_name: table.assignedWaiterName,
+      order_numbers: [],
+    });
   }
 
   private async done(intentId: string) {
