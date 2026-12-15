@@ -10,8 +10,9 @@ import {
 } from "../../db/schema";
 import { and, eq } from "drizzle-orm";
 import { hash, compare } from "bcryptjs";
-import { requireBranchId, requireBusinessId, tenantInsert } from "../../common/tenant/tenant-context";
+import { getTenant, requireBranchId, requireBusinessId, tenantInsert } from "../../common/tenant/tenant-context";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
+import { queueTillWipes } from "../data-cleanup/till-wipe";
 import {
   CONFIGURABLE_HISTORY_ROLES,
   DEFAULT_HISTORY_LOOKBACK_DAYS,
@@ -50,6 +51,10 @@ export class SettingsService {
       const oResult = await tx
         .delete(orders)
         .where(eq(orders.branch_id, branchId));
+
+      // Tills keep their own copy and never remove an order by themselves, so
+      // tell each one to clear it. They do it the next time they are online.
+      await queueTillWipes(tx, branchId, getTenant()?.userId);
 
       console.log(`[SettingsService] Data cleanup: Removed payments and orders for branch ${branchId}.`);
 

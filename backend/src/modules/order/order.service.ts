@@ -52,6 +52,7 @@ import {
   parseLookbackMap,
   resolveLookbackDays,
 } from "../../common/history/lookback";
+import { tillWipeCutoff } from "../data-cleanup/till-wipe";
 import { OrdersGateway } from "./orders.gateway";
 import {
   ORDER_STATUS_PRIORITY,
@@ -1048,6 +1049,15 @@ export class OrderService {
       )
       .for("update");
     if (!verifiedOrder) {
+      // Unless the owner deleted it: a till told to clear its data first sends
+      // everything it has, and a payment for a deleted order can never land.
+      // Say "got it", or the till waits forever and never clears itself.
+      const paidAt = new Date(paid_at ?? created_at ?? NaN);
+      const cutoff = await tillWipeCutoff(tx, requireBranchId());
+      if (cutoff && paidAt.getTime() <= cutoff.getTime()) {
+        return { id, persisted: true as const };
+      }
+
       // The order hasn't landed on the backend yet — very possibly because
       // its own sync is still in flight or got skipped this same cycle
       // (ordersPushTask and paymentsPushTask push independently; there is no
