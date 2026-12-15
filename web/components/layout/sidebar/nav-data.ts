@@ -9,7 +9,6 @@ import {
   SmartphoneIcon,
   WarehouseIcon,
   StoreIcon,
-  ArrowLeftRightIcon,
   UsersIcon,
   Building2Icon,
   BarChart3Icon,
@@ -167,8 +166,6 @@ export const ownerAreas: NavArea[] = [
     homeOnly: true,
     items: [
       { title: "Store locations", href: "/dashboard/store/locations", icon: WarehouseIcon, resource: "inventory" },
-      { title: "Move items", href: "/dashboard/inventory/transfers", icon: ArrowLeftRightIcon, resource: "transfers" },
-      { title: "Item history", href: "/dashboard/inventory/ledger", icon: ScrollTextIcon, resource: "inventory" },
     ],
   },
   {
