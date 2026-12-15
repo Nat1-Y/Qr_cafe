@@ -83,8 +83,8 @@ export function countLowOverall(items: StockItem[]): number {
 
 // ── units ────────────────────────────────────────────────────────────────
 // Weight and volume units carry a `factor`, so the size of one in another is
-// worked out for you. Containers (box, carton…) have no fixed size: the user
-// types how many small units are in one.
+// worked out for you. Anything else (box, bottle…) is typed under "Other…"; an
+// item with such a unit keeps it, and the user types how many are in one.
 
 export type UnitDef = {
   value: string;
@@ -99,17 +99,6 @@ export const UNIT_GROUPS: { group: string; units: UnitDef[] }[] = [
     units: [
       { value: "piece", label: "Piece" },
       { value: "dozen", label: "Dozen (12 pieces)" },
-      { value: "pack", label: "Pack" },
-      { value: "box", label: "Box" },
-      { value: "carton", label: "Carton" },
-      { value: "case", label: "Case" },
-      { value: "crate", label: "Crate" },
-      { value: "bag", label: "Bag" },
-      { value: "sack", label: "Sack" },
-      { value: "bottle", label: "Bottle" },
-      { value: "can", label: "Can" },
-      { value: "sachet", label: "Sachet" },
-      { value: "roll", label: "Roll" },
     ],
   },
   {
