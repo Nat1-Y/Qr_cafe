@@ -3,7 +3,7 @@
 import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { toast } from "@/lib/i18n/toast";
-import { AlertTriangleIcon, CheckCircle2Icon, KeyRoundIcon, ReceiptTextIcon, WalletCardsIcon } from "@/components/icons";
+import { AlertTriangleIcon, CheckCircle2Icon, KeyRoundIcon, WalletCardsIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,8 +49,6 @@ type Gateway = {
 
 type GatewaysResponse = {
   public_api_url: string | null;
-  /** TESTING ONLY: guests may order now and pay at the counter. */
-  counter: { enabled: boolean };
   gateways: Gateway[];
 };
 
@@ -250,24 +248,7 @@ export default function PaymentGatewaysPage() {
     }
   };
 
-  const [savingCounter, setSavingCounter] = useState(false);
-  const setCounter = async (enabled: boolean) => {
-    setSavingCounter(true);
-    try {
-      const res = await apiFetch<{ data: GatewaysResponse }>("/platform/payment-gateways-settings", {
-        method: "PUT",
-        body: JSON.stringify({ counter_enabled: enabled }),
-      });
-      setData(res.data);
-      toast.success(enabled ? "Pay at the counter is on" : "Pay at the counter is off");
-    } catch (e) {
-      toast.error(friendlyError(e, "Couldn't save. Please try again."));
-    } finally {
-      setSavingCounter(false);
-    }
-  };
-
-  const anyOn = (data?.gateways.some((g) => g.ready) ?? false) || Boolean(data?.counter.enabled);
+  const anyOn = data?.gateways.some((g) => g.ready) ?? false;
 
   return (
     <div className="space-y-6">
@@ -317,33 +298,6 @@ export default function PaymentGatewaysPage() {
                 {savingUrl ? "Saving…" : "Save"}
               </Button>
             </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <CardTitle className="flex flex-wrap items-center gap-2">
-                    <ReceiptTextIcon className="size-5 text-muted-foreground" /> Pay at the counter
-                    <Badge variant="warning">For testing</Badge>
-                    {data.counter.enabled ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
-                  </CardTitle>
-                  <CardDescription className="mt-1">
-                    Guests can send their order without paying first; it goes to the kitchen straight away and the cashier
-                    takes the money at the Till. Use it only for testing, and switch it off before going live.
-                  </CardDescription>
-                </div>
-                <label className="flex items-center gap-3 text-sm font-medium text-foreground">
-                  Offer &ldquo;Pay at the counter&rdquo;
-                  <Switch
-                    checked={data.counter.enabled}
-                    disabled={savingCounter}
-                    onCheckedChange={(v) => void setCounter(v)}
-                    aria-label="Offer pay at the counter"
-                  />
-                </label>
-              </div>
-            </CardHeader>
           </Card>
 
           {data.gateways.map((g) => (

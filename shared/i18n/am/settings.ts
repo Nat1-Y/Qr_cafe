@@ -143,7 +143,6 @@ export const settings: Record<string, string> = {
   "How guests pay": "ደንበኞች እንዴት እንደሚከፍሉ",
   "Guests pay online on their phone before ordering. An order reaches the kitchen only once it’s paid, and it prints straight away: no cashier has to accept it.": "ደንበኞች ከማዘዛቸው በፊት በስልካቸው ኦንላይን ይከፍላሉ። ኦርደሩ ኩሽና የሚደርሰው ከተከፈለ በኋላ ብቻ ነው፤ ወዲያውም ይታተማል፤ ካሸር መቀበል አያስፈልገውም።",
   "Ways to pay": "የመክፈያ መንገዶች",
-  "“Pay at the counter” is on for testing: guests can order without paying first, and the cashier collects at the Till.": "“ካውንተር ላይ ክፈል” ለሙከራ በርቷል፦ ደንበኞች ሳይከፍሉ ማዘዝ ይችላሉ፤ ካሸሩ በካሹ ላይ ያስከፍላል።",
   "No way to pay is set up yet, so guests can’t order from their phones. Add your telebirr number or CBE account under Pay by transfer, or the platform team switches on Chapa or EthSwitch for your café.": "እስካሁን የመክፈያ መንገድ ስላልተዘጋጀ ደንበኞች በስልካቸው ማዘዝ አይችሉም። በ“በትራንስፈር ይክፈሉ” ስር የቴሌብር ቁጥርዎን ወይም የCBE አካውንትዎን ይጨምሩ፤ ወይም የፕላትፎርም ቡድኑ Chapa ወይም EthSwitch ያበራልዎታል።",
   "Test payments only: guests see a test payment page and no real money is taken. Don’t take real orders until you add an account under Pay by transfer, or Chapa or EthSwitch is switched on.": "የሙከራ ክፍያ ብቻ ነው፦ ደንበኞች የሙከራ ገጽ ያያሉ፤ እውነተኛ ብር አይወሰድም። በ“በትራንስፈር ይክፈሉ” ስር አካውንት እስኪጨምሩ ወይም Chapa ወይም EthSwitch እስኪበራ እውነተኛ ኦርደር አይቀበሉ።",
   "The money shows under Customer payments. Paid orders print on each section’s printer automatically.": "ብሩ በ“የደንበኞች ክፍያ” ስር ይታያል። የተከፈሉ ኦርደሮች በየክፍሉ ፕሪንተር በራሳቸው ይታተማሉ።",

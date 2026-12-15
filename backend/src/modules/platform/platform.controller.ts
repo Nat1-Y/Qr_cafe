@@ -64,7 +64,7 @@ export class PlatformController {
   }
 
   @ApiOperation({
-    summary: "Platform payment settings: the API's public address (gateway notices) and, for testing, pay at the counter",
+    summary: "Platform payment settings: the API's public address (gateway notices)",
   })
   @Put("payment-gateways-settings")
   async updatePaymentSettings(@Body() body: any) {
@@ -72,10 +72,6 @@ export class PlatformController {
     if (body && "public_api_url" in body) {
       const url = await this.gateways.setPublicApiUrl(body.public_api_url ?? null, actor);
       await this.platform.recordPaymentGatewayChange("Payment notices address", { public_api_url: url });
-    }
-    if (body && "counter_enabled" in body) {
-      const enabled = await this.gateways.setCounterEnabled(body.counter_enabled, actor);
-      await this.platform.recordPaymentGatewayChange("Pay at the counter (testing)", { enabled });
     }
     return { status: "success", data: await this.gateways.describe() };
   }

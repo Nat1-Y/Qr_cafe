@@ -1,12 +1,10 @@
 // The contract every way of paying for a QR order implements. Guests pay
-// online before their order goes in (a "pay at the counter" switch exists for
-// testing only, off by default — see counter.provider.ts):
+// online before their order goes in:
 // a real gateway (Chapa, EthSwitch) on a live server, or the test gateway
 // while developing. The registry, webhook/callback routes, intent bookkeeping
 // and settlement are shared; each gateway is one adapter file in this folder.
 
-/** "counter" is TESTING ONLY: order now, pay at the till (see counter.provider.ts). */
-export type PaymentProviderId = "mock" | "chapa" | "ethswitch" | "transfer" | "counter";
+export type PaymentProviderId = "mock" | "chapa" | "ethswitch" | "transfer";
 
 export const PAYMENT_INTENT_STATUS = [
   "created",

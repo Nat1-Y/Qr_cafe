@@ -200,14 +200,11 @@ export class QrSettingsController {
 
   private async payments(branchId: string) {
     const options = await this.providers.enabledOptions(branchId);
-    const online = options.filter((o) => o.id !== "counter");
     return {
       ready: options.length > 0,
       options,
       // Only the test gateway online: no real money is taken.
-      test_only: online.length > 0 && online.every((o) => o.id === "mock"),
-      // TESTING ONLY: guests may order now and pay at the counter.
-      counter: options.some((o) => o.id === "counter"),
+      test_only: options.length > 0 && options.every((o) => o.id === "mock"),
     };
   }
 

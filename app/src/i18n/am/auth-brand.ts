@@ -220,9 +220,6 @@ export const authBrand: Record<string, string> = {
   "to this account:": "ወደዚህ አካውንት፦",
   "Copy the {label}": "{label} ኮፒ አድርግ",
   "Keep the receipt: it must be a telebirr, CBE or Bank of Abyssinia receipt.": "ደረሰኙን ያስቀምጡ፦ የቴሌብር፣ የCBE ወይም የአቢሲኒያ ባንክ ደረሰኝ መሆን አለበት።",
-  "Can't pay with these?": "በእነዚህ መክፈል አልቻሉም?",
-  "Call a waiter for help": "እንዲረዳዎ ዌይተር ይጥሩ",
-  "A waiter is on the way to your table to help you pay.": "እንዲከፍሉ የሚረዳዎ ዌይተር ወደ ጠረጴዛዎ እየመጣ ነው።",
   "the café": "ካፌው",
   "This is a {bank} receipt, but {merchant} doesn't take {bank} transfers.": "ይህ የ{bank} ደረሰኝ ነው፤ ግን {merchant} በ{bank} የተላከ ብር አይቀበልም።",
   "This is a {bank} receipt. Its code doesn't include the number, so please type it.": "ይህ የ{bank} ደረሰኝ ነው። ኮዱ ቁጥሩን ስለማያሳይ እባክዎ ቁጥሩን ይጻፉ።",
@@ -244,4 +241,5 @@ export const authBrand: Record<string, string> = {
   "It's on your Dashen receipt, like 173WDTS2631301Yz. Type it exactly, small and capital letters as shown, or paste the receipt link.": "በዳሽን ደረሰኝዎ ላይ አለ፣ ለምሳሌ 173WDTS2631301Yz። ትንንሽና ትልልቅ ፊደላቱን ሳይቀይሩ ልክ እንዳለ ይጻፉት፤ ወይም የደረሰኙን ሊንክ ይለጥፉ።",
   "e.g. 173WDTS2631301Yz": "ለምሳሌ፦ 173WDTS2631301Yz",
   "My bank isn't here": "ባንኬ እዚህ የለም",
+  "If you need help, call a waiter to assist you.": "እርዳታ ከፈለጉ ዌይተር ይጥሩ፣ ይረዳዎታል።",
 };

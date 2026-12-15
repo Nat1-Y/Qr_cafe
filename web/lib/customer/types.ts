@@ -100,14 +100,11 @@ export interface PaymentOption {
 
 /** A checkout (guests pay before ordering): where to pay, until it's paid. */
 export interface CheckoutStarted {
-  /** Null for "pay at the counter" (testing), which has no payment attempt. */
-  intent_id: string | null;
+  intent_id: string;
   status: PaymentStatus;
   checkout_url: string | null;
   total: number;
   provider: string;
-  /** "Pay at the counter" (testing): the order, already sent, unpaid. */
-  order?: GuestOrder;
 }
 
 export type PaymentStatus = "created" | "pending" | "succeeded" | "failed" | "cancelled" | "expired";

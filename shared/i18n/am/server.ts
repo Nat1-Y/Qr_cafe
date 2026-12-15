@@ -216,7 +216,6 @@ export const server: Record<string, string> = {
   "Chapa isn't set up.": "ቻፓ አልተዘጋጀም።",
   "Chapa didn't accept the secret key.": "ቻፓ ሚስጥራዊ ቁልፉን አልተቀበለም።",
   "Chapa couldn't check the payment.": "ቻፓ ክፍያውን ማረጋገጥ አልቻለም።",
-  "Paying at the counter needs no payment page.": "በካውንተር መክፈል የክፍያ ገጽ አያስፈልገውም።",
   "Paying with EthSwitch isn't available right now.": "አሁን በኢትስዊች መክፈል አይቻልም።",
   "EthSwitch isn't set up.": "ኢትስዊች አልተዘጋጀም።",
   "EthSwitch couldn't check the payment.": "ኢትስዊች ክፍያውን ማረጋገጥ አልቻለም።",
