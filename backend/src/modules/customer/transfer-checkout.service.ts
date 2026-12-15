@@ -15,7 +15,7 @@ import { branches } from "../../db/tables/branches.table";
 import { PaymentIntentsService } from "../payment/providers/payment-intents.service";
 import { ReceiptServiceDown } from "../payment/transfer/http";
 import { fetchTelebirrReceipt, TELEBIRR_REF } from "../payment/transfer/telebirr";
-import { fetchCbeReceipt, parseCbeInput } from "../payment/transfer/cbe";
+import { CbeLinkRefused, fetchCbeReceipt, parseCbeInput } from "../payment/transfer/cbe";
 import { fetchBoaReceipt, parseBoaInput } from "../payment/transfer/boa";
 import { fetchAwashReceipt, parseAwashInput } from "../payment/transfer/awash";
 import { fetchDashenReceipt, parseDashenInput } from "../payment/transfer/dashen";
@@ -177,6 +177,9 @@ export class TransferCheckoutService {
     } catch (err) {
       if (err instanceof ReceiptServiceDown) {
         this.logger.warn(`Transfer check ${intent.id} (${method}): ${err.message}`);
+        if (err instanceof CbeLinkRefused) {
+          throw new ServiceUnavailableException("We can't check this CBE receipt link right now. Type the transaction ID from your receipt instead: it starts with FT.");
+        }
         throw new ServiceUnavailableException(`We couldn't reach ${METHOD_NAME[method]} to check your payment. Please try again in a minute.`);
       }
       throw err;

@@ -12,6 +12,13 @@
 const pdf: (data: Buffer) => Promise<{ text: string }> = require("pdf-parse/lib/pdf-parse.js");
 import { cbeInsecureTls, httpsGet, ReceiptServiceDown } from "./http";
 
+/**
+ * CBE won't open its new receipt links for us: CBE_APP_ID / CBE_APP_VERSION are
+ * missing or no longer accepted. Waiting doesn't help, but the FT number does
+ * (it is checked at another CBE address that needs neither).
+ */
+export class CbeLinkRefused extends ReceiptServiceDown {}
+
 export interface CbeReceipt {
   payer: string | null;
   payerAccount: string | null;
@@ -117,7 +124,7 @@ async function fetchNew(token: string): Promise<CbeReceipt | null> {
   // CBE answers 400 "Missing Headers" when CBE_APP_ID / CBE_APP_VERSION aren't
   // set (or are no longer accepted): our setup, not the guest's receipt.
   if (res.status === 400 && /x-app-id|missing headers/i.test(res.body.toString("utf8"))) {
-    throw new ReceiptServiceDown("CBE wants X-App-ID and X-App-Version: set CBE_APP_ID and CBE_APP_VERSION in the backend .env");
+    throw new CbeLinkRefused("CBE wants X-App-ID and X-App-Version: set CBE_APP_ID and CBE_APP_VERSION in the backend .env");
   }
   if (res.status >= 500 || res.status === 0 || res.status === 429 || res.status === 401 || res.status === 403) throw new ReceiptServiceDown(`CBE answered ${res.status}`);
   if (res.status !== 200) return null;

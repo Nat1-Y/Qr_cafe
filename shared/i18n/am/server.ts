@@ -230,6 +230,7 @@ export const server: Record<string, string> = {
   "{x} can't contain spaces.": "{x} ክፍተት መያዝ አይችልም።",
   "Fill in {x} before switching {x2} on.": "{x2}ን ከማብራትዎ በፊት {x}ን ይሙሉ።",
   "Enter a web address.": "የድረ-ገጽ አድራሻ ያስገቡ።",
+  "We can't check this CBE receipt link right now. Type the transaction ID from your receipt instead: it starts with FT.": "ይህን የCBE ደረሰኝ ሊንክ አሁን ማረጋገጥ አልቻልንም። በምትኩ ከደረሰኝዎ ላይ በFT የሚጀምረውን የትራንዛክሽን ቁጥር ይጻፉ።",
   "We couldn't reach {x}. Please try again.": "{x}ን ማግኘት አልቻልንም። እባክዎ እንደገና ይሞክሩ።",
   "That way of paying isn't available here right now.": "ያ የክፍያ መንገድ አሁን እዚህ አይሰራም።",
   "We don't know this way of paying.": "ይህን የክፍያ መንገድ አናውቀውም።",
