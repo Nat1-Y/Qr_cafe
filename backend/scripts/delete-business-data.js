@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // Delete everything one business has recorded (orders, payments, expenses,
-// stock amounts, debts, buying, cleaning…) and tell its tills to clear their
-// own copies. Other businesses are never touched.
+// debts, buying, cleaning…) and tell its tills to clear their own copies. The
+// store stays exactly as it is. Other businesses are never touched.
 //
 //   node scripts/delete-business-data.js                          list the businesses
 //   node scripts/delete-business-data.js --business "Fikre"       only show what would go
 //   node scripts/delete-business-data.js --business "Fikre" --yes delete it (no undo)
 //
 // --business takes the exact name, slug or id. Kept: the business, branches,
-// staff and sign-ins, paired devices, menu, recipes, tables, store items and
-// locations, suppliers, credit customers (what they owe goes to 0), settings.
+// staff and sign-ins, paired devices, menu, recipes, tables, the whole store
+// (items, amounts, locations, stock history), suppliers, credit customers (what
+// they owe goes to 0), settings.
 //
 // On the live server run it in Coolify: QR-Cafe backend -> Terminal.
 const path = require('path');
@@ -24,8 +25,7 @@ const { Client } = require('pg');
 const DELETE = [
   'transfer_receipts', 'payment_intents', 'payments', 'delivery_payments',
   'delivery_order_details', 'org_credit_transactions', 'org_credit_payments',
-  'order_item_additions', 'order_status_logs', 'stock_movements', 'order_items',
-  'orders', 'customer_sessions', 'stock_transfer_items', 'stock_transfers',
+  'order_item_additions', 'order_status_logs', 'order_items', 'orders', 'customer_sessions',
   'purchase_returns', 'supplier_payments', 'purchase_invoices', 'goods_receipts',
   'purchase_orders', 'purchase_requests', 'purchase_events', 'store_requests',
   'debt_entries', 'debt_people', 'expenses', 'housekeeping_done',
@@ -36,6 +36,7 @@ const KEEP = [
   'role_permissions', 'payment_methods', 'delivery_methods', 'couriers',
   'menu_items', 'main_categories', 'categories', 'menu_item_categories',
   'inventory_items', 'inventory_item_links', 'inventory_stock', 'stock_locations',
+  'stock_movements', 'stock_transfers', 'stock_transfer_items',
   'recipes', 'recipe_ingredients', 'system_settings', 'dining_tables',
   'organizations', 'suppliers', 'housekeeping_jobs', 'telegram_links',
   'telegram_link_codes', 'telegram_sent', 'platform_audit_logs',
@@ -43,7 +44,6 @@ const KEEP = [
 ];
 // Kept rows that also hold recorded amounts: [what, sql].
 const RESET = [
-  ['stock amounts set to 0', 'UPDATE inventory_stock SET quantity = 0 WHERE business_id = $1 AND quantity <> 0'],
   ['credit customers set to owe 0', 'UPDATE organizations SET credit_balance = 0 WHERE business_id = $1 AND credit_balance <> 0'],
   ['tables set to free', "UPDATE dining_tables SET status = 'available' WHERE business_id = $1 AND status <> 'available'"],
   ['waiter wallet payouts', "DELETE FROM system_settings WHERE business_id = $1 AND key = 'waiter_wallet_payouts'"],

@@ -19,6 +19,7 @@ import {
   orders,
   payments,
   stockLocations,
+  stockMovements,
   users,
 } from "../src/db/tables";
 import { resetRateLimits, startApp } from "./helpers/app";
@@ -157,6 +158,7 @@ describe("delete-business-data command", () => {
       const [loc] = await db.insert(stockLocations).values({ ...t, name: "Main", slug: "main" } as any).returning();
       const [item] = await db.insert(inventoryItems).values({ ...t, name: "Beer", unit: "pcs" } as any).returning();
       await db.insert(inventoryStock).values({ ...t, inventory_item_id: item.id, location_id: loc.id, quantity: 24 });
+      await db.insert(stockMovements).values({ ...t, inventory_item_id: item.id, location_id: loc.id, order_id: id, movement_type: "sale", quantity_delta: -1 });
     }
     const count = async (table: any, f: BranchFixture) =>
       (await db.select().from(table).where(eq(table.business_id, f.businessId))).length;
@@ -174,7 +176,10 @@ describe("delete-business-data command", () => {
       expect(await count(table, A)).toBe(0);
       expect(await count(table, B)).toBe(1);
     }
-    expect([await stock(A), await stock(B)]).toEqual([0, 24]);
+    // The store stays exactly as it was: items, amounts and history.
+    expect([await stock(A), await stock(B)]).toEqual([24, 24]);
+    expect(await count(inventoryItems, A)).toBe(1);
+    expect(await count(stockMovements, A)).toBe(1);
     expect(await count(menuItems, A)).toBe(5);
     expect(await count(users, A)).toBe(2);
 
