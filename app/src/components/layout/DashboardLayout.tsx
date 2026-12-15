@@ -54,6 +54,8 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { name: 'Items sold today', href: '/dashboard/cashier/items-sold', icon: Receipt, roles: ['cashier'], group: 'Daily work' },
   {name: 'Settings', href: '/dashboard/settings/data-management', icon: Wrench, roles: ['admin'], group: 'Settings' },
   { name: 'Printer settings', href: '/dashboard/settings/printer-settings', icon: Printer, roles: ['admin'], group: 'Settings' },
+  // Same page for cashiers. The owner's printer password (if set) still guards it.
+  { name: 'Printer settings', href: '/dashboard/cashier/printer-settings', icon: Printer, roles: ['cashier'], group: 'Settings' },
   { name: 'App updates', href: '/dashboard/settings/updates', icon: RefreshCw, roles: ['admin', 'cashier'], group: 'Settings' },
 
 ];

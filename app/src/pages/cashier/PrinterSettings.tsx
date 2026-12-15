@@ -106,7 +106,7 @@ function statusPillClass(status?: string) {
 }
 function statusLabel(status?: string) {
   const s = (status || '').toLowerCase();
-  if (s === 'idle') return 'Ready';
+  if (s === 'idle') return 'Ready to print';
   if (s === 'printing') return 'Printing';
   if (s === 'disabled') return 'Turned off';
   return 'Not known';
