@@ -45,7 +45,7 @@ export function SiteHeader() {
       </Button>
       <BackHome />
       <BranchSwitcher />
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         <LanguageSwitch />
         {isClient ? <NotificationBell bearer={getToken()} /> : null}
       </div>

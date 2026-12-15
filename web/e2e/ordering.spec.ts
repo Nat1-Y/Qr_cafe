@@ -46,10 +46,10 @@ test("guest orders and pays, owner sees the paid order", async ({ page, browser 
   await owner.getByRole("textbox", { name: "Username" }).fill(OWNER_USER);
   await owner.getByRole("textbox", { name: "Password" }).fill(OWNER_PASS);
   await owner.getByRole("button", { name: "Sign in", exact: true }).click();
-  await owner.waitForURL(/\/dashboard/);
+  // Signing in lands on Home by itself.
+  await owner.waitForURL(/\/dashboard\/home/);
 
   // Home card → Daily work cards → the Orders card opens the orders below.
-  await owner.goto("/dashboard/home");
   await owner.getByRole("link", { name: "Daily work", exact: true }).click();
   await owner.getByRole("button", { name: /^Orders/ }).click();
   await expect(owner.getByRole("heading", { name: "Orders", level: 2 })).toBeVisible();

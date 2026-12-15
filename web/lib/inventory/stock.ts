@@ -163,32 +163,3 @@ export function withUnits<T extends { unit: string; base_unit: string; pieces_pe
   if (suggested != null) merged.pieces_per_unit = String(suggested);
   return merged;
 }
-
-// ── changing an amount ──────────────────────────────────────────────────
-
-export type AdjustInput = {
-  mode: "set" | "delta";
-  value: string;
-  unit: "base" | "purchase";
-  piecesPerUnit: number | undefined;
-};
-
-/**
- * The body for "change stock amount", always in small (base) units, or a
- * plain-words error to show instead.
- */
-export function adjustBody(
-  placeId: string,
-  input: AdjustInput,
-): { ok: true; body: { location_id: string; quantity?: number; delta?: number } } | { ok: false; error: string } {
-  const pieces = Math.max(1, Number(input.piecesPerUnit || 1));
-  const entered = Number(input.value);
-  if (input.value.trim() === "" || Number.isNaN(entered)) return { ok: false, error: "Enter an amount." };
-  const base = input.unit === "purchase" ? entered * pieces : entered;
-  if (input.mode === "delta") {
-    if (base === 0) return { ok: false, error: "Enter an amount to add or take away." };
-    return { ok: true, body: { location_id: placeId, delta: base } };
-  }
-  if (base < 0) return { ok: false, error: "The amount can't be below zero." };
-  return { ok: true, body: { location_id: placeId, quantity: base } };
-}

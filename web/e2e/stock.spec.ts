@@ -33,8 +33,17 @@ test("owner adds a store, then items in it", async ({ page }) => {
   // A store of its own, so the test never touches real stock.
   const first = `Test store ${Date.now()}`;
   const place = `${first} B`;
-  await page.getByRole("button", { name: "Add store" }).first().click();
   const addPlace = page.getByRole("dialog", { name: "Add store" });
+  const none = page.getByText("No stores yet");
+  await expect(none.or(page.getByRole("article").first())).toBeVisible();
+  if (await none.isVisible()) {
+    // The first store becomes the main one, which can't be deleted.
+    await page.getByRole("button", { name: "Add store" }).click();
+    await addPlace.getByRole("textbox").fill("Main store");
+    await addPlace.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("article", { name: "Main store" })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Add store" }).click();
   // Adding a store asks only for its name.
   await expect(addPlace.getByRole("textbox")).toHaveCount(1);
   await expect(addPlace.getByRole("combobox")).toHaveCount(0);
@@ -91,22 +100,32 @@ test("owner adds a store, then items in it", async ({ page }) => {
   await expect(row).toContainText("10 kg");
   await shot("5-store-page");
 
-  // Managers can still set the exact amount.
-  await row.getByRole("button", { name: "Change" }).click();
-  const adjust = page.getByRole("dialog", { name: "Change amount" });
-  await adjust.getByRole("spinbutton").fill("4");
-  await adjust.getByRole("button", { name: "Save amount" }).click();
-  await expect(page.getByText("Amount saved")).toBeVisible();
+  // The store page holds only what is needed: no tool links, two buttons per item.
+  for (const gone of ["Move items", "Item history", "Pack contents", "Add many items"])
+    await expect(page.getByRole("link", { name: gone })).toHaveCount(0);
+  await expect(row.getByRole("button")).toHaveCount(2);
+
+  // Managers fix everything in one form: here the exact amount.
+  await row.getByRole("button", { name: "Edit" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit item" });
+  await expect(edit.getByLabel("How many now")).toHaveValue("10");
+  await edit.getByLabel("How many now").fill("5");
+  await edit.getByRole("button", { name: "One less" }).click();
+  await shot("6-edit-item");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Item saved")).toBeVisible();
   await expect(row).toContainText("4 kg");
 
   // Clean up: the item, then the store.
+  await row.getByRole("button", { name: "Edit" }).click();
   page.once("dialog", (d) => d.accept());
-  await row.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog", { name: "Edit item" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("Item deleted")).toBeVisible();
 
   await page.getByRole("link", { name: "Store locations" }).first().click();
   await page.waitForURL(/\/dashboard\/store\/locations$/);
+  await page.getByRole("button", { name: `Edit ${place}` }).click();
   page.once("dialog", (d) => d.accept());
-  await page.getByRole("article", { name: place }).getByRole("button", { name: `Delete ${place}` }).click();
+  await page.getByRole("dialog", { name: "Edit store" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("Store deleted")).toBeVisible();
 });

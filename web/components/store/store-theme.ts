@@ -1,11 +1,4 @@
-import {
-  ArrowLeftRightIcon,
-  Link2Icon,
-  ScrollTextIcon,
-  UploadIcon,
-  WarehouseIcon,
-  type IconType,
-} from "@/components/icons";
+import { WarehouseIcon, type IconType } from "@/components/icons";
 import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
 import type { ResourceId } from "@/lib/permissions";
 import { humanize } from "@/lib/format";
@@ -14,8 +7,7 @@ import { humanize } from "@/lib/format";
 // so every Store screen looks and speaks the same.
 //
 // Words used everywhere in the Store:
-//   Store · Store locations / store · item · New item · Add · Move items ·
-//   Item history · Pack contents · Add many items
+//   Store · Store locations / store · item · New item · Add · Edit
 
 /** Colours handed out to items and locations. */
 export const storePalette: Tone[] = [
@@ -99,46 +91,6 @@ export const locationsSection: StoreLink = {
 
 /** The page of one store. */
 export const storeHref = (id: string) => `/dashboard/store/locations/${id}`;
-
-/**
- * Extra tools shown on a store page for managers (never for storekeepers).
- * `withPlace` tools open already looking at that store.
- */
-export const storeTools: (StoreLink & { withPlace?: boolean })[] = [
-  {
-    key: "transfers",
-    title: "Move items",
-    href: "/dashboard/inventory/transfers",
-    icon: ArrowLeftRightIcon,
-    tone: tones.sky,
-    resource: "transfers",
-  },
-  {
-    key: "ledger",
-    title: "Item history",
-    href: "/dashboard/inventory/ledger",
-    icon: ScrollTextIcon,
-    tone: tones.rose,
-    resource: "inventory",
-    withPlace: true,
-  },
-  {
-    key: "links",
-    title: "Pack contents",
-    href: "/dashboard/inventory/links",
-    icon: Link2Icon,
-    tone: tones.mint,
-    resource: "inventory",
-  },
-  {
-    key: "bulk",
-    title: "Add many items",
-    href: "/dashboard/inventory/bulk-import",
-    icon: UploadIcon,
-    tone: tones.sun,
-    resource: "inventory",
-  },
-];
 
 /** The location types the server accepts, with their plain names. */
 export const LOCATION_TYPES = ["storage", "prep_station", "retail", "cold_storage"].map((value) => ({

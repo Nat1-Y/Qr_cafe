@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { t } from "@/lib/i18n";
 import { toast } from "@/lib/i18n/toast";
 
-import { PlusIcon, WarehouseIcon } from "@/components/icons";
+import { PlusIcon, Trash2Icon, WarehouseIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,6 +69,9 @@ export default function StoreLocationsPage() {
   );
   const tones = useMemo(() => placeTones(places), [places]);
 
+  // The store open in the form (null when adding a new one).
+  const editing = form?.id ? (places.find((p) => p.id === form.id) ?? null) : null;
+
   function openEdit(p: PlaceWithNote) {
     setForm({ id: p.id, name: p.name });
   }
@@ -97,11 +101,12 @@ export default function StoreLocationsPage() {
     }
   }
 
-  async function remove(place: PlaceWithNote) {
-    if (!window.confirm(`Delete "${place.name}"?`)) return;
+  async function remove(id: string, name: string) {
+    if (!window.confirm(t("Delete {name}?", { name }))) return;
     try {
-      await StockLocations.remove(place.id);
+      await StockLocations.remove(id);
       toast.success("Store deleted");
+      setForm(null);
       await reload();
     } catch (e) {
       toast.error(friendlyError(e));
@@ -112,10 +117,9 @@ export default function StoreLocationsPage() {
     <div className="space-y-6">
       <PageHeader
         title={storekeeper ? "My stores" : "Store locations"}
-        description={storekeeper ? "Tap a store to add items." : "Tap a store to see and add its items."}
         action={
           manage ? (
-            <Button onClick={() => setForm(EMPTY)}>
+            <Button className="h-12 px-6 text-base" onClick={() => setForm(EMPTY)}>
               <PlusIcon />
               Add store
             </Button>
@@ -135,17 +139,7 @@ export default function StoreLocationsPage() {
             <WarehouseIcon className="size-8" />
           </span>
           <p className="font-semibold text-foreground">{storekeeper ? "No store for you yet" : "No stores yet"}</p>
-          <p className="max-w-sm text-sm text-muted-foreground">
-            {storekeeper
-              ? "Ask your manager to give you a store."
-              : "Add your first store, for example Main store, Bar or Kitchen."}
-          </p>
-          {manage && (
-            <Button className="mt-2" onClick={() => setForm(EMPTY)}>
-              <PlusIcon />
-              Add store
-            </Button>
-          )}
+          {storekeeper && <p className="text-sm text-muted-foreground">Ask your manager to give you a store.</p>}
         </div>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -157,7 +151,7 @@ export default function StoreLocationsPage() {
               stats={stats?.[p.id]}
               href={storeHref(p.id)}
               onEdit={canEdit ? () => openEdit(p) : undefined}
-              onDelete={canDelete ? () => remove(p) : undefined}
+              onDelete={canDelete && !canEdit && !p.is_default ? () => remove(p.id, p.name) : undefined}
             />
           ))}
         </div>
@@ -181,6 +175,7 @@ export default function StoreLocationsPage() {
                 <Input
                   id="place-name"
                   placeholder="For example Bar 1"
+                  className="h-12 text-base"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   autoFocus
@@ -189,10 +184,21 @@ export default function StoreLocationsPage() {
             </form>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setForm(null)}>
+            {/* Deleting sits here, away from the store cards, so nobody taps it by
+                mistake. The main store can't be deleted. */}
+            {editing && canDelete && !editing.is_default && (
+              <Button
+                variant="ghost"
+                className="h-12 text-base text-destructive hover:bg-destructive/10 sm:mr-auto"
+                onClick={() => remove(editing.id, editing.name)}>
+                <Trash2Icon />
+                Delete
+              </Button>
+            )}
+            <Button variant="outline" className="h-12 text-base" onClick={() => setForm(null)}>
               Cancel
             </Button>
-            <Button type="submit" form="store-form" disabled={saving}>
+            <Button type="submit" form="store-form" className="h-12 px-8 text-base" disabled={saving}>
               Save
             </Button>
           </DialogFooter>

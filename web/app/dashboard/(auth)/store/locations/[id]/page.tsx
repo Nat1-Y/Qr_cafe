@@ -2,6 +2,7 @@
 
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { t } from "@/lib/i18n";
 import { toast } from "@/lib/i18n/toast";
 
 import { PlusIcon, SearchIcon, WarehouseIcon } from "@/components/icons";
@@ -12,19 +13,18 @@ import { Inventory, StockLocations } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
-import { adjustBody, isTrackedAt, qtyAt, type StockItem, type StockPlace } from "@/lib/inventory/stock";
-import { AdjustStockDialog, type AdjustState } from "@/components/inventory/AdjustStockDialog";
+import { isTrackedAt, qtyAt, type StockItem, type StockPlace } from "@/lib/inventory/stock";
 import { ItemCard, PlaceIcon, type PlaceWithNote } from "@/components/store/store-cards";
 import { AddMoreDialog, EditItemDialog, NewItemDialog } from "@/components/store/store-item-dialogs";
 import { useIsStorekeeper } from "@/components/store/store-shell";
-import { locationsSection, placeTones, statusTone, stockStatus, storeTools, toneFor } from "@/components/store/store-theme";
+import { locationsSection, placeTones, statusTone, stockStatus, toneFor } from "@/components/store/store-theme";
 
 const PAGE = 48;
 
 type Filter = "all" | "low" | "empty";
 
-// One store: its items, and "New item" on top. Managers also change, edit
-// and delete items here; storekeepers only add.
+// One store: its items, and "New item" on top. Each item has two buttons:
+// Add, and Edit (managers only; name, amount and delete are all in there).
 export default function StorePlacePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const storekeeper = useIsStorekeeper();
@@ -45,7 +45,6 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
   };
   const [adding, setAdding] = useState<StockItem | null>(null);
   const [editing, setEditing] = useState<StockItem | null>(null);
-  const [adjust, setAdjust] = useState<AdjustState | null>(null);
 
   async function reload() {
     try {
@@ -96,30 +95,12 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [storeItems, search, filter, id]);
 
-  async function saveAdjust() {
-    if (!adjust || !place) return;
-    const result = adjustBody(place.id, {
-      mode: adjust.mode,
-      value: adjust.value,
-      unit: adjust.unit,
-      piecesPerUnit: adjust.item.pieces_per_unit,
-    });
-    if (!result.ok) return toast.error(result.error);
-    try {
-      await Inventory.setQuantity(adjust.item.id, result.body);
-      toast.success("Amount saved");
-      setAdjust(null);
-      await reload();
-    } catch (e) {
-      toast.error(friendlyError(e));
-    }
-  }
-
   async function removeItem(item: StockItem) {
-    if (!window.confirm(`Delete "${item.name}" from every store?`)) return;
+    if (!window.confirm(t("Delete {name} from every store?", { name: item.name }))) return;
     try {
       await Inventory.remove(item.id);
       toast.success("Item deleted");
+      setEditing(null);
       await reload();
     } catch (e) {
       toast.error(friendlyError(e));
@@ -153,12 +134,13 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
     );
   }
 
-  const tools = storekeeper ? [] : storeTools.filter((t) => !t.resource || can(t.resource, "read"));
+  // "Running low" and "Empty" show only when there is something in them.
   const filters: { key: Filter; label: string; count: number; pill: string }[] = [
     { key: "all", label: "All", count: counts.all, pill: cn(tone.bold, "text-white") },
     { key: "low", label: statusTone.low.label, count: counts.low, pill: "bg-[#e09a10] text-white" },
     { key: "empty", label: statusTone.empty.label, count: counts.empty, pill: "bg-[#c23a5b] text-white" },
   ];
+  const shownFilters = filters.filter((f) => f.key === "all" || f.count > 0 || f.key === filter);
 
   return (
     <div className="space-y-6">
@@ -170,62 +152,30 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
           <span className="grid size-16 shrink-0 place-items-center rounded-3xl bg-white/20">
             <PlaceIcon place={place} className="size-8" />
           </span>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-3xl leading-tight font-semibold text-white">{place.name}</h1>
-            {(place.description || place.is_default) && (
-              <p className="text-sm text-white/85">
-                {[place.description, place.is_default && "Main store"].filter(Boolean).join(" · ")}
-              </p>
-            )}
-          </div>
+          <h1
+            data-no-translate
+            className="min-w-0 flex-1 text-2xl leading-tight font-semibold break-words text-white sm:text-3xl">
+            {place.name}
+          </h1>
           {canAdd && (
             <Button
-              size="lg"
               onClick={openNew}
-              className={cn("bg-white font-semibold shadow-soft hover:bg-white/90", tone.ink)}>
+              className={cn(
+                "h-14 w-full bg-white px-8 text-lg font-semibold shadow-soft hover:bg-white/90 sm:w-auto [&_svg]:size-5",
+                tone.ink,
+              )}>
               <PlusIcon />
               New item
             </Button>
           )}
         </div>
-        <div className="relative mt-6 flex flex-wrap gap-2 text-sm font-semibold">
-          <span className="rounded-full bg-white/20 px-3.5 py-1.5 tabular-nums">
-            {counts.all} {counts.all === 1 ? "item" : "items"}
-          </span>
-          {counts.low > 0 && (
-            <span className="rounded-full bg-white px-3.5 py-1.5 text-[#a46800] tabular-nums">{counts.low} running low</span>
-          )}
-          {counts.empty > 0 && (
-            <span className="rounded-full bg-white px-3.5 py-1.5 text-[#c23a5b] tabular-nums">{counts.empty} empty</span>
-          )}
-        </div>
       </header>
-
-      {/* Manager tools for this store */}
-      {tools.length > 0 && (
-        <nav aria-label="Store tools" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          {tools.map((t) => (
-            <Link
-              key={t.key}
-              href={t.withPlace ? `${t.href}?place=${place.id}` : t.href}
-              className={cn(
-                "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap outline-none",
-                "transition-[filter] hover:brightness-95 focus-visible:ring-4 focus-visible:ring-ring",
-                t.tone.tile,
-                t.tone.ink,
-              )}>
-              <t.icon className="size-4" />
-              {t.title}
-            </Link>
-          ))}
-        </nav>
-      )}
 
       {/* Search + filter */}
       {storeItems.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-56 flex-1 sm:max-w-sm">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <div className="relative min-w-56 flex-1 sm:max-w-md">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => {
@@ -234,34 +184,36 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
               }}
               placeholder="Search items…"
               aria-label="Search items"
-              className="rounded-full pl-10"
+              className="h-12 rounded-full pl-12 text-base"
             />
           </div>
-          <div role="tablist" aria-label="Show" className="flex gap-2">
-            {filters.map((f) => {
-              const active = filter === f.key;
-              return (
-                <button
-                  key={f.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setFilter(f.key);
-                    setShown(PAGE);
-                  }}
-                  className={cn(
-                    "inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-4 focus-visible:ring-ring",
-                    active ? cn(f.pill, "shadow-soft") : "bg-card text-muted-foreground shadow-soft hover:text-foreground",
-                  )}>
-                  {f.label}
-                  <span className={cn("rounded-full px-2 py-0.5 text-xs tabular-nums", active ? "bg-white/25" : "bg-muted")}>
-                    {f.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {shownFilters.length > 1 && (
+            <div role="tablist" aria-label="Show" className="flex flex-wrap gap-2">
+              {shownFilters.map((f) => {
+                const active = filter === f.key;
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setFilter(f.key);
+                      setShown(PAGE);
+                    }}
+                    className={cn(
+                      "inline-flex h-12 items-center gap-2 rounded-full px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-4 focus-visible:ring-ring",
+                      active ? cn(f.pill, "shadow-soft") : "bg-card text-muted-foreground shadow-soft hover:text-foreground",
+                    )}>
+                    {f.label}
+                    <span className={cn("rounded-full px-2 py-0.5 text-xs tabular-nums", active ? "bg-white/25" : "bg-muted")}>
+                      {f.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -271,13 +223,7 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
           <span className={cn("grid size-16 place-items-center rounded-2xl", tone.tile, tone.ink)}>
             <PlaceIcon place={place} className="size-8" />
           </span>
-          <p className="font-semibold text-foreground">No items in {place.name} yet</p>
-          {canAdd && (
-            <Button className={cn("mt-1 text-white", tone.bold)} onClick={openNew}>
-              <PlusIcon />
-              New item
-            </Button>
-          )}
+          <p className="text-lg font-semibold text-foreground">No items yet</p>
         </div>
       ) : visible.length === 0 ? (
         <div className="rounded-card bg-card px-6 py-12 text-center text-sm text-muted-foreground shadow-soft">
@@ -290,23 +236,18 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
               <ItemCard
                 key={item.id}
                 item={item}
-                tone={toneFor(item.id)}
+                tone={tone}
                 qty={qtyAt(item, id)}
                 onAdd={canAdd ? () => setAdding(item) : undefined}
-                onChange={
-                  canChange
-                    ? () => setAdjust({ item, mode: "set", value: String(qtyAt(item, id)), unit: "base" })
-                    : undefined
-                }
                 onEdit={canChange ? () => setEditing(item) : undefined}
-                onDelete={canDelete ? () => removeItem(item) : undefined}
+                onDelete={canDelete && !canChange ? () => removeItem(item) : undefined}
               />
             ))}
           </div>
           {visible.length > shown && (
             <div className="flex justify-center">
-              <Button variant="outline" onClick={() => setShown((n) => n + PAGE)}>
-                Show more ({visible.length - shown} left)
+              <Button variant="outline" className="h-12 px-8 text-base" onClick={() => setShown((n) => n + PAGE)}>
+                Show more
               </Button>
             </div>
           )}
@@ -333,17 +274,16 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
         onSaved={reload}
       />
       {canChange && (
-        <>
-          <EditItemDialog key={`edit-${editing?.id ?? ""}`} item={editing} onClose={() => setEditing(null)} onSaved={reload} />
-          <AdjustStockDialog
-            adjust={adjust}
-            placeName={place.name}
-            current={adjust ? qtyAt(adjust.item, id) : 0}
-            onChange={setAdjust}
-            onClose={() => setAdjust(null)}
-            onSave={saveAdjust}
-          />
-        </>
+        <EditItemDialog
+          key={`edit-${editing?.id ?? ""}`}
+          item={editing}
+          place={place}
+          tone={tone}
+          current={editing ? qtyAt(editing, id) : 0}
+          onClose={() => setEditing(null)}
+          onSaved={reload}
+          onDelete={canDelete && editing ? () => removeItem(editing) : undefined}
+        />
       )}
     </div>
   );

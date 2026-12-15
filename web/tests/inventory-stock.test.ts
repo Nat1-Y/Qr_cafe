@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  adjustBody,
   countLowOverall,
   isLow,
   isTrackedAt,
@@ -76,34 +75,5 @@ describe("units", () => {
     const f = { unit: "box", base_unit: "piece", pieces_per_unit: "24" };
     expect(withUnits(f, { unit: "kg", base_unit: "g" }).pieces_per_unit).toBe("1000");
     expect(withUnits(f, { unit: "carton" }).pieces_per_unit).toBe("24");
-  });
-});
-
-describe("adjustBody", () => {
-  const base = { piecesPerUnit: 12 };
-  it("sets an exact amount, in small units", () => {
-    expect(adjustBody("bar", { ...base, mode: "set", value: "3", unit: "purchase" })).toEqual({
-      ok: true,
-      body: { location_id: "bar", quantity: 36 },
-    });
-  });
-
-  it("adds or takes away", () => {
-    expect(adjustBody("bar", { ...base, mode: "delta", value: "-2", unit: "base" })).toEqual({
-      ok: true,
-      body: { location_id: "bar", delta: -2 },
-    });
-  });
-
-  it("refuses an empty, zero or negative amount with plain words", () => {
-    expect(adjustBody("bar", { ...base, mode: "set", value: "", unit: "base" })).toEqual({
-      ok: false,
-      error: "Enter an amount.",
-    });
-    expect(adjustBody("bar", { ...base, mode: "delta", value: "0", unit: "base" })).toMatchObject({ ok: false });
-    expect(adjustBody("bar", { ...base, mode: "set", value: "-1", unit: "base" })).toEqual({
-      ok: false,
-      error: "The amount can't be below zero.",
-    });
   });
 });

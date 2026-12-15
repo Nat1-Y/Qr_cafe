@@ -60,9 +60,9 @@ export function BranchSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
+        <Button variant="outline" size="sm" className="min-w-0 shrink gap-2">
           <StoreIcon />
-          <span className="max-w-40 truncate">
+          <span className="min-w-0 max-w-40 truncate">
             {currentBranch?.name ?? "Pick a branch"}
           </span>
           <ChevronsUpDownIcon className="size-3.5 opacity-60" />
