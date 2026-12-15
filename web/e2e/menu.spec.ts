@@ -50,7 +50,14 @@ test("owner adds an item, moves it to another section, deletes it", async ({ pag
   await shot("menu-2-add");
   await add.getByRole("button", { name: "Add to menu" }).click();
   const item = page.getByRole("button", { name: `Edit ${dish}` });
+  const card = page.getByRole("article", { name: dish });
   await expect(item).toContainText("60");
+
+  // The recipe opens straight from the card.
+  await card.getByRole("button", { name: "Recipe" }).click();
+  await expect(page.getByRole("dialog", { name: /^Recipe/ })).toBeVisible();
+  await shot("menu-recipe");
+  await page.keyboard.press("Escape");
 
   // Change the price and move it to another section.
   await item.click();
@@ -72,11 +79,9 @@ test("owner adds an item, moves it to another section, deletes it", async ({ pag
   await page.getByRole("searchbox", { name: "Find an item" }).fill(dish);
   await expect(item).toContainText(other);
 
-  // Delete is under "More", and asks first.
-  await item.click();
-  await edit.getByRole("button", { name: "More" }).click();
-  await shot("menu-5-more");
-  await edit.getByRole("button", { name: "Delete" }).click();
+  // Delete is on the card, and asks first.
+  await card.getByRole("button", { name: "Delete" }).click();
+  await shot("menu-5-delete");
   await page.getByRole("dialog", { name: `Delete ${dish}?` }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("No item found")).toBeVisible();
 });

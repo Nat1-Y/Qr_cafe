@@ -2,7 +2,7 @@
 
 import { t } from "@/lib/i18n";
 import { useState } from "react";
-import { ChefHatIcon, ChevronDownIcon, PlusIcon, Trash2Icon, XIcon } from "@/components/icons";
+import { ChevronDownIcon, PlusIcon, XIcon } from "@/components/icons";
 import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
@@ -21,14 +21,14 @@ import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { departmentTheme } from "@/lib/ordering/department-colors";
 import { groupForSection, sectionKeyOf, type GuestGroup, type MenuSection } from "@/lib/menu-sections";
-import type { MenuItem, RecipeInfo } from "./menu-theme";
+import type { MenuItem } from "./menu-theme";
 import { SectionChoice } from "./section-tile";
 import { SectionDialog } from "./section-dialog";
 
 /**
  * Add or change one menu item. Three things only: name, price, section. The
- * form wears the colour of the picked section. Notes, recipe and delete sit
- * under "More", out of the way.
+ * form wears the colour of the picked section. Quick notes are folded away;
+ * recipe and delete are on the item's card.
  */
 export function ItemDialog({
   open,
@@ -40,11 +40,8 @@ export function ItemDialog({
   colors,
   items,
   groups,
-  recipe,
   onSaved,
   onSectionAdded,
-  onRecipe,
-  onDelete,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -60,11 +57,8 @@ export function ItemDialog({
   /** The whole menu and the guest groups: they decide where guests find the item. */
   items: MenuItem[];
   groups: GuestGroup[];
-  recipe?: RecipeInfo;
   onSaved: (saved: { id: string; name: string }, isNew: boolean) => void;
   onSectionAdded: () => void;
-  onRecipe: () => void;
-  onDelete: () => void;
 }) {
   // The page gives this dialog a new key each time it opens, so the form
   // always starts from the item (and later list reloads never wipe typing).
@@ -143,8 +137,6 @@ export function ItemDialog({
       setSaving(false);
     }
   }
-
-  const hasRecipe = !!recipe && recipe.ingredients > 0 && recipe.active;
 
   return (
     <>
@@ -232,16 +224,16 @@ export function ItemDialog({
                 aria-expanded={more}
                 onClick={() => setMore(!more)}
                 className="flex h-14 w-full items-center justify-between rounded-2xl px-4 text-base font-semibold outline-none focus-visible:ring-4 focus-visible:ring-ring">
-                More
+                Quick notes (optional)
                 <ChevronDownIcon className={cn("size-5 transition-transform motion-reduce:transition-none", more && "rotate-180")} />
               </button>
               {more && (
                 <div className="space-y-5 px-4 pb-4">
                   <div className="space-y-2.5">
-                    <Label htmlFor="item-note">Quick notes (optional)</Label>
                     <div className="flex gap-2">
                       <Input
                         id="item-note"
+                        aria-label="Quick notes (optional)"
                         className="h-12"
                         value={noteInput}
                         maxLength={100}
@@ -278,24 +270,6 @@ export function ItemDialog({
                     )}
                     <p className="text-xs text-muted-foreground">Waiters can tap these when they order this item.</p>
                   </div>
-
-                  {item && (
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <Button type="button" variant="outline" className="h-auto min-h-14 justify-start gap-3 rounded-2xl px-4 py-2 text-base" onClick={onRecipe}>
-                        <ChefHatIcon className="size-6" />
-                        <span className="text-left">
-                          <span className="block">Recipe</span>
-                          <span className="block text-xs font-medium text-muted-foreground">
-                            {hasRecipe ? "Uses store items" : "No recipe"}
-                          </span>
-                        </span>
-                      </Button>
-                      <Button type="button" variant="destructive" className="h-auto min-h-14 justify-start gap-3 rounded-2xl px-4 py-2 text-base" onClick={onDelete}>
-                        <Trash2Icon className="size-6" />
-                        Delete
-                      </Button>
-                    </div>
-                  )}
                 </div>
               )}
             </div>

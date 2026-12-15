@@ -163,7 +163,6 @@ function MenuSections() {
       await Menu.remove(toDelete.id);
       toast.success(t("{name} deleted", { name: toDelete.name }));
       setToDelete(null);
-      setItemOpen(false);
       await load();
     } catch (e) {
       toast.error(friendlyError(e));
@@ -180,7 +179,10 @@ function MenuSections() {
         item={it}
         color={colors[slug] ?? NO_SECTION_COLOR}
         sectionName={withSection ? nameOf(slug) : undefined}
+        recipe={recipes[it.id]}
         onEdit={() => openEdit(it)}
+        onRecipe={() => setRecipeItem({ id: it.id, name: it.name })}
+        onDelete={() => setToDelete(it)}
       />
     );
   };
@@ -323,10 +325,7 @@ function MenuSections() {
         colors={colors}
         items={items}
         groups={groups}
-        recipe={editing ? recipes[editing.id] : undefined}
         onSectionAdded={load}
-        onRecipe={() => editing && setRecipeItem({ id: editing.id, name: editing.name })}
-        onDelete={() => setToDelete(editing)}
         onSaved={(saved, isNew) => {
           load();
           if (isNew && saved.id) {
