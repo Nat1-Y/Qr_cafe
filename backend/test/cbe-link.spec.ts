@@ -13,6 +13,28 @@ describe("CBE receipt links", () => {
     await expect(fetchCbeReceipt(link, "1000123455678")).rejects.toBeInstanceOf(CbeLinkRefused);
   });
 
+  it("sends the built-in app headers, or the server's own when set", async () => {
+    const before = { id: process.env.CBE_APP_ID, version: process.env.CBE_APP_VERSION };
+    const get = answer(404, "");
+    try {
+      delete process.env.CBE_APP_ID;
+      process.env.CBE_APP_VERSION = " ";
+      await fetchCbeReceipt(link, "1000123455678");
+      const sent = get.mock.calls[0][1]?.headers ?? {};
+      expect(sent["x-app-id"]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(sent["x-app-version"]).toMatch(/^[0-9a-f-]{36}$/);
+      process.env.CBE_APP_ID = "new-id";
+      process.env.CBE_APP_VERSION = "new-version";
+      await fetchCbeReceipt(link, "1000123455678");
+      expect(get.mock.calls[1][1]?.headers).toMatchObject({ "x-app-id": "new-id", "x-app-version": "new-version" });
+    } finally {
+      if (before.id === undefined) delete process.env.CBE_APP_ID;
+      else process.env.CBE_APP_ID = before.id;
+      if (before.version === undefined) delete process.env.CBE_APP_VERSION;
+      else process.env.CBE_APP_VERSION = before.version;
+    }
+  });
+
   it("a CBE outage is not a refused link", async () => {
     answer(502, "");
     const err = await fetchCbeReceipt(link, "1000123455678").catch((e: unknown) => e);

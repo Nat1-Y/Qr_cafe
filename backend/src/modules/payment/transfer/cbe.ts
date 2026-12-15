@@ -13,11 +13,17 @@ const pdf: (data: Buffer) => Promise<{ text: string }> = require("pdf-parse/lib/
 import { cbeInsecureTls, httpsGet, ReceiptServiceDown } from "./http";
 
 /**
- * CBE won't open its new receipt links for us: CBE_APP_ID / CBE_APP_VERSION are
- * missing or no longer accepted. Waiting doesn't help, but the FT number does
+ * CBE won't open its new receipt links for us: the app ID / version we send
+ * are no longer accepted. Waiting doesn't help, but the FT number does
  * (it is checked at another CBE address that needs neither).
  */
 export class CbeLinkRefused extends ReceiptServiceDown {}
+
+// What CBE's public receipt page (mbreciept.cbe.com.et) sends for every visitor;
+// not a secret. Checked on a real receipt 2026-12-15. If CBE changes them, set
+// CBE_APP_ID / CBE_APP_VERSION on the server: no new release needed.
+const CBE_PAGE_APP_ID = "d1292e42-7400-49de-a2d3-9731caa4c819";
+const CBE_PAGE_APP_VERSION = "0a01980b-9859-1369-8198-59f403820000";
 
 export interface CbeReceipt {
   payer: string | null;
@@ -113,18 +119,17 @@ async function fetchNew(token: string): Promise<CbeReceipt | null> {
       Accept: "application/json, text/plain, */*",
       Origin: "https://mbreciept.cbe.com.et",
       Referer: "https://mbreciept.cbe.com.et/",
-      // CBE's own receipt page sends these; set them in .env if CBE changes them.
-      ...(process.env.CBE_APP_ID ? { "x-app-id": process.env.CBE_APP_ID } : {}),
-      ...(process.env.CBE_APP_VERSION ? { "x-app-version": process.env.CBE_APP_VERSION } : {}),
+      "x-app-id": process.env.CBE_APP_ID?.trim() || CBE_PAGE_APP_ID,
+      "x-app-version": process.env.CBE_APP_VERSION?.trim() || CBE_PAGE_APP_VERSION,
     },
     timeoutMs: 15_000,
     insecureTls: cbeInsecureTls(),
   });
   if (res.status === 404) return null;
-  // CBE answers 400 "Missing Headers" when CBE_APP_ID / CBE_APP_VERSION aren't
-  // set (or are no longer accepted): our setup, not the guest's receipt.
+  // CBE answers 400 "Missing Headers" when it doesn't accept the app ID and
+  // version: our setup, not the guest's receipt.
   if (res.status === 400 && /x-app-id|missing headers/i.test(res.body.toString("utf8"))) {
-    throw new CbeLinkRefused("CBE wants X-App-ID and X-App-Version: set CBE_APP_ID and CBE_APP_VERSION in the backend .env");
+    throw new CbeLinkRefused("CBE refused our X-App-ID / X-App-Version: set new CBE_APP_ID and CBE_APP_VERSION on the server");
   }
   if (res.status >= 500 || res.status === 0 || res.status === 429 || res.status === 401 || res.status === 403) throw new ReceiptServiceDown(`CBE answered ${res.status}`);
   if (res.status !== 200) return null;
