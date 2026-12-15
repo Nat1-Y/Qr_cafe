@@ -292,6 +292,59 @@ describe("3. a device token is not a master key", () => {
   });
 });
 
+describe("an owner is the owner on any phone or computer", () => {
+  // A browser set up for waiters or cashiers sends its device token with every
+  // request, also when the owner signs in on it.
+  const on = (r: request.Test, device: string, owner: string, branchId?: string) => {
+    r.set(TILL).set("X-Device-Token", device).set("Authorization", `Bearer ${owner}`);
+    return branchId ? r.set("X-Branch-Id", branchId) : r;
+  };
+
+  it.each([
+    ["a paired phone", () => webToken],
+    ["a paired till", () => A.deviceToken],
+    ["a phone paired to another business", () => B.deviceToken],
+    ["a phone whose pairing was removed", () => "f".repeat(64)],
+  ])("sees devices and makes a setup code on %s", async (_name, device) => {
+    const owner = await ownerJwt();
+    for (const branch of [A, A2]) {
+      const q = { branch_id: branch.branchId };
+      await on(http().get("/api/devices").query(q), device(), owner, branch.branchId).expect(200);
+      await on(http().get("/api/data-cleanup/requests").query(q), device(), owner, branch.branchId).expect(200);
+      const made = await on(http().post("/api/devices/enrollment-codes"), device(), owner, branch.branchId).send(q).expect(201);
+      const seen = await on(http().get("/api/devices/enrollment-codes").query(q), device(), owner, branch.branchId).expect(200);
+      expect(made.body.code).toMatch(/^[0-9A-F]{12}$/);
+      expect(seen.body.code).toBe(made.body.code);
+    }
+  });
+
+  it("works on the branch they picked, not the phone's branch", async () => {
+    const owner = await ownerJwt();
+    const staffSeen = async (branchId?: string) =>
+      JSON.stringify((await on(http().get("/api/users"), webToken, owner, branchId).expect(200)).body);
+    expect(await staffSeen(A2.branchId)).toContain(A2.waiterId);
+    expect(await staffSeen(A2.branchId)).not.toContain(A.waiterId);
+    expect(await staffSeen()).toContain(A.waiterId); // none picked: the phone's branch
+    // Another business's branch is never honoured.
+    expect(await staffSeen(B.branchId)).not.toContain(B.waiterId);
+  });
+
+  it("still can't touch another business, and staff still can't make codes", async () => {
+    const owner = await ownerJwt();
+    const body = { branch_id: B.branchId };
+    await on(http().post("/api/devices/enrollment-codes"), webToken, owner).send(body).expect(403);
+    await on(http().post("/api/devices/enrollment-codes"), B.deviceToken, owner).send(body).expect(403);
+    const mine = { branch_id: A.branchId };
+    await on(http().post("/api/devices/enrollment-codes"), webToken, await waiterJwt(webToken)).send(mine).expect(403);
+    await on(http().post("/api/devices/enrollment-codes"), webToken, await adminJwt()).send(mine).expect(403);
+  });
+
+  it("staff can still sign in on a phone where an owner is signed in", async () => {
+    const owner = await ownerJwt();
+    await on(http().post("/api/auth/pin-login"), webToken, owner).send({ name: "Waiter W", pin: WAITER_PIN }).expect(201);
+  });
+});
+
 describe("4. bulk staff sync stays inside its own branch", () => {
   it("can't change a person in another business or another branch", async () => {
     for (const victim of [B.waiterId, A2.waiterId]) {
