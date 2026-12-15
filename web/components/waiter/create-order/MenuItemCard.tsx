@@ -5,6 +5,7 @@ import { PlusIcon } from "@/components/icons";
 
 import { formatETB } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { departmentTile } from "@/lib/ordering/department-colors";
 
 interface MenuItemCardProps {
   item: any;
@@ -30,15 +31,7 @@ const MenuItemCard: React.FC<MenuItemCardProps> = ({ item, quantity = 0, onAddTo
   const picked = quantity > 0;
   const c = color || "var(--primary)";
 
-  const style = {
-    "--c": c,
-    backgroundImage: picked
-      ? "linear-gradient(150deg, color-mix(in oklab, var(--c) 88%, black) 0%, color-mix(in oklab, var(--c) 72%, black) 100%)"
-      : "linear-gradient(150deg, color-mix(in oklab, var(--c) 88%, white) 0%, var(--c) 55%, color-mix(in oklab, var(--c) 90%, black) 100%)",
-    boxShadow: picked
-      ? "inset 0 0 0 3px rgb(255 255 255 / 85%), 0 0 0 3px var(--background), 0 0 0 6px var(--c), 0 16px 30px -14px color-mix(in srgb, var(--c) 75%, transparent)"
-      : "0 14px 28px -16px color-mix(in srgb, var(--c) 70%, transparent), 0 2px 4px color-mix(in srgb, var(--c) 18%, transparent)",
-  } as React.CSSProperties;
+  const style = departmentTile(c, picked) as React.CSSProperties;
 
   return (
     <button
