@@ -18,6 +18,9 @@ import {
   orderCounters,
   orders,
   payments,
+  recipeIngredients,
+  recipes,
+  role_permissions,
   stockLocations,
   stockMovements,
   users,
@@ -143,6 +146,7 @@ describe("delete-business-data command", () => {
     const known = [...script.DELETE, ...script.KEEP];
     expect([...present].filter((t) => !known.includes(t))).toEqual([]);
     expect(script.DELETE.filter((t: string) => script.KEEP.includes(t))).toEqual([]);
+    expect(script.STORE.filter((t: string) => !script.KEEP.includes(t))).toEqual([]);
   });
 
   it("shows first, then deletes one business only and keeps its setup", async () => {
@@ -187,6 +191,58 @@ describe("delete-business-data command", () => {
     const waiting = await till(A).waiting();
     expect(Math.abs(new Date(waiting.reviewed_at).getTime() - Date.now())).toBeLessThan(60_000);
     expect(await till(B).waiting()).toEqual({});
+  });
+
+  it("with the store: stores and items go too, and the menu can still be sold", async () => {
+    const A = await seedBranch();
+    const B = await seedBranch();
+    const items: Record<string, string> = {};
+    for (const f of [A, B]) {
+      const t = { business_id: f.businessId, branch_id: f.branchId };
+      const [loc] = await db.insert(stockLocations).values({ ...t, name: "Bar", slug: "bar" }).returning();
+      const [item] = await db.insert(inventoryItems).values({ ...t, name: "Milk", unit: "ml" } as any).returning();
+      items[f.branchId] = item.id;
+      await db.insert(inventoryStock).values({ ...t, inventory_item_id: item.id, location_id: loc.id, quantity: 500 });
+      await db.insert(stockMovements).values({ ...t, inventory_item_id: item.id, location_id: loc.id, movement_type: "restock", quantity_delta: 500 });
+      const [recipe] = await db.insert(recipes).values({
+        ...t, menu_item_id: f.items.macchiato, name: "Macchiato", deduct_from_location_id: loc.id, deduct_strategy: "fixed_location",
+      }).returning();
+      await db.insert(recipeIngredients).values({ ...t, recipe_id: recipe.id, inventory_item_id: item.id, quantity: 50, unit: "ml" } as any);
+      await db.update(users).set({ meta: { store_location_ids: [loc.id], note: "keep" } }).where(eq(users.id, f.waiterId));
+      await db.insert(role_permissions).values({
+        business_id: f.businessId, role: "admin",
+        permissions: { inventory: { read: true, write: true, update: true, delete: false, locations: [loc.id] } } as any,
+      });
+    }
+    const count = async (table: any, f: BranchFixture) =>
+      (await db.select().from(table).where(eq(table.business_id, f.businessId))).length;
+    const store = [stockLocations, inventoryItems, inventoryStock, stockMovements, recipeIngredients];
+
+    await script.deleteBusinessData(client, A.businessId, { withStore: true }); // only shows
+    for (const table of store) expect(await count(table, A)).toBe(1);
+
+    await script.deleteBusinessData(client, A.businessId, { apply: true, withStore: true });
+    for (const table of store) {
+      expect(await count(table, A)).toBe(0);
+      expect(await count(table, B)).toBe(1);
+    }
+    expect(await count(menuItems, A)).toBe(5);
+    const [waiter] = await db.select().from(users).where(eq(users.id, A.waiterId));
+    expect(waiter.meta).toEqual({ note: "keep" });
+    const [role] = await db.select().from(role_permissions).where(eq(role_permissions.business_id, A.businessId));
+    expect(role.permissions).toEqual({ inventory: { read: true, write: true, update: true, delete: false } });
+
+    const id = randomUUID();
+    const res = await http().post("/api/orders/sync").set("X-Device-Token", A.deviceToken).send({
+      orders: [{
+        id, employee_id: A.waiterId, type: "cafe", status: "pending", payment_status: "pending", total_amount: 60,
+        created_at: new Date().toISOString(),
+        items: [{ id: randomUUID(), menu_item_id: A.items.macchiato, quantity: 1, unit_price: 60, subtotal: 60 }],
+      }],
+      payments: [],
+    });
+    expect((res.body.data ?? res.body).persisted_ids).toEqual([id]);
+    expect(await orderIds(A)).toEqual([id]);
   });
 
   it("refuses a name that doesn't match exactly one business", async () => {

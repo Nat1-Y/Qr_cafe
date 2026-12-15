@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 // Delete everything one business has recorded (orders, payments, expenses,
 // debts, buying, cleaning…) and tell its tills to clear their own copies. The
-// store stays exactly as it is. Other businesses are never touched.
+// store stays exactly as it is, unless --with-store. Other businesses are never touched.
 //
 //   node scripts/delete-business-data.js                          list the businesses
 //   node scripts/delete-business-data.js --business "Fikre"       only show what would go
 //   node scripts/delete-business-data.js --business "Fikre" --yes delete it (no undo)
+//
+// Add --with-store (with or without --yes) to delete the store as well: store
+// locations, store items, amounts, stock history, and the ingredient lists of
+// recipes, because they are made of store items. Menu items can still be sold.
 //
 // --business takes the exact name, slug or id. Kept: the business, branches,
 // staff and sign-ins, paired devices, menu, recipes, tables, the whole store
@@ -42,6 +46,17 @@ const KEEP = [
   'telegram_link_codes', 'telegram_sent', 'platform_audit_logs',
   'data_cleanup_requests',
 ];
+// Only with --with-store, after DELETE. Also in this order.
+const STORE = [
+  'stock_movements', 'stock_transfer_items', 'stock_transfers', 'inventory_stock',
+  'inventory_item_links', 'recipe_ingredients', 'inventory_items', 'stock_locations',
+];
+// Places that remember a store or a store item by its id.
+const STORE_RESET = [
+  ['storekeepers with no store now', "UPDATE users SET meta = meta - 'store_location_ids' WHERE business_id = $1 AND meta ? 'store_location_ids'"],
+  ['roles with no store now', "UPDATE role_permissions SET permissions = permissions #- '{inventory,locations}' #- '{transfers,locations}' WHERE business_id = $1 AND (permissions #> '{inventory,locations}' IS NOT NULL OR permissions #> '{transfers,locations}' IS NOT NULL)"],
+  ['list of store items waiters see', "DELETE FROM system_settings WHERE business_id = $1 AND key = 'waiter_visible_inventory_items'"],
+];
 // Kept rows that also hold recorded amounts: [what, sql].
 const RESET = [
   ['credit customers set to owe 0', 'UPDATE organizations SET credit_balance = 0 WHERE business_id = $1 AND credit_balance <> 0'],
@@ -76,7 +91,9 @@ async function presentTables(client) {
 }
 
 /** Deletes in one go: all of it or nothing. Without `apply`, only counts. */
-async function deleteBusinessData(client, businessId, { apply = false } = {}) {
+async function deleteBusinessData(client, businessId, { apply = false, withStore = false } = {}) {
+  const tables = withStore ? [...DELETE, ...STORE] : DELETE;
+  const resets = withStore ? [...RESET, ...STORE_RESET] : RESET;
   const present = await presentTables(client);
   const unknown = [...present].filter((t) => !DELETE.includes(t) && !KEEP.includes(t));
   const done = [];
@@ -85,7 +102,7 @@ async function deleteBusinessData(client, businessId, { apply = false } = {}) {
     await client.query("SET LOCAL lock_timeout = '15s'");
     // Same clock rule as the server: times are stored in UTC.
     await client.query("SET LOCAL timezone = 'UTC'");
-    for (const table of DELETE) {
+    for (const table of tables) {
       if (!present.has(table)) continue;
       const { rows } = await client.query(
         `SELECT count(*)::int AS n FROM "${table}" WHERE business_id = $1`,
@@ -95,12 +112,12 @@ async function deleteBusinessData(client, businessId, { apply = false } = {}) {
     }
     // The dry run does the same work and then takes it all back, so a problem
     // shows up before anything is really deleted.
-    for (const table of DELETE) {
+    for (const table of tables) {
       if (present.has(table)) {
         await client.query(`DELETE FROM "${table}" WHERE business_id = $1`, [businessId]);
       }
     }
-    for (const [what, sql] of RESET) {
+    for (const [what, sql] of resets) {
       const { rowCount } = await client.query(sql, [businessId]);
       if (rowCount) done.push([what, rowCount]);
     }
@@ -132,6 +149,12 @@ async function main() {
   const at = process.argv.indexOf('--business');
   const wanted = at > -1 ? process.argv[at + 1] : undefined;
   const apply = process.argv.includes('--yes');
+  const withStore = process.argv.includes('--with-store');
+  // A mistyped option must never quietly do something else.
+  const odd = process.argv.slice(2).filter(
+    (a, i, all) => !['--business', '--yes', '--with-store'].includes(a) && all[i - 1] !== '--business',
+  );
+  if (odd.length) throw new Error(`Unknown option: ${odd.join(' ')}. Nothing was changed.`);
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set.');
 
   const client = new Client({ connectionString: process.env.DATABASE_URL });
@@ -149,9 +172,9 @@ async function main() {
       return;
     }
     const business = await findBusiness(client, wanted);
-    const { done, unknown, tills } = await deleteBusinessData(client, business.id, { apply });
+    const { done, unknown, tills } = await deleteBusinessData(client, business.id, { apply, withStore });
 
-    console.log(`\n${apply ? 'DELETED' : 'Would delete'} for ${business.name} (${business.id}):`);
+    console.log(`\n${apply ? 'DELETED' : 'Would delete'} for ${business.name} (${business.id}), ${withStore ? 'store included' : 'store kept'}:`);
     if (!done.length) console.log('  nothing, it is already empty');
     for (const [what, n] of done) console.log(`  ${String(n).padStart(8)}  ${what}`);
     console.log(`\nTills ${apply ? 'told' : 'to be told'} to clear their copy: ${tills.length ? tills.join(', ') : 'none paired'}`);
@@ -166,7 +189,7 @@ async function main() {
   }
 }
 
-module.exports = { DELETE, KEEP, deleteBusinessData, findBusiness, presentTables };
+module.exports = { DELETE, KEEP, STORE, deleteBusinessData, findBusiness, presentTables };
 
 if (require.main === module) {
   main().catch((err) => {
