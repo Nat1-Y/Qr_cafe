@@ -107,7 +107,9 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
     e.preventDefault();
     setLoading(true);
     try {
-      const user = await operatorLogin(username.trim(), password, business?.slug);
+      // A PIN never has spaces; phone keyboards can add one after it.
+      const secret = /^\s*\d{4}\s*$/.test(password) ? password.trim() : password;
+      const user = await operatorLogin(username.trim(), secret, business?.slug);
       toast.success("Signed in");
       router.push(landingRoute(user.role));
     } catch (err: any) {
@@ -152,6 +154,10 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="e.g. hana"
                 autoComplete="username"
+                // Phones write a capital first letter or "fix" names by themselves.
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 className="h-11"
                 required
               />

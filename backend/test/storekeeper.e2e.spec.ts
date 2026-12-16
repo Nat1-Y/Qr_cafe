@@ -68,6 +68,43 @@ afterAll(async () => {
 const qtyAt = (item: { stock_by_location: { location_id: string; quantity: number }[] }, loc: string) =>
   item.stock_by_location.find((s) => s.location_id === loc)?.quantity ?? null;
 
+describe("Signing in on a storekeeper's own phone", () => {
+  const tag = randomUUID().slice(0, 8);
+  const signIn = (username: string, password: string) =>
+    http()
+      .post("/api/auth/login")
+      .set("X-Device-Token", A.deviceToken)
+      .send({ username, password, portal: "staff" });
+
+  beforeAll(async () => {
+    resetRateLimits(app);
+    const base = { business_id: A.businessId, branch_id: A.branchId, role: "storekeeper", is_active: true };
+    await db.insert(users).values([
+      { ...base, name: `Abebe Kebede ${tag}`, username: `abebe${tag}`, password_hash: await hash("4821", 4) },
+      { ...base, name: `Abebe Kebede ${tag}`, username: `abebe2${tag}`, password_hash: await hash("7350", 4) },
+    ]);
+  });
+  beforeEach(() => resetRateLimits(app));
+
+  it("takes the username with a capital letter or a space, as phones type it", async () => {
+    for (const typed of [`abebe${tag}`, `Abebe${tag}`, ` ABEBE${tag} `]) {
+      const res = await signIn(typed, "4821").expect(201);
+      expect(res.body.user.username).toBe(`abebe${tag}`);
+    }
+  });
+
+  it("takes their full name too; the PIN picks who it is", async () => {
+    expect((await signIn(`abebe kebede ${tag}`, "4821").expect(201)).body.user.username).toBe(`abebe${tag}`);
+    expect((await signIn(`Abebe Kebede ${tag}`, "7350").expect(201)).body.user.username).toBe(`abebe2${tag}`);
+  });
+
+  it("still refuses a wrong PIN, part of a name, and a phone that isn't set up", async () => {
+    await signIn(`Abebe${tag}`, "0000").expect(401);
+    await signIn("abebe", "4821").expect(401);
+    await http().post("/api/auth/login").send({ username: `abebe${tag}`, password: "4821", portal: "staff" }).expect(401);
+  });
+});
+
 describe("New item in a store", () => {
   const sugar = `Sugar ${randomUUID().slice(0, 6)}`;
   let sugarId: string;

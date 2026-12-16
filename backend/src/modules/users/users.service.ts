@@ -203,12 +203,32 @@ export class UsersService {
     // branch). With no device there is no branch, and only cross-branch
     // accounts (owners, platform admins, F&B managers) can sign in.
     const branchId = currentBranchId();
-    const scoped = branchId
+    // Letter case and spaces around the name don't matter, and their own name
+    // works as well as their username: phone keyboards type "Abebe" for
+    // "abebe". The exact username comes first; the PIN picks between people
+    // who share a name.
+    const wanted = username.trim().toLowerCase();
+    const sameUsername = sql`lower(btrim(${users.username})) = ${wanted}`;
+    const scoped = branchId && wanted
       ? await db
           .select()
           .from(users)
-          .where(and(eq(users.username, username), eq(users.branch_id, branchId)))
-          .limit(1)
+          .where(
+            and(
+              eq(users.branch_id, branchId),
+              or(
+                sameUsername,
+                sql`lower(btrim(${users.name})) = ${wanted}`,
+                sql`lower(btrim(coalesce(${users.first_name}, '') || ' ' || coalesce(${users.last_name}, ''))) = ${wanted}`,
+              ),
+            ),
+          )
+          .orderBy(
+            sql`CASE WHEN ${users.username} = ${username} THEN 0 WHEN ${sameUsername} THEN 1 ELSE 2 END`,
+            asc(users.created_at),
+            asc(users.id),
+          )
+          .limit(5)
       : [];
 
     const crossBranch = await db
