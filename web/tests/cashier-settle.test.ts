@@ -14,9 +14,7 @@ import {
   checkCancelPin,
   fetchCancelPinRequired,
   fetchDeptList,
-  paymentsResultMessage,
   takePayment,
-  takePayments,
 } from "@/lib/cashier/settle";
 
 const order = { id: "o1", total_amount: 380 };
@@ -65,34 +63,6 @@ describe("takePayment", () => {
     api.payments.create.mockResolvedValue({ data: {} });
     await takePayment({ kind: "whole", order }, "cash");
     expect(api.payments.confirm).not.toHaveBeenCalled();
-  });
-});
-
-describe("takePayments", () => {
-  it("goes one by one, counts failures and reports progress", async () => {
-    api.payments.create
-      .mockResolvedValueOnce({ data: { payment: { id: "p1" } } })
-      .mockRejectedValueOnce(new Error("down"))
-      .mockResolvedValueOnce({ data: { payment: { id: "p3" } } });
-    const progress: number[] = [];
-    const tasks = ["a", "b", "c"].map((id) => ({ kind: "whole" as const, order: { id, total_amount: 1 } }));
-    const result = await takePayments(tasks, "cash", "u1", (done) => progress.push(done));
-    expect(result).toEqual({ ok: 2, fail: 1 });
-    expect(progress).toEqual([1, 2, 3]);
-    expect(api.payments.confirm).toHaveBeenCalledTimes(2);
-  });
-
-  it("explains the result in plain words", () => {
-    expect(paymentsResultMessage({ ok: 3, fail: 0 }, " for Table 4")).toEqual({
-      kind: "success",
-      text: "Paid 3 orders for Table 4",
-    });
-    expect(paymentsResultMessage({ ok: 1, fail: 0 }).text).toBe("Paid 1 order");
-    expect(paymentsResultMessage({ ok: 0, fail: 1 }).kind).toBe("error");
-    expect(paymentsResultMessage({ ok: 2, fail: 1 })).toEqual({
-      kind: "warning",
-      text: "Paid 2. 1 didn't go through. Please try again.",
-    });
   });
 });
 

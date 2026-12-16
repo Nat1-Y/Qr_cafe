@@ -1,5 +1,4 @@
 "use client";
-import { t, tn } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 // The cashier's Waiters page: pick a waiter, see their orders, take payment.
@@ -30,12 +29,11 @@ import { AddItemsToOrderDialog } from "@/components/cashier/AddItemsToOrderDialo
 import { roleLabel } from "@/lib/auth";
 import { friendlyError } from "@/lib/errors";
 import { formatETB } from "@/lib/format";
-import { buildSettleTasks, localDay, settleTotal, type QueueOrder } from "@/lib/cashier/queue";
-import { cancelOrder, paymentsResultMessage, takePayment, takePayments } from "@/lib/cashier/settle";
+import { localDay, type QueueOrder } from "@/lib/cashier/queue";
+import { cancelOrder, takePayment } from "@/lib/cashier/settle";
 import { useCancelPinRequired } from "@/components/cashier/queue/hooks";
 import { PaymentMethodPicker } from "@/components/cashier/queue/PaymentMethodPicker";
 import { CancelOrderDialog } from "@/components/cashier/queue/CancelOrderDialog";
-import { SettleManyDialog } from "@/components/cashier/queue/SettleManyDialog";
 import { WaiterPicker, type Employee } from "@/components/cashier/waiters/WaiterPicker";
 import { WaiterQueueCard } from "@/components/cashier/waiters/WaiterQueueCard";
 import { WaiterOrderList } from "@/components/cashier/waiters/WaiterOrderList";
@@ -75,11 +73,6 @@ export default function CashierEmployeesPage() {
   const [cancelTarget, setCancelTarget] = useState<QueueOrder | null>(null);
   const [addItemsTarget, setAddItemsTarget] = useState<QueueOrder | null>(null);
 
-  // Pay-all (batch) state.
-  const [settleAllOpen, setSettleAllOpen] = useState(false);
-  const [settlingAll, setSettlingAll] = useState(false);
-  const [settleProgress, setSettleProgress] = useState<{ done: number; total: number } | null>(null);
-
   const markBusy = (key: string, busy: boolean) =>
     setProcessing((prev) => {
       const next = new Set(prev);
@@ -89,7 +82,10 @@ export default function CashierEmployeesPage() {
     });
 
   // ── Employees ──────────────────────────────────────────────────────────────
+  // Loaded again each time the list is shown, so someone the owner just turned
+  // off is gone from it.
   useEffect(() => {
+    if (selectedId) return;
     let active = true;
     (async () => {
       try {
@@ -102,7 +98,7 @@ export default function CashierEmployeesPage() {
           role: u.role || "cafe_waiter",
           is_active: u.is_active !== false,
         }));
-        if (active) setEmployees(arr);
+        if (active) setEmployees(arr.filter((e) => e.is_active));
       } catch {
         if (active) toast.error("Couldn't load waiters. Please try again.");
       } finally {
@@ -112,7 +108,7 @@ export default function CashierEmployeesPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [selectedId]);
 
   const filteredEmployees = useMemo(() => {
     const term = search.toLowerCase().trim();
@@ -195,25 +191,7 @@ export default function CashierEmployeesPage() {
     [queueOrders, tableFilter],
   );
 
-  const payAllTasks = useMemo(() => buildSettleTasks(visibleQueue, false), [visibleQueue]);
-  const payAllTotal = useMemo(() => settleTotal(payAllTasks), [payAllTasks]);
-
   // ── Actions ────────────────────────────────────────────────────────────────
-  const doSettleAll = useCallback(async () => {
-    if (payAllTasks.length === 0 || settlingAll) return;
-    setSettlingAll(true);
-    setSettleProgress({ done: 0, total: payAllTasks.length });
-    const result = await takePayments(payAllTasks, confirmMethod, user?.id, (done, total) =>
-      setSettleProgress({ done, total }),
-    );
-    setSettlingAll(false);
-    setSettleAllOpen(false);
-    setSettleProgress(null);
-    const msg = paymentsResultMessage(result);
-    toast[msg.kind](msg.text);
-    refresh();
-  }, [payAllTasks, settlingAll, confirmMethod, user?.id, refresh]);
-
   const doConfirm = useCallback(async () => {
     const order = confirmOrder;
     if (!order || processing.has(order.id)) return;
@@ -317,15 +295,6 @@ export default function CashierEmployeesPage() {
           tableFilter={tableFilter}
           onTableFilterChange={setTableFilter}
           processing={processing}
-          payAll={{
-            count: payAllTasks.length,
-            total: payAllTotal,
-            busy: settlingAll,
-            onClick: () => {
-              setConfirmMethod("cash");
-              setSettleAllOpen(true);
-            },
-          }}
           onPay={(order) => {
             setConfirmMethod("cash");
             setConfirmOrder(order);
@@ -367,26 +336,6 @@ export default function CashierEmployeesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <SettleManyDialog
-        open={settleAllOpen}
-        onClose={() => setSettleAllOpen(false)}
-        title="Pay all waiting orders"
-        description={
-          <>
-            {tn(payAllTasks.length, "Take payment for {n} order from {name}. You can't undo this.", "Take payment for {n} orders from {name}. You can't undo this.", {
-                name: selectedEmployee?.full_name || t("this waiter"),
-              })}
-          </>
-        }
-        count={payAllTasks.length}
-        total={payAllTotal}
-        method={confirmMethod}
-        onMethodChange={setConfirmMethod}
-        busy={settlingAll}
-        progress={settleProgress}
-        onConfirm={doSettleAll}
-      />
 
       <CancelOrderDialog
         order={cancelTarget}

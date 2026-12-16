@@ -94,7 +94,6 @@ export const useCashierEmployeesData = () => {
   // Mirrors of state read inside the auto-refresh interval, kept in refs so the
   // interval can consult the latest values without resubscribing every render.
   const statsRangeRef = useRef("today");
-  const settlingAllRef = useRef(false);
   const processingOrdersRef = useRef<Set<string>>(processingOrders);
 
   const [showProcessPaymentConfirmModal, setShowProcessPaymentConfirmModal] =
@@ -104,14 +103,6 @@ export const useCashierEmployeesData = () => {
 
   // Selected payment method for the shared ConfirmCashPaymentModal.
   const [paymentMethod, setPaymentMethod] = useState("cash");
-
-  // Settle-all (batch) state.
-  const [showSettleAllModal, setShowSettleAllModal] = useState(false);
-  const [settlingAll, setSettlingAll] = useState(false);
-  const [settleAllProgress, setSettleAllProgress] = useState<{
-    done: number;
-    total: number;
-  } | null>(null);
 
   const normalizeStatus = useCallback(
     (s: any) =>
@@ -194,7 +185,6 @@ export const useCashierEmployeesData = () => {
       username: u.username,
       full_name: u.full_name || u.name || u.username,
       role: u.role,
-      is_active: u.is_active !== false,
     }));
     setEmployees(normalized);
   };
@@ -261,9 +251,6 @@ export const useCashierEmployeesData = () => {
   useEffect(() => {
     statsRangeRef.current = statsRange;
   }, [statsRange]);
-  useEffect(() => {
-    settlingAllRef.current = settlingAll;
-  }, [settlingAll]);
   useEffect(() => {
     processingOrdersRef.current = processingOrders;
   }, [processingOrders]);
@@ -336,8 +323,10 @@ export const useCashierEmployeesData = () => {
     });
   }, [ordersForPayment, loadingOrderIds, orderDetailsById]);
 
-  // Initial load
+  // Load the list, and again each time it is shown: someone the owner just
+  // turned off must be gone from it.
   useEffect(() => {
+    if (selectedEmployeeId) return;
     const load = async () => {
       try {
         setLoading(true);
@@ -350,7 +339,7 @@ export const useCashierEmployeesData = () => {
       }
     };
     load();
-  }, []);
+  }, [selectedEmployeeId]);
 
   // Handle employee view switch
   useEffect(() => {
@@ -437,15 +426,14 @@ export const useCashierEmployeesData = () => {
 
   // Auto-refresh. Every tick does the cheap local pending-queue re-read; the
   // heavier range-scoped stats fetch runs only every Nth tick. Both are skipped
-  // while a payment or bulk-settle is in flight so the refresh never competes
-  // with the settle for the DB/network.
+  // while a payment is being saved so the refresh never competes with it.
   useEffect(() => {
     const id = selectedEmployeeId ? selectedEmployeeId : null;
     if (id === null || id === "") return;
 
     let tick = 0;
     const refreshInterval = setInterval(() => {
-      if (settlingAllRef.current || processingOrdersRef.current.size > 0) return;
+      if (processingOrdersRef.current.size > 0) return;
       tick += 1;
       refreshOrdersForPayment(id).catch((err) => {
         console.error("Auto-refresh error:", err);
@@ -559,89 +547,6 @@ export const useCashierEmployeesData = () => {
     [ordersForPaymentSorted],
   );
 
-  const openSettleAllConfirm = () => {
-    if (ordersForPaymentSorted.length === 0 || settlingAll) return;
-    setShowSettleAllModal(true);
-  };
-
-  const handleSettleAllNo = () => {
-    if (settlingAll) return;
-    setShowSettleAllModal(false);
-  };
-
-  // Confirm every pending invoice for the selected waiter, one after another.
-  const handleSettleAll = useCallback(async () => {
-    if (settlingAll) return;
-    // Snapshot so the list can shrink underneath us as each one clears.
-    const orders = ordersForPaymentSorted.filter(
-      (o) => !processingOrders.has(o.id),
-    );
-    if (orders.length === 0) return;
-
-    const method = paymentMethod || "cash";
-    setSettlingAll(true);
-    setSettleAllProgress({ done: 0, total: orders.length });
-    let ok = 0;
-    let fail = 0;
-
-    // Sequential — avoids hammering the backend and racing the auto-refresh.
-    for (let i = 0; i < orders.length; i++) {
-      const order = orders[i];
-      try {
-        setOrdersForPayment((prev) => prev.filter((o) => o.id !== order.id));
-
-        const createResp = await api.payments.create({
-          order_id: order.id,
-          amount: order.total_amount,
-          payment_method: method,
-          status: method === "cash" ? "paid" : "pending",
-          processed_by: user.id,
-        });
-        const createdPayment = (createResp as any)?.data?.data?.payment;
-        if (createdPayment?.id) {
-          await api.payments.confirm(createdPayment.id, {
-            processed_by: user.id,
-          });
-        }
-        ok += 1;
-      } catch (e: any) {
-        // A pre-existing payment isn't a real failure for a bulk settle.
-        if (
-          e?.response?.status === 400 &&
-          e?.response?.data?.message?.includes("already exists")
-        ) {
-          ok += 1;
-        } else {
-          console.error("Settle-all error:", e);
-          fail += 1;
-        }
-      } finally {
-        setSettleAllProgress({ done: i + 1, total: orders.length });
-      }
-    }
-
-    setSettlingAll(false);
-    setShowSettleAllModal(false);
-    setSettleAllProgress(null);
-
-    if (fail === 0) toast.success(`Paid ${ok} order${ok === 1 ? "" : "s"}`);
-    else if (ok === 0)
-      toast.error(`Couldn't take payment for ${fail} order${fail === 1 ? "" : "s"}. Please try again.`);
-    else toast(`Paid ${ok}. ${fail} didn't go through. Please try again.`);
-
-    if (selectedEmployeeId) {
-      await fetchEmployeeData(selectedEmployeeId).catch(() => {});
-    }
-  }, [
-    settlingAll,
-    ordersForPaymentSorted,
-    processingOrders,
-    paymentMethod,
-    user.id,
-    selectedEmployeeId,
-    fetchEmployeeData,
-  ]);
-
   const formatOrderItemsPreview = useCallback((items: any[]) => {
     const arr = Array.isArray(items) ? items : [];
     if (arr.length === 0) return "";
@@ -691,12 +596,6 @@ export const useCashierEmployeesData = () => {
     handleProcessPaymentYes,
     handleProcessPayment,
     pendingSettleTotal,
-    showSettleAllModal,
-    settlingAll,
-    settleAllProgress,
-    openSettleAllConfirm,
-    handleSettleAllNo,
-    handleSettleAll,
     formatOrderItemsPreview,
     formatCurrency,
   };

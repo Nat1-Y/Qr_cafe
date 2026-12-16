@@ -1,4 +1,5 @@
 import { localDbTables } from "@/db/localDb";
+import { isStaffOn } from "@/lib/staff-name";
 import { api, isOnline } from "@/infrastructure/api/http-client";
 import {
   deleteById,
@@ -60,6 +61,9 @@ export const refreshStaffFor = async (
   }
 };
 
+// Roles that always belong to one branch, so always come in its staff list.
+const BRANCH_ROLES = new Set(["cafe_waiter", "waiter", "cashier"]);
+
 // Saved by the till on its own staff rows (see settings.adapter). The server's
 // staff list doesn't carry them, so a refresh must not wipe them.
 const TILL_ONLY_FIELDS = [
@@ -112,8 +116,18 @@ export const usersAdapter = {
               };
             });
 
+            // Someone the owner deleted is no longer in the list. Keep their row
+            // (old orders still need the name) but turn it off here, or they
+            // would stay a working waiter whenever there is no internet.
+            const here = new Set(remoteUsers.map((u: any) => String(u.id)));
+            const gone = params
+              ? []
+              : [...savedById.values()]
+                  .filter((u: any) => BRANCH_ROLES.has(u.role) && !here.has(String(u.id)) && isStaffOn(u))
+                  .map((u: any) => ({ ...u, is_active: 0 }));
+
             console.log("[Users Sync] Upserting", localUsers.length, "users");
-            await upsertRows(localDbTables.users, localUsers);
+            await upsertRows(localDbTables.users, [...localUsers, ...gone]);
             staffLoadedAt = Date.now();
 
             return {
@@ -227,8 +241,9 @@ export const usersAdapter = {
   getWaiters: async () => {
     const resp = await usersAdapter.getAll();
     const usersList = resp.data?.data?.users ?? [];
+    // Only people who are working now: turned-off waiters are left out.
     const filtered = usersList.filter(
-      (u: any) => u.role === "cafe_waiter" || u.role === "waiter",
+      (u: any) => (u.role === "cafe_waiter" || u.role === "waiter") && isStaffOn(u),
     );
     return {
       data: { status: "success", data: { users: filtered } },

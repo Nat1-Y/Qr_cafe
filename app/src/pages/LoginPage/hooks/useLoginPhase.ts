@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import api from "@/application";
+import { isStaffOn } from "@/lib/staff-name";
 
 export const useLoginPhase = () => {
   const [loginPhase, setLoginPhase] = useState<string>("admin");
@@ -14,7 +15,7 @@ export const useLoginPhase = () => {
       const usersList =
         usersResponse?.data?.data?.users ?? usersResponse?.data?.users ?? [];
       const normalized = (Array.isArray(usersList) ? usersList : [])
-        .filter((u) => u && u.is_active !== false)
+        .filter((u) => u && isStaffOn(u))
         .map((u) => ({
           ...u,
           full_name: u.full_name || u.name || u.username || "",

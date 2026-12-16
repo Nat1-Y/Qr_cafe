@@ -45,12 +45,11 @@ import {
   type QueueOrder,
   type SettleTask,
 } from "@/lib/cashier/queue";
-import { cancelOrder, paymentsResultMessage, takePayment, takePayments } from "@/lib/cashier/settle";
+import { cancelOrder, takePayment } from "@/lib/cashier/settle";
 import { useCancelPinRequired, useDeptLabels } from "@/components/cashier/queue/hooks";
 import { QueueOrderRow } from "@/components/cashier/queue/QueueOrderRow";
 import { ChargeBody } from "@/components/cashier/queue/ChargeBody";
 import { CancelOrderDialog } from "@/components/cashier/queue/CancelOrderDialog";
-import { SettleManyDialog } from "@/components/cashier/queue/SettleManyDialog";
 import { NotificationBell } from "@/components/notify/notification-bell";
 import { getCashierToken } from "@/lib/cashier/auth";
 
@@ -104,10 +103,6 @@ export default function CashierQueuePage() {
 
   // ── Table selector ─────────────────────────────────────────────────────────
   const [selectedTable, setSelectedTable] = useState<number | null>(null);
-  const [settleTableOpen, setSettleTableOpen] = useState(false);
-  const [settlingTable, setSettlingTable] = useState(false);
-  const [settleProgress, setSettleProgress] = useState<{ done: number; total: number } | null>(null);
-
   const markBusy = (key: string, busy: boolean) =>
     setProcessing((prev) => {
       const next = new Set(prev);
@@ -231,30 +226,12 @@ export default function CashierQueuePage() {
     [orders, selectedTable],
   );
 
-  // Every outstanding payment for the selected table.
-  const tableSettleTasks = useMemo(
-    () => (selectedTable == null ? [] : buildSettleTasks(filteredOrders, isAttached)),
-    [filteredOrders, isAttached, selectedTable],
+  // What the selected table still has to pay, to tell the guest. Each order is
+  // paid on its own; there is no "pay all".
+  const tableTotal = useMemo(
+    () => settleTotal(buildSettleTasks(filteredOrders, isAttached)),
+    [filteredOrders, isAttached],
   );
-  const tableSettleTotal = useMemo(() => settleTotal(tableSettleTasks), [tableSettleTasks]);
-
-  const doSettleTable = useCallback(async () => {
-    const tasks = tableSettleTasks;
-    const table = selectedTable;
-    if (tasks.length === 0 || settlingTable) return;
-    setSettlingTable(true);
-    setSettleProgress({ done: 0, total: tasks.length });
-    const result = await takePayments(tasks, confirmMethod, user?.id, (done, total) =>
-      setSettleProgress({ done, total }),
-    );
-    setSettlingTable(false);
-    setSettleTableOpen(false);
-    setSettleProgress(null);
-    const msg = paymentsResultMessage(result, ` for Table ${table}`);
-    toast[msg.kind](msg.text);
-    loadQueue(false);
-    loadPayments();
-  }, [tableSettleTasks, settlingTable, confirmMethod, user?.id, selectedTable, loadQueue, loadPayments]);
 
   // ── Actions ────────────────────────────────────────────────────────────────
   const openConfirm = useCallback((target: SettleTask) => {
@@ -469,29 +446,18 @@ export default function CashierQueuePage() {
                     filteredOrders.length,
                     isAttached ? "{n} order · {amount} to pay for your section" : "{n} order · {amount} to pay",
                     isAttached ? "{n} orders · {amount} to pay for your section" : "{n} orders · {amount} to pay",
-                    { amount: formatETB(tableSettleTotal) },
+                    { amount: formatETB(tableTotal) },
                   )}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-primary-foreground hover:bg-white/15"
-                  onClick={() => setSelectedTable(null)}
-                  aria-label="Show all tables">
-                  <X />
-                </Button>
-                <Button
-                  className="bg-white text-primary shadow-none hover:bg-white/90"
-                  disabled={tableSettleTasks.length === 0 || settlingTable}
-                  onClick={() => {
-                    setConfirmMethod("cash");
-                    setSettleTableOpen(true);
-                  }}>
-                  Pay all for Table {selectedTable}
-                </Button>
-              </div>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-primary-foreground hover:bg-white/15"
+                onClick={() => setSelectedTable(null)}
+                aria-label="Show all tables">
+                <X />
+              </Button>
             </div>
           ) : null}
 
@@ -575,29 +541,6 @@ export default function CashierQueuePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <SettleManyDialog
-        open={settleTableOpen}
-        onClose={() => setSettleTableOpen(false)}
-        eyebrow="Pay all"
-        title={`Table ${selectedTable}`}
-        description={
-          <>
-            {tn(
-                tableSettleTasks.length,
-                isAttached ? "{n} payment for your section will be saved. You can't undo this." : "{n} payment will be saved. You can't undo this.",
-                isAttached ? "{n} payments for your section will be saved. You can't undo this." : "{n} payments will be saved. You can't undo this.",
-              )}
-          </>
-        }
-        count={tableSettleTasks.length}
-        total={tableSettleTotal}
-        method={confirmMethod}
-        onMethodChange={setConfirmMethod}
-        busy={settlingTable}
-        progress={settleProgress}
-        onConfirm={doSettleTable}
-      />
 
       <CancelOrderDialog
         order={cancelTarget}

@@ -30,8 +30,6 @@ interface ActiveInvoicesTableProps {
   openProcessPaymentConfirm: (order: any) => void;
   formatCurrency: (val: any) => string;
   pendingSettleTotal: number;
-  settlingAll: boolean;
-  openSettleAllConfirm: () => void;
 }
 
 export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
@@ -44,9 +42,7 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
   processingOrders,
   openProcessPaymentConfirm,
   formatCurrency,
-  pendingSettleTotal,
-  settlingAll,
-  openSettleAllConfirm
+  pendingSettleTotal
 }) => {
   return (
     <Card className="flex flex-col overflow-hidden">
@@ -89,29 +85,12 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
               {tn(ordersForPaymentSorted.length, "{n} order", "{n} orders")} · {tx("{amount} to pay", { amount: formatCurrency(pendingSettleTotal) })}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon-sm" onClick={() => setSelectedTable('')} aria-label="Show all tables">
-              <X />
-            </Button>
-            <Button
-              onClick={openSettleAllConfirm}
-              disabled={settlingAll || ordersForPaymentSorted.length === 0}
-            >
-              {settlingAll ? <RefreshCw className="animate-spin" /> : null}
-              {tx("Confirm all for Table {n}", { n: selectedTable })}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {!selectedTable && ordersForPaymentSorted.length > 1 && (
-        <div className="flex justify-end px-6 py-3">
-          <Button onClick={openSettleAllConfirm} disabled={settlingAll}>
-            {settlingAll ? <RefreshCw className="animate-spin" /> : null}
-            {tx("Confirm all {n} · {amount}", { n: ordersForPaymentSorted.length, amount: formatCurrency(pendingSettleTotal) })}
+          <Button variant="ghost" size="icon-sm" onClick={() => setSelectedTable('')} aria-label="Show all tables">
+            <X />
           </Button>
         </div>
       )}
+
       <CardContent className="flex-1 overflow-x-auto p-0">
         <Table>
           <TableHeader>

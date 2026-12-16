@@ -47,7 +47,7 @@ export function WaiterPicker({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-foreground">{e.full_name}</span>
                   <span className="mt-0.5 flex items-center gap-1.5">
-                    <span className={`h-1.5 w-1.5 rounded-full ${e.is_active ? "bg-success" : "bg-muted-foreground"}`} />
+                    <span className="h-1.5 w-1.5 rounded-full bg-success" />
                     <span className="truncate text-xs text-muted-foreground">{roleLabel(e.role)}</span>
                   </span>
                 </span>

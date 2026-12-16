@@ -39,3 +39,10 @@ export const pickStaffName = (
     ? staffNameFromUser(sessionUser)
     : "";
 };
+
+/**
+ * True unless the owner turned this person off. The server sends true/false,
+ * the till saves 1/0, so a plain `!== false` lets turned-off people through.
+ */
+export const isStaffOn = (user: any): boolean =>
+  ![false, 0, "0", "false"].includes(user?.is_active);

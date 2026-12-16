@@ -1,7 +1,7 @@
 import { t as tx, tn } from "@/i18n";
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ReceiptText, RefreshCw, X } from "@/components/icons";
+import { ReceiptText, X } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn, formatOrderNumber, getOrderCreator } from '@/lib/utils';
@@ -27,8 +27,6 @@ interface OrdersForPaymentPanelProps {
   setTableNumberFilter: (val: string) => void;
   tableSummaries: TableSummary[];
   visibleOrdersTotal: number;
-  onOpenSettleTable: () => void;
-  settlingBatch: boolean;
   formatCurrency: (val: any) => string;
   getOrderSubtotalForUnitAndMenuItem: (order: any, unit: string, itemId: string) => number;
   getOrderUnitBreakdown: (order: any, unit: string | null) => any;
@@ -56,8 +54,6 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
   setTableNumberFilter,
   tableSummaries,
   visibleOrdersTotal,
-  onOpenSettleTable,
-  settlingBatch,
   formatCurrency,
   getOrderSubtotalForUnitAndMenuItem,
   getOrderUnitBreakdown,
@@ -155,25 +151,15 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
               {tn(orders.length, "{n} order", "{n} orders")} · {tx("{amount} to pay", { amount: formatCurrency(visibleOrdersTotal) })}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-white hover:bg-white/15"
-              onClick={() => setTableNumberFilter('')}
-              aria-label="Show all tables"
-            >
-              <X />
-            </Button>
-            <Button
-              className="bg-white text-[#0b72d0] shadow-none hover:bg-white/90"
-              disabled={orders.length === 0 || settlingBatch}
-              onClick={onOpenSettleTable}
-            >
-              {settlingBatch ? <RefreshCw className="animate-spin" /> : null}
-              {tx("Pay all for Table {n}", { n: tableNumberFilter })}
-            </Button>
-          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-white hover:bg-white/15"
+            onClick={() => setTableNumberFilter('')}
+            aria-label="Show all tables"
+          >
+            <X />
+          </Button>
         </div>
       )}
 

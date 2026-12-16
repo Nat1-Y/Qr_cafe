@@ -38,45 +38,6 @@ export async function takePayment(task: SettleTask, method: string, userId?: str
   }
 }
 
-/**
- * Take several payments one after another (not all at once, so the server
- * isn't flooded and the queue refresh doesn't race them).
- */
-export async function takePayments(
-  tasks: SettleTask[],
-  method: string,
-  userId: string | undefined,
-  onProgress?: (done: number, total: number) => void,
-): Promise<{ ok: number; fail: number }> {
-  let ok = 0;
-  let fail = 0;
-  for (let i = 0; i < tasks.length; i++) {
-    try {
-      await takePayment(tasks[i], method, userId);
-      ok += 1;
-    } catch {
-      fail += 1;
-    } finally {
-      onProgress?.(i + 1, tasks.length);
-    }
-  }
-  return { ok, fail };
-}
-
-/** Plain-words summary of a batch of payments, for a toast. */
-export function paymentsResultMessage(
-  { ok, fail }: { ok: number; fail: number },
-  suffix = "",
-): { kind: "success" | "error" | "warning"; text: string } {
-  if (fail === 0) return { kind: "success", text: `Paid ${ok} order${ok === 1 ? "" : "s"}${suffix}` };
-  if (ok === 0)
-    return {
-      kind: "error",
-      text: `Couldn't take payment for ${fail} order${fail === 1 ? "" : "s"}. Please try again.`,
-    };
-  return { kind: "warning", text: `Paid ${ok}. ${fail} didn't go through. Please try again.` };
-}
-
 /** Cancel an order and record a cancelled payment for it. */
 export async function cancelOrder(order: QueueOrder, userId?: string): Promise<void> {
   await cashierServices.orders.updateStatus(order.id, { status: "cancelled" });

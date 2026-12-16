@@ -19,7 +19,6 @@ export const staff: Record<string, string> = {
   "Pay order #{x}{table_number}.": "ኦርደር #{x}{table_number} ይከፈል።",
   "(Table {table_number})": "(ጠረጴዛ {table_number})",
   "Amount to pay": "የሚከፈለው መጠን",
-  "Pay all waiting orders": "የሚጠብቁ ኦርደሮችን በሙሉ ክፈል",
   "Take payment for": "ክፍያ ተቀበል ለ",
   "order": "ኦርደር",
   "from": "ከ",

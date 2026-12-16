@@ -72,4 +72,29 @@ describe('till staff list', () => {
     await refreshStaffFor(['new'])
     expect(get).not.toHaveBeenCalled()
   })
+
+  it('leaves turned-off waiters out of every waiter list', async () => {
+    const { usersAdapter } = await load()
+    const names = async () => (await usersAdapter.getWaiters()).data.data.users.map((u: any) => u.id)
+    reply(
+      { id: 'on', role: 'cafe_waiter', is_active: true },
+      { id: 'off', role: 'cafe_waiter', is_active: false },
+      { id: 'cash', role: 'cashier', is_active: true },
+    )
+    expect(await names()).toEqual(['on'])
+    online = false // the same from the till's own copy
+    expect(await names()).toEqual(['on'])
+  })
+
+  it('turns off a deleted waiter here too, but keeps the name and the owner', async () => {
+    const { usersAdapter } = await load()
+    rows.set('gone', { id: 'gone', role: 'cafe_waiter', full_name: 'Old Waiter', is_active: 1 })
+    rows.set('boss', { id: 'boss', role: 'owner', is_active: 1 })
+    reply({ id: 'on', role: 'cafe_waiter', is_active: true })
+    await usersAdapter.getAll()
+    expect(rows.get('gone')).toMatchObject({ full_name: 'Old Waiter', is_active: 0 })
+    expect(rows.get('boss').is_active).toBe(1)
+    online = false
+    expect((await usersAdapter.getWaiters()).data.data.users.map((u: any) => u.id)).toEqual(['on'])
+  })
 })

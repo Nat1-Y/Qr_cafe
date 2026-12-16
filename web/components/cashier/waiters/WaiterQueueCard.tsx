@@ -32,7 +32,6 @@ export function WaiterQueueCard({
   tableFilter,
   onTableFilterChange,
   processing,
-  payAll,
   onPay,
   onCancel,
   onAddItems,
@@ -42,8 +41,6 @@ export function WaiterQueueCard({
   tableFilter: string;
   onTableFilterChange: (v: string) => void;
   processing: Set<string>;
-  /** Shown when more than one order waits. */
-  payAll: { count: number; total: number; busy: boolean; onClick: () => void };
   onPay: (order: QueueOrder) => void;
   onCancel: (order: QueueOrder) => void;
   onAddItems: (order: QueueOrder) => void;
@@ -66,17 +63,6 @@ export function WaiterQueueCard({
           onChange={(e) => onTableFilterChange(e.target.value)}
           wrapperClassName="w-full sm:max-w-[12rem]"
         />
-
-        {payAll.count > 1 ? (
-          <Button
-            size="sm"
-            className="w-full h-10 bg-success hover:bg-success/90 text-success-foreground"
-            disabled={payAll.busy}
-            onClick={payAll.onClick}>
-            {payAll.busy ? <RefreshCw className="animate-spin" /> : <CheckCircle2 />}
-            Pay all {payAll.count} • {formatETB(payAll.total)}
-          </Button>
-        ) : null}
 
         {loading && orders.length === 0 ? (
           [...Array(3)].map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-card" />)

@@ -7,7 +7,6 @@ import { ArrowLeftIcon } from "@/components/icons";
 
 import PageHeader from '@/components/layout/PageHeader';
 import EmptyState from '@/components/common/EmptyState';
-import StatusBadge from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { SearchInput } from '@/components/ui/input';
 export const SESSION_KEY = 'cashier_order_waiter_v1';
@@ -81,7 +80,7 @@ const CashierSelectWaiterForOrder = () => {
       full_name: u.full_name || u.name || u.username,
       name: u.full_name || u.name || u.username,
       role: u.role,
-      is_active: u.is_active !== false
+      is_active: true
     };
 
     try {
@@ -128,7 +127,6 @@ const CashierSelectWaiterForOrder = () => {
           {waiters.map((u) => {
             const name = u?.full_name || u?.name || u?.username || 'Waiter';
             const username = u?.username ? String(u.username) : '';
-            const inactive = u?.is_active === false;
             const initials = name
               .split(/\s+/)
               .map((p: string) => p.charAt(0))
@@ -141,7 +139,6 @@ const CashierSelectWaiterForOrder = () => {
                 key={u.id || name}
                 type="button"
                 onClick={() => handleSelect(u)}
-                disabled={inactive}
                 className="flex min-h-16 w-full items-center gap-3 rounded-card bg-card shadow-soft p-4 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-card"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-highlight text-sm font-semibold text-highlight-foreground">
@@ -151,7 +148,6 @@ const CashierSelectWaiterForOrder = () => {
                   <span className="block truncate font-semibold text-foreground">{name}</span>
                   {username && <span className="block truncate text-meta text-muted-foreground">@{username}</span>}
                 </span>
-                {inactive && <StatusBadge status="inactive" label="Not active" />}
               </button>
             );
           })}
