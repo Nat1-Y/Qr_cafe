@@ -229,6 +229,7 @@ export const till: Record<string, string> = {
   "No refunds after 24 hours": "ከ24 ሰዓት በኋላ ብር አይመለስም",
 
   // Printed tickets and receipts (drawn as pictures, so Amharic prints fine)
+  "Customer number: {n}": "የደንበኛ ቁጥር፦ {n}",
   "Order: {n}": "ኦርደር፦ {n}",
   "Table: #{n}": "ጠረጴዛ፦ #{n}",
   "Table: #{n} (MOCK)": "ጠረጴዛ፦ #{n} (ሙከራ)",
@@ -333,6 +334,7 @@ export const till: Record<string, string> = {
   "{printer} (not connected)": "{printer} (አልተገናኘም)",
   "Copies": "ቅጂዎች",
   "Show prices": "ዋጋ አሳይ",
+  "Print only the customer number": "የደንበኛውን ቁጥር ብቻ አትም",
   "Use butcher setup": "የስጋ ቤት አሰራር ተጠቀም",
   "Can't open printer settings": "የፕሪንተር ሴቲንግ መክፈት አልተቻለም",
   "Printer settings are locked": "የፕሪንተር ሴቲንግ ተቆልፏል",

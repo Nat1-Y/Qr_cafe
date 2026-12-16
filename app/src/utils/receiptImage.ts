@@ -20,6 +20,8 @@ export type ReceiptBlock =
       bold?: boolean;
       large?: boolean;
     }
+  /** One very big number, alone on the paper (the customer's number). */
+  | { kind: "number"; text: string }
   | { kind: "divider" }
   | { kind: "gap"; height?: number }
   | {
@@ -54,6 +56,8 @@ const MAX_STRIP_HEIGHT = 1200;
 const FONT_SIZE = 28;
 const TITLE_SIZE = 32;
 const LARGE_SIZE = 28;
+const NUMBER_SIZE = 260;
+const numberFont = (size: number) => `bold ${size}px Arial, sans-serif`;
 
 let fontReady: Promise<void> | null = null;
 /** Loads the bundled Ethiopic font into the document once so canvas can use it. */
@@ -84,6 +88,8 @@ function blockHeight(b: ReceiptBlock): number {
       return TITLE_SIZE + 14;
     case "text":
       return (b.large ? LARGE_SIZE : FONT_SIZE) + 12;
+    case "number":
+      return Math.ceil(NUMBER_SIZE * 1.3);
     case "divider":
       return 18;
     case "gap":
@@ -160,6 +166,21 @@ function renderChunk(
         ctx.font = fontFor(!!b.bold, b.large ? LARGE_SIZE : FONT_SIZE);
         drawAligned(ctx, b.text, contentX, contentW, y, b.align ?? "left");
         break;
+      case "number": {
+        // Shrink long numbers so every digit fits on the paper.
+        let size = NUMBER_SIZE;
+        ctx.font = numberFont(size);
+        const width = ctx.measureText(b.text).width;
+        if (width > contentW) {
+          size = Math.floor((size * contentW) / width);
+          ctx.font = numberFont(size);
+        }
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(b.text, contentX + contentW / 2, y + h / 2);
+        ctx.textBaseline = "top";
+        break;
+      }
       case "divider":
         ctx.fillRect(contentX, y + Math.floor(h / 2), contentW, 2);
         break;

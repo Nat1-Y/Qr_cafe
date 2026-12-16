@@ -19,6 +19,7 @@ import {
   getSimplePrintMode,
   getTicketShowPrices,
   getPrintCopies,
+  isNumberOnly,
 } from "@/infrastructure/printing/printer-config";
 import {
   and,
@@ -51,6 +52,10 @@ import {
   qrTicketHeader,
   runTicketJobs,
 } from "@/infrastructure/printing/ticket-jobs";
+import {
+  findCustomerNumber,
+  takeCustomerNumber,
+} from "@/infrastructure/printing/customer-number";
 import { formatOrderNumber, ticketNoTableText } from "@/lib/utils";
 import { getSessionUser } from "@/shared/utils/sessionUser";
 
@@ -291,6 +296,23 @@ const ticketSections = (imageDatas: string[]) => [
   { Feed: { feed_type: "lines", value: 3 } },
   { Cut: { mode: "partial", feed: 0 } },
 ];
+
+/** "Customer number: 7" on the butcher's and kitchen's tickets, so they can
+ * match the plain number paper the customer holds. */
+const customerNumberLine = (order: any): ReceiptBlock[] => {
+  const n = findCustomerNumber(order?.id);
+  return n === null
+    ? []
+    : [
+        {
+          kind: "text",
+          text: `Customer number: ${n}`,
+          align: "center",
+          bold: true,
+          large: true,
+        },
+      ];
+};
 
 const createPrintJob = (imageDatas: string[], printer: string) => ({
   printer,
@@ -2041,6 +2063,7 @@ const ordersAdapterImpl = {
           bold: true,
           large: true,
         },
+        ...customerNumberLine(order),
         { kind: "divider" },
         // QR orders: a loud "QR ORDER · Table 7" + the guest's name instead
         // of Table/Waiter (a guest placed it, not a waiter).
@@ -2171,6 +2194,12 @@ const ordersAdapterImpl = {
 
     const skippedDepartments: string[] = [];
 
+    // Give the order its customer number before any ticket is drawn, so the
+    // butcher's and kitchen's tickets can show it too.
+    if (departments.some((d) => getDepartmentStations(d).some(isNumberOnly))) {
+      takeCustomerNumber(order.id, `order:${order.id}`);
+    }
+
     for (const dept of departments) {
       const deptItems = itemsByDept[dept];
       // Department routing is primary; simple mode only fills in when a route is
@@ -2184,6 +2213,16 @@ const ordersAdapterImpl = {
           const pick = pickPrinter(station.printer);
           if (!pick) {
             skippedDepartments.push(`${dept} (${station.label || "station"})`);
+            continue;
+          }
+          // The customer's paper: blank, with only their number.
+          if (isNumberOnly(station)) {
+            const { n } = takeCustomerNumber(order.id, `order:${order.id}`);
+            await queueTicket(
+              [{ kind: "number", text: String(n) }],
+              pick.printer,
+              station.copies,
+            );
             continue;
           }
           const headerLabel = station.label || `DEPT: ${dept.toUpperCase()}`;
@@ -2341,6 +2380,7 @@ const ordersAdapterImpl = {
           bold: true,
           large: true,
         },
+        ...customerNumberLine(order),
         { kind: "divider" },
         // QR orders: a loud "QR ORDER · Table 7" + the guest's name instead
         // of Table/Waiter (a guest placed it, not a waiter).
@@ -2448,15 +2488,35 @@ const ordersAdapterImpl = {
       }
     };
 
+    // A customer who already has a number keeps that paper. They only get one
+    // now if these added items are the first that need it.
+    const additionSource = opts?.jobKey || `addition:${order.id}`;
+    const printsNumber =
+      departments.some((d) => getDepartmentStations(d).some(isNumberOnly)) &&
+      takeCustomerNumber(order.id, additionSource).source === additionSource;
+    let keptNumber = false;
+
     for (const dept of departments) {
       const deptItems = itemsByDept[dept];
       const stations = getDepartmentStations(dept);
 
       if (stations.length > 0) {
         for (const station of stations) {
+          if (isNumberOnly(station) && !printsNumber) {
+            keptNumber = true;
+            continue;
+          }
           const pick = pickPrinter(station.printer);
           if (!pick) {
             missingSections.push(`${dept} (${station.label || "station"})`);
+            continue;
+          }
+          if (isNumberOnly(station)) {
+            await queueTicket(
+              [{ kind: "number", text: String(findCustomerNumber(order.id)) }],
+              pick.printer,
+              station.copies,
+            );
             continue;
           }
           const headerLabel = station.label || `DEPT: ${dept.toUpperCase()}`;
@@ -2488,7 +2548,10 @@ const ordersAdapterImpl = {
 
     // Same guarantee as order tickets: no printer at all means the addition
     // stays unprinted and is retried, never silently marked done.
-    if (missingSections.length > 0 || Object.keys(jobsByPrinter).length === 0) {
+    if (
+      missingSections.length > 0 ||
+      (Object.keys(jobsByPrinter).length === 0 && !keptNumber)
+    ) {
       throw new Error(
         `No printer is connected for: ${(missingSections.length ? missingSections : departments).join(", ")}. Connect a printer and the added items will print.`,
       );
@@ -2588,6 +2651,7 @@ const ordersAdapterImpl = {
           bold: true,
           large: true,
         },
+        ...customerNumberLine(order),
         { kind: "divider" },
         order.table_number
           ? {
@@ -2683,6 +2747,8 @@ const ordersAdapterImpl = {
 
       if (stations.length > 0) {
         for (const station of stations) {
+          // The customer holds only a number: nothing to tell them on paper.
+          if (isNumberOnly(station)) continue;
           const pick = pickPrinter(station.printer);
           if (!pick) continue;
           const headerLabel = station.label || `DEPT: ${dept.toUpperCase()}`;

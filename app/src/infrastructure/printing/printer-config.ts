@@ -13,7 +13,7 @@ export const TICKET_SHOW_PRICES_STORAGE_KEY = "app_ticket_show_prices";
  * Example — an Ethiopian butchery (ሥጋ ቤት) department routes to:
  *   [{ label: 'BUTCHER', showPrices: false },
  *    { label: 'KITCHEN', showPrices: false },
- *    { label: 'CUSTOMER COPY', showPrices: true }]
+ *    { label: 'CUSTOMER COPY', numberOnly: true }]
  */
 export interface DepartmentStation {
   id: string;
@@ -21,6 +21,22 @@ export interface DepartmentStation {
   printer: string;
   copies: number;
   showPrices: boolean;
+  /**
+   * Print only the customer's number on blank paper. Not set = decided by the
+   * ticket name, so "CUSTOMER COPY" places set up before this existed change
+   * without anyone opening the settings. Read it with `isNumberOnly`.
+   */
+  numberOnly?: boolean;
+}
+
+/** True when this place prints only the customer's number. */
+export function isNumberOnly(
+  station: Pick<DepartmentStation, "label" | "numberOnly">,
+): boolean {
+  return (
+    station.numberOnly ??
+    /customer|costumer|ከስተመር|ደንበኛ/i.test(station.label)
+  );
 }
 
 export interface DepartmentPrintConfig {
@@ -53,6 +69,7 @@ function coerceStation(raw: unknown): DepartmentStation | null {
     printer,
     copies: Number.isFinite(copies) && copies > 0 ? Math.floor(copies) : 1,
     showPrices: Boolean(r.showPrices),
+    ...(typeof r.numberOnly === "boolean" ? { numberOnly: r.numberOnly } : {}),
   };
 }
 

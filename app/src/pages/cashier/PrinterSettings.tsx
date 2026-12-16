@@ -42,6 +42,7 @@ import {
   createStationId,
   getSimplePrintMode,
   setSimplePrintMode,
+  isNumberOnly,
   getTicketShowPrices,
   setTicketShowPrices,
   type DepartmentStation,
@@ -284,7 +285,7 @@ const PrinterSettingsContent: React.FC = () => {
     const stations: DepartmentStation[] = [
       { id: createStationId(), label: 'BUTCHER', printer: defaultPrinter, copies: 1, showPrices: false },
       { id: createStationId(), label: 'KITCHEN', printer: defaultPrinter, copies: 1, showPrices: false },
-      { id: createStationId(), label: 'CUSTOMER COPY', printer: defaultPrinter, copies: 1, showPrices: true },
+      { id: createStationId(), label: 'CUSTOMER COPY', printer: defaultPrinter, copies: 1, showPrices: false, numberOnly: true },
     ];
     persistDepartmentConfig(slug, { ...config, stations });
     toast.success('Butcher setup added. Now pick a printer for each place.', { duration: 2500 });
@@ -660,12 +661,26 @@ const PrinterSettingsContent: React.FC = () => {
                                   </span>
                                   <Switch
                                     aria-labelledby={`prices-${station.id}`}
-                                    checked={station.showPrices}
+                                    checked={station.showPrices && !isNumberOnly(station)}
+                                    disabled={isNumberOnly(station)}
                                     onCheckedChange={(value) =>
                                       handleUpdateStation(dept.slug, station.id, { showPrices: value })
                                     }
                                   />
                                 </div>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-4">
+                                <span id={`number-${station.id}`} className="text-meta font-medium text-foreground">
+                                  Print only the customer number
+                                </span>
+                                <Switch
+                                  aria-labelledby={`number-${station.id}`}
+                                  checked={isNumberOnly(station)}
+                                  onCheckedChange={(value) =>
+                                    handleUpdateStation(dept.slug, station.id, { numberOnly: value })
+                                  }
+                                />
                               </div>
                             </div>
                           ))}
