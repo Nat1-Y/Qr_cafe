@@ -246,6 +246,8 @@ export const till: Record<string, string> = {
   "TEST PAGE": "የሙከራ ገጽ",
   "Printer works!": "ፕሪንተሩ ይሰራል!",
   "Sub": "ድምር",
+  "⚠ ITEMS ADDED": "⚠ ተጨማሪ ኦርደር",
+  "QR ORDER · Table {n}": "የQR ኦርደር · ጠረጴዛ {n}",
   "QR ORDER{x}": "የQR ኦርደር{x}",
   "PAID ONLINE": "በኦንላይን ተከፍሏል",
   "Paid to: {x}": "የተከፈለው ለ፦ {x}",

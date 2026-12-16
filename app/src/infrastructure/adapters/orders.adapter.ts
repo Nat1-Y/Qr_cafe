@@ -88,7 +88,7 @@ const DEFAULT_TABLE_COLUMN_ALIGNS: ("left" | "right")[] = ["left", "right"];
 
 // Kitchen ticket lines: quantity and item name each centered within their column,
 // matching the centered header/meta lines on the rest of the ticket.
-const ORDER_TICKET_COLUMN_WIDTHS = [8, 40];
+const ORDER_TICKET_COLUMN_WIDTHS = [9, 39];
 const ORDER_TICKET_COLUMN_ALIGNS: ("left" | "right" | "center")[] = [
   "center",
   "center",
@@ -2062,7 +2062,7 @@ const ordersAdapterImpl = {
       headerLabel: string,
       showPrices: boolean,
     ): ReceiptBlock[] => {
-      const colWidths = showPrices ? [6, 26, 16] : ORDER_TICKET_COLUMN_WIDTHS;
+      const colWidths = showPrices ? [9, 28, 11] : ORDER_TICKET_COLUMN_WIDTHS;
       const colAligns: ("left" | "right" | "center")[] = showPrices
         ? ["center", "left", "right"]
         : ORDER_TICKET_COLUMN_ALIGNS;
@@ -2129,6 +2129,7 @@ const ordersAdapterImpl = {
               widths: colWidths,
               align: colAligns,
               bold: true,
+              bigCells: [0, 1],
               cells: showPrices
                 ? [
                     `X ${String(item.quantity)}`,
@@ -2360,7 +2361,7 @@ const ordersAdapterImpl = {
       headerLabel: string,
       showPrices: boolean,
     ): ReceiptBlock[] => {
-      const colWidths = showPrices ? [6, 26, 16] : ORDER_TICKET_COLUMN_WIDTHS;
+      const colWidths = showPrices ? [9, 28, 11] : ORDER_TICKET_COLUMN_WIDTHS;
       const colAligns: ("left" | "right" | "center")[] = showPrices
         ? ["center", "left", "right"]
         : ORDER_TICKET_COLUMN_ALIGNS;
@@ -2372,7 +2373,7 @@ const ordersAdapterImpl = {
           text: "⚠ ITEMS ADDED",
           align: "center",
           bold: true,
-          large: true,
+          warn: true,
         },
         {
           kind: "text",
@@ -2431,6 +2432,7 @@ const ordersAdapterImpl = {
               widths: colWidths,
               align: colAligns,
               bold: true,
+              bigCells: [0, 1],
               cells: showPrices
                 ? [
                     `X ${String(item.quantity)}`,
@@ -2638,7 +2640,7 @@ const ordersAdapterImpl = {
           text: "*** ORDER CANCELLED ***",
           align: "center",
           bold: true,
-          large: true,
+          warn: true,
         },
         {
           kind: "text",
@@ -2693,6 +2695,7 @@ const ordersAdapterImpl = {
               widths: colWidths,
               align: colAligns,
               bold: true,
+              bigCells: [0, 1],
               strike: true,
               cells: [`X ${String(item.quantity)}`, name],
             },
@@ -2709,7 +2712,7 @@ const ordersAdapterImpl = {
           text: "DO NOT MAKE",
           align: "center",
           bold: true,
-          large: true,
+          warn: true,
         },
       ];
     };

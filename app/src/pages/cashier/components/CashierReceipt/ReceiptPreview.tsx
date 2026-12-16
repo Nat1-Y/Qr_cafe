@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import toast from "@/i18n/toast";
 import { printReceiptImage } from '@/utils/receipt/thermal-printer';
 import type { ReceiptBlock } from '@/utils/receiptImage';
+import { waiterTicketLine } from '@/infrastructure/printing/ticket-jobs';
 import { Printer, ChevronDown } from "@/components/icons";
 
 interface ReceiptPreviewProps {
@@ -59,10 +60,16 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       const center = (text: string, bold = false): ReceiptBlock => ({
         kind: 'text', text, align: 'center', bold, wrap: true,
       });
-      const row = (cells: string[], bold = false): ReceiptBlock => ({
-        kind: 'row', widths: [24, 8, 16], align: ['left', 'center', 'right'], cells, bold,
+      const row = (cells: string[], bold = false, big = false): ReceiptBlock => ({
+        kind: 'row', widths: [28, 8, 12], align: ['left', 'center', 'right'], cells, bold,
+        ...(big ? { bigCells: [0, 1] } : {}),
       });
       const divider: ReceiptBlock = { kind: 'divider' };
+      const waiter = order as Order & {
+        waiter_name?: string;
+        employee_name?: string;
+        employee?: { full_name?: string };
+      };
 
       // Printed as a picture, so Amharic names come out right and the paper
       // size picked in Printer settings is used.
@@ -70,12 +77,13 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
         { kind: 'title', text: format.businessName },
         ...[format.businessAddress, format.businessPhone].filter(Boolean).map((line) => center(line)),
         divider,
+        ...waiterTicketLine(waiter.waiter_name || waiter.employee_name || waiter.employee?.full_name),
         center(`Date: ${new Date().toLocaleDateString('en-GB')}`),
         center(`Time: ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`),
         divider,
         row(['Item', 'Qty', 'Total'], true),
         ...(order.items || []).map((item) =>
-          row([item.menu_item_name || 'Item', String(item.quantity), (Number(item.subtotal) || 0).toFixed(2)]),
+          row([item.menu_item_name || 'Item', String(item.quantity), (Number(item.subtotal) || 0).toFixed(2)], true, true),
         ),
         divider,
         center(`Subtotal: ${subtotal.toFixed(2)} ${format.currency}`),

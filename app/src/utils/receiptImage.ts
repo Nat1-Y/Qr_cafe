@@ -11,6 +11,12 @@ import { tr } from "@/i18n";
 
 export type ReceiptAlign = "left" | "center" | "right";
 
+/**
+ * On an order ticket the waiter's name (`big`) and the ordered items
+ * (`bigCells`) are big and bold. As soon as a ticket has one of these, all its
+ * other lines print small, so the two things staff look for stand out. Papers
+ * without them (reports, stock papers) keep one normal size.
+ */
 export type ReceiptBlock =
   | { kind: "title"; text: string }
   | {
@@ -19,6 +25,10 @@ export type ReceiptBlock =
       align?: ReceiptAlign;
       bold?: boolean;
       large?: boolean;
+      /** Very big and bold: the waiter's name. */
+      big?: boolean;
+      /** A warning the kitchen must not miss: stays normal size on a ticket. */
+      warn?: boolean;
       /** Long text (a note): goes on to more lines instead of being cut. */
       wrap?: boolean;
     }
@@ -33,6 +43,8 @@ export type ReceiptBlock =
       cells: string[];
       align?: ReceiptAlign[];
       bold?: boolean;
+      /** Columns to print very big and bold: the item and how many. */
+      bigCells?: number[];
       /** Draw a horizontal line through the middle of this row (voided/cancelled item). */
       strike?: boolean;
     };
@@ -47,6 +59,8 @@ function translateBlock(b: ReceiptBlock): ReceiptBlock {
 const PRINT_WIDTH = 576; // 80mm @ 203 dpi printable dots
 const PADDING = 16;
 const FONT_FAMILY = "'Noto Sans Ethiopic', 'Nyala', sans-serif";
+// The same letters with a true bold (the .ttf above only has the normal weight).
+const BOLD_FAMILY = "'Noto Sans Ethiopic Variable'";
 
 // Most ESC/POS firmwares only accept a limited height for a single GS v 0
 // raster command (commonly ~2300 dots); past that the printer loses command
@@ -59,6 +73,12 @@ const FONT_SIZE = 28;
 const TITLE_SIZE = 32;
 const LARGE_SIZE = 28;
 const NUMBER_SIZE = 260;
+/** The waiter's name and the ordered items. */
+const BIG_SIZE = 42;
+/** Every other line of a ticket that has big lines. */
+const SMALL_SIZE = 22;
+/** Bold Amharic letters fill up with ink when they are smaller than this. */
+const MIN_BOLD = 16;
 /** Letters never get smaller than this many dots: less is only a smudge. */
 const MIN_FONT = 8;
 const numberFont = (size: number) => `bold ${size}px Arial, sans-serif`;
@@ -77,13 +97,21 @@ function ensureEthiopicFont(): Promise<void> {
       } catch (e) {
         console.warn("Ethiopic font load failed for receipt image:", e);
       }
+      try {
+        // Part of the app's own CSS; a canvas does not load it by itself.
+        await document.fonts.load(`bold 28px ${BOLD_FAMILY}`, "ሀA1");
+      } catch (e) {
+        console.warn("Bold font load failed for receipt image:", e);
+      }
     })();
   }
   return fontReady;
 }
 
 function fontFor(bold: boolean, size: number) {
-  return `${bold ? "bold " : ""}${size}px ${FONT_FAMILY}`;
+  return bold && size >= MIN_BOLD
+    ? `bold ${size}px ${BOLD_FAMILY}, ${FONT_FAMILY}`
+    : `${size}px ${FONT_FAMILY}`;
 }
 
 /** A block measured at the chosen size: how tall it is and how to draw it. */
@@ -99,7 +127,7 @@ interface Line {
 
 /**
  * Split text into lines that fit `maxWidth`, breaking between words. A word
- * too long for one line makes the letters smaller (down to 60%), and past that
+ * too long for one line makes the letters smaller (down to 45%), and past that
  * it is broken, so nothing is ever cut off.
  */
 export function fitLines(
@@ -115,7 +143,7 @@ export function fitLines(
   if (longest > maxWidth) {
     size = Math.max(
       MIN_FONT,
-      Math.floor(size * Math.max(0.6, maxWidth / longest)),
+      Math.floor(size * Math.max(0.45, maxWidth / longest)),
     );
   }
 
@@ -189,18 +217,17 @@ function drawAligned(
   ctx.fillText(truncateToWidth(ctx, text, boxW), x, y);
 }
 
-/** Measure one block at `scale` (1 = the normal size). */
+/** Measure one block at `scale` (1 = normal). `quiet`: lines that are not big print small. */
 function layoutBlock(
   ctx: CanvasRenderingContext2D,
   b: ReceiptBlock,
   scale: number,
+  quiet: boolean,
 ): LaidOutBlock {
   const px = (n: number) => Math.max(1, Math.round(n * scale));
   const fontPx = (n: number) => Math.max(MIN_FONT, Math.round(n * scale));
   const contentX = PADDING;
   const contentW = PRINT_WIDTH - PADDING * 2;
-  // Bold Amharic letters fill up with ink when they are this small.
-  const canBold = scale > 0.6;
   const measureFor = (bold: boolean) => (text: string, size: number) => {
     ctx.font = fontFor(bold, size);
     return ctx.measureText(text).width;
@@ -209,15 +236,29 @@ function layoutBlock(
   switch (b.kind) {
     case "title":
     case "text": {
-      const bold = canBold && (b.kind === "title" || !!b.bold);
-      const base =
-        b.kind === "title" ? TITLE_SIZE : b.large ? LARGE_SIZE : FONT_SIZE;
-      const align = b.kind === "title" ? "center" : (b.align ?? "left");
+      const title = b.kind === "title";
+      const big = !title && !!b.big;
+      const warn = !title && !!b.warn;
+      // Small lines are plain, except the ones that matter: the order number,
+      // totals and notes.
+      const bold =
+        big ||
+        (title ? !quiet : quiet ? warn || !!b.large || !!b.wrap : !!b.bold);
+      const base = big
+        ? BIG_SIZE
+        : quiet && !warn
+          ? SMALL_SIZE
+          : title
+            ? TITLE_SIZE
+            : b.large
+              ? LARGE_SIZE
+              : FONT_SIZE;
+      const align = title ? "center" : (b.align ?? "left");
       const size = fontPx(base);
-      const lineH = size + px(b.kind === "title" ? 14 : 12);
+      const lineH = size + px(title && !quiet ? 14 : quiet && !big ? 8 : 12);
       // At the normal size a line stays one line, as it always was.
       const lines =
-        scale > 1 || (b.kind === "text" && b.wrap)
+        scale > 1 || big || (!title && b.wrap)
           ? fitLines(b.text, contentW, size, measureFor(bold))
           : [{ text: b.text, size }];
       return {
@@ -260,10 +301,13 @@ function layoutBlock(
     case "gap":
       return { height: px(b.height ?? 12), draw: () => {} };
     case "row": {
-      const bold = canBold && !!b.bold;
-      const size = fontPx(FONT_SIZE);
-      const lineH = size + px(12);
-      const measure = measureFor(bold);
+      const anyBig = !!b.bigCells?.length;
+      const isBig = (i: number) => !!b.bigCells?.includes(i);
+      const boldCell = (i: number) => isBig(i) || (!!b.bold && !quiet);
+      const cellSize = (i: number) =>
+        fontPx(isBig(i) ? BIG_SIZE : quiet ? SMALL_SIZE : FONT_SIZE);
+      const size = Math.max(...b.cells.map((_, i) => cellSize(i)));
+      const lineH = size + px(quiet && !anyBig ? 8 : 12);
       const totalWeight = b.widths.reduce((a, w) => a + w, 0) || 1;
       const gutter = 6;
       // The widest column holds the name: it may take more lines. Amounts and
@@ -283,12 +327,18 @@ function layoutBlock(
         const w = (weight(i) / totalWeight) * contentW;
         const text = String(cell ?? "");
         const lines =
-          scale <= 1
-            ? [{ text, size }]
+          scale <= 1 && !anyBig
+            ? [{ text, size: cellSize(i) }]
             : i === nameCol
-              ? fitLines(text, w - gutter, size, measure)
-              : [shrinkToFit(text, w - gutter, size, measure)];
-        const placed = { x, w: w - gutter, align: b.align?.[i] ?? "left", lines };
+              ? fitLines(text, w - gutter, cellSize(i), measureFor(boldCell(i)))
+              : [shrinkToFit(text, w - gutter, cellSize(i), measureFor(boldCell(i)))];
+        const placed = {
+          x,
+          w: w - gutter,
+          align: b.align?.[i] ?? "left",
+          bold: boldCell(i),
+          lines,
+        };
         x += w;
         return placed;
       });
@@ -298,8 +348,10 @@ function layoutBlock(
         draw: (c, y) => {
           for (const cell of cells) {
             cell.lines.forEach((line, i) => {
-              c.font = fontFor(bold, line.size);
-              drawAligned(c, line.text, cell.x, cell.w, y + i * lineH, cell.align);
+              c.font = fontFor(cell.bold, line.size);
+              // Smaller letters stand on the same line as the big ones.
+              const drop = Math.round((size - line.size) * 0.8);
+              drawAligned(c, line.text, cell.x, cell.w, y + i * lineH + drop, cell.align);
             });
           }
           // Void/cancelled marker: a line struck through the middle of every
@@ -330,8 +382,8 @@ function darken(
   height: number,
   scale: number,
 ) {
-  // The tiniest sizes need more, or a thin "1" goes missing from a price.
-  const limit = scale < 0.5 ? 205 : 170;
+  // Small sizes need more, or a thin "1" goes missing from a price.
+  const limit = scale <= 0.6 ? 205 : 170;
   const image = ctx.getImageData(0, 0, width, height);
   const d = image.data;
   for (let i = 0; i < d.length; i += 4) {
@@ -387,8 +439,11 @@ export async function renderReceiptImages(
   await ensureEthiopicFont();
   const ruler = document.createElement("canvas").getContext("2d")!;
   // Every ticket and receipt line is put in the chosen language here, once.
+  const quiet = blocks.some(
+    (b) => (b.kind === "text" && b.big) || (b.kind === "row" && b.bigCells),
+  );
   const laidOut = blocks.map((b) =>
-    layoutBlock(ruler, translateBlock(b), scale),
+    layoutBlock(ruler, translateBlock(b), scale, quiet),
   );
 
   const chunks: LaidOutBlock[][] = [];
@@ -421,12 +476,13 @@ export async function renderReceiptImages(
 
 /** A made-up order, to show on screen or print how a size looks. */
 export function sampleTicketBlocks(): ReceiptBlock[] {
-  const item = (qty: string, name: string): ReceiptBlock => ({
+  const item = (qty: string, name: string, big = true): ReceiptBlock => ({
     kind: "row",
-    widths: [8, 40],
+    widths: [9, 39],
     align: ["center", "left"],
     bold: true,
     cells: [qty, name],
+    ...(big ? { bigCells: [0, 1] } : {}),
   });
   const line = (text: string): ReceiptBlock => ({
     kind: "text",
@@ -439,9 +495,9 @@ export function sampleTicketBlocks(): ReceiptBlock[] {
     line("Order: 12"),
     { kind: "divider" },
     line("Table: #5"),
-    line("Waiter: Sara"),
+    { kind: "text", text: "Waiter: Sara", align: "center", big: true },
     { kind: "divider" },
-    item("Qty", "Item"),
+    item("Qty", "Item", false),
     item("X 2", "ማኪያቶ"),
     item("X 1", "ክትፎ ስፔሻል"),
     item("X 3", "Ambo water"),
