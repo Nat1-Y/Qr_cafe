@@ -21,8 +21,8 @@ import { cn } from "@/lib/utils";
 import { humanize } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import type { Tone } from "@/components/layout/sidebar/nav-data";
-import type { PlaceStats, StockItem, StockPlace } from "@/lib/inventory/stock";
-import { qtyText, statusTone, stockStatus, type StoreLink } from "./store-theme";
+import { bottleSize, inBottles, type PlaceStats, type StockItem, type StockPlace } from "@/lib/inventory/stock";
+import { qtyText, statusTone, stockStatus, unitWord, type StoreLink } from "./store-theme";
 
 // ── big section card (Store overview, Store management) ─────────────────
 
@@ -115,6 +115,11 @@ export function ItemCard({
   const pieces = Math.max(1, Number(item.pieces_per_unit || 1));
   const bigUnit = pieces > 1 && item.unit && item.unit !== item.base_unit;
   const status = stockStatus(qty, item.min_quantity);
+  // Drinks kept by the shot: full bottles first, then the loose shots.
+  const parts = inBottles(qty, bottleSize(item));
+  const amounts: [number, string][] = parts
+    ? [[parts.bottles, "bottle"], ...(parts.loose ? [[parts.loose, item.base_unit] as [number, string]] : [])]
+    : [[qty, item.base_unit || item.unit]];
 
   return (
     <article aria-label={item.name} className="flex flex-col justify-between gap-5 rounded-card bg-card p-5 shadow-soft">
@@ -134,13 +139,19 @@ export function ItemCard({
             </span>
           )}
         </div>
-        <p>
-          <span className="text-4xl leading-none font-semibold text-foreground tabular-nums">{qtyText(qty)}</span>{" "}
-          <span className="text-base font-medium text-muted-foreground">{item.base_unit || item.unit}</span>
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          {amounts.map(([n, unit], i) => (
+            <span key={unit} className="whitespace-nowrap">
+              {i > 0 && <span className="mr-2 text-2xl font-medium text-muted-foreground">+</span>}
+              <span className="text-4xl leading-none font-semibold text-foreground tabular-nums">{qtyText(n)}</span>{" "}
+              <span className="text-base font-medium text-muted-foreground">{unitWord(n, unit)}</span>
+            </span>
+          ))}
         </p>
         {bigUnit && (
           <p className="text-sm text-muted-foreground">
-            1 {item.unit} = {qtyText(pieces)} {item.base_unit}
+            {parts && `${qtyText(qty)} ${unitWord(qty, item.base_unit)} · `}1 {unitWord(1, item.unit)} = {qtyText(pieces)}{" "}
+            {unitWord(pieces, item.base_unit)}
           </p>
         )}
       </div>

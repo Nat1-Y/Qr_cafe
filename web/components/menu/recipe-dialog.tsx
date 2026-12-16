@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Inventory, Recipes, StockLocations, type RecipeStockSource } from "@/lib/resources";
 import { qtyAt, type StockItem } from "@/lib/inventory/stock";
-import { qtyText } from "@/components/store/store-theme";
+import { amountText } from "@/components/store/store-theme";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 
@@ -337,7 +337,7 @@ export function RecipeDialog({
                           {item?.name ?? "Item not in the store any more"}
                         </p>
                         {left != null && (
-                          <p className={cn("text-xs", left > 0 ? "text-muted-foreground" : "text-destructive")}>{t("{name} has {qtyText} {unit}", { name: sourceNow?.name, qtyText: qtyText(left), unit })}</p>
+                          <p className={cn("text-xs", left > 0 ? "text-muted-foreground" : "text-destructive")}>{t("{name} has {amount}", { name: sourceNow?.name, amount: amountText(left, item!) })}</p>
                         )}
                       </div>
                       <div className="flex items-center gap-1.5">

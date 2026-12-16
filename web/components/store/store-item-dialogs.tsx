@@ -14,8 +14,8 @@ import { Inventory } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import type { Tone } from "@/components/layout/sidebar/nav-data";
-import type { StockItem, StockPlace } from "@/lib/inventory/stock";
-import { qtyText, toneFor } from "./store-theme";
+import { bottleSize, inBottles, type StockItem, type StockPlace } from "@/lib/inventory/stock";
+import { amountText, toneFor } from "./store-theme";
 
 const sameName = (a: string, b: string) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -79,6 +79,70 @@ function AmountField({
     </div>
   );
 }
+
+/**
+ * How much of an item, always handed on in its small unit. A drink kept by the
+ * shot gets two boxes, Bottles and Shots, like the paper bar book.
+ */
+function StockAmountField({
+  id,
+  label,
+  item,
+  value,
+  onChange,
+  ...rest
+}: {
+  id: string;
+  label: string;
+  item: StockItem | null;
+  value: string;
+  onChange: (value: string) => void;
+  tone: Tone;
+  autoFocus?: boolean;
+  inputRef?: React.Ref<HTMLInputElement>;
+}) {
+  const per = bottleSize(item);
+  const start = value.trim() === "" ? null : inBottles(Number(value), per);
+  const [bottles, setBottles] = useState(start ? String(start.bottles) : "");
+  const [loose, setLoose] = useState(start ? String(start.loose) : "");
+  if (!per || !item) return <AmountField id={id} label={label} value={value} onChange={onChange} {...rest} />;
+
+  function change(b: string, l: string) {
+    setBottles(b);
+    setLoose(l);
+    if (b.trim() === "" && l.trim() === "") return onChange("");
+    const full = b.trim() === "" ? 0 : wholeNumber(b);
+    const extra = l.trim() === "" ? 0 : wholeNumber(l);
+    // A wrong number in a box is passed on as wrong, so Save says so.
+    onChange(full === null || extra === null ? "wrong" : String(full * per + extra));
+  }
+  const { tone, autoFocus, inputRef } = rest;
+  return (
+    <fieldset className="space-y-4">
+      <legend className="sr-only">{label}</legend>
+      <AmountField
+        id={id}
+        label={t("Bottles")}
+        value={bottles}
+        onChange={(b) => change(b, loose)}
+        tone={tone}
+        autoFocus={autoFocus}
+        inputRef={inputRef}
+      />
+      <AmountField
+        id={`${id}-loose`}
+        label={item.base_unit === "shot" ? t("Shots") : item.base_unit}
+        value={loose}
+        onChange={(l) => change(bottles, l)}
+        tone={tone}
+      />
+    </fieldset>
+  );
+}
+
+/** "Low stock alert", with the unit for drinks kept by the shot. */
+const alertLabel = (item: StockItem | null) =>
+  bottleSize(item) && item?.base_unit === "shot" ? t("Low stock alert (shots)") : t("Low stock alert");
 
 // ── New item: name, unit, how many, low stock alert ─────────────────────
 
@@ -169,7 +233,7 @@ export function NewItemDialog({
       toast.success(
         res.created
           ? `${cleanName} added to ${place.name}`
-          : `Added ${howMany} ${shownUnit} of ${known?.name ?? cleanName}`,
+          : `Added ${known ? amountText(howMany, known) : `${howMany} ${shownUnit}`} of ${known?.name ?? cleanName}`,
       );
       onOpenChange(false);
       await onSaved();
@@ -277,11 +341,20 @@ export function NewItemDialog({
           </div>
 
           {/* 3 · How many */}
-          <AmountField id="new-item-qty" label="How many" value={qty} onChange={setQty} tone={tone} inputRef={qtyRef} />
+          <StockAmountField
+            key={known?.id ?? "new"}
+            id="new-item-qty"
+            label="How many"
+            item={known}
+            value={qty}
+            onChange={setQty}
+            tone={tone}
+            inputRef={qtyRef}
+          />
 
           {/* 4 · Low stock alert */}
           <div className="space-y-2">
-            <Label htmlFor="new-item-min">Low stock alert</Label>
+            <Label htmlFor="new-item-min">{alertLabel(known)}</Label>
             <Input
               id="new-item-min"
               type="number"
@@ -341,7 +414,7 @@ export function AddMoreDialog({
     setSaving(true);
     try {
       await Inventory.storeAdd({ location_id: place.id, item_id: item.id, name: item.name, unit, quantity: n });
-      toast.success(`Added ${n} ${unit} of ${item.name}`);
+      toast.success(`Added ${amountText(n, item)} of ${item.name}`);
       onClose();
       await onSaved();
     } catch (e) {
@@ -363,9 +436,10 @@ export function AddMoreDialog({
             e.preventDefault();
             save();
           }}>
-          <AmountField
+          <StockAmountField
             id="add-more-qty"
             label="How many to add"
+            item={item}
             value={qty}
             onChange={setQty}
             tone={tone}
@@ -373,8 +447,8 @@ export function AddMoreDialog({
           />
           {/* What is there now, and what it becomes. */}
           <p className={cn("rounded-2xl px-4 py-3 text-center text-xl font-semibold tabular-nums", tone.tile, tone.ink)}>
-            {qtyText(current)}
-            {!!n && ` → ${qtyText(current + n)}`} <span className="text-base font-medium">{unit}</span>
+            {item && amountText(current, item)}
+            {item && !!n && ` → ${amountText(current + n, item)}`}
           </p>
           <DialogFooter>
             <Button type="button" variant="outline" className="h-12 text-base" onClick={onClose} disabled={saving}>
@@ -476,9 +550,9 @@ export function EditItemDialog({
             <Label>Unit</Label>
             {item && <UnitSelect key={item.id} value={unit} onChange={setUnit} className="h-12 text-base" />}
           </div>
-          <AmountField id="edit-item-qty" label="How many now" value={qty} onChange={setQty} tone={tone} />
+          <StockAmountField id="edit-item-qty" label="How many now" item={item} value={qty} onChange={setQty} tone={tone} />
           <div className="space-y-2">
-            <Label htmlFor="edit-item-min">Low stock alert</Label>
+            <Label htmlFor="edit-item-min">{alertLabel(item)}</Label>
             <Input
               id="edit-item-min"
               type="number"

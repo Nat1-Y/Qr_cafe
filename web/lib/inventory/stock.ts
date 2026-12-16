@@ -81,6 +81,20 @@ export function countLowOverall(items: StockItem[]): number {
   }).length;
 }
 
+// ── bottles ──────────────────────────────────────────────────────────────
+
+/** How many small units (shots) are in one bottle, or 0 when it isn't counted in bottles. */
+export function bottleSize(item: Pick<StockItem, "unit" | "base_unit" | "pieces_per_unit"> | null | undefined): number {
+  const per = Number(item?.pieces_per_unit || 1);
+  return item && per > 1 && item.unit?.toLowerCase() === "bottle" && item.base_unit !== item.unit ? per : 0;
+}
+
+/** 227 shots of 40 → 5 full bottles and 27 loose shots. Null when it can't be said in bottles. */
+export function inBottles(qty: number, per: number): { bottles: number; loose: number } | null {
+  if (per <= 1 || qty < 0) return null;
+  return { bottles: Math.floor(qty / per), loose: qty % per };
+}
+
 // ── units ────────────────────────────────────────────────────────────────
 // Weight and volume units carry a `factor`, so the size of one in another is
 // worked out for you. Anything else (box, bottle…) is typed under "Other…"; an

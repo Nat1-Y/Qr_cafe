@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  bottleSize,
   countLowOverall,
+  inBottles,
   isLow,
   isTrackedAt,
   placeStats,
@@ -75,5 +77,24 @@ describe("units", () => {
     const f = { unit: "box", base_unit: "piece", pieces_per_unit: "24" };
     expect(withUnits(f, { unit: "kg", base_unit: "g" }).pieces_per_unit).toBe("1000");
     expect(withUnits(f, { unit: "carton" }).pieces_per_unit).toBe("24");
+  });
+});
+
+describe("bottles and shots", () => {
+  const whisky = { unit: "bottle", base_unit: "shot", pieces_per_unit: 40 };
+
+  it("knows how many shots are in a bottle", () => {
+    expect(bottleSize(whisky)).toBe(40);
+    expect(bottleSize({ unit: "bottle", base_unit: "bottle", pieces_per_unit: 1 })).toBe(0);
+    expect(bottleSize({ unit: "box", base_unit: "piece", pieces_per_unit: 24 })).toBe(0);
+    expect(bottleSize(null)).toBe(0);
+  });
+
+  it("splits shots into full bottles and loose shots", () => {
+    expect(inBottles(227, 40)).toEqual({ bottles: 5, loose: 27 });
+    expect(inBottles(38, 30)).toEqual({ bottles: 1, loose: 8 });
+    expect(inBottles(0, 40)).toEqual({ bottles: 0, loose: 0 });
+    // Sold more than there was: said in shots only.
+    expect(inBottles(-5, 40)).toBeNull();
   });
 });

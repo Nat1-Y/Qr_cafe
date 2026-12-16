@@ -2,6 +2,8 @@ import { WarehouseIcon, type IconType } from "@/components/icons";
 import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
 import type { ResourceId } from "@/lib/permissions";
 import { humanize } from "@/lib/format";
+import { t } from "@/lib/i18n";
+import { bottleSize, inBottles, type StockItem } from "@/lib/inventory/stock";
 
 // Colours, words and the list of sections for the Store pages. One place,
 // so every Store screen looks and speaks the same.
@@ -69,6 +71,19 @@ export function stockStatus(qty: number, min: unknown): StockStatus {
 
 /** Plain number: no long tails after the dot. */
 export const qtyText = (n: number) => String(Number(n.toFixed(2)));
+
+/** "shots" for 27 shots, "bottle" for 1 bottle, in the language shown. Other units stay as they are. */
+export const unitWord = (n: number, unit: string) =>
+  unit === "shot" || unit === "bottle" ? t(n === 1 ? unit : `${unit}s`) : unit;
+
+/** An amount in words: "5 bottles + 27 shots" for drinks kept by the shot, else "4 kg". */
+export function amountText(qty: number, item: Pick<StockItem, "unit" | "base_unit" | "pieces_per_unit">): string {
+  const unit = item.base_unit || item.unit;
+  const parts = inBottles(qty, bottleSize(item));
+  if (!parts) return `${qtyText(qty)} ${unitWord(qty, unit)}`;
+  const bottles = `${parts.bottles} ${unitWord(parts.bottles, "bottle")}`;
+  return parts.loose ? `${bottles} + ${qtyText(parts.loose)} ${unitWord(parts.loose, unit)}` : bottles;
+}
 
 export type StoreLink = {
   key: string;
