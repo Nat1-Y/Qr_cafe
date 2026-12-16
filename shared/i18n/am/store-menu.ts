@@ -309,6 +309,7 @@ export const storeMenu: Record<string, string> = {
   "Delete {name} from every store?": "{name} ከሁሉም ስቶር ይጥፋ?",
   "{n} running low": "{n} ሊያልቁ ነው",
   "No items yet": "እስካሁን እቃ የለም",
+  "You can't add or change items here. Send an item request or a purchase request.": "እዚህ እቃ መጨመር ወይም መቀየር አይችሉም። የእቃ ጥያቄ ወይም የግዢ ጥያቄ ይላኩ።",
   "New amount:": "አዲሱ መጠን፦",
   "Item saved": "እቃው ተቀምጧል",
   "Edit item": "እቃውን አስተካክል",

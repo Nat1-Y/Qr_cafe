@@ -521,10 +521,10 @@ export default function PaymentsItemsPage() {
         <div className="space-y-6">
           <Skeleton className="h-24 w-full rounded-card" />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <Skeleton className="h-40 w-full" />
-            <Skeleton className="h-40 w-full" />
-            <Skeleton className="h-40 w-full" />
-            <Skeleton className="h-40 w-full" />
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-28 w-full" />
           </div>
           <Skeleton className="h-96 w-full rounded-card" />
         </div>
@@ -560,30 +560,30 @@ export default function PaymentsItemsPage() {
           )}
 
           {/* Totals, split into paid and unpaid */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <SplitStatCard
               label="All items"
               split={counts.total}
               show={(n) => n.toLocaleString()}
-              icon={<PackageIcon className="text-foreground size-6" />}
+              icon={<PackageIcon className="text-foreground size-5" />}
             />
             <SplitStatCard
               label="Food"
               split={counts.food}
               show={(n) => n.toLocaleString()}
-              icon={<Coffee className="text-success size-6" />}
+              icon={<Coffee className="text-success size-5" />}
             />
             <SplitStatCard
               label="Drinks"
               split={counts.drinks}
               show={(n) => n.toLocaleString()}
-              icon={<TrendingUp className="text-primary size-6" />}
+              icon={<TrendingUp className="text-primary size-5" />}
             />
             <SplitStatCard
               label="Value of items"
               split={counts.money}
               show={formatETB}
-              icon={<Coins className="text-warning size-6" />}
+              icon={<Coins className="text-warning size-5" />}
             />
           </div>
 
@@ -599,7 +599,7 @@ export default function PaymentsItemsPage() {
                 <div className="flex flex-wrap gap-1.5">
                   <CountPill label="Orders" value={orderCounts.all} />
                   <CountPill label="Paid" value={orderCounts.paid} tone="success" />
-                  <CountPill label="Unpaid" value={orderCounts.unpaid} tone="warning" />
+                  <CountPill label="Unpaid" value={orderCounts.unpaid} tone={orderCounts.unpaid > 0 ? "danger" : undefined} />
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -634,7 +634,7 @@ export default function PaymentsItemsPage() {
                 </p>
               ) : (
                 <>
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {shownRows.map((r, idx) => (
                       <ItemCard
                         key={`${r.unit}-${r.item}`}
@@ -683,6 +683,35 @@ export default function PaymentsItemsPage() {
   );
 }
 
+/** Paid (green) and Unpaid (red, only when something is unpaid), one short line each. */
+function PaidUnpaid({ paid, unpaid, owing }: { paid: string; unpaid: string; owing: boolean }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <PayPill label="Paid" value={paid} cls="bg-success-soft text-success" dot="bg-success" />
+      <PayPill
+        label="Unpaid"
+        value={unpaid}
+        cls={owing ? "bg-destructive-soft text-destructive" : "bg-muted text-muted-foreground"}
+        dot={owing ? "bg-destructive" : "bg-muted-foreground/40"}
+      />
+    </div>
+  );
+}
+
+function PayPill({ label, value, cls, dot }: { label: string; value: string; cls: string; dot: string }) {
+  return (
+    <div className={`min-w-0 rounded-xl px-3 py-1.5 ${cls}`}>
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold">
+        <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot}`} />
+        {label}
+      </p>
+      <p className="truncate text-sm font-bold tabular-nums" title={value}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
 /** A total with its paid and unpaid parts underneath. */
 function SplitStatCard({
   label,
@@ -696,25 +725,14 @@ function SplitStatCard({
   icon: React.ReactNode;
 }) {
   return (
-    <Card>
-      <CardContent className="space-y-4 pt-6">
-        <div className="flex items-start justify-between">
-          <p className="text-muted-foreground text-sm font-semibold">{label}</p>
-          {icon}
-        </div>
-        <p className="text-3xl font-bold tabular-nums">{show(split.all)}</p>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="bg-success-soft rounded-xl px-3 py-2">
-            <p className="text-success text-xs font-semibold">Paid</p>
-            <p className="text-success truncate font-bold tabular-nums">{show(split.paid)}</p>
-          </div>
-          <div className="bg-warning-soft rounded-xl px-3 py-2">
-            <p className="text-warning text-xs font-semibold">Unpaid</p>
-            <p className="text-warning truncate font-bold tabular-nums">{show(split.unpaid)}</p>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="bg-card shadow-soft space-y-3 rounded-2xl p-4">
+      <div className="flex items-center gap-2">
+        {icon}
+        <p className="text-muted-foreground min-w-0 flex-1 truncate text-sm font-semibold">{label}</p>
+        <p className="text-xl font-bold tabular-nums">{show(split.all)}</p>
+      </div>
+      <PaidUnpaid paid={show(split.paid)} unpaid={show(split.unpaid)} owing={split.unpaid > 0} />
+    </div>
   );
 }
 
@@ -725,13 +743,13 @@ function CountPill({
 }: {
   label: string;
   value: number;
-  tone?: "success" | "warning";
+  tone?: "success" | "danger";
 }) {
   const cls =
     tone === "success"
       ? "bg-success-soft text-success"
-      : tone === "warning"
-        ? "bg-warning-soft text-warning"
+      : tone === "danger"
+        ? "bg-destructive-soft text-destructive"
         : "bg-muted text-foreground";
   return (
     <span className={`rounded-full px-3 py-1 text-xs font-semibold ${cls}`}>
@@ -740,7 +758,7 @@ function CountPill({
   );
 }
 
-/** One item sold, shown as a clear card. */
+/** One item sold, as a short card: name, was − sold = left, paid and unpaid. */
 function ItemCard({
   rank,
   row,
@@ -753,89 +771,71 @@ function ItemCard({
   const priceEach = row.qtySold > 0 ? row.revenue / row.qtySold : 0;
   const top = rank <= 3;
 
-  let leftNote = store.left === null ? store.note : "";
-  let leftBox = "bg-muted";
-  let leftText = "text-muted-foreground";
+  // The word says it too, so the colour is never the only sign.
+  let leftLabel = "Left";
+  let leftCls = "text-muted-foreground";
   if (store.left !== null) {
     if (store.left <= 0) {
-      leftNote = "None left";
-      leftBox = "bg-destructive/10";
-      leftText = "text-destructive";
+      leftLabel = "None left";
+      leftCls = "text-destructive";
     } else if (store.low) {
-      leftNote = "Running low";
-      leftBox = "bg-warning-soft";
-      leftText = "text-warning";
+      leftLabel = "Running low";
+      leftCls = "text-warning";
     } else {
-      leftNote = "In store";
-      leftBox = "bg-success-soft";
-      leftText = "text-success";
+      leftCls = "text-success";
     }
   }
   const num = (n: number | null) => (n === null ? "—" : n.toLocaleString());
+  // Where the store number comes from, or why there is none.
+  const storeNote = store.left === null ? store.note : store.from;
+  const money = (qty: number, birr: number) => `${qty.toLocaleString()} · ${formatETB(birr)}`;
 
   return (
-    <div className="bg-card flex flex-col gap-4 rounded-2xl p-5 shadow-sm">
-      {/* Name and value */}
-      <div className="flex items-start gap-3">
+    <div className="bg-card shadow-soft flex flex-col gap-3 rounded-2xl p-4">
+      <div className="flex items-center gap-3">
         <span
-          className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums ${
+          className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
             top ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
           }`}>
           {rank}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-foreground truncate text-base font-semibold" title={row.item}>
+          <p className="text-foreground truncate font-semibold" title={row.item}>
             {row.item}
           </p>
-          <p className="text-muted-foreground text-xs">{t("{humanize} · {value} each", { humanize: humanize(row.unit), value: row.qtySold > 0 ? formatETB(priceEach) : "—" })}</p>
+          <p className="text-muted-foreground truncate text-xs">{t("{humanize} · {value} each", { humanize: humanize(row.unit), value: row.qtySold > 0 ? formatETB(priceEach) : "—" })}</p>
         </div>
-        <div className="shrink-0 text-right">
-          <p className="text-muted-foreground text-xs font-semibold">Value</p>
-          <p className="font-bold tabular-nums">{formatETB(row.revenue)}</p>
-        </div>
+        <p className="shrink-0 font-bold tabular-nums">{formatETB(row.revenue)}</p>
       </div>
 
       {/* Store before and after: was − sold = left */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="bg-primary/5 min-w-0 rounded-xl px-3 py-2.5">
-          <p className="text-muted-foreground text-xs font-semibold">Was in store</p>
-          <p className="text-2xl font-bold tabular-nums">{num(store.was)}</p>
+      <div>
+        <div className="bg-muted/50 grid grid-cols-3 rounded-xl py-2 text-center">
+          <StoreNumber label="Was in store" value={num(store.was)} />
+          <StoreNumber label="Sold" value={row.qtySold.toLocaleString()} cls="text-primary" />
+          <StoreNumber label={leftLabel} value={num(store.left)} cls={leftCls} />
         </div>
-        <div className="bg-primary/10 min-w-0 rounded-xl px-3 py-2.5">
-          <p className="text-primary text-xs font-semibold">Sold</p>
-          <p className="text-primary text-2xl font-bold tabular-nums">{row.qtySold.toLocaleString()}</p>
-        </div>
-        <div className={`min-w-0 rounded-xl px-3 py-2.5 ${leftBox}`}>
-          <p className={`text-xs font-semibold ${leftText}`}>Left</p>
-          <p className={`text-2xl font-bold tabular-nums ${leftText}`}>{num(store.left)}</p>
-          <p className={`text-[11px] font-semibold leading-tight ${leftText}`}>{leftNote}</p>
-        </div>
-      </div>
-
-      {/* Where the store number comes from, so it can be checked */}
-      {store.left !== null && (
-        <p className="text-muted-foreground -mt-2 truncate text-xs" title={store.from}>
-          {store.from}
+        <p className="text-muted-foreground mt-1 truncate text-[11px]" title={storeNote}>
+          {storeNote}
         </p>
-      )}
-
-      {/* Paid / unpaid */}
-      <div className="mt-auto grid grid-cols-2 gap-2 text-sm">
-        <div className="bg-success-soft text-success rounded-xl px-3 py-2">
-          <p className="text-xs font-semibold">Paid</p>
-          <p className="font-bold tabular-nums">
-            {row.paidQty.toLocaleString()}{" "}
-            <span className="font-semibold opacity-80">· {formatETB(row.paidMoney)}</span>
-          </p>
-        </div>
-        <div className="bg-warning-soft text-warning rounded-xl px-3 py-2">
-          <p className="text-xs font-semibold">Unpaid</p>
-          <p className="font-bold tabular-nums">
-            {row.unpaidQty.toLocaleString()}{" "}
-            <span className="font-semibold opacity-80">· {formatETB(row.unpaidMoney)}</span>
-          </p>
-        </div>
       </div>
+
+      <div className="mt-auto">
+        <PaidUnpaid
+          paid={money(row.paidQty, row.paidMoney)}
+          unpaid={money(row.unpaidQty, row.unpaidMoney)}
+          owing={row.unpaidQty > 0}
+        />
+      </div>
+    </div>
+  );
+}
+
+function StoreNumber({ label, value, cls = "text-foreground" }: { label: string; value: string; cls?: string }) {
+  return (
+    <div className={`min-w-0 px-2 ${cls}`}>
+      <p className="truncate text-[11px] font-semibold opacity-80">{label}</p>
+      <p className="text-lg leading-tight font-bold tabular-nums">{value}</p>
     </div>
   );
 }

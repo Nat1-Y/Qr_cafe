@@ -62,7 +62,7 @@ function Stepper({ value, max, onChange, tone }: { value: number; max?: number; 
 }
 
 /** One coloured store card to tap. */
-function StorePick({ store, tone, on, onPick, sub }: { store: CatalogStore; tone: Tone; on: boolean; onPick: () => void; sub: string }) {
+function StorePick({ store, tone, on, onPick, sub }: { store: CatalogStore; tone: Tone; on: boolean; onPick: () => void; sub?: string }) {
   return (
     <button
       type="button"
@@ -83,7 +83,7 @@ function StorePick({ store, tone, on, onPick, sub }: { store: CatalogStore; tone
           </span>
         )}
       </span>
-      <span className="relative text-sm text-white/85">{sub}</span>
+      {sub && <span className="relative text-sm text-white/85">{sub}</span>}
     </button>
   );
 }
@@ -283,7 +283,6 @@ export function RequestForm({ kind, editId, backHref }: { kind: Kind; editId?: s
                   tone={toneOf(s.id)}
                   on={from === s.id}
                   onPick={() => pickFrom(s.id)}
-                  sub={`${s.items.length} ${s.items.length === 1 ? "item" : "items"}`}
                 />
               ))}
             </div>
@@ -318,7 +317,9 @@ export function RequestForm({ kind, editId, backHref }: { kind: Kind; editId?: s
                 {shownItems.map((i) => {
                   const qty = lines[i.id]?.quantity ?? 0;
                   const t = toneFor(i.id);
-                  const empty = kind === "item" && i.quantity <= 0;
+                  // null: another store's amount, which a storekeeper may not see.
+                  const has = i.quantity;
+                  const empty = kind === "item" && has !== null && has <= 0;
                   return (
                     <li key={i.id} className={cn("flex items-center gap-3 px-4 py-3", qty > 0 && listTone.tile, empty && "opacity-50")}>
                       <span className={cn("grid size-10 shrink-0 place-items-center rounded-2xl font-semibold text-white uppercase", t.bold)}>
@@ -326,14 +327,16 @@ export function RequestForm({ kind, editId, backHref }: { kind: Kind; editId?: s
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold text-foreground">{i.name}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {kind === "item" ? (empty ? "Empty" : `Has ${i.quantity} ${i.unit}`) : `${i.quantity} ${i.unit} now`}
-                        </span>
+                        {has !== null && (
+                          <span className="text-xs text-muted-foreground">
+                            {kind === "item" ? (empty ? "Empty" : `Has ${has} ${i.unit}`) : `${has} ${i.unit} now`}
+                          </span>
+                        )}
                       </span>
                       {!empty && (
                         <Stepper
                           value={qty}
-                          max={kind === "item" ? i.quantity : undefined}
+                          max={kind === "item" && has !== null ? has : undefined}
                           onChange={(n) => setQty(i, n)}
                           tone={listTone}
                         />

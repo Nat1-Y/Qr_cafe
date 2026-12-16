@@ -123,6 +123,8 @@ export type StoreRequestLine = {
   name: string;
   unit: string;
   quantity: number;
+  /** What the giving store has now; only for the people who decide. */
+  in_store?: number | null;
 };
 export type StoreRequest = {
   id: string;
@@ -163,7 +165,8 @@ export type CatalogStore = {
   id: string;
   name: string;
   is_default: boolean;
-  items: { id: string; name: string; unit: string; quantity: number }[];
+  /** quantity is null for a store whose amounts this person may not see. */
+  items: { id: string; name: string; unit: string; quantity: number | null }[];
 };
 export const StoreRequests = {
   catalog: (): Promise<{ my_store_ids: string[]; stores: CatalogStore[] }> =>

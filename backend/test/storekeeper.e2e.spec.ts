@@ -1,6 +1,6 @@
 // The new Store: "New item" (name, unit, how many, low stock alert) adds to
-// one store, and a storekeeper sees only the stores given to them and may
-// only ADD there — never set, lower, edit or delete.
+// one store. A storekeeper sees only the stores given to them and can't add,
+// move, set, edit or delete: items come in through requests.
 import request from "supertest";
 import { randomUUID } from "crypto";
 import { hash } from "bcryptjs";
@@ -160,23 +160,29 @@ describe("Storekeeper", () => {
     await as(keeper)(http().get(`/api/stock-locations/${kitchen}`)).expect(404);
   });
 
-  it("adds a new item and more of it in their store", async () => {
-    const made = await as(keeper)(http().post("/api/inventory/store-add"))
-      .send({ location_id: bar2, name: milk, unit: "l", quantity: 6, min_quantity: 2 })
+  it("can't add a new item, more of one, or move items, even in their own store", async () => {
+    const made = await as(owner)(http().post("/api/inventory/store-add"))
+      .send({ location_id: bar2, name: milk, unit: "l", quantity: 10, min_quantity: 2 })
       .expect(201);
     milkId = made.body.data.item.id;
-    const more = await as(keeper)(http().post("/api/inventory/store-add"))
-      .send({ location_id: bar2, item_id: milkId, name: milk, unit: "l", quantity: 4 })
-      .expect(201);
-    expect(qtyAt(more.body.data.item, bar2)).toBe(10);
-    // "Add more" through the amount route works too.
-    await as(keeper)(http().put(`/api/inventory/${milkId}/quantity`)).send({ location_id: bar2, delta: 1 }).expect(200);
-  });
 
-  it("can't add in a store that is not theirs", async () => {
-    await as(keeper)(http().post("/api/inventory/store-add"))
-      .send({ location_id: kitchen, name: milk, unit: "l", quantity: 1 })
+    const res = await as(keeper)(http().post("/api/inventory/store-add"))
+      .send({ location_id: bar2, name: "My new item", unit: "l", quantity: 6 })
       .expect(403);
+    expect(res.body.message).toContain("Send an item request or a purchase request");
+    await as(keeper)(http().post("/api/inventory/store-add"))
+      .send({ location_id: bar2, item_id: milkId, name: milk, unit: "l", quantity: 4 })
+      .expect(403);
+    await as(keeper)(http().post("/api/inventory"))
+      .send({ name: "My new item", unit: "l", stock_by_location: [{ location_id: bar2, quantity: 5 }] })
+      .expect(403);
+    await as(keeper)(http().put(`/api/inventory/${milkId}/quantity`)).send({ location_id: bar2, delta: 1 }).expect(403);
+    await as(keeper)(http().post("/api/inventory/transfers"))
+      .send({ from_location_id: bar2, to_location_id: bar1, items: [{ inventory_item_id: milkId, quantity: 1 }] })
+      .expect(403);
+
+    const after = await as(owner)(http().get(`/api/inventory/${milkId}`)).expect(200);
+    expect(qtyAt(after.body.data.item, bar2)).toBe(10);
   });
 
   it("can't set, lower, edit or delete", async () => {
@@ -202,9 +208,6 @@ describe("Storekeeper", () => {
     await as(owner)(http().put(`/api/users/${keeperId}/stores`)).send({ store_location_ids: [bar1] }).expect(200);
     const res = await as(keeper)(http().get("/api/stock-locations")).expect(200);
     expect(res.body.data.locations.map((l: { id: string }) => l.id)).toEqual([bar1]);
-    await as(keeper)(http().post("/api/inventory/store-add"))
-      .send({ location_id: bar2, item_id: milkId, name: milk, unit: "l", quantity: 1 })
-      .expect(403);
     const [row] = await db.select({ meta: users.meta }).from(users).where(eq(users.id, keeperId));
     expect((row.meta as { store_location_ids: string[] }).store_location_ids).toEqual([bar1]);
   });

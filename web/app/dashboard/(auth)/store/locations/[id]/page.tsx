@@ -24,7 +24,8 @@ const PAGE = 48;
 type Filter = "all" | "low" | "empty";
 
 // One store: its items, and "New item" on top. Each item has two buttons:
-// Add, and Edit (managers only; name, amount and delete are all in there).
+// Add, and Edit (name, amount and delete are all in there). Storekeepers get
+// none of these: their items come in through Item and Purchase requests.
 export default function StorePlacePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const storekeeper = useIsStorekeeper();
@@ -66,10 +67,10 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
   const place = places.find((p) => p.id === id) ?? null;
   const tone = useMemo(() => placeTones(places)[id] ?? toneFor(id), [places, id]);
 
-  // Managers may change things; storekeepers only add.
+  // Managers may add and change things; storekeepers only look.
   const canChange = !storekeeper && can("inventory", "update");
   const canDelete = !storekeeper && can("inventory", "delete");
-  const canAdd = can("inventory", "write");
+  const canAdd = !storekeeper && can("inventory", "write");
 
   const storeItems = useMemo(
     () => (place ? items.filter((i) => isTrackedAt(i, place, storekeeper)) : []),
@@ -254,25 +255,29 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
         </>
       )}
 
-      <NewItemDialog
-        key={`new-${newKey}`}
-        open={newOpen}
-        onOpenChange={setNewOpen}
-        place={place as StockPlace}
-        tone={tone}
-        storeItems={storeItems}
-        allItems={items}
-        onSaved={reload}
-      />
-      <AddMoreDialog
-        key={`add-${adding?.id ?? ""}`}
-        item={adding}
-        place={place}
-        tone={tone}
-        current={adding ? qtyAt(adding, id) : 0}
-        onClose={() => setAdding(null)}
-        onSaved={reload}
-      />
+      {canAdd && (
+        <>
+          <NewItemDialog
+            key={`new-${newKey}`}
+            open={newOpen}
+            onOpenChange={setNewOpen}
+            place={place as StockPlace}
+            tone={tone}
+            storeItems={storeItems}
+            allItems={items}
+            onSaved={reload}
+          />
+          <AddMoreDialog
+            key={`add-${adding?.id ?? ""}`}
+            item={adding}
+            place={place}
+            tone={tone}
+            current={adding ? qtyAt(adding, id) : 0}
+            onClose={() => setAdding(null)}
+            onSaved={reload}
+          />
+        </>
+      )}
       {canChange && (
         <EditItemDialog
           key={`edit-${editing?.id ?? ""}`}

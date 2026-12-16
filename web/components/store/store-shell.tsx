@@ -8,7 +8,7 @@ import { getUser } from "@/lib/auth";
 import { useIsClient } from "@/hooks/use-is-client";
 import { locationsSection } from "./store-theme";
 
-/** Storekeepers only add items in the stores given to them. */
+/** Storekeepers only look at their stores; items come in through requests. */
 export function useIsStorekeeper() {
   const isClient = useIsClient();
   return isClient && getUser()?.role === "storekeeper";

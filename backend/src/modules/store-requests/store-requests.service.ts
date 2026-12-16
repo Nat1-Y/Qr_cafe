@@ -138,7 +138,8 @@ export class StoreRequestsService {
 
   /**
    * What the request forms pick from: every store of the branch with its
-   * items and amounts, and which stores are "mine" (where items may go).
+   * items, and which stores are "mine" (where items may go). A storekeeper
+   * gets amounts only for their own stores; for the others quantity is null.
    */
   async catalog() {
     const c = await this.caller();
@@ -168,7 +169,12 @@ export class StoreRequestsService {
         ...s,
         items: rows
           .filter((r) => r.location_id === s.id)
-          .map((r) => ({ id: r.id, name: r.name, unit: r.unit || "piece", quantity: r.quantity })),
+          .map((r) => ({
+            id: r.id,
+            name: r.name,
+            unit: r.unit || "piece",
+            quantity: mine.includes(s.id) ? r.quantity : null,
+          })),
       })),
     };
   }
@@ -240,6 +246,18 @@ export class StoreRequestsService {
     };
     const at = (d: Date | null) => (d ? d.toISOString() : null);
 
+    // What the giving store has now, only for the people who decide: the one
+    // who asks must not see another store's amounts.
+    const deciding = rows.filter((r) => r.kind === "item" && r.from_location_id && this.actions(r, c).approve);
+    const stock = deciding.length
+      ? await this.stockAt(
+          deciding.map((r) => r.from_location_id!),
+          lines.filter((l) => deciding.some((r) => r.id === l.request_id)).map((l) => l.inventory_item_id!),
+        )
+      : null;
+    const inStore = (r: (typeof rows)[number], itemId: string | null) =>
+      stock && itemId && deciding.includes(r) ? (stock.get(`${r.from_location_id}:${itemId}`) ?? 0) : null;
+
     return rows.map((r) => ({
       id: r.id,
       number: r.number,
@@ -266,9 +284,38 @@ export class StoreRequestsService {
       updated_at: at(r.updated_at),
       items: lines
         .filter((l) => l.request_id === r.id)
-        .map((l) => ({ id: l.id, inventory_item_id: l.inventory_item_id, name: l.name, unit: l.unit, quantity: l.quantity })),
+        .map((l) => ({
+          id: l.id,
+          inventory_item_id: l.inventory_item_id,
+          name: l.name,
+          unit: l.unit,
+          quantity: l.quantity,
+          in_store: inStore(r, l.inventory_item_id),
+        })),
       can: this.actions(r, c),
     }));
+  }
+
+  /** Amounts now, by "store id:item id". */
+  private async stockAt(locationIds: string[], itemIds: string[]) {
+    const ids = itemIds.filter(Boolean);
+    const rows = ids.length
+      ? await db
+          .select({
+            loc: inventoryStock.location_id,
+            item: inventoryStock.inventory_item_id,
+            qty: inventoryStock.quantity,
+          })
+          .from(inventoryStock)
+          .where(
+            and(
+              eq(inventoryStock.branch_id, requireBranchId()),
+              inArray(inventoryStock.location_id, locationIds),
+              inArray(inventoryStock.inventory_item_id, ids),
+            ),
+          )
+      : [];
+    return new Map(rows.map((s) => [`${s.loc}:${s.item}`, s.qty]));
   }
 
   private actions(r: typeof storeRequests.$inferSelect, c: Caller) {
@@ -322,19 +369,10 @@ export class StoreRequestsService {
           .from(inventoryItems)
           .where(and(eq(inventoryItems.branch_id, branchId), inArray(inventoryItems.id, itemIds)))
       : [];
-    const stock =
-      from && itemIds.length
-        ? await db
-            .select({ item: inventoryStock.inventory_item_id, qty: inventoryStock.quantity })
-            .from(inventoryStock)
-            .where(
-              and(
-                eq(inventoryStock.branch_id, branchId),
-                eq(inventoryStock.location_id, from),
-                inArray(inventoryStock.inventory_item_id, itemIds),
-              ),
-            )
-        : [];
+    // "That store has only 5" would tell a storekeeper what another store has,
+    // so their request goes through and the people who OK it see the amounts.
+    const maySee = !!from && (c.boss || c.stores.includes(from));
+    const stock = maySee ? await this.stockAt([from!], itemIds) : null;
 
     const seen = new Set<string>();
     const lines = raw.map((l, i) => {
@@ -346,8 +384,8 @@ export class StoreRequestsService {
         if (!item) throw new NotFoundException("We couldn't find one of the items.");
         if (seen.has(id)) throw new BadRequestException(`"${item.name}" is in the list twice.`);
         seen.add(id);
-        if (from) {
-          const has = stock.find((s) => s.item === id)?.qty ?? 0;
+        if (stock) {
+          const has = stock.get(`${from}:${id}`) ?? 0;
           if (has < qty) throw new BadRequestException(`That store has only ${has} ${item.base_unit || item.unit} of ${item.name}.`);
         }
         return { inventory_item_id: id, name: item.name, unit: item.base_unit || item.unit || "piece", quantity: qty, sort_order: i };
@@ -444,6 +482,12 @@ export class StoreRequestsService {
     if (!this.actions(row, c).approve) throw new ForbiddenException("This is not yours to approve.");
 
     if (row.status === "waiting_store") {
+      const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+      const stock = await this.stockAt([row.from_location_id!], lines.map((l) => l.inventory_item_id!));
+      for (const l of lines) {
+        const has = stock.get(`${row.from_location_id}:${l.inventory_item_id}`) ?? 0;
+        if (has < l.quantity) throw new BadRequestException(`That store has only ${has} ${l.unit} of ${l.name}.`);
+      }
       const [u] = await db
         .update(storeRequests)
         .set({ status: "waiting_owner", store_ok_by: c.userId, store_ok_at: new Date(), back_note: null, updated_at: new Date() })

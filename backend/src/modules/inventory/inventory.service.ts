@@ -22,7 +22,7 @@ import {
 } from "../../db/schema";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
 import { getTenant, requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
-import { callerIsStorekeeper, refuseStorekeeper } from "../../common/permissions/storekeeper";
+import { refuseStorekeeper } from "../../common/permissions/storekeeper";
 import { parseDateBoundInZone, resolveBranchTimezone } from "../../common/time/branch-timezone";
 import { SettingsService } from "../settings/settings.service";
 import { RolePermissionsService } from "../role-permissions/role-permissions.service";
@@ -1479,8 +1479,8 @@ export class InventoryService {
   /**
    * The Store page's "New item": name, unit, how many, warn-below level.
    * A name that already exists in this branch (any case) gets the amount
-   * added to it in this store; a new name makes a new item here. Anyone who
-   * may use the store can do this, storekeepers included (it only adds).
+   * added to it in this store; a new name makes a new item here. Also used
+   * when a storekeeper receives a purchase request.
    */
   async addToStore(payload: any, opts: { movementType?: string; source?: string } = {}) {
     const branchId = requireBranchId();
@@ -1576,6 +1576,7 @@ export class InventoryService {
   }
 
   async updateQuantity(id: string, payload: any) {
+    refuseStorekeeper();
     const branchId = requireBranchId();
     let locationId = payload.location_id || payload.locationId || "";
     if (!locationId) {
@@ -1595,11 +1596,6 @@ export class InventoryService {
       payload.delta !== undefined ? numberOrZero(payload.delta) : null;
     const quantity =
       payload.quantity !== undefined ? numberOrZero(payload.quantity) : null;
-
-    // Storekeepers may only add more, never set or take away.
-    if (callerIsStorekeeper() && (delta === null || delta <= 0)) {
-      throw new ForbiddenException("You can only add items. Ask your manager to change this.");
-    }
 
     if (delta === null && quantity === null) {
       throw new BadRequestException(

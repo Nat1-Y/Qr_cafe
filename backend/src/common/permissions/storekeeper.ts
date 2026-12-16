@@ -6,8 +6,9 @@ import { getTenant } from "../tenant/tenant-context";
 
 // Storekeepers work only in the stores the owner gave them (Staff → the
 // person → Stores). The list lives on the user's meta as
-// `store_location_ids`, so no table change is needed. They may ADD items and
-// amounts there, but never set, lower, edit or delete anything.
+// `store_location_ids`, so no table change is needed. They can't add, change or
+// delete items by hand: things come in only through an Item request or a
+// Purchase request (modules/store-requests).
 
 export const STOREKEEPER_ROLE = "storekeeper";
 
@@ -40,7 +41,9 @@ export async function myStoreIds(): Promise<string[] | null> {
   return row ? storeIdsFromMeta(row.meta) : [];
 }
 
-/** Stop storekeepers from changing or removing things: they may only add. */
-export function refuseStorekeeper(message = "You can only add items. Ask your manager to change this.") {
+/** Stop storekeepers from adding, changing or removing things by hand. */
+export function refuseStorekeeper(
+  message = "You can't add or change items here. Send an item request or a purchase request.",
+) {
   if (callerIsStorekeeper()) throw new ForbiddenException(message);
 }

@@ -229,6 +229,16 @@ export function RequestCard({
                   <span className="ml-2 rounded-full bg-[#ecf6df] px-2 py-0.5 text-[11px] font-semibold text-[#4c7f17]">new</span>
                 )}
               </span>
+              {/* Only the people who decide get this number */}
+              {l.in_store != null && (
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
+                    l.in_store < l.quantity ? pill.back : pill.good,
+                  )}>
+                  {`Has ${l.in_store} ${l.unit}`}
+                </span>
+              )}
               <span className="shrink-0 font-semibold text-foreground tabular-nums">
                 {l.quantity} <span className="font-medium text-muted-foreground">{l.unit}</span>
               </span>

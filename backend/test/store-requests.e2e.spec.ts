@@ -81,11 +81,36 @@ afterAll(async () => {
 describe("Item request", () => {
   let id: string;
 
-  it("asking for more than the store has is refused", async () => {
+  it("the asker sees what the other store's items are, but not how many", async () => {
+    const colaIn = async (token: string) => {
+      const res = await as(token)(http().get("/api/store-requests/catalog")).expect(200);
+      const store = res.body.data.stores.find((s: { id: string }) => s.id === bar2);
+      return store.items.find((i: { id: string }) => i.id === colaId);
+    };
+    expect(await colaIn(keeperA.token)).toMatchObject({ quantity: null, unit: "bottle" });
+    // Its own keeper and the owner do see it.
+    expect((await colaIn(keeperB.token)).quantity).toBe(20);
+    expect((await colaIn(owner.token)).quantity).toBe(20);
+  });
+
+  it("asking for too many goes through without saying the amount; the other keeper sees it and sends it back", async () => {
     const res = await as(keeperA.token)(http().post("/api/store-requests"))
       .send({ kind: "item", from_location_id: bar2, to_location_id: bar1, items: [{ inventory_item_id: colaId, quantity: 99 }] })
+      .expect(201);
+    const big = res.body.data.request;
+    expect(big.items[0].in_store).toBeNull();
+
+    const seen = await as(keeperB.token)(http().get(`/api/store-requests/${big.id}`)).expect(200);
+    expect(seen.body.data.request.items[0].in_store).toBe(20);
+    const no = await as(keeperB.token)(http().post(`/api/store-requests/${big.id}/approve`)).expect(400);
+    expect(no.body.message).toContain("only 20");
+    await as(keeperB.token)(http().post(`/api/store-requests/${big.id}/send-back`)).send({ note: "Ask for less" }).expect(201);
+    await as(keeperA.token)(http().post(`/api/store-requests/${big.id}/cancel`)).expect(201);
+
+    // The owner sees the amount while asking, so they are told right away.
+    await as(owner.token)(http().post("/api/store-requests"))
+      .send({ kind: "item", from_location_id: bar2, to_location_id: bar1, items: [{ inventory_item_id: colaId, quantity: 99 }] })
       .expect(400);
-    expect(res.body.message).toContain("only 20");
   });
 
   it("goes first to the other store's keeper", async () => {
@@ -200,6 +225,6 @@ describe("Purchase request", () => {
   it("history shows the storekeeper their requests", async () => {
     const res = await as(keeperA.token)(http().get("/api/store-requests?scope=all")).expect(200);
     const statuses = res.body.data.requests.map((r: { status: string }) => r.status).sort();
-    expect(statuses).toEqual(["done", "received"]);
+    expect(statuses).toEqual(["cancelled", "done", "received"]);
   });
 });

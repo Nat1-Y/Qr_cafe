@@ -106,7 +106,7 @@ export function ItemCard({
   tone: Tone;
   /** Amount in this store. */
   qty: number;
-  /** Add more of it (the storekeeper's only action). */
+  /** Add more of it (managers only). */
   onAdd?: () => void;
   onEdit?: () => void;
   /** Only for people who may delete but not edit; others delete inside Edit. */

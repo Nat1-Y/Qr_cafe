@@ -11,11 +11,16 @@ import {
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { InventoryService } from "./inventory.service";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { refuseStorekeeper } from "../../common/permissions/storekeeper";
 
 // Transfer routes below override the class-level "inventory" resource with
 // their own "transfers" resource/permission (its own row in the roles editor,
 // including its own stock-location scope), independent of general inventory
 // CRUD access.
+//
+// Storekeepers are stopped here (not in the service) on the routes that add or
+// move stock, because their requests use the same service methods to bring the
+// items in.
 
 @ApiTags("inventory")
 @RequirePermission("inventory")
@@ -114,6 +119,7 @@ export class InventoryController {
 
   @Post()
   async create(@Body() body: any) {
+    refuseStorekeeper();
     const item = await this.inventoryService.create(body);
     return {
       status: "success",
@@ -127,6 +133,7 @@ export class InventoryController {
   })
   @Post("store-add")
   async addToStore(@Body() body: any) {
+    refuseStorekeeper();
     const { item, created } = await this.inventoryService.addToStore(body);
     return {
       status: "success",
@@ -219,6 +226,7 @@ export class InventoryController {
   @RequirePermission("transfers")
   @Post("transfers")
   async createTransfer(@Body() body: any) {
+    refuseStorekeeper();
     const transfer = await this.inventoryService.createTransfer(body);
     return {
       status: "success",
