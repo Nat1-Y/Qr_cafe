@@ -62,7 +62,7 @@ export default function WaiterDashboardPage() {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <LanguageSwitch />
-          <NotificationBell bearer={qrAuth.bearer} canOpenLinks={false} />
+          <NotificationBell bearer={qrAuth.bearer} app="waiter" />
           <Button
             variant="ghost"
             size="icon-lg"

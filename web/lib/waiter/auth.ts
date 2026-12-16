@@ -1,3 +1,4 @@
+import { stopPhoneAlerts } from "@/lib/notify/phone-alerts";
 import { API_BASE } from "@/lib/api";
 import { getDeviceToken } from "@/lib/waiter/device";
 import { messageForStatus } from "@/lib/errors";
@@ -75,6 +76,7 @@ export async function waiterLogin(
 }
 
 export function waiterLogout() {
+  stopPhoneAlerts(getWaiterToken());
   document.cookie = `${TOKEN_COOKIE}=; path=/; max-age=0`;
   localStorage.removeItem(USER_KEY);
   forgetWaiter();

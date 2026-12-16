@@ -34,6 +34,9 @@ for (const f of readdirSync(join(root, "shared/i18n/am"))) {
   COPIES[`shared/i18n/am/${f}`] = [`web/lib/i18n/am/${f}`, `app/src/i18n/am/${f}`];
 }
 
+// The server writes the phone alerts itself, so it needs that one list too.
+COPIES["shared/i18n/am/alerts.ts"].push("backend/src/common/i18n/alerts-am.ts");
+
 // The React side of the language switch, the same in both apps.
 for (const f of ["translate-props.ts", "jsx-runtime.ts", "jsx-dev-runtime.ts"]) {
   COPIES[`shared/i18n/react/${f}`] = [`web/lib/i18n/jsx/${f}`, `app/src/i18n/jsx/${f}`];

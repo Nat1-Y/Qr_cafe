@@ -358,7 +358,7 @@ export default function CashierQueuePage() {
             title={showNumbers ? "Hide numbers" : "Show numbers"}>
             {showNumbers ? <EyeOff /> : <Eye />}
           </Button>
-          <NotificationBell bearer={getCashierToken()} canOpenLinks={false} />
+          <NotificationBell bearer={getCashierToken()} app="cashier" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline">

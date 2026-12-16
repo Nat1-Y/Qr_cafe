@@ -420,6 +420,7 @@ export class NotificationsWatcher implements OnApplicationBootstrap, OnModuleDes
         body: `They tried ${tries} times to pay ${money(amount)}. We could not check it.${reason ? ` Why: ${reason}` : ""} Please go and help them.`,
         link: null,
         key: `xfer:${r.id}`,
+        keepMinutes: 30,
       });
       await this.sender.broadcast("transfer_check", { ...this.base(branch), key: `tg:xfer:${r.id}` }, (lang) => ({
         html: transferProblemText(lang, {

@@ -1,3 +1,4 @@
+import { stopPhoneAlerts } from "@/lib/notify/phone-alerts";
 import { apiFetch, getAdminToken, getToken, tokenRole } from "./api";
 import {
   CONFIGURABLE_ROLES,
@@ -154,6 +155,7 @@ export async function personLogin(userId: string, pin: string): Promise<SessionU
 }
 
 export function logout() {
+  stopPhoneAlerts(getToken());
   document.cookie = "pa_token=; path=/; max-age=0";
   localStorage.removeItem("pa_user");
   clearPermissions();
