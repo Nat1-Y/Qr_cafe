@@ -36,6 +36,19 @@ export const Menu = {
   createDepartment: (b: any) => apiFetch("/menu/main-categories", j(b)),
 };
 
+/** One item sold from one store. Amounts are in the small unit (base_unit). */
+export type SoldItem = {
+  location_id: string;
+  inventory_item_id: string;
+  name: string;
+  unit: string;
+  base_unit: string;
+  pieces_per_unit: number;
+  sold: number;
+  /** In the store now. */
+  left: number;
+};
+
 export const Inventory = {
   // Every item in the branch: reads page after page, so big stores get all of them.
   list: async (): Promise<InventoryRow[]> => {
@@ -109,6 +122,10 @@ export const Inventory = {
       window: null,
       stats: d.data.stats ?? {},
     })),
+  // What was sold from each store in the chosen days. Storekeepers get only
+  // their own stores (the server checks).
+  sold: (params: { date_from?: string; date_to?: string; location_id?: string }): Promise<SoldItem[]> =>
+    apiFetch(`/inventory/sold${qs(params)}`).then((d) => d.data.items ?? []),
   // One-to-many transfer links: a source item is received as its target item
   // (quantity × conversion_factor) when transferred. Create upserts by source.
   links: () => apiFetch("/inventory/links").then((d) => d.data.links ?? []),

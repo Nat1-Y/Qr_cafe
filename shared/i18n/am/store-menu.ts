@@ -35,6 +35,7 @@ export const storeMenu: Record<string, string> = {
   "Added": "የገባ",
   "Used": "የወጣ",
   "Total change": "ጠቅላላ ለውጥ",
+  "Left now": "አሁን ያለው",
   "Search items…": "እቃ ፈልግ…",
   "No changes yet.": "እስካሁን ለውጥ የለም።",
 

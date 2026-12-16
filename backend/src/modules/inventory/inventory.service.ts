@@ -4,7 +4,7 @@ import {
   BadRequestException,
   ForbiddenException,
 } from "@nestjs/common";
-import { and, asc, eq, sql, inArray, or, like, ilike, gte, lte } from "drizzle-orm";
+import { and, asc, eq, sql, inArray, notInArray, or, like, ilike, gte, lte } from "drizzle-orm";
 import { db, type DbTx } from "../../db/drizzle";
 import {
   inventoryItems,
@@ -32,6 +32,9 @@ const numberOrZero = (value: any) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? Math.round(parsed) : 0;
 };
+
+/** Orders that were called off: nothing in them was sold. */
+const VOID_ORDER_STATUSES = ["cancelled", "canceled", "void", "voided", "deleted", "refunded"];
 
 @Injectable()
 export class InventoryService {
@@ -1353,6 +1356,69 @@ export class InventoryService {
         net_change: Number(totalIn) - Number(totalOut),
       },
     };
+  }
+
+  /**
+   * How much of each store item was sold, per store, in the chosen days: what
+   * orders took out of the store, less what changed orders gave back.
+   * Cancelled orders don't count. An order counts on the day it was made, so
+   * changing it later doesn't move the sale to another day. Storekeepers get
+   * only the stores given to them.
+   */
+  async soldByStore(filters: { locationId?: string; dateFrom?: string; dateTo?: string }) {
+    const branchId = requireBranchId();
+    const allowed = await this.rolePermissions.getAllowedLocations("inventory");
+    if (filters.locationId) this.assertLocationAllowed(allowed, filters.locationId);
+    const stores = filters.locationId ? [filters.locationId] : allowed;
+    if (stores !== null && stores.length === 0) return [];
+
+    // A plain day (YYYY-MM-DD) is the whole day in the branch's own timezone.
+    const timeZone = await resolveBranchTimezone(branchId);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+    const from = parseDateBoundInZone(filters.dateFrom || today, timeZone, false);
+    const to = parseDateBoundInZone(filters.dateTo || today, timeZone, true);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
+      throw new BadRequestException("Pick a correct date.");
+    }
+
+    const sold = sql<number>`(-sum(${stockMovements.quantity_delta}))::float8`;
+    return db
+      .select({
+        location_id: sql<string>`${stockMovements.location_id}`,
+        inventory_item_id: inventoryItems.id,
+        name: inventoryItems.name,
+        unit: inventoryItems.unit,
+        base_unit: inventoryItems.base_unit,
+        pieces_per_unit: inventoryItems.pieces_per_unit,
+        sold,
+        left: sql<number>`coalesce(max(${inventoryStock.quantity}), 0)::float8`,
+      })
+      .from(stockMovements)
+      .innerJoin(orders, eq(stockMovements.order_id, orders.id))
+      .innerJoin(inventoryItems, eq(stockMovements.inventory_item_id, inventoryItems.id))
+      .innerJoin(stockLocations, eq(stockMovements.location_id, stockLocations.id))
+      .leftJoin(
+        inventoryStock,
+        and(
+          eq(inventoryStock.branch_id, branchId),
+          eq(inventoryStock.inventory_item_id, stockMovements.inventory_item_id),
+          eq(inventoryStock.location_id, stockMovements.location_id),
+        ),
+      )
+      .where(
+        and(
+          eq(stockMovements.branch_id, branchId),
+          eq(orders.branch_id, branchId),
+          inArray(stockMovements.movement_type, ["sale", "sale_reversal"]),
+          notInArray(sql`lower(${orders.status})`, VOID_ORDER_STATUSES),
+          gte(orders.created_at, from),
+          lte(orders.created_at, to),
+          ...(stores !== null ? [inArray(stockMovements.location_id, stores)] : []),
+        ),
+      )
+      .groupBy(stockMovements.location_id, inventoryItems.id)
+      .having(sql`sum(${stockMovements.quantity_delta}) < 0`)
+      .orderBy(sql`sum(${stockMovements.quantity_delta})`, asc(inventoryItems.name));
   }
 
   async adjustStock(params: {

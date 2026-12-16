@@ -91,6 +91,19 @@ export class InventoryController {
     return { status: "success", data: result };
   }
 
+  @ApiOperation({
+    summary: "Items sold from each store in the chosen days (storekeepers: only their own stores)",
+  })
+  @Get("sold")
+  async getSold(
+    @Query("location_id") locationId?: string,
+    @Query("date_from") dateFrom?: string,
+    @Query("date_to") dateTo?: string,
+  ) {
+    const items = await this.inventoryService.soldByStore({ locationId, dateFrom, dateTo });
+    return { status: "success", data: { items } };
+  }
+
   // Item links (one-to-many transfer relations). Declared before ":id" so
   // "links" isn't captured as an item id.
   @ApiOperation({ summary: "List one-to-many transfer links between items" })

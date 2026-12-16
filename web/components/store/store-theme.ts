@@ -76,6 +76,17 @@ export const qtyText = (n: number) => String(Number(n.toFixed(2)));
 export const unitWord = (n: number, unit: string) =>
   unit === "shot" || unit === "bottle" ? t(n === 1 ? unit : `${unit}s`) : unit;
 
+/** An amount as number + unit pairs: full bottles first, then loose shots (0 bottles is left out). */
+export function amountParts(
+  qty: number,
+  item: Pick<StockItem, "unit" | "base_unit" | "pieces_per_unit">,
+): [number, string][] {
+  const unit = item.base_unit || item.unit;
+  const parts = inBottles(qty, bottleSize(item));
+  if (!parts || parts.bottles === 0) return [[qty, unit]];
+  return parts.loose ? [[parts.bottles, "bottle"], [parts.loose, unit]] : [[parts.bottles, "bottle"]];
+}
+
 /** An amount in words: "5 bottles + 27 shots" for drinks kept by the shot, else "4 kg". */
 export function amountText(qty: number, item: Pick<StockItem, "unit" | "base_unit" | "pieces_per_unit">): string {
   const unit = item.base_unit || item.unit;

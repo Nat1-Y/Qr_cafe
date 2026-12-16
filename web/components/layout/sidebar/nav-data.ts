@@ -238,6 +238,7 @@ export const fbOverviewLink: NavLink = {
 // Storekeepers and purchasers get a tiny, fixed menu - nothing else.
 export const storekeeperLinks: NavLink[] = [
   { title: "My stores", href: "/dashboard/store/locations", icon: WarehouseIcon },
+  { title: "Items sold", href: "/dashboard/store/sold", icon: CoffeeIcon },
   { title: "Item request", href: "/dashboard/requests/items", icon: TruckIcon },
   { title: "Purchase request", href: "/dashboard/requests/purchase", icon: ShoppingCartIcon },
   { title: "History & report", href: "/dashboard/requests/history", icon: HistoryIcon },
