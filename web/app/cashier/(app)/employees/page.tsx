@@ -3,8 +3,9 @@ import { t, tn } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 // The cashier's Waiters page: pick a waiter, see their orders, take payment.
-// Like the desktop app, this view is not split by section: every payment
-// here is for a whole order (full total, all items).
+// A cashier who works for some sections sees only those sections here too: the
+// server cuts every order down to their items and money, and one payment covers
+// all their sections in the order. Everyone else pays whole orders.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -135,8 +136,7 @@ export default function CashierEmployeesPage() {
       if (spinner) setLoadingDetail(true);
       try {
         const [queueRes, allRes] = await Promise.allSettled([
-          // Orders waiting for payment, for this waiter only. No sections
-          // passed: whole orders (all items, full totals), like the desktop app.
+          // Orders waiting for payment, for this waiter only.
           // Guests' own (QR) orders live on the Customer orders page, not here.
           cashierServices.orders.getCashierQueue([], employeeId, "qr"),
           // Full history for stats + order list (within the cashier's window).

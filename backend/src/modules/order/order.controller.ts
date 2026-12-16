@@ -36,6 +36,8 @@ import db from "../../db/drizzle";
 import { syncEvents } from "../../db/tables/sync-events.table";
 import { desc, gt } from "drizzle-orm";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { mySections, refuseSectionCashier } from "../../common/permissions/cashier-sections";
+import { normalizeOrderStatus } from "../../common/status/order-status.constants";
 import { requireBranchId } from "../../common/tenant/tenant-context";
 import {
   parseDateBoundInZone,
@@ -268,6 +270,7 @@ export class OrderController {
     @Param("id") id: string,
     @Body() body: OrderStatusUpdateDto,
   ) {
+    if (normalizeOrderStatus(body?.status) === "cancelled") await this.orderService.assertMayCancel(id);
     const updated = await this.orderService.updateStatus(
       id,
       body.status,
@@ -298,6 +301,7 @@ export class OrderController {
     @Param("id") id: string,
     @Body() body: OrderStatusUpdateDto,
   ) {
+    await this.orderService.assertMayCancel(id);
     const updated = await this.orderService.cancelOrder(id, body?.updated_by);
     return {
       status: "success",
@@ -357,7 +361,7 @@ export class OrderController {
   @ApiOkResponse({ type: OrdersResponseDto })
   @Get("pending")
   async getPendingOrders(@Query("type") type: string) {
-    const orders = await this.orderService.getPendingOrders(type);
+    const orders = await this.orderService.forCaller(await this.orderService.getPendingOrders(type));
     return { status: "success", data: { orders, count: orders.length } };
   }
 
@@ -366,7 +370,7 @@ export class OrderController {
   @ApiOkResponse({ type: OrdersResponseDto })
   @Get("ready")
   async getReadyOrders(@Query("type") type: string) {
-    const orders = await this.orderService.getReadyOrders(type);
+    const orders = await this.orderService.forCaller(await this.orderService.getReadyOrders(type));
     return { status: "success", data: { orders, count: orders.length } };
   }
 
@@ -387,7 +391,7 @@ export class OrderController {
   @ApiOkResponse({ type: OrdersResponseDto })
   @Get("kitchen")
   async getKitchenOrders() {
-    const orders = await this.orderService.getKitchenOrders();
+    const orders = await this.orderService.forCaller(await this.orderService.getKitchenOrders());
     return { status: "success", data: { orders, count: orders.length } };
   }
 
@@ -438,7 +442,7 @@ export class OrderController {
   async getOrdersForPayment(@Query() query: any) {
     const filters: any = {};
     if (query.employee_id) filters.employee_id = query.employee_id;
-    const orders = await this.orderService.getOrdersForPayment(filters);
+    const orders = await this.orderService.forCaller(await this.orderService.getOrdersForPayment(filters));
     return { status: "success", data: { orders, count: orders.length } };
   }
 
@@ -463,7 +467,10 @@ export class OrderController {
       employee_id: query.employee_id || undefined,
       exclude_source: typeof query.exclude_source === "string" && query.exclude_source ? query.exclude_source : undefined,
     });
-    return { status: "success", data: { orders, count: orders.length } };
+    // The sections the owner gave this cashier (empty = all), so an open page
+    // follows a change without signing in again.
+    const my_sections = (await mySections()) ?? [];
+    return { status: "success", data: { orders, count: orders.length, my_sections } };
   }
 
   @ApiOperation({ summary: "Update the items for an order" })
@@ -541,7 +548,7 @@ export class OrderController {
   @ApiOkResponse({ type: OrdersResponseDto })
   @Get("type/:orderType")
   async getOrdersByType(@Param("orderType") orderType: string) {
-    const orders = await this.orderService.getOrdersByType(orderType);
+    const orders = await this.orderService.forCaller(await this.orderService.getOrdersByType(orderType));
     return { status: "success", data: { orders, count: orders.length } };
   }
 
@@ -613,6 +620,7 @@ export class OrderController {
   @ApiQuery({ name: "end_date", required: false, description: "ISO date string (YYYY-MM-DD)" })
   @Get("z-report")
   async getZReport(@Query() query: any) {
+    await refuseSectionCashier();
     const { start_date, end_date } = query;
 
     // Day boundaries must resolve against the branch's own timezone, not the
@@ -654,7 +662,8 @@ export class OrderController {
   @ApiOkResponse({ type: OrderResponseDto })
   @Get(":id")
   async getOrder(@Param("id") id: string) {
-    const order = await this.orderService.findById(id);
+    const found = await this.orderService.findById(id);
+    const [order] = found ? await this.orderService.forCaller([found]) : [];
     if (!order) return { status: "error", message: "We couldn't find that order." };
     return { status: "success", data: { order } };
   }

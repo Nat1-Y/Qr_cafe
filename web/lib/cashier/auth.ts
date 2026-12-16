@@ -101,6 +101,15 @@ export function getCashierUser(): CashierUser | null {
   }
 }
 
+/** Keep the saved sections in step with what the owner set on the Staff page. */
+export function saveCashierSections(sections: string[]): CashierUser | null {
+  const user = getCashierUser();
+  if (!user) return null;
+  const next = { ...user, departments: sections };
+  localStorage.setItem(USER_KEY, JSON.stringify(next));
+  return next;
+}
+
 export function isCashierAuthenticated(): boolean {
   return !!getCashierUser();
 }

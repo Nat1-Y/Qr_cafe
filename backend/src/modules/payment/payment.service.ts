@@ -1,5 +1,5 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
-import { and, asc, count, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { and, asc, count, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { order_items } from "../../db/tables/order-items.table";
 import { orders } from "../../db/tables/orders.table";
@@ -8,6 +8,14 @@ import { systemSettings } from "../../db/tables/system-settings.table";
 import { users } from "../../db/tables/users.table";
 import { OrderService } from "../order/order.service";
 import { OrdersGateway } from "../order/orders.gateway";
+import {
+  applySectionPayments,
+  loadSectionItems,
+  loadSectionPayments,
+  sectionDues,
+  sectionOf,
+} from "../order/order-sections";
+import { mySections, sectionKey } from "../../common/permissions/cashier-sections";
 import { emitCreated, emitUpdated } from "../sync/sync-emit.util";
 import {
   getTenant,
@@ -218,7 +226,15 @@ export class PaymentService {
           // accepting a client-supplied one. A client amount that disagrees
           // is flagged in `meta` for visibility in the web payments history,
           // but never changes what's actually recorded as collected.
-          finalAmount = Number(orderRow?.total_amount ?? 0);
+          // Sections that were already paid on their own are not paid twice:
+          // this payment takes only what is left.
+          const sectionPaid = (
+            (await loadSectionPayments(tx, branchId, [order_id])).get(order_id) ?? []
+          ).reduce((sum, p) => sum + p.amount, 0);
+          finalAmount = Math.max(0, Number(orderRow?.total_amount ?? 0) - sectionPaid);
+          if (sectionPaid > 0 && finalAmount === 0) {
+            throw new BadRequestException("This order is already marked as paid.");
+          }
           if (Number(amount) !== finalAmount) {
             amountMeta = {
               amount_mismatch: true,
@@ -446,70 +462,55 @@ export class PaymentService {
   }) {
     const branchId = requireBranchId();
     const orderId = body.order_id;
-    const department = String(body.department || "")
-      .trim()
-      .toLowerCase();
+    const department = sectionKey(body.department);
     if (!orderId || !department) {
       throw new BadRequestException("Choose an order and a section.");
     }
     const method = body.payment_method || "cash";
 
     const result = await db.transaction(async (tx) => {
-      const lines = await tx
-        .select({
-          subtotal: order_items.subtotal,
-          main_category: order_items.main_category,
-        })
-        .from(order_items)
-        .where(eq(order_items.order_id, orderId));
+      // Row lock: two cashiers paying sections of the same order at the same
+      // moment take turns, so neither misses the other's payment.
+      const [order] = await tx
+        .select({ status: orders.status, payment_status: orders.payment_status })
+        .from(orders)
+        .where(and(eq(orders.id, orderId), eq(orders.branch_id, branchId)))
+        .for("update");
+      if (!order) throw new NotFoundException("We couldn't find that order.");
+      if (normalizeOrderStatus(order.status) === "cancelled") {
+        throw new BadRequestException("This order was cancelled.");
+      }
+      if (order.payment_status === "paid") {
+        throw new BadRequestException("This order is already marked as paid.");
+      }
 
+      const lines = await loadSectionItems(tx, orderId);
       if (!lines.length) {
         throw new BadRequestException("This order has no items.");
       }
 
-      const deptOf = (line: any) =>
-        String(line?.main_category || "")
-          .trim()
-          .toLowerCase() || "other";
-
-      const deptLines = lines.filter((l: any) => deptOf(l) === department);
-      const deptSubtotal = deptLines.reduce(
-        (sum: number, l: any) => sum + (Number(l.subtotal) || 0),
-        0,
-      );
-      if (deptSubtotal <= 0) {
+      const paid = (await loadSectionPayments(tx, branchId, [orderId])).get(orderId) ?? [];
+      const due = sectionDues(lines, paid).find((d) => d.department === department);
+      if (!due || due.total <= 0) {
         throw new BadRequestException(
           `Nothing to pay for section "${department}"`,
         );
       }
 
-      // Which departments are already settled? A department-scoped paid payment
-      // marks one department; a legacy full payment covers the whole order.
-      const existingPaid = await tx
-        .select({ meta: payments.meta })
+      // A payment with no section covers the whole order.
+      const [whole] = await tx
+        .select({ id: payments.id })
         .from(payments)
         .where(
           and(
             eq(payments.order_id, orderId),
             eq(payments.branch_id, branchId),
             eq(payments.status, "paid"),
+            sql`coalesce(${payments.meta} ->> 'scope', '') <> 'department'`,
           ),
-        );
-
-      const settled = new Set<string>();
-      let hasFullPayment = false;
-      for (const p of existingPaid) {
-        const meta = (p.meta ?? {}) as any;
-        if (meta?.scope === "department") {
-          const d = String(meta?.department || "")
-            .trim()
-            .toLowerCase();
-          if (d) settled.add(d);
-        } else {
-          hasFullPayment = true;
-        }
-      }
-      if (hasFullPayment || settled.has(department)) {
+        )
+        .limit(1);
+      if (whole || due.settled) {
         throw new BadRequestException(
           `Section "${department}" is already paid`,
         );
@@ -520,8 +521,8 @@ export class PaymentService {
         .values({
           ...tenantInsert(),
           order_id: orderId,
-          amount: deptSubtotal,
-          amount_cents: deptSubtotal,
+          amount: due.subtotal,
+          amount_cents: due.subtotal,
           payment_method: method,
           method,
           status: "paid",
@@ -530,35 +531,19 @@ export class PaymentService {
           meta: {
             scope: "department",
             department,
-            item_count: deptLines.length,
+            item_count: lines.filter((l) => sectionOf(l) === department).length,
           },
         })
         .returning();
 
-      settled.add(department);
-
-      const present = new Set<string>(lines.map(deptOf));
-      const fullyPaid = Array.from(present).every((d) => settled.has(d));
-
-      // The 3-value payment vocab has no "partially_paid": an order keeps
-      // "pending" until every department is settled, then flips to "paid" and
-      // the order closes (lifecycle -> done). Per-department progress lives on
-      // the individual payment rows (meta.scope = "department"). Stock was
-      // already reserved when the order was placed, so settling the last
-      // department doesn't deduct anything further.
-      await tx
-        .update(orders)
-        .set({
-          ...(fullyPaid ? { status: "done" } : {}),
-          payment_status: fullyPaid ? "paid" : "pending",
-          updated_at: new Date(),
-        })
-        .where(and(eq(orders.id, orderId), eq(orders.branch_id, branchId)));
-
+      // "pending" until every section is paid, then the order closes
+      // (lifecycle -> done). Stock was already reserved when the order was
+      // placed, so nothing is deducted here.
+      const { fullyPaid, settled } = await applySectionPayments(tx, branchId, orderId);
       return {
         payment: created,
         fully_paid: fullyPaid,
-        settled_departments: Array.from(settled),
+        settled_departments: settled,
       };
     });
 
@@ -668,6 +653,13 @@ export class PaymentService {
       }
       conditions.push(gte(displayTime, from));
       conditions.push(lte(displayTime, to));
+    }
+
+    // A cashier held to some sections sees only those sections' payments.
+    const sections = await mySections();
+    if (sections) {
+      conditions.push(sql`${payments.meta} ->> 'scope' = 'department'`);
+      conditions.push(inArray(sql`${payments.meta} ->> 'department'`, sections));
     }
 
     // "staff" = money a cashier or waiter took; "guest" = paid online by the

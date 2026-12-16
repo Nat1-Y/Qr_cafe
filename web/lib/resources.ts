@@ -254,8 +254,8 @@ export const Users = {
   // A one-time code (shown as a QR) that sets up this person's own phone.
   signInCode: (id: string): Promise<{ code: string; expires_at: string }> =>
     apiFetch(`/users/${id}/sign-in-code`, j({})).then((d) => d.data),
-  // Attach a cashier to one or more departments (order item main_category
-  // slugs). Drives the web cashier portal's split-payment scope.
+  // The menu sections a cashier takes payment for (main_category slugs).
+  // They see and confirm only these; an empty list means all sections.
   setCashierDepartments: (id: string, departments: string[]) =>
     apiFetch(`/users/${id}/cashier-departments`, put({ departments })),
   // The stores (Store locations) a storekeeper works in.

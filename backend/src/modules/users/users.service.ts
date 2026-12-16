@@ -5,6 +5,7 @@ import db from "../../db/drizzle";
 import { users } from "../../db/tables/users.table";
 import { stockLocations } from "../../db/tables/stock-locations.table";
 import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
+import { cleanSections, isCashier } from "../../common/permissions/cashier-sections";
 import { hash, compare } from "bcryptjs";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
 import {
@@ -129,6 +130,7 @@ export class UsersService {
         pin_hash: users.pin_hash,
         password_hash: users.password_hash,
         cancel_password: users.cancel_password,
+        meta: users.meta,
         created_at: users.created_at,
         updated_at: users.updated_at,
       })
@@ -348,13 +350,7 @@ export class UsersService {
    */
   async setCashierDepartments(userId: string, departments: string[]) {
     const branchId = requireBranchId();
-    const clean = Array.from(
-      new Set(
-        (Array.isArray(departments) ? departments : [])
-          .map((d) => String(d || "").trim().toLowerCase())
-          .filter(Boolean),
-      ),
-    );
+    const clean = cleanSections(departments);
 
     const [existing] = await db
       .select({ meta: users.meta })
@@ -714,6 +710,11 @@ export class UsersService {
         first_name: fname,
         last_name: lname,
         phone,
+        // A cashier's sections are saved together with the account, so a new
+        // cashier can never be left with more than they were given.
+        ...(isCashier(role) && cleanSections(payload.cashier_departments).length > 0
+          ? { meta: { cashier_departments: cleanSections(payload.cashier_departments) } }
+          : {}),
       })
       .returning({
         id: users.id,

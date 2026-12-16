@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, Param, Put, Query } from "@nestjs/common";
+import { Controller, ForbiddenException, Post, Body, Get, Param, Put, Query } from "@nestjs/common";
 import {
   ApiBody,
   ApiOperation,
@@ -18,7 +18,10 @@ import {
   QRDataRequestDto,
 } from "./dto/payment.dto";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { mySections, refuseSectionCashier, sectionKey } from "../../common/permissions/cashier-sections";
+import { normalizePaymentRowStatus } from "../../common/status/order-status.constants";
 import { requireBranchId } from "../../common/tenant/tenant-context";
+import { OrderService } from "../order/order.service";
 import { PaymentProviderRegistry } from "./providers/payment-provider.registry";
 
 @ApiTags("payments")
@@ -28,13 +31,31 @@ export class PaymentController {
   constructor(
     private paymentService: PaymentService,
     private registry: PaymentProviderRegistry,
+    private orderService: OrderService,
   ) {}
+
+  /** A section cashier sees only payments taken for their sections. */
+  private async onlyMine<T extends { meta?: unknown }>(list: T[]): Promise<T[]> {
+    const sections = await mySections();
+    if (!sections) return list;
+    return list.filter((p) => {
+      const meta = (p.meta ?? {}) as { scope?: string; department?: string };
+      return meta.scope === "department" && sections.includes(sectionKey(meta.department));
+    });
+  }
 
   @ApiOperation({ summary: "Create a payment" })
   @ApiBody({ type: PaymentRequestDto })
   @ApiOkResponse({ type: PaymentResponseDto })
   @Post()
   async createPayment(@Body() body: PaymentRequestDto) {
+    // Section cashiers pay through settle-department. The one whole-order row
+    // they may write is the "cancelled" mark for an order that is all theirs.
+    if (normalizePaymentRowStatus((body as { status?: unknown })?.status) === "cancelled") {
+      await this.orderService.assertMayCancel(String(body?.order_id ?? ""));
+    } else {
+      await refuseSectionCashier();
+    }
     const payment = await this.paymentService.create(body);
     return {
       status: "success",
@@ -47,7 +68,7 @@ export class PaymentController {
   @ApiOkResponse({ type: PaymentsResponseDto })
   @Get("pending")
   async getPendingPayments() {
-    const payments = await this.paymentService.getPendingPayments();
+    const payments = await this.onlyMine(await this.paymentService.getPendingPayments());
     return { status: "success", data: { payments, count: payments.length } };
   }
 
@@ -109,6 +130,7 @@ export class PaymentController {
   @ApiQuery({ name: "limit", required: false })
   @Get("customer")
   async getCustomerPayments(@Query() query: any) {
+    await refuseSectionCashier();
     // Every online way of paying. The test gateway only shows when it's
     // offered (or has taken money in this window).
     const methods = (await this.registry.describe(requireBranchId()))
@@ -138,7 +160,7 @@ export class PaymentController {
   @ApiOkResponse({ type: PaymentsResponseDto })
   @Get("order/:orderId")
   async getOrderPayments(@Param("orderId") orderId: string) {
-    const payments = await this.paymentService.findByOrderId(orderId);
+    const payments = await this.onlyMine(await this.paymentService.findByOrderId(orderId));
     return { status: "success", data: { payments, count: payments.length } };
   }
 
@@ -147,7 +169,8 @@ export class PaymentController {
   @ApiOkResponse({ type: PaymentResponseDto })
   @Get(":id")
   async getPayment(@Param("id") id: string) {
-    const payment = await this.paymentService.findById(id);
+    const found = await this.paymentService.findById(id);
+    const [payment] = found ? await this.onlyMine([found]) : [];
     if (!payment) return { status: "error", message: "We couldn't find that payment." };
     return { status: "success", data: { payment } };
   }
@@ -161,6 +184,7 @@ export class PaymentController {
     @Param("id") id: string,
     @Body() body: PaymentStatusUpdateDto,
   ) {
+    await refuseSectionCashier();
     const updated = await this.paymentService.updateStatus(
       id,
       body.status,
@@ -182,6 +206,7 @@ export class PaymentController {
     @Param("id") id: string,
     @Body() body: PaymentStatusUpdateDto,
   ) {
+    await refuseSectionCashier();
     const confirmed = await this.paymentService.confirmPayment(
       id,
       body.processed_by,
@@ -201,6 +226,11 @@ export class PaymentController {
   @ApiOkResponse({ type: PaymentResponseDto })
   @Post("settle-department")
   async settleDepartment(@Body() body: DepartmentSettleRequestDto) {
+    const sections = await mySections();
+    const wanted = sectionKey(body?.department);
+    if (sections && !sections.includes(wanted)) {
+      throw new ForbiddenException("You take payment for your section only.");
+    }
     const result = await this.paymentService.settleDepartment(body);
     return {
       status: "success",

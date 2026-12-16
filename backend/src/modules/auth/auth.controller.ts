@@ -13,6 +13,7 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { getTenant } from "../../common/tenant/tenant-context";
+import { sectionsFromMeta } from "../../common/permissions/cashier-sections";
 import {
   ATTEMPT_RULES,
   AttemptRule,
@@ -279,9 +280,7 @@ export class AuthController {
         full_name: `${user.first_name || ""} ${user.last_name || ""}`.trim(),
         // Departments a cashier is attached to (empty = sees all). Lets the web
         // cashier portal scope its queue and settle only its share.
-        departments: Array.isArray((user.meta as any)?.cashier_departments)
-          ? (user.meta as any).cashier_departments
-          : [],
+        departments: sectionsFromMeta(user.meta),
         history_lookback_days: await this.resolveLookback(user),
       },
       token,
@@ -321,6 +320,7 @@ export class AuthController {
         username: user.username,
         role: user.role,
         full_name: `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.name,
+        departments: sectionsFromMeta(user.meta),
         history_lookback_days: await this.resolveLookback(user),
       },
       token: await this.authService.login(user),
@@ -348,9 +348,7 @@ export class AuthController {
         full_name: `${user.first_name || ""} ${user.last_name || ""}`.trim(),
         // Departments a cashier is attached to (empty = sees all). Lets the web
         // cashier portal scope its queue and settle only its share.
-        departments: Array.isArray((user.meta as any)?.cashier_departments)
-          ? (user.meta as any).cashier_departments
-          : [],
+        departments: sectionsFromMeta(user.meta),
         history_lookback_days: await this.resolveLookback(user),
       },
       token,

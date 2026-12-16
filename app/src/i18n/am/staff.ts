@@ -199,8 +199,10 @@ export const staff: Record<string, string> = {
   // Staff components
   "Sections saved": "ክፍሎቹ ተቀምጠዋል",
   "Sections — {userName}": "ክፍሎች — {userName}",
-  "Pick the sections this cashier takes payment for. They only see their section's part of each order. Leave all empty to let them take payment for whole orders.": "ይህ ካሸር ክፍያ የሚቀበልባቸውን ክፍሎች ይምረጡ። ከእያንዳንዱ ኦርደር የሚያዩት የክፍላቸውን ብቻ ነው። ሙሉ ኦርደር እንዲያስከፍሉ ሁሉንም ባዶ ይተዉ።",
-  "No sections yet. Add sections in the Menu page first.": "እስካሁን ክፍል የለም። መጀመሪያ በሜኑ ገጽ ላይ ክፍሎችን ይጨምሩ።",
+  "Tap the sections this cashier takes payment for. They see only these.": "ይህ ካሸር ክፍያ የሚቀበልባቸውን ክፍሎች ይንኩ። የሚያዩት እነዚህን ብቻ ነው።",
+  "Tap one or more. They will see and take payment for only these sections.": "አንድ ወይም ከዚያ በላይ ይንኩ። የሚያዩትና ክፍያ የሚቀበሉት ለእነዚህ ክፍሎች ብቻ ነው።",
+  "Main cashier: takes payment for everything": "ዋና ካሸር፦ የሁሉንም ክፍያ ይቀበላል",
+  "Pick a section, or tap All sections.": "ክፍል ይምረጡ፣ ወይም “ሁሉም ክፍሎች” የሚለውን ይንኩ።",
   "Pick a new job or type a new PIN first.": "መጀመሪያ አዲስ ስራ ይምረጡ ወይም አዲስ ፒን ይጻፉ።",
   "Saved. The new PIN is {pin}.": "ተቀምጧል። አዲሱ ፒን {pin} ነው።",
   "PIN and job": "ፒንና ስራ",

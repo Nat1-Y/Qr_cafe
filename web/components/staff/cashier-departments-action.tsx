@@ -1,10 +1,9 @@
 "use client";
-import { t } from "@/lib/i18n";
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
-import React, { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+
 import { Layers, Loader2 } from "@/components/icons";
-import { toast } from "@/lib/i18n/toast";
+import { SectionPicker, useMenuSections, type SectionValue } from "@/components/staff/section-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,89 +13,64 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Menu, Users } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
-
-type Dept = { slug: string; name: string };
+import { t } from "@/lib/i18n";
+import { toast } from "@/lib/i18n/toast";
+import { Users } from "@/lib/resources";
 
 /**
- * Row action for cashier accounts: attach the cashier to one or more departments
- * (menu "main categories"). A cashier scoped to departments only sees and settles
- * their share of incoming orders in the web cashier portal; leaving it empty lets
- * them settle whole orders. Stored on the user's meta via
- * PUT /users/:id/cashier-departments.
+ * "Sections" button on a cashier: change which menu sections they take payment
+ * for. They see and confirm only those. Saved as a list of section slugs;
+ * an empty list means all sections.
  */
-export function CashierDepartmentsAction({
-  userId,
-  userName,
-}: {
-  userId: string;
-  userName: string;
-}) {
+export function CashierDepartmentsAction({ userId, userName }: { userId: string; userName: string }) {
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [picked, setPicked] = useState<SectionValue>(null);
   const [saving, setSaving] = useState(false);
-  const [departments, setDepartments] = useState<Dept[]>([]);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const sections = useMenuSections(open);
 
   useEffect(() => {
     if (!open) return;
-    let active = true;
-    setLoading(true);
-    (async () => {
-      try {
-        const [depts, user] = await Promise.all([
-          Menu.departments(),
-          Users.get(userId),
-        ]);
-        if (!active) return;
-        const list: Dept[] = (Array.isArray(depts) ? depts : [])
-          .map((d: any) => ({
-            slug: String(d?.slug || d?.name || "").trim().toLowerCase(),
-            name: String(d?.name || d?.slug || "").trim(),
-          }))
-          .filter((d: Dept) => d.slug);
-        setDepartments(list);
-        const current: string[] = Array.isArray(user?.cashier_departments)
-          ? user.cashier_departments
-          : [];
-        setSelected(new Set(current.map((s) => String(s).toLowerCase())));
-      } catch (e: any) {
-        toast.error(friendlyError(e, "Couldn't load sections. Please try again."));
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
+    let here = true;
+    Users.get(userId)
+      .then((u: { cashier_departments?: string[] }) => {
+        if (!here) return;
+        setPicked(u?.cashier_departments ?? []);
+        setLoaded(true);
+      })
+      .catch((e) => {
+        if (here) toast.error(friendlyError(e, "Couldn't load sections. Please try again."));
+      });
     return () => {
-      active = false;
+      here = false;
     };
   }, [open, userId]);
 
-  const toggle = useCallback((slug: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(slug)) next.delete(slug);
-      else next.add(slug);
-      return next;
-    });
-  }, []);
-
-  const save = useCallback(async () => {
+  async function save() {
+    if (picked === null) return;
     setSaving(true);
     try {
-      await Users.setCashierDepartments(userId, Array.from(selected));
+      await Users.setCashierDepartments(userId, picked);
       toast.success("Sections saved");
       setOpen(false);
-    } catch (e: any) {
+    } catch (e) {
       toast.error(friendlyError(e, "Couldn't save the sections. Please try again."));
     } finally {
       setSaving(false);
     }
-  }, [userId, selected]);
+  }
 
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          setPicked(null);
+          setLoaded(false);
+          setOpen(true);
+        }}>
         <Layers />
         Sections
       </Button>
@@ -106,52 +80,15 @@ export function CashierDepartmentsAction({
           <DialogHeader>
             <DialogTitle>{t("Sections — {userName}", { userName })}</DialogTitle>
             <DialogDescription>
-              Pick the sections this cashier takes payment for. They only see their
-              section&apos;s part of each order. Leave all empty to let them take payment
-              for whole orders.
+              Tap the sections this cashier takes payment for. They see only these.
             </DialogDescription>
           </DialogHeader>
-
-          {loading ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-muted-foreground">
-              <Loader2 className="size-5 animate-spin" />
-              <span className="text-sm font-medium">Loading…</span>
-            </div>
-          ) : departments.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              No sections yet. Add sections in the Menu page first.
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2 py-2">
-              {departments.map((d) => {
-                const on = selected.has(d.slug);
-                return (
-                  <button
-                    key={d.slug}
-                    type="button"
-                    onClick={() => toggle(d.slug)}
-                    className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition ${
-                      on
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-background text-foreground hover:bg-muted"
-                    }`}
-                  >
-                    {d.name}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
+          <SectionPicker sections={loaded ? sections : null} value={picked} onChange={setPicked} />
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={saving}
-            >
+            <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>
               Cancel
             </Button>
-            <Button onClick={save} disabled={saving || loading}>
+            <Button onClick={save} disabled={saving || !loaded || picked === null}>
               {saving ? <Loader2 className="animate-spin" /> : null}
               Save
             </Button>

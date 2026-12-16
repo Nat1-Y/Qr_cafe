@@ -50,6 +50,17 @@ describe("takePayment", () => {
     expect(api.payments.confirm).toHaveBeenCalledWith("p9", { processed_by: "u1" });
   });
 
+  it("pays only the cashier's own unpaid sections of a section order", async () => {
+    const department_dues = [
+      { department: "bar1", subtotal: 50, settled: false },
+      { department: "coffee", subtotal: 30, settled: false },
+      { department: "kitchen", subtotal: 0, settled: true },
+    ];
+    await takePayment({ kind: "whole", order: { ...order, section_scoped: true, department_dues } }, "cash", "u1");
+    expect(api.payments.settleDepartment.mock.calls.map(([b]) => b.department)).toEqual(["bar1", "coffee"]);
+    expect(api.payments.create).not.toHaveBeenCalled();
+  });
+
   it("skips the confirm when the server sends no payment id", async () => {
     api.payments.create.mockResolvedValue({ data: {} });
     await takePayment({ kind: "whole", order }, "cash");

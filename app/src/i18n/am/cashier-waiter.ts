@@ -18,6 +18,7 @@ export const cashierWaiter: Record<string, string> = {
   "My profile": "የኔ ፕሮፋይል",
   "All tables": "ሁሉም ጠረጴዛዎች",
   "for your section": "ለእርስዎ ክፍል",
+  "{amount} already paid": "{amount} ተከፍሏል",
   "Show all tables": "ሁሉንም ጠረጴዛ አሳይ",
   "Pay all for Table": "የጠረጴዛውን ሙሉ ክፈል፦ ጠረጴዛ",
   "Nothing to pay": "የሚከፈል የለም",

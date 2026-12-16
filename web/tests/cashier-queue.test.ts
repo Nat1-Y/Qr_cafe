@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildSettleTasks,
   canAddItems,
+  canCancel,
   deptLabelsFrom,
   initials,
   itemSubtotal,
@@ -69,6 +70,16 @@ describe("sections", () => {
     expect(itemsForDept(items, "kitchen")).toHaveLength(1);
     expect(itemsForDept(items, "other")).toHaveLength(1);
     expect(itemsForDept(undefined, "kitchen")).toEqual([]);
+  });
+
+  it("reads every spelling of a section as the same one", () => {
+    const items = [{ main_category: "Hot Drinks" }, { main_category: "hot_drinks" }, { main_category: "hot-drinks" }];
+    expect(itemsForDept(items, "hot-drinks")).toHaveLength(3);
+  });
+
+  it("doesn't offer cancel when other sections are in the order", () => {
+    expect(canCancel({ id: "o1" })).toBe(true);
+    expect(canCancel({ id: "o1", other_sections: true })).toBe(false);
   });
 });
 

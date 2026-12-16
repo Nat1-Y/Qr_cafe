@@ -54,6 +54,16 @@ import {
 } from "../../common/history/lookback";
 import { tillWipeCutoff } from "../data-cleanup/till-wipe";
 import { OrdersGateway } from "./orders.gateway";
+import { cleanSections, mySections, sectionKey } from "../../common/permissions/cashier-sections";
+import {
+  applySectionPayments,
+  loadSectionItems,
+  loadSectionPayments,
+  orderForSections,
+  orderHasSections,
+  sectionDues,
+  sectionOf,
+} from "./order-sections";
 import {
   ORDER_STATUS_PRIORITY,
   normalizeOrderStatus,
@@ -1042,7 +1052,7 @@ export class OrderService {
     // no window where both see "no payment yet" and both insert one. See
     // reconcileOrphanPaidOrders for the full race this closes.
     const [verifiedOrder] = await tx
-      .select({ id: orders.id, total_amount: orders.total_amount })
+      .select({ id: orders.id, total_amount: orders.total_amount, status: orders.status })
       .from(orders)
       .where(
         and(eq(orders.id, order_id), eq(orders.branch_id, requireBranchId())),
@@ -1087,18 +1097,47 @@ export class OrderService {
     // "pending": fold any legacy/pending value to paid (or cancelled).
     const resolvedStatus = normalizePaymentRowStatus(status);
 
+    // One section's share, taken by a section cashier on the till.
+    const section =
+      String((paymentData?.meta as any)?.scope || "") === "department"
+        ? sectionKey((paymentData?.meta as any)?.department)
+        : "";
+    if (section) {
+      return this.syncSectionPayment(tx, {
+        id,
+        order_id,
+        section,
+        amount: Number(amount),
+        payment_method,
+        status: resolvedStatus,
+        processed_by: finalProcessedBy,
+        paid_at: paid_at ? new Date(paid_at) : new Date(),
+        description: description || null,
+        order_cancelled: normalizeOrderStatus(verifiedOrder.status) === "cancelled",
+      });
+    }
+    // Sections already paid on their own: this payment covers only the rest.
+    const sectionPaid = (
+      (await loadSectionPayments(tx, requireBranchId(), [order_id])).get(order_id) ?? []
+    ).reduce((sum, p) => sum + p.amount, 0);
+    const leftToPay = Math.max(0, Number(verifiedOrder.total_amount ?? 0) - sectionPaid);
+    if (resolvedStatus === "paid" && sectionPaid > 0 && leftToPay === 0) {
+      console.warn(
+        `[BulkSync] Skipping payment ${id}: every section of order ${order_id} is already paid.`,
+      );
+      return { id, persisted: true as const };
+    }
+
     // Idempotency guard against duplicate payments for the same order. The
     // onConflictDoUpdate below only dedups by payment `id`; two pushes with
     // DIFFERENT ids but the same order_id (a re-appearing order paid twice, or
     // two devices) would otherwise both insert and double-count revenue. Skip
     // this push when a non-cancelled payment already exists for the order.
     //
-    // This only applies to full-order payments. The web cashier portal settles
-    // an order across several department-scoped rows (meta.scope = "department"),
-    // which are legitimately multiple payments per order and must not be blocked.
-    const isDepartmentScoped =
-      String((paymentData?.meta as any)?.scope || "") === "department";
-    if (resolvedStatus !== "cancelled" && !isDepartmentScoped) {
+    // This only applies to full-order payments. Section payments
+    // (meta.scope = "department") are legitimately several rows per order and
+    // were handled above.
+    if (resolvedStatus !== "cancelled") {
       const [duplicate] = await tx
         .select({ id: payments.id, meta: payments.meta })
         .from(payments)
@@ -1158,8 +1197,8 @@ export class OrderService {
     // never changes what's actually recorded as collected.
     let finalAmount = Number(amount);
     let amountMeta: Record<string, any> = {};
-    if (resolvedStatus === "paid" && !isDepartmentScoped) {
-      const orderTotal = Number(verifiedOrder?.total_amount ?? 0);
+    if (resolvedStatus === "paid") {
+      const orderTotal = leftToPay;
       finalAmount = orderTotal;
       if (Number(amount) !== orderTotal) {
         amountMeta = {
@@ -1242,6 +1281,93 @@ export class OrderService {
     }
 
     return { id, persisted: true as const };
+  }
+
+  /**
+   * One section's share of an order, pushed by a till. Never more than what is
+   * still to pay for that section, so two tills that both took the same money
+   * while offline are counted once. The order closes only when every section
+   * is paid. The caller holds the order row lock.
+   */
+  private async syncSectionPayment(
+    tx: DbTx,
+    p: {
+      id: string;
+      order_id: string;
+      section: string;
+      amount: number;
+      payment_method: string;
+      status: string;
+      processed_by: string | null;
+      paid_at: Date;
+      description: string | null;
+      order_cancelled: boolean;
+    },
+  ) {
+    const branchId = requireBranchId();
+    const done = { id: p.id, persisted: true as const };
+
+    // Pushed before (the answer got lost): nothing more to do.
+    const [known] = await tx
+      .select({ id: payments.id })
+      .from(payments)
+      .where(eq(payments.id, p.id))
+      .limit(1);
+    if (known) return done;
+
+    const status = p.order_cancelled ? "cancelled" : p.status;
+    const due = sectionDues(
+      await loadSectionItems(tx, p.order_id),
+      (await loadSectionPayments(tx, branchId, [p.order_id])).get(p.order_id) ?? [],
+    ).find((d) => d.department === p.section);
+    const left = due?.subtotal ?? 0;
+
+    if (status === "paid") {
+      const [whole] = await tx
+        .select({ id: payments.id })
+        .from(payments)
+        .where(
+          and(
+            eq(payments.order_id, p.order_id),
+            eq(payments.branch_id, branchId),
+            eq(payments.status, "paid"),
+            sql`coalesce(${payments.meta} ->> 'scope', '') <> 'department'`,
+          ),
+        )
+        .limit(1);
+      if (whole || left <= 0) {
+        console.warn(
+          `[BulkSync] Skipping payment ${p.id}: section "${p.section}" of order ${p.order_id} is already paid.`,
+        );
+        return done;
+      }
+    }
+
+    const sent = Number.isFinite(p.amount) && p.amount > 0 ? p.amount : left;
+    const amount = status === "paid" ? Math.min(sent, left) : sent;
+    await tx.insert(payments).values({
+      ...tenantInsert(),
+      id: p.id,
+      order_id: p.order_id,
+      amount,
+      amount_cents: amount,
+      payment_method: p.payment_method,
+      method: p.payment_method,
+      status,
+      processed_by: p.processed_by,
+      paid_at: p.paid_at,
+      created_at: p.paid_at,
+      description: p.description,
+      meta: {
+        scope: "department",
+        department: p.section,
+        ...(amount !== sent
+          ? { amount_mismatch: true, client_sent_amount: sent, order_total_at_payment: left }
+          : {}),
+      },
+    });
+    if (status === "paid") await applySectionPayments(tx, branchId, p.order_id);
+    return done;
   }
 
   async bulkSync(data: any) {
@@ -1399,6 +1525,23 @@ export class OrderService {
         `[OrderService] bulk sync skipped ${paymentsSkippedIds.length} payment(s):`,
         paymentsSkippedIds,
       );
+    }
+
+    // Tell the other tills at once which sections are paid now, so nobody asks
+    // the guest for the same money again.
+    const landed = new Set(paymentsPersistedIds);
+    const sectionOrderIds = new Set<string>(
+      syncPayments
+        .filter((p: any) => p?.meta?.scope === "department" && p?.order_id && landed.has(String(p.id)))
+        .map((p: any) => String(p.order_id)),
+    );
+    for (const orderId of sectionOrderIds) {
+      try {
+        const full = await this.findById(orderId);
+        if (full) this.ordersGateway.notifyOrderUpdated((full as any).branch_id, full);
+      } catch (err) {
+        console.warn(`[BulkSync] Order push failed for ${orderId}`, (err as Error)?.message);
+      }
     }
 
     await this.pushSyncedQrOrdersToGuests([
@@ -1723,6 +1866,9 @@ export class OrderService {
       conditions.push(sql`${orders.source} <> ${String(filters.exclude_source)}`);
     }
 
+    const sections = await mySections();
+    if (sections) conditions.push(orderHasSections(sections));
+
     const search = String(filters.search ?? "").trim().toLowerCase();
     if (search) {
       const like = `%${search}%`;
@@ -1791,14 +1937,22 @@ export class OrderService {
     const itemsByOrder = await this.loadItemsForOrders(
       rows.map((r) => r.order.id),
     );
-    const list = rows.map((row) =>
-      this.toOrderResponse(
-        row.order,
-        row.employee,
-        itemsByOrder.get(row.order.id) ?? [],
-        row.cashier,
+    const list = await this.forCaller(
+      rows.map((row) =>
+        this.toOrderResponse(
+          row.order,
+          row.employee,
+          itemsByOrder.get(row.order.id) ?? [],
+          row.cashier,
+        ),
       ),
     );
+    // The whole branch's money is not a section cashier's business: add up
+    // only what they can see.
+    const sumOf = (paidOnes: boolean) =>
+      list
+        .filter((o) => o.status !== "cancelled" && (o.payment_status === "paid") === paidOnes)
+        .reduce((s, o) => s + (Number(o.total_amount) || 0), 0);
 
     return {
       orders: list,
@@ -1811,8 +1965,8 @@ export class OrderService {
           : null,
       stats: {
         total_orders: Number(agg?.total ?? 0),
-        collected: Number(agg?.collected ?? 0),
-        outstanding: Number(agg?.outstanding ?? 0),
+        collected: sections ? sumOf(true) : Number(agg?.collected ?? 0),
+        outstanding: sections ? sumOf(false) : Number(agg?.outstanding ?? 0),
         pending: Number(agg?.pending ?? 0),
       },
     };
@@ -2175,11 +2329,36 @@ export class OrderService {
    * lists are trimmed to those departments so other departments' lines and
    * totals never leak to a scoped cashier.
    */
+  /**
+   * Cut orders down to what the signed-in person may see. A cashier held to
+   * some sections gets only their own items and money; everyone else (and the
+   * till app) gets the orders unchanged.
+   */
+  async forCaller<T extends { id: string }>(list: T[]): Promise<T[]> {
+    const sections = await mySections();
+    if (!sections || list.length === 0) return list;
+    const paid = await loadSectionPayments(db, requireBranchId(), list.map((o) => o.id));
+    return list
+      .map((o) => orderForSections(o, sections, paid.get(o.id) ?? []) as T | null)
+      .filter((o): o is T => o !== null);
+  }
+
+  /** A section cashier may cancel only an order that is all theirs. */
+  async assertMayCancel(orderId: string) {
+    const sections = await mySections();
+    if (!sections) return;
+    const items = this.isValidUUID(orderId) ? (await this.findById(orderId))?.items ?? [] : [];
+    if (items.length === 0 || items.some((it: any) => !sections.includes(sectionOf(it)))) {
+      throw new ForbiddenException(
+        "This order has items from other sections too, so you can't cancel it. Ask your manager.",
+      );
+    }
+  }
+
   async getCashierQueue(filters: { departments?: string[]; employee_id?: string; exclude_source?: string }) {
     const branchId = requireBranchId();
-    const wanted = (filters.departments ?? [])
-      .map((d) => String(d || "").trim().toLowerCase())
-      .filter(Boolean);
+    // The sections the owner gave this cashier always win over what was asked.
+    const wanted = (await mySections()) ?? cleanSections(filters.departments);
 
     const conditions = [
       eq(orders.branch_id, branchId),
@@ -2211,63 +2390,45 @@ export class OrderService {
     const orderIds = rows.map((r) => r.order.id);
     const itemsByOrder = await this.loadItemsForOrders(orderIds);
 
-    // Departments already settled per order (paid department-scoped payments).
-    const settledByOrder = new Map<string, Set<string>>();
-    if (orderIds.length > 0) {
-      const payRows = await db
-        .select({ order_id: payments.order_id, meta: payments.meta })
-        .from(payments)
-        .where(
-          and(
-            eq(payments.branch_id, branchId),
-            inArray(payments.order_id, orderIds),
-            eq(payments.status, "paid"),
-          ),
-        );
-      for (const p of payRows) {
-        const meta = (p.meta ?? {}) as any;
-        if (meta?.scope !== "department") continue;
-        const dept = String(meta?.department || "").trim().toLowerCase();
-        if (!dept) continue;
-        const set = settledByOrder.get(p.order_id) ?? new Set<string>();
-        set.add(dept);
-        settledByOrder.set(p.order_id, set);
-      }
-    }
-
-    const deptOf = (it: any) =>
-      String(it?.main_category || "").trim().toLowerCase() || "other";
+    // Section payments taken so far (one order can be paid section by section).
+    const paidByOrder = await loadSectionPayments(db, branchId, orderIds);
 
     const result: any[] = [];
     for (const row of rows) {
       const items = itemsByOrder.get(row.order.id) ?? [];
-      const settled = settledByOrder.get(row.order.id) ?? new Set<string>();
+      const paid = paidByOrder.get(row.order.id) ?? [];
+      const full = this.toOrderResponse(row.order, row.employee, items);
+      const dues = sectionDues(items, paid);
+      const settled = dues.filter((d) => d.settled).map((d) => d.department);
 
-      const dueMap = new Map<
-        string,
-        { department: string; subtotal: number; settled: boolean }
-      >();
-      for (const it of items) {
-        const dept = deptOf(it);
-        const cur =
-          dueMap.get(dept) ??
-          { department: dept, subtotal: 0, settled: settled.has(dept) };
-        cur.subtotal += Number(it?.subtotal ?? 0) || 0;
-        dueMap.set(dept, cur);
-      }
-      let dues = Array.from(dueMap.values());
-
-      let visibleItems = items;
       if (wanted.length > 0) {
-        dues = dues.filter((d) => wanted.includes(d.department));
-        // Skip orders with nothing left for this cashier's departments.
-        if (!dues.some((d) => !d.settled)) continue;
-        visibleItems = items.filter((it) => wanted.includes(deptOf(it)));
+        // A section cashier: their items and their money only. Skip orders
+        // with nothing left for them.
+        const mine = orderForSections(full, wanted, paid);
+        const myDues = dues.filter((d) => wanted.includes(d.department));
+        const left = myDues.reduce((s, d) => s + d.subtotal, 0);
+        if (!mine || left <= 0) continue;
+        result.push({
+          ...mine,
+          total_amount: left,
+          settled_departments: settled.filter((d) => wanted.includes(d)),
+          department_dues: myDues,
+        });
+        continue;
       }
 
+      // Everyone else takes whatever is left of the whole order.
+      const sectionPaid = paid.reduce((s, p) => s + p.amount, 0);
       result.push({
-        ...this.toOrderResponse(row.order, row.employee, visibleItems),
-        settled_departments: Array.from(settled),
+        ...full,
+        ...(sectionPaid > 0
+          ? {
+              items: items.filter((it) => !settled.includes(sectionOf(it))),
+              total_amount: Math.max(0, Number(row.order.total_amount ?? 0) - sectionPaid),
+              already_paid: sectionPaid,
+            }
+          : {}),
+        settled_departments: settled,
         department_dues: dues,
       });
     }
@@ -2306,7 +2467,15 @@ export class OrderService {
       .limit(500);
     const itemsByOrder = await this.loadItemsForOrders(rows.map((r) => r.order.id));
 
-    const all = rows.map(({ order, employee }) => {
+    const sections = await mySections();
+    if (sections) {
+      for (const [id, items] of itemsByOrder) {
+        itemsByOrder.set(id, items.filter((it: any) => sections.includes(sectionOf(it))));
+      }
+    }
+    const visible = sections ? rows.filter((r) => (itemsByOrder.get(r.order.id) ?? []).length > 0) : rows;
+
+    const all = visible.map(({ order, employee }) => {
       const meta = (order.meta ?? {}) as Record<string, unknown>;
       const status = normalizeOrderStatus(order.status);
       const printedAt = typeof meta.printed_at === "string" ? meta.printed_at : null;

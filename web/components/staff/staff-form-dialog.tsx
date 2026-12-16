@@ -21,6 +21,7 @@ import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { usesSignInQr } from "@/lib/person";
 import { SignInQrDialog } from "@/components/staff/sign-in-qr";
+import { SectionPicker, useMenuSections, type SectionValue } from "@/components/staff/section-picker";
 import { StorePicker, useStores } from "@/components/staff/store-picker";
 
 /** The roles most places use, shown first in the role picker. */
@@ -84,6 +85,10 @@ export function StaffFormDialog({
   // A new storekeeper picks the stores they work in.
   const pickStores = !editing && role === "storekeeper";
   const stores = useStores(open && pickStores);
+  // A new cashier picks the menu sections they take payment for, or all of them.
+  const pickSections = !editing && role === "cashier";
+  const sections = useMenuSections(open && pickSections);
+  const [cashierSections, setCashierSections] = useState<SectionValue>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -97,6 +102,7 @@ export function StaffFormDialog({
     setPin("");
     setPhone(editing?.phone || "");
     setStoreIds([]);
+    setCashierSections(null);
   }, [open, editing, defaultRole]);
 
   async function save() {
@@ -107,6 +113,8 @@ export function StaffFormDialog({
     if (!editing && !/^\d{4}$/.test(pin)) return toast.error("PIN must be 4 numbers.");
     if (pickStores && stores && stores.length > 0 && storeIds.length === 0)
       return toast.error("Pick at least one store.");
+    if (pickSections && cashierSections === null)
+      return toast.error("Pick a section, or tap All sections.");
 
     setSaving(true);
     try {
@@ -120,6 +128,7 @@ export function StaffFormDialog({
           role,
           pin,
           phone: phone.trim() || undefined,
+          ...(pickSections ? { cashier_departments: cashierSections ?? [] } : {}),
         });
         const newId: string | undefined = res?.data?.user?.id;
         if (pickStores && newId && storeIds.length > 0) await Users.setStores(newId, storeIds);
@@ -193,6 +202,16 @@ export function StaffFormDialog({
               <Label>Stores</Label>
               <p className="text-xs text-muted-foreground">Tap one or more. They will see only these stores.</p>
               <StorePicker stores={stores} value={storeIds} onChange={setStoreIds} />
+            </div>
+          )}
+
+          {pickSections && (
+            <div className="space-y-2">
+              <Label>Sections</Label>
+              <p className="text-xs text-muted-foreground">
+                Tap one or more. They will see and take payment for only these sections.
+              </p>
+              <SectionPicker sections={sections} value={cashierSections} onChange={setCashierSections} />
             </div>
           )}
 

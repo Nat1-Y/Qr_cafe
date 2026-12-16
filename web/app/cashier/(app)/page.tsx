@@ -39,6 +39,7 @@ import {
   buildSettleTasks,
   localDay,
   prettyDept,
+  sectionKey,
   settleKey,
   settleTotal,
   type QueueOrder,
@@ -57,7 +58,7 @@ const POLL_MS = 7000;
 
 export default function CashierQueuePage() {
   const router = useRouter();
-  const { user, logout } = useCashierAuth();
+  const { user, logout, setSections } = useCashierAuth();
 
   const departments = user?.departments ?? [];
   const isAttached = departments.length > 0;
@@ -125,13 +126,16 @@ export default function CashierQueuePage() {
         const payload = res?.data ?? res;
         const list = payload?.data?.orders ?? payload?.orders ?? [];
         setOrders(Array.isArray(list) ? list : []);
+        // The owner may have changed this cashier's sections since they signed in.
+        const mine = payload?.data?.my_sections ?? payload?.my_sections;
+        if (Array.isArray(mine)) setSections(mine);
       } catch (err: any) {
         if (showSpinner) toast.error(friendlyError(err, "Couldn't load orders. Please try again."));
       } finally {
         setLoading(false);
       }
     },
-    [departmentsKey],
+    [departmentsKey, setSections],
   );
 
   const loadRef = useRef(loadQueue);
@@ -173,7 +177,7 @@ export default function CashierQueuePage() {
       const list = payload?.data?.payments ?? payload?.payments ?? [];
       const filtered = (Array.isArray(list) ? list : []).filter((p: any) => {
         if (!isAttached) return true;
-        const dept = String(p?.meta?.department || "").trim().toLowerCase();
+        const dept = sectionKey(p?.meta?.department);
         return p?.meta?.scope === "department" && departments.includes(dept);
       });
       setPayments(filtered);
@@ -398,12 +402,15 @@ export default function CashierQueuePage() {
                   Customer orders
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="/cashier/organizations">
-                  <Building2 />
-                  Company accounts
-                </Link>
-              </DropdownMenuItem>
+              {/* Company orders are whole orders, so not for a section cashier. */}
+              {isAttached ? null : (
+                <DropdownMenuItem asChild>
+                  <Link href="/cashier/organizations">
+                    <Building2 />
+                    Company accounts
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem asChild>
                 <Link href="/cashier/profile">
                   <UserCog />

@@ -7,7 +7,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { SearchInput } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatETB } from "@/lib/format";
-import { canAddItems, itemSubtotal, type QueueItem, type QueueOrder } from "@/lib/cashier/queue";
+import { canAddItems, canCancel, itemSubtotal, type QueueItem, type QueueOrder } from "@/lib/cashier/queue";
 
 function SmallItemLines({ items }: { items: QueueItem[] }) {
   if (items.length === 0) return null;
@@ -113,10 +113,12 @@ export function WaiterQueueCard({
                     {busy ? <RefreshCw className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
                     Pay
                   </Button>
-                  <Button size="sm" variant="outline" className="h-9" disabled={busy} onClick={() => onCancel(order)}>
-                    <XCircle />
-                    Cancel
-                  </Button>
+                  {canCancel(order) ? (
+                    <Button size="sm" variant="outline" className="h-9" disabled={busy} onClick={() => onCancel(order)}>
+                      <XCircle />
+                      Cancel
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             );

@@ -40,6 +40,12 @@ export type QueueOrder = {
   // "qr" for guest self-orders; meta carries the guest's name / print state.
   source?: string;
   meta?: Record<string, unknown> | null;
+  /** The server cut this order down to the cashier's own sections. */
+  section_scoped?: boolean;
+  /** The order also has items from sections this cashier doesn't work for. */
+  other_sections?: boolean;
+  /** Money other section cashiers already took for this order. */
+  already_paid?: number;
 };
 
 /** What a payment is for: one section of an order, or the whole order. */
@@ -97,10 +103,17 @@ export function canAddItems(order: { status?: unknown; payment_status?: unknown 
   );
 }
 
+/** One spelling for a section: "Hot Drinks", "hot_drinks" and "hot-drinks" are the same (as on the server). */
+export const sectionKey = (value: unknown): string =>
+  String(value ?? "").trim().toLowerCase().replace(/[\s_-]+/g, "-");
+
 /** An item's section slug ("other" when it has none). */
 export function deptOf(item: { main_category?: unknown } | null | undefined): string {
-  return String(item?.main_category || "").trim().toLowerCase() || "other";
+  return sectionKey(item?.main_category) || "other";
 }
+
+/** A section cashier can't cancel an order that other sections are in too. */
+export const canCancel = (order: QueueOrder): boolean => !order.other_sections;
 
 export function itemsForDept<T extends { main_category?: unknown }>(items: T[] | undefined, dept: string): T[] {
   return (Array.isArray(items) ? items : []).filter((it) => deptOf(it) === dept);
@@ -117,11 +130,7 @@ export function deptLabelsFrom(list: unknown): Record<string, string> {
   const map: Record<string, string> = {};
   for (const entry of Array.isArray(list) ? list : []) {
     const e = entry as { slug?: unknown; name?: unknown } | null;
-    const slug = String(e?.slug || e?.name || "")
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
+    const slug = sectionKey(e?.slug || e?.name);
     if (slug) map[slug] = String(e?.name || slug).replace(/_/g, " ").trim();
   }
   return map;

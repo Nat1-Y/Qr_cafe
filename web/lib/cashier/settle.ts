@@ -6,7 +6,8 @@ type AnyRes = { data?: { data?: Record<string, unknown> } & Record<string, unkno
 
 /**
  * Take one payment. A section share goes through settleDepartment; a whole
- * order is saved as a paid payment and then confirmed.
+ * order is saved as a paid payment and then confirmed. For a cashier held to
+ * some sections a "whole" order is all their own sections in it.
  */
 export async function takePayment(task: SettleTask, method: string, userId?: string): Promise<void> {
   if (task.kind === "department") {
@@ -16,6 +17,12 @@ export async function takePayment(task: SettleTask, method: string, userId?: str
       payment_method: method,
       processed_by: userId,
     });
+    return;
+  }
+  if (task.order.section_scoped) {
+    for (const due of task.order.department_dues ?? []) {
+      if (!due.settled) await takePayment({ kind: "department", order: task.order, due }, method, userId);
+    }
     return;
   }
   const createRes = (await cashierServices.payments.create({
