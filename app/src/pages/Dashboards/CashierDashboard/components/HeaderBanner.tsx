@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils';
 interface HeaderBannerProps {
   /** First name shown in the greeting. */
   userName?: string;
+  /** The sections this cashier works for (none = all). */
+  sections: string[];
   qzStatus: any;
   syncStatus: any;
   onManualSync: () => void;
@@ -34,6 +36,7 @@ const Alert: React.FC<{ children: React.ReactNode; bad?: boolean }> = ({ childre
 /** Top of the till: hello, two numbers, and a note only if something is wrong. */
 export const HeaderBanner: React.FC<HeaderBannerProps> = ({
   userName,
+  sections,
   qzStatus,
   syncStatus,
   onManualSync,
@@ -49,7 +52,18 @@ export const HeaderBanner: React.FC<HeaderBannerProps> = ({
   return (
     <header className="space-y-4">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <h1 className="text-[26px] font-medium leading-tight tracking-[-0.025em] text-foreground sm:text-title">{t("Hello{value}", { value: name ? `, ${name}` : '' })}</h1>
+        <div className="space-y-2">
+          <h1 className="text-[26px] font-medium leading-tight tracking-[-0.025em] text-foreground sm:text-title">{t("Hello{value}", { value: name ? `, ${name}` : '' })}</h1>
+          {sections.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {sections.map((s) => (
+                <span key={s} className="rounded-full bg-highlight px-2.5 py-0.5 text-eyebrow text-highlight-foreground">
+                  {s}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Figure label="To pay" value={toPay} />

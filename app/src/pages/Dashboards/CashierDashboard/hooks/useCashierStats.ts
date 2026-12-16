@@ -161,13 +161,12 @@ export const useCashierStats = ({
       const details = order?.id
         ? orderDetailsById?.[order.id as any] || null
         : null;
+      // The order on the list comes first: it may be only one section's part.
       const itemsRaw =
-        details?.items &&
-        Array.isArray(details.items) &&
-        details.items.length > 0
-          ? details.items
-          : Array.isArray(order?.items)
-            ? order.items
+        Array.isArray(order?.items) && order.items.length > 0
+          ? order.items
+          : Array.isArray(details?.items)
+            ? details.items
             : [];
 
       const orderFallback = String(order?.type || "")
@@ -213,13 +212,12 @@ export const useCashierStats = ({
       const details = order?.id
         ? orderDetailsById?.[order.id as any] || null
         : null;
+      // The order on the list comes first: it may be only one section's part.
       const itemsRaw =
-        details?.items &&
-        Array.isArray(details.items) &&
-        details.items.length > 0
-          ? details.items
-          : Array.isArray(order?.items)
-            ? order.items
+        Array.isArray(order?.items) && order.items.length > 0
+          ? order.items
+          : Array.isArray(details?.items)
+            ? details.items
             : [];
 
       const orderFallback = String(order?.type || "")

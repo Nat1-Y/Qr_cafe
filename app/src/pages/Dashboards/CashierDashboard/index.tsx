@@ -23,9 +23,11 @@ import { ModalSection } from './components/ModalSection';
 import SettleAllPaymentsModal from './modals/SettleAllPaymentsModal';
 import { ChargeOrderPanel } from './modals/ConfirmCashPaymentModal';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMySections } from '@/hooks/useMySections';
 
 const CashierDashboard = () => {
   const { user } = useAuth() as any;
+  const sections = useMySections(user?.id);
 
   // Printing system — the auto-print engine itself lives in
   // CashierPrintingProvider (mounted in DashboardLayout) so it keeps receiving
@@ -245,6 +247,7 @@ const CashierDashboard = () => {
 
       <HeaderBanner
         userName={user?.full_name || user?.name || user?.username}
+        sections={sections}
         qzStatus={qzStatus}
         syncStatus={syncStatus}
         onManualSync={handleManualSync}

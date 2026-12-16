@@ -1,3 +1,4 @@
+import { isSectionPayment } from '@/lib/sections';
 import { useState, useEffect } from "react";
 import api from "@/application";
 import { getApproximateServerDateString } from "@/shared/utils/serverTime";
@@ -105,7 +106,8 @@ export const useAdminDashboardData = () => {
 
             for (const p of list as any[]) {
               const orderKey = normalizeId(p?.order_id);
-              if (!orderKey) {
+              // One order can have several section payments: all of them count.
+              if (!orderKey || isSectionPayment(p)) {
                 standalone.push(p);
                 continue;
               }
@@ -201,6 +203,7 @@ export const useAdminDashboardData = () => {
           const paidOrderIdSet = Array.isArray(paidPaymentsDeduped)
             ? new Set(
                 paidPaymentsDeduped
+                  .filter((p: any) => !isSectionPayment(p))
                   .map((p: any) => normalizeId(p?.order_id))
                   .filter(Boolean),
               )

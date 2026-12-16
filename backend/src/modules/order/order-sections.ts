@@ -110,7 +110,7 @@ export async function loadSectionItems(client: DbClient, orderId: string) {
   return client
     .select({
       subtotal: order_items.subtotal,
-      main_category: sql<string | null>`coalesce(${order_items.main_category}, ${menuItems.main_category}, ${menuItems.category})`,
+      main_category: sql<string | null>`coalesce(nullif(btrim(${order_items.main_category}), ''), nullif(btrim(${menuItems.main_category}), ''), ${menuItems.category})`,
     })
     .from(order_items)
     .leftJoin(menuItems, eq(order_items.menu_item_id, menuItems.id))
@@ -122,7 +122,7 @@ export const orderHasSections = (sections: string[]) => sql`exists (
   select 1 from order_items oi
   left join menu_items mi on mi.id = oi.menu_item_id
   where oi.order_id = ${orders.id}
-    and regexp_replace(lower(btrim(coalesce(oi.main_category, mi.main_category, mi.category, 'other'))), '[[:space:]_-]+', '-', 'g')
+    and regexp_replace(lower(btrim(coalesce(nullif(btrim(oi.main_category), ''), nullif(btrim(mi.main_category), ''), mi.category, 'other'))), '[[:space:]_-]+', '-', 'g')
       in (${sql.join(sections.map((s) => sql`${s}`), sql`, `)})
 )`;
 

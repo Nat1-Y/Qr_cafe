@@ -1,3 +1,4 @@
+import { isSectionPayment } from '@/lib/sections';
 import { t } from "@/i18n";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { RefreshCw, Printer, Coffee, TrendingUp } from "@/components/icons";
@@ -143,7 +144,8 @@ export const CashierItemsSoldToday: React.FC = () => {
 
     const paid = pay.filter((p) => normalizeStatus(p?.status) === 'paid');
     const paidOrderIdSet = new Set(
-      paid.map((p) => String(p?.order_id ?? '')).filter(Boolean),
+      // Money for one section doesn't make the whole order paid.
+      paid.filter((p) => !isSectionPayment(p)).map((p) => String(p?.order_id ?? '')).filter(Boolean),
     );
 
     const isPaidOrder = (o: any) => {

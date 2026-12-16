@@ -1,3 +1,4 @@
+import { isSectionPayment } from '@/lib/sections';
 import * as XLSX from 'xlsx';
 import { ReportData } from './types';
 import { getApproximateServerDate } from '@/shared/utils/serverTime';
@@ -180,7 +181,7 @@ export const calculateReportData = (
   const getOrderSubtotalForUnit = makeGetOrderSubtotalForUnit(getItemDepartment);
 
   const paidPayments = payments.filter((p) => normalizeStatus(p?.status) === 'paid');
-  const paidOrderIdSet = new Set(paidPayments.map((p) => normalizeId(p?.order_id)).filter(Boolean));
+  const paidOrderIdSet = new Set(paidPayments.filter((p) => !isSectionPayment(p)).map((p) => normalizeId(p?.order_id)).filter(Boolean));
   const isPaidOrder = makeIsPaidOrder(paidOrderIdSet);
 
   const getDerivedStatus = (order: any) => {

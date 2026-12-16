@@ -231,6 +231,11 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
                   <div className="shrink-0 text-right">
                     <p className="text-xl font-semibold leading-tight text-foreground">{formatCurrency(unitSubtotal)}</p>
                     {showFull && <p className="text-meta text-muted-foreground">of {formatCurrency(full)}</p>}
+                    {order.already_paid > 0 && (
+                      <p className="text-meta text-muted-foreground">
+                        {tx("{amount} already paid", { amount: formatCurrency(order.already_paid) })}
+                      </p>
+                    )}
                   </div>
                 </div>
 

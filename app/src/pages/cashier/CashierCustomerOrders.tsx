@@ -1,3 +1,4 @@
+import { mySections } from '@/infrastructure/adapters/cashier-sections';
 import { t } from "@/i18n";
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import toast from "@/i18n/toast";
@@ -197,6 +198,15 @@ const CashierCustomerOrders: React.FC = () => {
       if (spinner) setRefreshing(true);
       const offset = day === 'today' ? 0 : -1;
       try {
+        if (await mySections()) {
+          // The server can't tell who is at the till, so a section cashier's
+          // list comes from the till's own copy: only their items.
+          const mine = await loadLocal(offset);
+          setOrders(mine);
+          setCounts(countsOf(mine));
+          setOffline(!isOnline());
+          return;
+        }
         if (!isOnline()) throw new Error('offline');
         const res = await httpApi.get('/orders/customer-orders', { params: { view: 'all', date: dayIso(offset) } });
         const data = res?.data?.data ?? {};

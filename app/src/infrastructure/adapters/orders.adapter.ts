@@ -66,6 +66,7 @@ import {
   staffNameFromUser,
 } from "@/lib/staff-name";
 import { refreshStaffFor } from "@/infrastructure/adapters/users.adapter";
+import { ordersForMe, ordersToPay } from "@/infrastructure/adapters/cashier-sections";
 
 // How far back a cancelled order is still eligible for its void ticket. The
 // query below can only narrow on the indexed status/is_printed columns —
@@ -1236,7 +1237,7 @@ const ordersAdapterImpl = {
           console.log("[Orders Sync] Upserting", upserted, "orders");
 
           const freshLocalOrders = await readLocalOrdersForParams(params);
-          const filtered = filterOrdersByParams(freshLocalOrders, params);
+          const filtered = await ordersForMe(filterOrdersByParams(freshLocalOrders, params));
           return {
             data: { status: "success", data: filtered },
             status: 200,
@@ -1252,7 +1253,7 @@ const ordersAdapterImpl = {
 
     // Fallback to local data
     const localOrders = await readLocalOrdersForParams(params);
-    const filtered = filterOrdersByParams(localOrders, params);
+    const filtered = await ordersForMe(filterOrdersByParams(localOrders, params));
 
     return {
       data: { status: "success", data: filtered },
@@ -1284,6 +1285,9 @@ const ordersAdapterImpl = {
         console.warn("[Orders getById] Backend fetch failed:", err);
       }
     }
+
+    // A section cashier sees only their part (null when none of it is theirs).
+    if (order) order = (await ordersForMe([order]))[0] ?? null;
 
     if (order) {
       const waiterName = await resolveWaiterName(order);
@@ -1761,8 +1765,11 @@ const ordersAdapterImpl = {
       );
     });
 
-    const waiterNameByOrder = await resolveWaiterNamesFor(activeLocalOrders);
-    const ordersWithWaiter = activeLocalOrders.map((order) => {
+    // Only this cashier's sections, and only what is still to be paid.
+    const toPay = await ordersToPay(activeLocalOrders);
+
+    const waiterNameByOrder = await resolveWaiterNamesFor(toPay);
+    const ordersWithWaiter = toPay.map((order) => {
       const waiterName = waiterNameByOrder.get(String(order.id)) || null;
       return { ...order, waiter_name: waiterName, employee_name: waiterName };
     });

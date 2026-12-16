@@ -107,6 +107,8 @@ export const usersAdapter = {
                 first_name: u.first_name ,
                 last_name: u.last_name,
                 phone: u.phone,
+                // The menu sections a cashier may see and take money for.
+                cashier_departments: u.cashier_departments,
               };
             });
 

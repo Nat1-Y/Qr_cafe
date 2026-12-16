@@ -1,3 +1,4 @@
+import { isSectionPayment } from '@/lib/sections';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '@/application';
@@ -166,7 +167,7 @@ export const useReportsData = () => {
       const getOrderSubtotalForUnit = makeGetOrderSubtotalForUnit(getItemDepartment);
 
       const paidPayments = safePayments.filter((p) => normalizeStatus(p?.status) === 'paid');
-      const paidOrderIdSet = new Set(paidPayments.map((p) => normalizeId(p?.order_id)).filter(Boolean));
+      const paidOrderIdSet = new Set(paidPayments.filter((p) => !isSectionPayment(p)).map((p) => normalizeId(p?.order_id)).filter(Boolean));
       const allOrdersById = new Map(allOrders.map((order) => [normalizeId(order?.id), order]));
 
       const isPaidOrder = makeIsPaidOrder(paidOrderIdSet);
