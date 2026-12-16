@@ -1,6 +1,7 @@
 import toast from "@/i18n/toast";
 import { syncTasks, type SyncTask, type SyncTaskResult } from "./tasks";
 import { getSessionUser } from "@/shared/utils/sessionUser";
+import { isStaffListStale } from "@/infrastructure/adapters/users.adapter";
 import {
   api as httpClient,
   FAST_PROBE_TIMEOUT_MS,
@@ -116,7 +117,12 @@ class SimpleSyncEngine {
       // tick while disconnected is a cheap no-op (and keeps the online badge
       // fresh). The realtime socket carries the instant path; this guarantees
       // eventual convergence and flushes anything queued offline.
-      await this.sync(RECONNECT_SYNC_TASKS, { silent: true });
+      // Staff change rarely, so they come along every few minutes: a waiter
+      // added during the day shows up without signing in again.
+      const tasks = isStaffListStale()
+        ? [...RECONNECT_SYNC_TASKS, "users_pull"]
+        : RECONNECT_SYNC_TASKS;
+      await this.sync(tasks, { silent: true });
     } catch (error) {
       console.warn("[sync] Auto-sync tick failed", error);
     }
@@ -184,6 +190,15 @@ class SimpleSyncEngine {
 
   isSyncingInProgress(): boolean {
     return this.syncing;
+  }
+
+  /** Wait for a running cycle to finish, so a pressed Sync isn't ignored just
+   * because the background one happened to be busy. */
+  async waitUntilIdle(maxMs = 20_000): Promise<void> {
+    const end = Date.now() + maxMs;
+    while (this.syncing && Date.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
   }
 
   async sync(

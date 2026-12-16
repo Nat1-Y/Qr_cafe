@@ -353,6 +353,13 @@ export const till: Record<string, string> = {
   // Sending updates (sync)
   "Internet is back. Sending your updates.": "ኢንተርኔት ተመልሷል። ለውጦችዎን እየላከ ነው።",
   "Sending updates…": "ለውጦችን እየላከ ነው…",
+  "{n} not sent yet · Send now": "{n} ገና አልተላከም · አሁን ላክ",
+  "Sync": "ሲንክ",
+  "Syncing…": "ሲንክ እያደረገ ነው…",
+  "Synced. Everything is up to date.": "ሲንክ ተደርጓል። ሁሉም ነገር የቅርብ ጊዜው ነው።",
+  "Synced, but {n} not sent yet. The till will keep trying.": "ሲንክ ተደርጓል፣ ግን {n} ገና አልተላከም። ካሹ መሞከሩን ይቀጥላል።",
+  "Sync didn't finish. Your work is saved. Please try again.": "ሲንኩ አላለቀም። ስራዎ ተቀምጧል። እባክዎ እንደገና ይሞክሩ።",
+  "Send your work and get the latest orders, staff and menu": "ስራዎን ልከው አዳዲስ ኦርደሮችን፣ ሰራተኞችንና ሜኑን ያምጡ",
   "Didn't send": "አልተላከም",
   "Details for the help team": "ለእገዛ ቡድኑ ዝርዝር",
   "Send updates online": "ለውጦችን ወደ ኦንላይን ላክ",

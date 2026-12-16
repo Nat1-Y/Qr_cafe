@@ -51,6 +51,7 @@ import {
   pickTicketPrinter,
   qrTicketHeader,
   runTicketJobs,
+  waiterTicketLine,
 } from "@/infrastructure/printing/ticket-jobs";
 import {
   findCustomerNumber,
@@ -58,6 +59,13 @@ import {
 } from "@/infrastructure/printing/customer-number";
 import { formatOrderNumber, ticketNoTableText } from "@/lib/utils";
 import { getSessionUser } from "@/shared/utils/sessionUser";
+import {
+  cleanStaffName,
+  orderStaffId,
+  pickStaffName,
+  staffNameFromUser,
+} from "@/lib/staff-name";
+import { refreshStaffFor } from "@/infrastructure/adapters/users.adapter";
 
 // How far back a cancelled order is still eligible for its void ticket. The
 // query below can only narrow on the indexed status/is_printed columns —
@@ -121,57 +129,83 @@ const findUser = async (id: string) => {
   return findById(localDbTables.users, id);
 };
 
-const DEFAULT_WAITER_NAME = "Unknown";
-
-const orderWaiterId = (order: any): string | null => {
-  const id = order?.waiter_id ?? order?.employee_id ?? order?.created_by_id;
-  return id ? String(id) : null;
+/** The waiter's name from what this till already has, or "" (see staff-name.ts). */
+const resolveWaiterName = async (order: any): Promise<string> => {
+  const waiterId = orderStaffId(order);
+  const waiterUser = waiterId ? await findUser(waiterId) : null;
+  return pickStaffName(order, waiterUser, getSessionUser());
 };
 
-const nameFromUserRow = (waiterUser: any): string =>
-  [waiterUser?.first_name, waiterUser?.last_name]
-    .filter(Boolean)
-    .join(" ")
-    .trim() ||
-  waiterUser?.full_name ||
-  waiterUser?.name ||
-  waiterUser?.username ||
-  DEFAULT_WAITER_NAME;
+// How long a ticket may wait for a missing waiter name. The ticket prints
+// either way; food is never held back for a name.
+const TICKET_NAME_WAIT_MS = 4000;
+const TICKET_NAME_RETRY_MS = 60_000;
+const ticketNameLookups = new Map<string, { name: string; at: number }>();
 
-const resolveWaiterName = async (order: any): Promise<string> => {
-  const waiterId = orderWaiterId(order);
-  if (!waiterId) return DEFAULT_WAITER_NAME;
-  const waiterUser = await findUser(waiterId);
-  if (!waiterUser) return DEFAULT_WAITER_NAME;
-  return nameFromUserRow(waiterUser);
+const lookUpTicketWaiterName = async (order: any): Promise<string> => {
+  await refreshStaffFor([orderStaffId(order)]);
+  const listed = await resolveWaiterName(order);
+  if (listed) return listed;
+  // Someone outside this branch's staff list (e.g. the owner): the server
+  // still knows who placed the order.
+  const resp = await api.get(`/orders/${order.id}`, {
+    timeout: FAST_PROBE_TIMEOUT_MS,
+  });
+  const remote = resp.data?.data?.order ?? resp.data?.order ?? null;
+  return cleanStaffName(remote?.employee_name);
+};
+
+/**
+ * The waiter's name for a printed ticket. Nearly always known already; if not,
+ * asks the server for a few seconds. "" means nobody knows it, and the ticket
+ * prints without a waiter line.
+ */
+const resolveTicketWaiterName = async (order: any): Promise<string> => {
+  const known = await resolveWaiterName(order);
+  if (known || !order?.id || !isOnline()) return known;
+
+  const key = String(order.id);
+  const last = ticketNameLookups.get(key);
+  if (last && (last.name || Date.now() - last.at < TICKET_NAME_RETRY_MS)) {
+    return last.name;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const name = await Promise.race([
+    lookUpTicketWaiterName(order).catch((err) => {
+      console.warn("[print] Couldn't look up the waiter's name", err);
+      return "";
+    }),
+    new Promise<string>((resolve) => {
+      timer = setTimeout(() => resolve(""), TICKET_NAME_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  ticketNameLookups.set(key, { name, at: Date.now() });
+  return name;
 };
 
 /**
  * Bulk version of resolveWaiterName for order lists (getOrdersForPayment,
- * getOccupiedTables). Those loop over every order in the list; resolving one
- * waiter at a time meant one local-DB IPC round trip per order. This loads the
- * users table once and joins in memory instead.
+ * getOccupiedTables), by order id. Those loop over every order in the list;
+ * resolving one waiter at a time meant one local-DB IPC round trip per order.
+ * This loads the users table once and joins in memory instead.
  */
 const resolveWaiterNamesFor = async (
   orders: any[],
 ): Promise<Map<string, string>> => {
-  const neededIds = new Set<string>();
-  for (const order of orders) {
-    const id = orderWaiterId(order);
-    if (id) neededIds.add(id);
-  }
   const names = new Map<string, string>();
-  if (neededIds.size === 0) return names;
+  if (orders.length === 0) return names;
 
   const allUsers = await readRows(localDbTables.users);
   const usersById = new Map<string, any>(
     allUsers.map((u: any) => [String(u.id), u]),
   );
-  for (const id of neededIds) {
-    const waiterUser = usersById.get(id);
+  const sessionUser = getSessionUser();
+  for (const order of orders) {
+    const id = orderStaffId(order);
     names.set(
-      id,
-      waiterUser ? nameFromUserRow(waiterUser) : DEFAULT_WAITER_NAME,
+      String(order.id),
+      pickStaffName(order, id ? usersById.get(id) : null, sessionUser),
     );
   }
   return names;
@@ -508,7 +542,7 @@ const mapServerOrderToLocal = (remote: any, cached?: any) => ({
   // Keep the server-resolved names/role so back-office-placed orders (owner/
   // admin) display the creator even when that user isn't in the local users
   // map. Falls back to usersMap lookups when absent (locally-created orders).
-  employee_name: remote.employee_name,
+  employee_name: remote.employee_name ?? cached?.employee_name,
   employee_role: remote.employee_role,
   cashier_name: remote.cashier_name,
   cashier_role: remote.cashier_role,
@@ -596,6 +630,9 @@ export const persistServerOrders = async (remoteOrders: any[]) => {
   // socket, the pull-sync task) already passes a day-scoped or single-order
   // batch, so there's no need to pull the till's entire order history through
   // the IPC boundary just to look up a handful of rows by id.
+  // An order from someone this till doesn't know yet (a waiter added after
+  // sign-in): fetch the staff list now, without holding the order up.
+  void refreshStaffFor(remoteOrders.map(orderStaffId));
   const remoteIds = remoteOrders
     .map((o) => (o?.id != null ? String(o.id) : null))
     .filter((id): id is string => id !== null);
@@ -701,6 +738,7 @@ export const persistServerItemAddition = async (remote: any) => {
     id: remote.id,
     order_id: remote.order_id,
     added_by: remote.added_by,
+    added_by_name: remote.added_by_name ?? existing?.added_by_name,
     added_at: remote.added_at,
     items: remote.items,
     printed,
@@ -1249,7 +1287,11 @@ const ordersAdapterImpl = {
 
     if (order) {
       const waiterName = await resolveWaiterName(order);
-      order = { ...order, waiter_name: waiterName, employee_name: waiterName };
+      order = {
+        ...order,
+        waiter_name: waiterName || null,
+        employee_name: waiterName || null,
+      };
       return {
         data: {
           status: "success",
@@ -1719,11 +1761,9 @@ const ordersAdapterImpl = {
       );
     });
 
-    const waiterNameById = await resolveWaiterNamesFor(activeLocalOrders);
+    const waiterNameByOrder = await resolveWaiterNamesFor(activeLocalOrders);
     const ordersWithWaiter = activeLocalOrders.map((order) => {
-      const waiterId = orderWaiterId(order);
-      const waiterName =
-        (waiterId && waiterNameById.get(waiterId)) || DEFAULT_WAITER_NAME;
+      const waiterName = waiterNameByOrder.get(String(order.id)) || null;
       return { ...order, waiter_name: waiterName, employee_name: waiterName };
     });
 
@@ -1757,11 +1797,9 @@ const ordersAdapterImpl = {
       return String(a.table_number).localeCompare(String(b.table_number));
     });
 
-    const waiterNameById = await resolveWaiterNamesFor(occupiedOrders);
+    const waiterNameByOrder = await resolveWaiterNamesFor(occupiedOrders);
     const results = occupiedOrders.map((order) => {
-      const waiterId = orderWaiterId(order);
-      const waiterName =
-        (waiterId && waiterNameById.get(waiterId)) || DEFAULT_WAITER_NAME;
+      const waiterName = waiterNameByOrder.get(String(order.id)) || null;
       return {
         table_number: order.table_number,
         order_id: order.id,
@@ -1952,7 +1990,9 @@ const ordersAdapterImpl = {
           : null;
         return {
           ...row,
-          added_by_name: addedByUser ? nameFromUserRow(addedByUser) : null,
+          added_by_name: staffNameFromUser(addedByUser) ||
+            cleanStaffName(row.added_by_name) ||
+            null,
         };
       })
       .sort(
@@ -1979,7 +2019,7 @@ const ordersAdapterImpl = {
       throw new Error("We couldn't find that order on this till.");
     }
 
-    const waiterName = await resolveWaiterName(order);
+    const waiterName = await resolveTicketWaiterName(order);
     const { print_thermal_printer } =
       await import("tauri-plugin-thermal-printer");
     const availablePrinters = await listAvailablePrinters();
@@ -2083,12 +2123,7 @@ const ordersAdapterImpl = {
                     align: "center",
                     bold: true,
                   },
-              {
-                kind: "text",
-                text: `Waiter: ${waiterName}`,
-                align: "center",
-                bold: true,
-              },
+              ...waiterTicketLine(waiterName),
             ] as ReceiptBlock[])),
         {
           kind: "text",
@@ -2308,7 +2343,7 @@ const ordersAdapterImpl = {
       return true;
     }
 
-    const waiterName = await resolveWaiterName(order);
+    const waiterName = await resolveTicketWaiterName(order);
     const { print_thermal_printer } =
       await import("tauri-plugin-thermal-printer");
     const availablePrinters = await listAvailablePrinters();
@@ -2400,12 +2435,7 @@ const ordersAdapterImpl = {
                     align: "center",
                     bold: true,
                   },
-              {
-                kind: "text",
-                text: `Waiter: ${waiterName}`,
-                align: "center",
-                bold: true,
-              },
+              ...waiterTicketLine(waiterName),
             ] as ReceiptBlock[])),
         {
           kind: "text",
@@ -2580,7 +2610,7 @@ const ordersAdapterImpl = {
       throw new Error("We couldn't find that order on this till.");
     }
 
-    const waiterName = await resolveWaiterName(order);
+    const waiterName = await resolveTicketWaiterName(order);
     const { print_thermal_printer } =
       await import("tauri-plugin-thermal-printer");
     const availablePrinters = await listAvailablePrinters();
@@ -2666,12 +2696,7 @@ const ordersAdapterImpl = {
               align: "center",
               bold: true,
             },
-        {
-          kind: "text",
-          text: `Waiter: ${waiterName}`,
-          align: "center",
-          bold: true,
-        },
+        ...waiterTicketLine(waiterName),
         {
           kind: "text",
           text: `Cancelled: ${cancelledAtDate.toLocaleString()}`,

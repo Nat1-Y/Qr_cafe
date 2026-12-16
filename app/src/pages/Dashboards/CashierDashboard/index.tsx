@@ -64,6 +64,7 @@ const CashierDashboard = () => {
     orderDetailsById,
     orderIndex,
     handleManualSync,
+    manualSyncing,
     refreshDashboardData,
     openProcessPaymentConfirm,
     toggleRecentPaymentDetails,
@@ -247,6 +248,7 @@ const CashierDashboard = () => {
         qzStatus={qzStatus}
         syncStatus={syncStatus}
         onManualSync={handleManualSync}
+        manualSyncing={manualSyncing}
         toPay={showStatsValues ? formatCurrency(pendingOrdersTotalBirr || 0) : HIDDEN_STATS_PLACEHOLDER}
         moneyIn={showStatsValues ? formatCurrency(todayStats.totalRevenue) : HIDDEN_STATS_PLACEHOLDER}
         showNumbers={showStatsValues}

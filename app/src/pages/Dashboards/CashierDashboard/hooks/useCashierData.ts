@@ -3,7 +3,9 @@ import { flushSync } from "react-dom";
 import api from "@/application";
 import { isOnline } from "@/infrastructure/api/http-client";
 import { syncEngine } from "@/infrastructure/sync/sync-engine";
+import { staffLoadedSince } from "@/infrastructure/adapters/users.adapter";
 import { useSyncRefetch } from "@/hooks/useSyncRefetch";
+import { t } from "@/i18n";
 import toast from "@/i18n/toast";
 import { friendlyError } from '@/lib/errors';
 import { isGuestOnlinePayment } from '@/lib/payments';
@@ -144,22 +146,40 @@ export const useCashierData = ({ user }: DataProps) => {
     [],
   );
 
+  const [manualSyncing, setManualSyncing] = useState(false);
+
   const handleManualSync = async () => {
-    if (syncStatus.syncing) return;
+    if (manualSyncing) return;
     if (!syncStatus.online) {
       toast.error(
         "No internet. Your work is saved and will send later.",
       );
       return;
     }
-    toast.loading("Sending updates…", { id: "manual-sync-progress" });
-    const success = await syncEngine.sync();
-    toast.dismiss("manual-sync-progress");
-    if (success) {
-      toast.success("All updates sent");
-      refreshDashboardData();
+    setManualSyncing(true);
+    toast.loading("Syncing…", { id: "manual-sync-progress" });
+    let success = false;
+    let notSent = 0;
+    try {
+      await syncEngine.waitUntilIdle();
+      const startedAt = Date.now();
+      // sync() is true once every step has run, even if the server couldn't be
+      // reached, so also check that the staff list really came in.
+      success = (await syncEngine.sync()) && staffLoadedSince(startedAt);
+      notSent = await syncEngine.getUnsyncedCount();
+    } catch (error) {
+      console.error("[sync] Manual sync failed", error);
+    } finally {
+      toast.dismiss("manual-sync-progress");
+      setManualSyncing(false);
+    }
+    refreshDashboardData();
+    if (success && notSent === 0) {
+      toast.success("Synced. Everything is up to date.");
+    } else if (success) {
+      toast(t("Synced, but {n} not sent yet. The till will keep trying.", { n: notSent }));
     } else {
-      toast.error("Couldn't send updates. Your work is saved. Please try again.");
+      toast.error("Sync didn't finish. Your work is saved. Please try again.");
     }
   };
 
@@ -670,6 +690,7 @@ export const useCashierData = ({ user }: DataProps) => {
     menuItems,
     menuMainCategoryById,
     handleManualSync,
+    manualSyncing,
     refreshDashboardData,
     handleConfirmProcessPaymentYes,
     openProcessPaymentConfirm,

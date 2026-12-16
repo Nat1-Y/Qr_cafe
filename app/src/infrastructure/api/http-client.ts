@@ -112,7 +112,7 @@ export function generateEscPosBase64(order: any, waiterName: string): string {
   } else {
     ticket += left + boldOn + `${ticketNoTableText(order)}\n` + boldOff;
   }
-  ticket += `Waiter: ${waiterName}\n`;
+  if (waiterName) ticket += `Waiter: ${waiterName}\n`;
   ticket += `Date: ${new Date(order.created_at).toLocaleString()}\n`;
   ticket += line;
   ticket += left + boldOn + "Item         Qty   Price   Sub\n" + boldOff;
