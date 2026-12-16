@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Fikre, Bar 2: save the beer count from the paper of 16 Dec 2026, one amount
-// for each beer, and connect each beer on the menu to its own amount, so a sale
-// takes 1 bottle of that beer.
+// Fikre, Bar 2: save the count from the second paper of December 2026, one amount
+// for each beer and soft drink, and connect each of them on the menu to its own
+// amount, so a sale takes 1 bottle of that drink.
 //
 //   node scripts/fikre-bar2-beers.js          only show what would change
 //   node scripts/fikre-bar2-beers.js --yes    save it
@@ -9,15 +9,15 @@
 // Safe to run twice: a count that is already saved is never saved again.
 //
 // Options:
-//   --set habesha=141,heineken=92   use these amounts in place of the paper's
+//   --set bedele=80,meta=21         use these amounts in place of the paper's
 //                                   (only before the count is saved)
 //   --all-sections   also do this for the other menu sections (Bar 1, sport bar)
-//                    that take their beer from Bar 2
+//                    that take their drinks from Bar 2
 //   --business "<id>"  --branch "<id>"  --store "<id>"   when there are several
 //
-// The old amounts "normal beer" and "special beer" in Bar 2 are the same bottles
-// counted as a group, so they go to 0. A group that another menu section still
-// sells from is left alone, or its guests would see all beer as sold out.
+// The old amounts "normal beer", "special beer" and "soft drink" in Bar 2 are the
+// same bottles counted as a group, so they go to 0. A group that another menu
+// section still sells from is left alone, or its guests would see it as sold out.
 //
 // On the live server run it in Coolify: QR-Cafe backend -> Terminal.
 const path = require('path');
@@ -28,29 +28,41 @@ try {
 }
 const { Client } = require('pg');
 
-const NOTE = 'Bar 2 beer paper, 16 Dec 2026';
+const NOTE = 'Bar 2 paper no. 2, Dec 2026';
+// Dashen is not on the second paper: its amount is the one of the first paper,
+// and stays as it is when that one is saved already.
+const FIRST_PAPER = 'Bar 2 beer paper, 16 Dec 2026';
+const noteOf = (key) => (key === 'dashen' ? FIRST_PAPER : NOTE);
 // [key, name in the store, name on the menu, price group, bottles on the paper]
-// null = not on the paper: only moved off the group if it is on the menu already.
-const BEERS = [
+// null = not in Bar 2: only moved off the group if it is on the menu already.
+const DRINKS = [
   ['habesha', 'ሃበሻ ቢራ', 'ሃበሻ ቢራ (Habesha)', 'normal', 191],
-  ['giorgis', 'ጊዮርጊስ ቢራ', 'ጊዮርጊስ ቢራ (Giorgis)', 'normal', 70],
-  ['harar', 'ሃረር ቢራ', 'ሃረር ቢራ (Harar)', 'normal', 243],
+  ['giorgis', 'ጊዮርጊስ ቢራ', 'ጊዮርጊስ ቢራ (Giorgis)', 'normal', 68],
+  ['harar', 'ሃረር ቢራ', 'ሃረር ቢራ (Harar)', 'normal', 237],
   ['dashen', 'ዳሽን ቢራ', 'ዳሽን ቢራ (Dashen)', 'normal', 130],
-  ['meta', 'ሜታ ቢራ', 'ሜታ ቢራ (Meta)', 'normal', 21],
-  ['bedele', 'በደሌ ቢራ', 'በደሌ ቢራ (Bedele)', 'normal', 86],
-  ['castel-big', 'ካስትል ትልቁ', 'ካስትል ትልቁ (Castel Big)', 'special', 24],
-  ['castel-small', 'ካስትል ትንሹ', 'ካስትል ትንሹ (Castel Small)', 'normal', 141],
-  ['heineken', 'ሄንከን ቢራ', 'ሄንከን ቢራ (Heineken)', 'special', 72],
-  ['arada', 'አራዳ ቢራ', 'አራዳ ቢራ (Arada)', 'special', 162],
+  ['meta', 'ሜታ ቢራ', 'ሜታ ቢራ (Meta)', 'normal', 24],
+  ['bedele', 'በደሌ ቢራ', 'በደሌ ቢራ (Bedele)', 'normal', 90],
+  ['castel-big', 'ካስትል ትልቁ', 'ካስትል ትልቁ (Castel Big)', 'special', 21],
+  ['castel-small', 'ካስትል ትንሹ', 'ካስትል ትንሹ (Castel Small)', 'normal', 138],
+  ['heineken', 'ሄንከን ቢራ', 'ሄንከን ቢራ (Heineken)', 'special', 71],
+  ['arada', 'አራዳ ቢራ', 'አራዳ ቢራ (Arada)', 'special', 158],
   ['sofi', 'ሶፊ', 'ሶፊ (Sofi)', 'normal', 38],
-  ['nigus', 'ንጉስ', 'ንጉስ ቢራ (Nigus)', 'normal', 16],
+  ['nigus', 'ንጉስ', 'ንጉስ ቢራ (Nigus)', 'normal', 14],
   ['anbessa', 'አንበሳ ቢራ', 'አንበሳ ቢራ (Anbessa)', 'normal', 4],
   ['kegna', 'ቀኛ ቢራ', 'ቀኛ ቢራ (Kegna)', 'normal', 3],
   ['sinq', 'ስንቅ ቢራ', 'ስንቅ (Sinq)', 'normal', null],
+  ['coca', 'ኮካ', 'ኮካ (Coca-Cola)', 'soft', 183],
+  ['sprite', 'እስፕራይት', 'ስፕራይት (Sprite)', 'soft', 165],
+  ['fanta-pineapple', 'ፋንታ አናናስ', 'ፋንታ አናናስ (Fanta Pineapple)', 'soft', 91],
+  ['ambo', 'አምቦ ውሃ', 'አምቦ ውሃ (Ambo Water)', 'soft', 69],
+  ['schweppes', 'ሽዌፕስ', 'ሽዌፕስ (Schweppes)', 'soft', 53],
+  ['fanta-orange', 'ፋንታ ኦሬንጅ', 'ፋንታ ኦሬንጅ (Fanta Orange)', 'soft', 6],
+  ['novida', 'ኖቪዳ', 'ኖቪዳ (Novida)', 'soft', null],
 ];
 const GROUPS = {
   special: { menu: /special beer|ስፔሻል ቢራ/, store: 'እስፔሻል ቢራ' },
   normal: { menu: /(regular|normal) beer|ኖርማል ቢራ/, store: 'ኖርማል ቢራ' },
+  soft: { menu: /soft drink|ለስላሳ/, store: 'ለስላሳ' },
 };
 
 // Same sound, different letter (ሀ ሃ ሐ, ሰ ሠ, አ ዐ, ጸ ፀ): treat as one.
@@ -88,10 +100,10 @@ const pick = (rows, what, flag) => {
 };
 
 function paperAmounts() {
-  const amounts = Object.fromEntries(BEERS.map((b) => [b[0], b[4]]));
+  const amounts = Object.fromEntries(DRINKS.map((b) => [b[0], b[4]]));
   for (const part of opt('--set').split(',').filter(Boolean)) {
     const [, key, n] = /^\s*([a-z-]+)=(\d+)\s*$/.exec(part) || [];
-    if (!key || amounts[key] == null) throw new Error(`I do not understand --set ${part}. Example: --set habesha=141`);
+    if (!key || amounts[key] == null) throw new Error(`I do not understand --set ${part}. Example: --set bedele=80`);
     amounts[key] = Number(n);
   }
   return amounts;
@@ -132,7 +144,7 @@ async function run(db) {
     if (r) r.parts = await q('SELECT * FROM recipe_ingredients WHERE recipe_id = $1', [r.id]);
     return r;
   };
-  const setAmount = async (itemId, qty) => {
+  const setAmount = async (itemId, qty, note = NOTE) => {
     const [has] = await q(`SELECT id, quantity FROM inventory_stock WHERE branch_id = $1
       AND inventory_item_id = $2 AND location_id = $3 FOR UPDATE`, [br.id, itemId, bar2.id]);
     const before = has ? has.quantity : 0;
@@ -141,7 +153,7 @@ async function run(db) {
       VALUES ($1,$2,$3,$4,$5)`, [...T, itemId, bar2.id, qty]);
     await q(`INSERT INTO stock_movements (business_id, branch_id, inventory_item_id, movement_type,
       location_id, quantity_delta, quantity_after, notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [...T, itemId, has ? 'count' : 'initial', bar2.id, qty - before, qty, NOTE]);
+      [...T, itemId, has ? 'count' : 'initial', bar2.id, qty - before, qty, note]);
     return before;
   };
 
@@ -153,7 +165,7 @@ async function run(db) {
   const counted = [];
   const items = {};
   let total = 0;
-  for (const [key, name] of BEERS) {
+  for (const [key, name] of DRINKS) {
     const qty = amounts[key];
     let item = findItem(name);
     if (qty == null) { items[key] = item; continue; }
@@ -166,18 +178,18 @@ async function run(db) {
     items[key] = item;
     total += qty;
     const [done] = await q(`SELECT quantity_after FROM stock_movements WHERE inventory_item_id = $1 AND location_id = $2
-      AND notes = $3 LIMIT 1`, [item.id, bar2.id, NOTE]);
+      AND notes = $3 LIMIT 1`, [item.id, bar2.id, noteOf(key)]);
     if (done) {
       counted.push(`${item.name} (${key}): already saved as ${done.quantity_after}, now ${item.quantity}`);
       continue;
     }
-    const before = await setAmount(item.id, qty);
+    const before = await setAmount(item.id, qty, noteOf(key));
     await itemEvent(item.id, isNew ? 'create' : 'update');
     counted.push(`${item.name} (${key}): ${before} -> ${qty}${isNew ? '   (new store item)' : ''}`);
   }
-  show(`BEER IN BAR 2 (${total} bottles on the paper):`, counted);
+  show(`DRINKS IN BAR 2 (${total} bottles counted):`, counted);
 
-  // 2. The menu: one item for each beer, each taking 1 bottle of its own beer from Bar 2.
+  // 2. The menu: one item for each drink, each taking 1 bottle of that drink from Bar 2.
   const menu = await q('SELECT * FROM menu_items WHERE branch_id = $1 ORDER BY created_at', [br.id]);
   const sectionOf = (m) => String(m.main_category || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const isSplit = (m) => Boolean(m.meta && m.meta.split_drink);
@@ -233,7 +245,7 @@ async function run(db) {
   for (const section of sections) {
     const lines = [];
     const problems = [];
-    const ready = { special: 0, normal: 0 };
+    const ready = { special: 0, normal: 0, soft: 0 };
     const inSection = menu.filter((m) => sectionOf(m) === section);
     const from = {};
     for (const g of Object.keys(GROUPS)) {
@@ -241,17 +253,20 @@ async function run(db) {
       from[g] = all.find((m) => m.is_available) || all[0]
         || inSection.find((m) => isSplit(m) && m.meta.split_group === g);
     }
-    for (const [key, , name, usual] of BEERS) {
+    for (const [key, , name, usual] of DRINKS) {
       const item = items[key];
       const onPaper = amounts[key] != null;
       let m = inSection.find((x) => isSplit(x) && x.meta.split_drink === key)
         || inSection.find((x) => !isGone(x) && same(x.name, name));
       if (!m && !onPaper) continue;
+      // Another section may keep its own drink (Bar 1 sells Ambo from the main store): leave that one.
+      if (m && section !== 'bar2' && !isSplit(m) && !(await takesGroup(m))) continue;
       if (!item) { problems.push(`${m.name}: no such store item, not connected`); continue; }
       let word = '';
       if (!m) {
         const src = from[usual];
-        if (!src) { problems.push(`${name}: not on the menu, and there is no ${usual} beer to take the price from`); continue; }
+        if (!src && section !== 'bar2') continue; // this section never sold that group
+        if (!src) { problems.push(`${name}: not on the menu, and there is no ${usual} item to take the price from`); continue; }
         const meta = {
           predefined_notes: (src.meta && src.meta.predefined_notes) || [],
           source: 'split-drinks', split_drink: key, split_group: usual,
@@ -280,7 +295,7 @@ async function run(db) {
     for (const g of Object.keys(GROUPS)) {
       for (const m of groupItems(section, g)) {
         if (isGone(m) && !m.is_available) continue;
-        if (!ready[g]) { problems.push(`${m.name}: stays, no beer is ready to take its place`); continue; }
+        if (!ready[g]) { problems.push(`${m.name}: stays, no drink is ready to take its place`); continue; }
         [m.row] = await q(`UPDATE menu_items SET is_available = false, updated_at = now(),
           meta = coalesce(meta, '{}'::jsonb) || '{"qr_hidden":true,"retired":true}'::jsonb WHERE id = $1 RETURNING *`, [m.id]);
         m.meta = m.row.meta;
@@ -316,7 +331,7 @@ async function run(db) {
       zeroed.push(`${item.name}: ${item.quantity} -> 0`);
     }
   }
-  show('OLD GROUP AMOUNTS IN BAR 2, NOW COUNTED BEER BY BEER:', zeroed);
+  show('OLD GROUP AMOUNTS IN BAR 2, NOW COUNTED ONE BY ONE:', zeroed);
   show('OLD GROUP AMOUNTS LEFT IN BAR 2 (counted twice until these sections are split too, add --all-sections):', kept);
 }
 
