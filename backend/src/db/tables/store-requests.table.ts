@@ -7,7 +7,8 @@ import { stockLocations } from "./stock-locations.table";
 // Simple requests from storekeepers (Store → Item request / Purchase request).
 //
 //   kind "item"      move items from another store into mine
-//                    waiting_store (that store's keeper) → waiting_owner → done
+//                    waiting_store (that store's keeper, who may change the
+//                    amounts) → waiting_owner → done (the items move at once)
 //   kind "purchase"  buy items for my store
 //                    waiting_owner → approved (the purchaser buys) → bought
 //                    → received (stock goes into the store)
@@ -64,6 +65,8 @@ export const storeRequestItems = pgTable(
     name: varchar("name", { length: 200 }).notNull(),
     unit: varchar("unit", { length: 50 }).notNull(),
     quantity: integer("quantity").notNull(),
+    // What was asked for, when the giving store's keeper changed the amount.
+    asked_quantity: integer("asked_quantity"),
     sort_order: integer("sort_order").default(0).notNull(),
   },
   (t) => [index("store_request_items_request_idx").on(t.request_id)],

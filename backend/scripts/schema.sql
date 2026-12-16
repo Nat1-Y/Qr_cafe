@@ -1266,6 +1266,7 @@ CREATE TABLE IF NOT EXISTS "store_request_items" (
 	"name" varchar(200) NOT NULL,
 	"unit" varchar(50) NOT NULL,
 	"quantity" integer NOT NULL,
+	"asked_quantity" integer,
 	"sort_order" integer DEFAULT 0 NOT NULL
 );
 CREATE TABLE IF NOT EXISTS "store_requests" (

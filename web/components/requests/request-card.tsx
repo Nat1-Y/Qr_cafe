@@ -24,6 +24,7 @@ import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
 import { toneFor } from "@/components/store/store-theme";
+import { Stepper } from "./stepper";
 
 // ── words and colours ────────────────────────────────────────────────────
 
@@ -103,7 +104,8 @@ export function useRequestActions(reload: () => Promise<void> | void) {
 
   const actions = {
     busy,
-    approve: (r: StoreRequest) => run(r.id, () => StoreRequests.approve(r.id), r.status === "waiting_owner" && r.kind === "item" ? "Approved. The items moved." : "Approved"),
+    approve: (r: StoreRequest, items?: { id: string; quantity: number }[]) =>
+      run(r.id, () => StoreRequests.approve(r.id, items), r.status === "waiting_owner" && r.kind === "item" ? "Approved. The items moved." : "Approved"),
     sendBack: (r: StoreRequest) => {
       setNote("");
       setAsk({ id: r.id, kind: "back", title: `Send back #${r.number}` });
@@ -180,6 +182,20 @@ export function RequestCard({
   const can = r.can;
   const any = can.approve || can.send_back || can.bought || can.receive || (can.edit && editHref) || can.cancel;
 
+  // The giving store's keeper may change the amounts before saying OK. It
+  // starts at what was asked, or at what the store has when that is less.
+  const changing = !!actions && can.change_amounts;
+  const [typed, setTyped] = useState<Record<string, number>>({});
+  const amountOf = (l: StoreRequest["items"][number]) =>
+    (l.id ? typed[l.id] : undefined) ?? Math.max(0, Math.min(l.quantity, l.in_store ?? l.quantity));
+
+  function approve() {
+    if (!changing) return actions?.approve(r);
+    const items = r.items.map((l) => ({ id: l.id!, quantity: amountOf(l) }));
+    if (!items.some((i) => i.quantity > 0)) return toast.error("Give at least one item, or send the request back.");
+    actions?.approve(r, items);
+  }
+
   const steps = [
     r.store_ok_by_name && `OK from ${r.from?.name ?? "store"}: ${r.store_ok_by_name}`,
     r.owner_ok_by_name && `Owner OK: ${r.owner_ok_by_name}`,
@@ -220,30 +236,52 @@ export function RequestCard({
         </div>
 
         {/* items */}
+        {changing && <p className="text-sm text-muted-foreground">You can change the amounts, then approve.</p>}
         <ul className="divide-y divide-border/60 rounded-2xl bg-muted/40">
-          {r.items.map((l, i) => (
-            <li key={l.id ?? i} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-              <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                {l.name}
-                {!l.inventory_item_id && r.kind === "purchase" && r.status !== "received" && (
-                  <span className="ml-2 rounded-full bg-[#ecf6df] px-2 py-0.5 text-[11px] font-semibold text-[#4c7f17]">new</span>
-                )}
-              </span>
-              {/* Only the people who decide get this number */}
-              {l.in_store != null && (
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
-                    l.in_store < l.quantity ? pill.back : pill.good,
-                  )}>
-                  {`Has ${l.in_store} ${l.unit}`}
+          {r.items.map((l, i) => {
+            // Asked 20, gives 15: show both.
+            const asked = changing ? (amountOf(l) !== l.quantity ? l.quantity : null) : (l.asked_quantity ?? null);
+            return (
+              <li key={l.id ?? i} className={cn("flex items-center gap-3 px-4 py-2.5 text-sm", changing && "flex-wrap justify-end")}>
+                <span className={cn("min-w-0 flex-1 font-medium text-foreground", changing ? "basis-full sm:basis-0" : "truncate")}>
+                  {l.name}
+                  {!l.inventory_item_id && r.kind === "purchase" && r.status !== "received" && (
+                    <span className="ml-2 rounded-full bg-[#ecf6df] px-2 py-0.5 text-[11px] font-semibold text-[#4c7f17]">new</span>
+                  )}
+                  {asked !== null && (
+                    <span className="block text-xs font-semibold whitespace-normal text-[#a46800] tabular-nums">
+                      {`Asked for ${asked} ${l.unit}`}
+                    </span>
+                  )}
                 </span>
-              )}
-              <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                {l.quantity} <span className="font-medium text-muted-foreground">{l.unit}</span>
-              </span>
-            </li>
-          ))}
+                {/* Only the people who decide get this number */}
+                {l.in_store != null && (
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
+                      l.in_store < (changing ? amountOf(l) : l.quantity) ? pill.back : pill.good,
+                    )}>
+                    {`Has ${l.in_store} ${l.unit}`}
+                  </span>
+                )}
+                {changing ? (
+                  <>
+                    <Stepper
+                      value={amountOf(l)}
+                      max={l.in_store ?? undefined}
+                      onChange={(n) => setTyped((all) => ({ ...all, [l.id!]: n }))}
+                      tone={k.tone}
+                    />
+                    <span className="hidden shrink-0 font-medium text-muted-foreground sm:block">{l.unit}</span>
+                  </>
+                ) : (
+                  <span className="shrink-0 font-semibold text-foreground tabular-nums">
+                    {l.quantity} <span className="font-medium text-muted-foreground">{l.unit}</span>
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
 
         {r.note && <p className="text-sm text-muted-foreground">“{r.note}”</p>}
@@ -261,7 +299,7 @@ export function RequestCard({
       {actions && any && (
         <footer className="flex flex-wrap items-center gap-2 bg-muted/40 px-4 py-3">
           {can.approve && (
-            <Button size="sm" className="bg-[#13875c] text-white hover:bg-[#13875c]/90" disabled={busy} onClick={() => actions.approve(r)}>
+            <Button size="sm" className="bg-[#13875c] text-white hover:bg-[#13875c]/90" disabled={busy} onClick={approve}>
               {busy ? <Loader2Icon className="animate-spin" /> : <CheckIcon />}
               Approve
             </Button>

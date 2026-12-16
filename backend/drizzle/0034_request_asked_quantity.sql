@@ -1,0 +1,1 @@
+ALTER TABLE "store_request_items" ADD COLUMN IF NOT EXISTS "asked_quantity" integer;

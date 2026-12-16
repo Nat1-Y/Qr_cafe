@@ -165,6 +165,7 @@ export const server: Record<string, string> = {
   "Pick a different store to take items from.": "እቃ የሚወሰድበት ሌላ ስቶር ይምረጡ።",
   "You can only ask for your own store.": "መጠየቅ የሚችሉት ለራስዎ ስቶር ብቻ ነው።",
   "You can ask for up to {x} items at once.": "በአንድ ጊዜ እስከ {x} እቃ መጠየቅ ይችላሉ።",
+  "Give at least one item, or send the request back.": "ቢያንስ አንድ እቃ ይስጡ፣ ወይም ጥያቄውን ይመልሱ።",
   "Each item needs how many, as a whole number.": "ለእያንዳንዱ እቃ ብዛቱን በሙሉ ቁጥር ያስገቡ።",
   "We couldn't find one of the items.": "ከእቃዎቹ አንዱን አላገኘነውም።",
   "\"{x}\" is in the list twice.": "\"{x}\" ዝርዝሩ ውስጥ ሁለት ጊዜ አለ።",

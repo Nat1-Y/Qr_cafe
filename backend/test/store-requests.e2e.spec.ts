@@ -141,6 +141,91 @@ describe("Item request", () => {
   });
 });
 
+describe("Item request: the giving store changes the amounts", () => {
+  let fantaId: string;
+  const ask = async (cola: number, fanta: number) => {
+    const res = await as(keeperA.token)(http().post("/api/store-requests"))
+      .send({
+        kind: "item",
+        from_location_id: bar2,
+        to_location_id: bar1,
+        items: [
+          { inventory_item_id: colaId, quantity: cola },
+          { inventory_item_id: fantaId, quantity: fanta },
+        ],
+      })
+      .expect(201);
+    return res.body.data.request as { id: string; items: { id: string }[]; can: { change_amounts: boolean } };
+  };
+  const approve = (token: string, id: string, items?: unknown) =>
+    as(token)(http().post(`/api/store-requests/${id}/approve`)).send(items === undefined ? {} : { items });
+
+  beforeAll(async () => {
+    const res = await as(owner.token)(http().post("/api/inventory/store-add"))
+      .send({ location_id: bar2, name: `Fanta ${randomUUID().slice(0, 4)}`, unit: "bottle", quantity: 4 })
+      .expect(201);
+    fantaId = res.body.data.item.id;
+  });
+
+  it("gives less of one and none of another; the owner's OK moves just that, at once", async () => {
+    const [cola1, cola2, fanta2] = [await qtyAt(colaId, bar1), await qtyAt(colaId, bar2), await qtyAt(fantaId, bar2)];
+    const r = await ask(10, 30);
+    expect(r.can.change_amounts).toBe(false); // the asker
+    const seen = await as(keeperB.token)(http().get(`/api/store-requests/${r.id}`)).expect(200);
+    expect(seen.body.data.request.can.change_amounts).toBe(true);
+
+    const items = [
+      { id: r.items[0].id, quantity: 6 },
+      { id: r.items[1].id, quantity: 0 },
+    ];
+    await approve(keeperA.token, r.id, items).expect(403);
+    const ok = await approve(keeperB.token, r.id, items).expect(201);
+    expect(ok.body.data.request.status).toBe("waiting_owner");
+    expect(ok.body.data.request.items).toMatchObject([
+      { quantity: 6, asked_quantity: 10 },
+      { quantity: 0, asked_quantity: 30 },
+    ]);
+    expect(await qtyAt(colaId, bar2)).toBe(cola2); // nothing moves before the owner
+    await approve(keeperB.token, r.id, items).expect(403); // and no change after the OK
+    await approve(owner.token, r.id, items).expect(400); // an old screen: look again first
+
+    const done = await approve(owner.token, r.id).expect(201);
+    expect(done.body.data.request.status).toBe("done");
+    expect(await qtyAt(colaId, bar1)).toBe(cola1 + 6);
+    expect(await qtyAt(colaId, bar2)).toBe(cola2 - 6);
+    expect(await qtyAt(fantaId, bar1)).toBe(0);
+    expect(await qtyAt(fantaId, bar2)).toBe(fanta2);
+
+    const [alert] = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.user_id, keeperA.id), like(notifications.body, "%changed some amounts.")));
+    expect(alert).toBeTruthy();
+  });
+
+  it("refuses wrong amounts and leaves the request as it was", async () => {
+    const r = await ask(2, 1);
+    const [cola, fanta] = r.items.map((i) => i.id);
+    for (const items of [
+      [{ id: cola, quantity: 999 }],
+      [{ id: cola, quantity: -1 }],
+      [{ id: cola, quantity: 1.5 }],
+      [{ id: cola, quantity: null }],
+      [{ id: cola, quantity: 0 }, { id: fanta, quantity: 0 }],
+      [{ id: randomUUID(), quantity: 1 }],
+      "all",
+    ]) {
+      await approve(keeperB.token, r.id, items).expect(400);
+    }
+    const same = await as(keeperB.token)(http().get(`/api/store-requests/${r.id}`)).expect(200);
+    expect(same.body.data.request).toMatchObject({
+      status: "waiting_store",
+      items: [{ quantity: 2, asked_quantity: null }, { quantity: 1, asked_quantity: null }],
+    });
+    await as(keeperA.token)(http().post(`/api/store-requests/${r.id}/cancel`)).expect(201);
+  });
+});
+
 describe("Purchase request", () => {
   let id: string;
   const lemon = `Lemon ${randomUUID().slice(0, 4)}`;
@@ -214,7 +299,7 @@ describe("Purchase request", () => {
     await as(keeperB.token)(http().post(`/api/store-requests/${id}/receive`)).expect(403);
     const r = await as(keeperA.token)(http().post(`/api/store-requests/${id}/receive`)).expect(201);
     expect(r.body.data.request.status).toBe("received");
-    expect(await qtyAt(colaId, bar1)).toBe(13);
+    expect(await qtyAt(colaId, bar1)).toBe(19); // 5 + 6 from Bar 2, 8 bought
 
     const lemonId = r.body.data.request.items[1].inventory_item_id;
     expect(lemonId).toBeTruthy();
@@ -225,6 +310,6 @@ describe("Purchase request", () => {
   it("history shows the storekeeper their requests", async () => {
     const res = await as(keeperA.token)(http().get("/api/store-requests?scope=all")).expect(200);
     const statuses = res.body.data.requests.map((r: { status: string }) => r.status).sort();
-    expect(statuses).toEqual(["cancelled", "done", "received"]);
+    expect(statuses).toEqual(["cancelled", "cancelled", "done", "done", "received"]);
   });
 });

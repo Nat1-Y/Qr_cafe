@@ -20,7 +20,8 @@ import { NotificationsService, personName } from "../notifications/notifications
 //
 //   who                 may
 //   storekeeper         ask for its own stores; approve item requests that
-//                       take from its stores; receive bought goods
+//                       take from its stores (and change the amounts);
+//                       receive bought goods
 //   owner               approve or send back anything; also do any step
 //   purchaser           see approved purchase requests and mark them bought
 
@@ -290,6 +291,7 @@ export class StoreRequestsService {
           name: l.name,
           unit: l.unit,
           quantity: l.quantity,
+          asked_quantity: l.asked_quantity,
           in_store: inStore(r, l.inventory_item_id),
         })),
       can: this.actions(r, c),
@@ -326,6 +328,7 @@ export class StoreRequestsService {
       (r.status === "waiting_owner" && c.boss) || (r.status === "waiting_store" && (keeperOfFrom || c.boss));
     return {
       approve: decide,
+      change_amounts: decide && r.status === "waiting_store",
       send_back: decide,
       edit: r.status === "sent_back" && mine,
       cancel: ["waiting_store", "waiting_owner", "sent_back", "approved"].includes(r.status) && (mine || c.boss),
@@ -476,27 +479,67 @@ export class StoreRequestsService {
 
   // ── deciding ──────────────────────────────────────────────────────────
 
-  async approve(id: string) {
+  /** The amounts the giving store's keeper typed, by line id. 0 = not this item. */
+  private newAmounts(lines: (typeof storeRequestItems.$inferSelect)[], items: unknown) {
+    const amounts = new Map(lines.map((l) => [l.id, l.quantity]));
+    if (items == null) return amounts;
+    if (!Array.isArray(items)) throw new BadRequestException("Each item needs how many, as a whole number.");
+    for (const i of items as { id?: unknown; quantity?: unknown }[]) {
+      const lineId = String(i?.id ?? "");
+      if (!amounts.has(lineId)) throw new BadRequestException("This request changed. Please look again.");
+      const qty = i?.quantity;
+      if (typeof qty !== "number" || !Number.isInteger(qty) || qty < 0) {
+        throw new BadRequestException("Each item needs how many, as a whole number.");
+      }
+      amounts.set(lineId, qty);
+    }
+    if (![...amounts.values()].some((q) => q > 0)) {
+      throw new BadRequestException("Give at least one item, or send the request back.");
+    }
+    return amounts;
+  }
+
+  /**
+   * The giving store's keeper says OK (and may change the amounts), then the
+   * owner gives the last OK and the items move at once.
+   */
+  async approve(id: string, items?: unknown) {
     const c = await this.caller();
     const row = await this.find(id);
     if (!this.actions(row, c).approve) throw new ForbiddenException("This is not yours to approve.");
 
     if (row.status === "waiting_store") {
       const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+      const amounts = this.newAmounts(lines, items);
       const stock = await this.stockAt([row.from_location_id!], lines.map((l) => l.inventory_item_id!));
       for (const l of lines) {
         const has = stock.get(`${row.from_location_id}:${l.inventory_item_id}`) ?? 0;
-        if (has < l.quantity) throw new BadRequestException(`That store has only ${has} ${l.unit} of ${l.name}.`);
+        if (has < amounts.get(l.id)!) throw new BadRequestException(`That store has only ${has} ${l.unit} of ${l.name}.`);
       }
-      const [u] = await db
-        .update(storeRequests)
-        .set({ status: "waiting_owner", store_ok_by: c.userId, store_ok_at: new Date(), back_note: null, updated_at: new Date() })
-        .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "waiting_store")))
-        .returning();
-      if (!u) throw new BadRequestException("This request changed. Please look again.");
-      await this.tell(u, "store_ok");
+      const changed = lines.filter((l) => amounts.get(l.id) !== l.quantity);
+      const u = await db.transaction(async (tx) => {
+        const [claimed] = await tx
+          .update(storeRequests)
+          .set({ status: "waiting_owner", store_ok_by: c.userId, store_ok_at: new Date(), back_note: null, updated_at: new Date() })
+          // Same round: not fixed and sent again since we read the items.
+          .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "waiting_store"), eq(storeRequests.rounds, row.rounds)))
+          .returning();
+        if (!claimed) throw new BadRequestException("This request changed. Please look again.");
+        for (const l of changed) {
+          await tx
+            .update(storeRequestItems)
+            .set({ quantity: amounts.get(l.id)!, asked_quantity: l.quantity })
+            .where(eq(storeRequestItems.id, l.id));
+        }
+        return claimed;
+      });
+      await this.tell(u, "store_ok", changed.length > 0);
       return this.get(id);
     }
+
+    // Amounts are only changed at the store's step. Someone else finished that
+    // step while this screen was open: look again before the last OK.
+    if (items != null) throw new BadRequestException("This request changed. Please look again.");
 
     // waiting_owner — claim it first, so a double tap can't move stock twice.
     const next = row.kind === "item" ? "done" : "approved";
@@ -507,16 +550,20 @@ export class StoreRequestsService {
       .returning();
     if (!u) throw new BadRequestException("This request changed. Please look again.");
 
+    let changed = false;
     if (row.kind === "item") {
       try {
         const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+        changed = lines.some((l) => l.asked_quantity !== null);
         const transfer = await this.inventory.createTransfer({
           from_location_id: row.from_location_id,
           to_location_id: row.to_location_id,
           status: "received",
           notes: `Item request #${row.number}`,
           user_id: c.userId,
-          items: lines.map((l) => ({ inventory_item_id: l.inventory_item_id, quantity: l.quantity })),
+          items: lines
+            .filter((l) => l.quantity > 0)
+            .map((l) => ({ inventory_item_id: l.inventory_item_id, quantity: l.quantity })),
         });
         await db.update(storeRequests).set({ transfer_id: transfer.id }).where(eq(storeRequests.id, id));
       } catch (e) {
@@ -527,7 +574,7 @@ export class StoreRequestsService {
         throw e;
       }
     }
-    await this.tell(u, row.kind === "item" ? "moved" : "approved");
+    await this.tell(u, row.kind === "item" ? "moved" : "approved", changed);
     return this.get(id);
   }
 
@@ -641,6 +688,8 @@ export class StoreRequestsService {
   private async tell(
     r: typeof storeRequests.$inferSelect,
     event: "sent" | "store_ok" | "approved" | "moved" | "sent_back" | "bought" | "received",
+    /** The giving store changed some amounts. */
+    changed = false,
   ) {
     try {
       const businessId = requireBusinessId();
@@ -657,6 +706,7 @@ export class StoreRequestsService {
       const store = place?.name ?? "the store";
       const what = r.kind === "item" ? "Item request" : "Purchase request";
       const kind = r.kind === "item" ? "transfer" : "buying";
+      const changedText = changed ? `${fromPlace?.name ?? "The other store"} changed some amounts.` : undefined;
       const mineLink = r.kind === "item" ? LINK.item : LINK.purchase;
       const key = `store-request:${r.id}:${event}:${r.rounds}`;
       const base = { businessId, branchId, kind, key } as const;
@@ -672,14 +722,14 @@ export class StoreRequestsService {
           }
           break;
         case "store_ok":
-          await send(bosses, `${what} #${r.number} from ${store} needs your OK`, LINK.owner);
+          await send(bosses, `${what} #${r.number} from ${store} needs your OK`, LINK.owner, changedText);
           break;
         case "approved":
           await send([r.requested_by], `${what} #${r.number} was approved`, mineLink);
           await send(purchasers, `New to buy: request #${r.number} for ${store}`, LINK.purchaser);
           break;
         case "moved":
-          await send([r.requested_by], `Item request #${r.number} is done. The items are in ${store}.`, mineLink);
+          await send([r.requested_by], `Item request #${r.number} is done. The items are in ${store}.`, mineLink, changedText);
           break;
         case "sent_back":
           await send([r.requested_by], `${what} #${r.number} was sent back to you`, mineLink, r.back_note ?? undefined);

@@ -140,6 +140,8 @@ export type StoreRequestLine = {
   name: string;
   unit: string;
   quantity: number;
+  /** What was asked for, when the giving store changed the amount. */
+  asked_quantity?: number | null;
   /** What the giving store has now; only for the people who decide. */
   in_store?: number | null;
 };
@@ -168,7 +170,16 @@ export type StoreRequest = {
   created_at: string;
   updated_at: string;
   items: StoreRequestLine[];
-  can: { approve: boolean; send_back: boolean; edit: boolean; cancel: boolean; bought: boolean; receive: boolean };
+  can: {
+    approve: boolean;
+    /** The giving store may change the amounts while approving. */
+    change_amounts: boolean;
+    send_back: boolean;
+    edit: boolean;
+    cancel: boolean;
+    bought: boolean;
+    receive: boolean;
+  };
 };
 export type StoreRequestBody = {
   kind?: "item" | "purchase";
@@ -195,7 +206,8 @@ export const StoreRequests = {
   get: (id: string) => apiFetch(`/store-requests/${id}`).then(oneRequest),
   create: (b: StoreRequestBody) => apiFetch("/store-requests", j(b)).then(oneRequest),
   resend: (id: string, b: StoreRequestBody) => apiFetch(`/store-requests/${id}`, put(b)).then(oneRequest),
-  approve: (id: string) => apiFetch(`/store-requests/${id}/approve`, j({})).then(oneRequest),
+  approve: (id: string, items?: { id: string; quantity: number }[]) =>
+    apiFetch(`/store-requests/${id}/approve`, j(items ? { items } : {})).then(oneRequest),
   sendBack: (id: string, note: string) => apiFetch(`/store-requests/${id}/send-back`, j({ note })).then(oneRequest),
   cancel: (id: string) => apiFetch(`/store-requests/${id}/cancel`, j({})).then(oneRequest),
   bought: (id: string, note?: string) => apiFetch(`/store-requests/${id}/bought`, j({ note })).then(oneRequest),
