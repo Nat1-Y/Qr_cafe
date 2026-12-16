@@ -40,8 +40,8 @@ const DRINKS = [
   ['giorgis', 'ጊዮርጊስ ቢራ', 'ጊዮርጊስ ቢራ (Giorgis)', 'normal', 68],
   ['harar', 'ሃረር ቢራ', 'ሃረር ቢራ (Harar)', 'normal', 237],
   ['dashen', 'ዳሽን ቢራ', 'ዳሽን ቢራ (Dashen)', 'normal', 130],
-  ['meta', 'ሜታ ቢራ', 'ሜታ ቢራ (Meta)', 'normal', 24],
-  ['bedele', 'በደሌ ቢራ', 'በደሌ ቢራ (Bedele)', 'normal', 90],
+  ['meta', 'ሜታ ትልቁ', 'ሜታ ትልቁ (Meta Big)', 'normal', 24],
+  ['bedele', 'በደሌ ትልቁ', 'በደሌ ትልቁ (Bedele Big)', 'normal', 90],
   ['castel-big', 'ካስትል ትልቁ', 'ካስትል ትልቁ (Castel Big)', 'special', 21],
   ['castel-small', 'ካስትል ትንሹ', 'ካስትል ትንሹ (Castel Small)', 'normal', 138],
   ['heineken', 'ሄንከን ቢራ', 'ሄንከን ቢራ (Heineken)', 'special', 71],
@@ -59,6 +59,8 @@ const DRINKS = [
   ['fanta-orange', 'ፋንታ ኦሬንጅ', 'ፋንታ ኦሬንጅ (Fanta Orange)', 'soft', 6],
   ['novida', 'ኖቪዳ', 'ኖቪዳ (Novida)', 'soft', null],
 ];
+// Names used before. The store item and the menu item are renamed, not copied.
+const OLD_NAMES = { meta: 'ሜታ ቢራ', bedele: 'በደሌ ቢራ' };
 const GROUPS = {
   special: { menu: /special beer|ስፔሻል ቢራ/, store: 'እስፔሻል ቢራ' },
   normal: { menu: /(regular|normal) beer|ኖርማል ቢራ/, store: 'ኖርማል ቢራ' },
@@ -163,11 +165,21 @@ async function run(db) {
     WHERE i.branch_id = $1 ORDER BY s.id IS NULL, i.created_at`, [br.id, bar2.id]);
   const findItem = (name) => stock.find((i) => plain(i.name) === plain(name)) || stock.find((i) => same(i.name, name));
   const counted = [];
+  const renamed = [];
   const items = {};
   let total = 0;
   for (const [key, name] of DRINKS) {
     const qty = amounts[key];
     let item = findItem(name);
+    if (!item && OLD_NAMES[key]) {
+      item = findItem(OLD_NAMES[key]);
+      if (item) {
+        await q('UPDATE inventory_items SET name = $2, updated_at = now() WHERE id = $1', [item.id, name]);
+        await itemEvent(item.id, 'update');
+        renamed.push(`store: ${item.name} -> ${name}`);
+        item.name = name;
+      }
+    }
     if (qty == null) { items[key] = item; continue; }
     if (item && item.base_unit !== 'piece') throw new Error(`${item.name} is counted in ${item.base_unit}, not piece`);
     const isNew = !item;
@@ -194,6 +206,19 @@ async function run(db) {
   const sectionOf = (m) => String(m.main_category || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const isSplit = (m) => Boolean(m.meta && m.meta.split_drink);
   const isGone = (m) => Boolean(m.meta && m.meta.retired);
+  for (const [key, , name] of DRINKS) {
+    if (!OLD_NAMES[key]) continue;
+    for (const m of menu) {
+      const mine = isSplit(m) ? m.meta.split_drink === key : !isGone(m) && same(m.name, OLD_NAMES[key]);
+      if (!mine || m.name === name) continue;
+      await q('UPDATE menu_items SET name = $2, updated_at = now() WHERE id = $1', [m.id, name]);
+      await q('UPDATE recipes SET name = $2, updated_at = now() WHERE menu_item_id = $1', [m.id, name]);
+      await menuEvent(m.id, 'update');
+      renamed.push(`menu ${sectionOf(m)}: ${m.name} -> ${name}`);
+      m.name = name;
+    }
+  }
+  show('NEW NAMES:', renamed);
   const groupItems = (section, g) => menu.filter((m) => sectionOf(m) === section && !isSplit(m)
     && GROUPS[g].menu.test(m.name.toLowerCase()));
   const groupStore = Object.fromEntries(Object.keys(GROUPS).map((g) => [g, findItem(GROUPS[g].store)]));
