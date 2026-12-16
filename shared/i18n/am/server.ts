@@ -346,4 +346,10 @@ export const server: Record<string, string> = {
   "Enter the Bank of Abyssinia account number, digits only.": "የአቢሲኒያ ባንክ አካውንት ቁጥሩን በቁጥር ብቻ ያስገቡ።",
   "Enter the Awash Bank account number, digits only (like 01320123458800).": "የአዋሽ ባንክ አካውንት ቁጥሩን በቁጥር ብቻ ያስገቡ (ለምሳሌ 01320123458800)።",
   "Enter the Dashen Bank account number, digits only (like 5173123456011).": "የዳሽን ባንክ አካውንት ቁጥሩን በቁጥር ብቻ ያስገቡ (ለምሳሌ 5173123456011)።",
+
+  // Sign-in QR code
+  "This QR code is old or was already used. Ask your manager for a new one.": "ይህ QR ኮድ ጊዜው አልፏል ወይም ጥቅም ላይ ውሏል። ማናጀርዎን አዲስ ይጠይቁ።",
+  "Waiters and cashiers sign in on their own page. They don't need this QR code.": "ዌይተሮችና ካሸሮች በራሳቸው ገጽ ይገባሉ። ይህ QR ኮድ አያስፈልጋቸውም።",
+  "This account is turned off. Turn it on first.": "ይህ አካውንት ጠፍቷል። መጀመሪያ ያብሩት።",
+  "Give this person a 4-number PIN first.": "መጀመሪያ ለዚህ ሰው ባለ 4 ቁጥር ፒን ይስጡ።",
 };

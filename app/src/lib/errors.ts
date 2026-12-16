@@ -108,7 +108,7 @@ function isPlain(text: string): boolean {
   if (!text || text.length > 160) return false;
   if (/_/.test(text)) return false;
   if (/[{}[\]<>=`\\]/.test(text)) return false;
-  if (/\b[A-Z]{2,}[A-Z0-9]*\b/.test(text.replace(/\b(PIN|ETB|POS|OK|CBE|VAT|TIN|ID)\b/g, ""))) return false;
+  if (/\b[A-Z]{2,}[A-Z0-9]*\b/.test(text.replace(/\b(PIN|QR|ETB|POS|OK|CBE|VAT|TIN|ID)\b/g, ""))) return false;
   if (/\b\d{3}\b/.test(text) && /status|code|error|request/i.test(text)) return false;
   if (/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(text)) return false;
   if (/\b(invalid|payload|entity|context|record|undefined|null|exception|request failed|uuid|sql|constraint|token|ID)\b/i.test(text)) return false;

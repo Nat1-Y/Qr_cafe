@@ -58,7 +58,7 @@ export function AuthSplitLayout({
         )}
       </aside>
 
-      <main className="flex min-h-screen flex-col px-5 py-8 md:px-12">
+      <main className="flex min-h-screen min-w-0 flex-col px-5 py-8 md:px-12">
         <div className="flex items-center gap-3">
           <Wordmark className="md:hidden" />
           <LanguageSwitch className="ml-auto" />

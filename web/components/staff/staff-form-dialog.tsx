@@ -19,6 +19,8 @@ import { Users } from "@/lib/resources";
 import { CONFIGURABLE_ROLES } from "@/lib/permissions";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
+import { usesSignInQr } from "@/lib/person";
+import { SignInQrDialog } from "@/components/staff/sign-in-qr";
 import { StorePicker, useStores } from "@/components/staff/store-picker";
 
 /** The roles most places use, shown first in the role picker. */
@@ -77,6 +79,8 @@ export function StaffFormDialog({
   const [phone, setPhone] = useState("");
   const [storeIds, setStoreIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // Someone just added who signs in on the staff page: show their QR code next.
+  const [added, setAdded] = useState<{ id: string; name: string } | null>(null);
   // A new storekeeper picks the stores they work in.
   const pickStores = !editing && role === "storekeeper";
   const stores = useStores(open && pickStores);
@@ -120,6 +124,7 @@ export function StaffFormDialog({
         const newId: string | undefined = res?.data?.user?.id;
         if (pickStores && newId && storeIds.length > 0) await Users.setStores(newId, storeIds);
         toast.success(`${name} added. Their PIN is ${pin}.`);
+        if (newId && usesSignInQr(role)) setAdded({ id: newId, name });
       }
       onOpenChange(false);
       await onSaved();
@@ -131,6 +136,10 @@ export function StaffFormDialog({
   }
 
   return (
+    <>
+    {added ? (
+      <SignInQrDialog userId={added.id} userName={added.name} open onOpenChange={(o) => !o && setAdded(null)} />
+    ) : null}
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
@@ -244,5 +253,6 @@ export function StaffFormDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

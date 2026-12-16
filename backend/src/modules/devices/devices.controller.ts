@@ -55,6 +55,21 @@ export class DevicesController {
   }
 
   @ApiOperation({
+    summary: "A phone scanned a person's sign-in QR code: set it up for their branch",
+  })
+  @Post("person-code")
+  async redeemPersonCode(@Body() body: { code: string }, @Req() req: Request) {
+    const checks: Array<[string, AttemptRule]> = [[`enroll:ip:${req.ip}`, ATTEMPT_RULES.enrollPerIp]];
+    attemptLimiter.assertAllowed(checks);
+    try {
+      return await this.devicesService.redeemPersonCode(body?.code);
+    } catch (err) {
+      if (err instanceof HttpException && err.getStatus() === 400) attemptLimiter.fail(checks);
+      throw err;
+    }
+  }
+
+  @ApiOperation({
     summary: "Kick out (remove) an enrolled device (owner/platform)",
   })
   @Delete(":id")

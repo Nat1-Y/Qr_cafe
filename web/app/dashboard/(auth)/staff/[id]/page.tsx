@@ -26,11 +26,13 @@ import { DateFilterBar } from "@/components/date-filter-bar";
 import { ManageAccessAction } from "@/components/staff/manage-access-action";
 import { CashierDepartmentsAction } from "@/components/staff/cashier-departments-action";
 import { StorekeeperStoresAction } from "@/components/staff/store-picker";
+import { SignInQrAction } from "@/components/staff/sign-in-qr";
 import { StaffFormDialog } from "@/components/staff/staff-form-dialog";
 import { isCancelledOrder, isPaidOrder } from "@/components/staff/staff-activity";
 import { Orders, StaffPenalties, Users } from "@/lib/resources";
 import { roleLabel } from "@/lib/auth";
 import { can } from "@/lib/permissions";
+import { usesSignInQr } from "@/lib/person";
 import { formatETB, shortDate } from "@/lib/format";
 import { formatOrderNumber } from "@/lib/utils";
 import { friendlyError } from "@/lib/errors";
@@ -190,6 +192,7 @@ export default function StaffPersonPage() {
                   <CashierDepartmentsAction userId={id} userName={name} />
                 ) : null}
                 {user.role === "storekeeper" ? <StorekeeperStoresAction userId={id} userName={name} /> : null}
+                {user.is_active && usesSignInQr(user.role) ? <SignInQrAction userId={id} userName={name} /> : null}
                 <ManageAccessAction
                   userId={id}
                   userName={name}

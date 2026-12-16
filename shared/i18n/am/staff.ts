@@ -278,4 +278,23 @@ export const staff: Record<string, string> = {
   "Stores saved": "ስቶሮቹ ተቀምጠዋል",
   "Stores — {userName}": "ስቶሮች — {userName}",
   "Tap the stores this storekeeper works in. They see only these.": "ይህ ስቶር ኪፐር የሚሰራባቸውን ስቶሮች ይንኩ። የሚያዩት እነዚህን ብቻ ነው።",
+
+  // Sign-in QR code (a person's own phone)
+  "Sign-in QR": "የመግቢያ QR",
+  "Sign-in QR — {userName}": "የመግቢያ QR — {userName}",
+  "They scan this with their phone's camera, then type their PIN. That's all.": "ይህን በስልካቸው ካሜራ ስካን ያደርጋሉ፣ ከዚያ ፒናቸውን ይጻፋሉ። በቃ።",
+  "Works for one phone, for {minutes} more minutes.": "ለአንድ ስልክ ብቻ ይሰራል፣ ለ{minutes} ደቂቃ።",
+  "This QR code is too old now. Make a new one.": "ይህ QR ኮድ ጊዜው አልፏል። አዲስ ያውጡ።",
+  "New QR code": "አዲስ QR ኮድ",
+  "Link copied": "ሊንኩ ኮፒ ተደርጓል",
+  "Couldn't copy the link. Scan the QR code instead.": "ሊንኩን ኮፒ ማድረግ አልተቻለም። በምትኩ QR ኮዱን ስካን ያድርጉ።",
+  "Wrong PIN. Try again.": "ፒኑ ተሳስቷል። እንደገና ይሞክሩ።",
+  "Type your 4-number PIN": "ባለ 4 ቁጥር ፒንዎን ይጻፉ",
+  "Scan your QR code": "QR ኮድዎን ስካን ያድርጉ",
+  "Your manager can show it to you: Staff, your name, then “Sign-in QR”.": "ማናጀርዎ ሊያሳዩዎት ይችላሉ፦ ሰራተኞች፣ ስምዎ፣ ከዚያ “የመግቢያ QR”።",
+  "Can't open the camera here. Use your phone's own camera to scan the QR code.": "ካሜራውን እዚህ መክፈት አልተቻለም። QR ኮዱን በስልክዎ ካሜራ ስካን ያድርጉ።",
+  "That is not a sign-in QR code. Ask your manager to open yours on the Staff page.": "ይህ የመግቢያ QR ኮድ አይደለም። ማናጀርዎ የእርስዎን ከሰራተኞች ገጽ እንዲያሳዩዎት ይጠይቁ።",
+  "This phone was removed. Ask your manager for a new QR code.": "ይህ ስልክ ተወግዷል። ማናጀርዎን አዲስ QR ኮድ ይጠይቁ።",
+  "Sign in with a username": "በመግቢያ ስም ግባ",
+  "Sign in with your PIN": "በፒንዎ ይግቡ",
 };

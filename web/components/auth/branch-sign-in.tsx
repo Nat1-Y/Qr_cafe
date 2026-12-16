@@ -22,6 +22,7 @@ import {
   type DeviceEnrollment,
 } from "@/lib/device";
 import { friendlyError } from "@/lib/errors";
+import { getPhonePerson, personCodeFrom, type PhonePerson } from "@/lib/person";
 
 /**
  * Enrollment QR codes encode the branch's plain enrollment code. Tolerate a
@@ -50,6 +51,8 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
   // Device enrollment must happen before anyone can sign in here — the device
   // token pins this browser to a branch so the backend can resolve the operator.
   const [enrollment, setEnrollment] = useState<DeviceEnrollment | null>(null);
+  // Set when this phone was set up with a person's own QR code.
+  const [person, setPerson] = useState<PhonePerson | null>(null);
   const [code, setCode] = useState("");
   const [deviceName, setDeviceName] = useState("");
   const [enrolling, setEnrolling] = useState(false);
@@ -62,6 +65,7 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
 
   useEffect(() => {
     setEnrollment(getDeviceEnrollment());
+    setPerson(getPhonePerson());
   }, []);
 
   async function enroll(rawCode: string) {
@@ -91,6 +95,12 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
   function onScan(results: IDetectedBarcode[]) {
     const raw = results?.[0]?.rawValue;
     if (!raw) return;
+    // A person's own sign-in QR code: its page sets the phone up and asks the PIN.
+    const personCode = personCodeFrom(raw);
+    if (personCode) {
+      window.location.assign(`/branch/pin#${personCode}`);
+      return;
+    }
     const scanned = extractCode(raw).toUpperCase();
     setScanning(false);
     setCode(scanned);
@@ -100,6 +110,7 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
   function onChangeDevice() {
     clearDeviceEnrollment();
     setEnrollment(null);
+    setPerson(null);
     toast.success("Device removed. Enter a new setup code.");
   }
 
@@ -144,6 +155,12 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
               Managers, food &amp; drinks managers and finance sign in here.
             </p>
           </div>
+
+          {person ? (
+            <Button asChild variant="outline" size="lg" className="mb-6 w-full">
+              <Link href="/branch/pin">Sign in with your PIN</Link>
+            </Button>
+          ) : null}
 
           <form onSubmit={onSubmit} className="space-y-5">
             <div className="space-y-2">

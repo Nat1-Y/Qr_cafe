@@ -289,6 +289,45 @@ export class AuthController {
     };
   }
 
+  /**
+   * PIN sign-in on a person's own phone, set up with their sign-in QR code:
+   * the phone already knows who they are, so they type only the PIN. Wrong
+   * PINs count against the same account lock as the username sign-in.
+   */
+  @ApiOperation({ summary: "Sign in on a phone set up with a person's QR code" })
+  @Post("person-login")
+  async personLogin(@Body() body: { user_id: string; pin: string }, @Req() req: Request) {
+    const id = this.requireText(body?.user_id);
+    const pin = this.requireText(body?.pin);
+    if (!getTenant()?.branchId) throw new UnauthorizedException(AuthController.NEEDS_DEVICE);
+    const user = /^[0-9a-f-]{36}$/i.test(id) ? await this.usersService.findById(id) : null;
+    const attempt = this.guardAttempt(req, user?.username ?? id);
+    if (
+      !user?.pin_hash ||
+      AuthController.OWNER_ROLES.has(user.role) ||
+      user.role === "super_admin" ||
+      !(await this.usersService.verifyPin(user, pin))
+    ) {
+      attempt.failed();
+      throw new UnauthorizedException(AuthController.WRONG);
+    }
+    attempt.passed();
+    if (!user.is_active) throw new UnauthorizedException("This account is turned off. Ask your manager.");
+    return {
+      status: "success",
+      message: "Signed in",
+      user: {
+        id: user.id,
+        username: user.username,
+        role: user.role,
+        full_name: `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.name,
+        history_lookback_days: await this.resolveLookback(user),
+      },
+      token: await this.authService.login(user),
+      server_time: this.getServerTime(),
+    };
+  }
+
   @ApiOperation({ summary: "Authenticate staff by name and password" })
   @ApiBody({ type: StaffLoginRequestDto })
   @ApiOkResponse({ type: AuthUserResponseDto })

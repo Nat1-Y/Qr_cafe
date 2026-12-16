@@ -22,8 +22,8 @@ const ANONYMOUS_ROUTES = [
   /^\/api\/?$/,
   /^\/api\/health(\/|$)/,
   /^\/api\/docs(\/|-json|$)/,
-  /^\/api\/auth\/(login|admin\/login|pin-login|staff-login|time|logout)\/?$/,
-  /^\/api\/devices\/enroll\/?$/,
+  /^\/api\/auth\/(login|admin\/login|pin-login|person-login|staff-login|time|logout)\/?$/,
+  /^\/api\/devices\/(enroll|person-code)\/?$/,
 ];
 
 function isAnonymousRoute(req: { originalUrl?: string; url?: string; method?: string }): boolean {

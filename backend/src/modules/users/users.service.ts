@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import db from "../../db/drizzle";
@@ -12,7 +12,11 @@ import {
   requireBranchId,
   requireBusinessId,
 } from "../../common/tenant/tenant-context";
-import { assertCanManageAccount, branchStaffRole } from "../../common/permissions/roles";
+import { assertCanManageAccount, branchStaffRole, normalizeRole } from "../../common/permissions/roles";
+
+// These have sign-in pages of their own (/waiter, /cashier, the till), not the
+// staff page the sign-in QR code opens.
+const OWN_APP_ROLES = new Set(["cafe_waiter", "waiter", "cashier", "cafe_cashier"]);
 
 @Injectable()
 export class UsersService {
@@ -416,6 +420,21 @@ export class UsersService {
     const pinHash = user.pin_hash || user.password_hash;
     if (!pinHash) return false;
     return compare(pin, pinHash);
+  }
+
+  /** The person a sign-in QR code may be made for; says what is missing otherwise. */
+  async personForSignInCode(id: string) {
+    const user = /^[0-9a-f-]{36}$/i.test(id) ? await this.findById(id) : null;
+    if (!user?.business_id || !user.branch_id) {
+      throw new NotFoundException("We couldn't find that person.");
+    }
+    assertCanManageAccount(user);
+    if (OWN_APP_ROLES.has(normalizeRole(user.role))) {
+      throw new BadRequestException("Waiters and cashiers sign in on their own page. They don't need this QR code.");
+    }
+    if (!user.is_active) throw new BadRequestException("This account is turned off. Turn it on first.");
+    if (!user.pin_hash) throw new BadRequestException("Give this person a 4-number PIN first.");
+    return { id: user.id, business_id: user.business_id, branch_id: user.branch_id };
   }
 
   async toggleStatus(id: string) {

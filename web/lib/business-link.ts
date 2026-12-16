@@ -53,7 +53,7 @@ export const SIGN_IN_COOKIE = "pa_signin";
 /**
  * `page` is the sign-in page without its leading slash: "<slug>" (owners on
  * their business page), "<slug>/branch" (managers, F&B, finance on it),
- * "branch" (the plain staff sign-in), "admin" (platform admins), or null for /login.
+ * "branch" (the plain staff sign-in), "branch/pin" (a person's own phone: PIN only), "admin" (platform admins), or null for /login.
  */
 export function rememberSignInPage(page: string | null) {
   if (typeof document === "undefined") return;
@@ -71,6 +71,7 @@ export function signInPath(cookieValue?: string | null): string {
     page = m ? decodeURIComponent(m[1]) : null;
   }
   if (page === "branch") return "/branch";
+  if (page === "branch/pin") return "/branch/pin";
   if (page === "admin") return "/admin";
   const [slug, rest, extra] = String(page ?? "").split("/");
   if (!isBusinessSlug(slug) || extra !== undefined) return "/login";

@@ -251,6 +251,9 @@ export const Users = {
     apiFetch(`/users/${id}/reset-password`, j(b)),
   changeRole: (id: string, role: string) =>
     apiFetch(`/users/${id}/role`, patch({ role })),
+  // A one-time code (shown as a QR) that sets up this person's own phone.
+  signInCode: (id: string): Promise<{ code: string; expires_at: string }> =>
+    apiFetch(`/users/${id}/sign-in-code`, j({})).then((d) => d.data),
   // Attach a cashier to one or more departments (order item main_category
   // slugs). Drives the web cashier portal's split-payment scope.
   setCashierDepartments: (id: string, departments: string[]) =>

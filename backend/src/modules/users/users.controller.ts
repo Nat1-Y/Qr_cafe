@@ -23,6 +23,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { UsersService } from "./users.service";
+import { DevicesService } from "../devices/devices.service";
 import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
 import {
   AllowSelf,
@@ -42,7 +43,10 @@ function callerIsTill(): boolean {
 @RequirePermission("staff")
 @Controller("users")
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly devicesService: DevicesService,
+  ) {}
 
   // ─── List / Search ───────────────────────────────────────────────────────
 
@@ -299,6 +303,18 @@ export class UsersController {
       if (error instanceof HttpException) throw error;
       throw new BadRequestException(error.message || "Couldn't change the sign-in details. Please try again.");
     }
+  }
+
+  // ─── Sign-in QR code ─────────────────────────────────────────────────────
+
+  @ApiOperation({
+    summary: "Make a one-time QR code that sets up a person's phone; they then type only their PIN",
+  })
+  @ApiParam({ name: "id" })
+  @Post(":id/sign-in-code")
+  async signInCode(@Param("id") id: string) {
+    const person = await this.usersService.personForSignInCode(id);
+    return { status: "success", data: await this.devicesService.createPersonCode(person) };
   }
 
   // ─── Change role (owner/admin) ────────────────────────────────────────────
