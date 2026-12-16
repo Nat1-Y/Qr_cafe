@@ -45,11 +45,16 @@ import {
   isNumberOnly,
   getTicketShowPrices,
   setTicketShowPrices,
+  PAPER_SIZES,
+  getPaperSize,
+  setPaperSize,
   type DepartmentStation,
   type DepartmentPrintConfig,
 } from '@/infrastructure/printing/printer-config';
 import { getApproximateServerDate } from '@/shared/utils/serverTime';
 import { friendlyError } from '@/lib/errors';
+import { printReceiptImage, resolveThermalPrinterName } from '@/utils/receipt/thermal-printer';
+import { renderReceiptImages, sampleTicketBlocks } from '@/utils/receiptImage';
 
 export {
   PRINTER_STORAGE_KEY,
@@ -127,6 +132,35 @@ const PrinterSettingsContent: React.FC = () => {
   const [simplePrintMode, setSimplePrintModeState] = useState<boolean>(getSimplePrintMode());
   const [ticketShowPrices, setTicketShowPricesState] = useState<boolean>(getTicketShowPrices());
 
+  const [paperSize, setPaperSizeState] = useState<number>(getPaperSize());
+  // The size shown in the picture: the last one picked anywhere on this page.
+  const [sampleSize, setSampleSize] = useState<number>(getPaperSize());
+  const [printingSample, setPrintingSample] = useState(false);
+
+  const handlePaperSize = (size: number) => {
+    setPaperSize(size);
+    setPaperSizeState(size);
+    setSampleSize(size);
+  };
+
+  const handlePrintSample = async () => {
+    setPrintingSample(true);
+    try {
+      const printerName = await resolveThermalPrinterName();
+      if (!printerName) {
+        toast.error('No printer found. Check the printer is on and plugged in.');
+        return;
+      }
+      await printReceiptImage(printerName, sampleTicketBlocks(), sampleSize);
+      toast.success(t('Sample sent to "{printer}"', { printer: printerName }), { duration: 2000 });
+    } catch (err) {
+      console.error('[PrinterSettings] Sample print failed:', err);
+      toast.error("The sample didn't print. Check the printer is on and has paper.");
+    } finally {
+      setPrintingSample(false);
+    }
+  };
+
   const handleToggleSimplePrintMode = (enabled: boolean) => {
     setSimplePrintMode(enabled);
     setSimplePrintModeState(enabled);
@@ -156,13 +190,18 @@ const PrinterSettingsContent: React.FC = () => {
   const pushRoutingToBackend = useCallback(() => {
     if (routingSyncTimer.current) clearTimeout(routingSyncTimer.current);
     routingSyncTimer.current = setTimeout(() => {
+      routingSyncTimer.current = null;
       api.settings.updatePrinterRoutingSettings(getDepartmentConfigMap()).catch(() => {
         /* best-effort — config is already saved locally */
       });
     }, 800);
   }, []);
   useEffect(() => () => {
-    if (routingSyncTimer.current) clearTimeout(routingSyncTimer.current);
+    // Leaving right after a change: send it now, or the next start would bring
+    // back the old settings from the server.
+    if (!routingSyncTimer.current) return;
+    clearTimeout(routingSyncTimer.current);
+    api.settings.updatePrinterRoutingSettings(getDepartmentConfigMap()).catch(() => {});
   }, []);
 
   // ── Load printers ──────────────────────────────────────────────────────────
@@ -250,6 +289,11 @@ const PrinterSettingsContent: React.FC = () => {
 
   const getConfigFor = (slug: string): DepartmentPrintConfig =>
     departmentConfigs[slug] || { printer: '', stations: [] };
+
+  const handleSectionSize = (slug: string, size: number | undefined) => {
+    persistDepartmentConfig(slug, { ...getConfigFor(slug), size });
+    setSampleSize(size ?? paperSize);
+  };
 
   const handleAddStation = (slug: string) => {
     const config = getConfigFor(slug);
@@ -435,6 +479,66 @@ const PrinterSettingsContent: React.FC = () => {
             checked={ticketShowPrices}
             onChange={handleToggleTicketShowPrices}
           />
+        </div>
+      </section>
+
+      {/* ── Paper size ── */}
+      <section className="space-y-4">
+        <SectionTitle
+          title="Paper size"
+          description="Pick how big tickets print. 1X is normal, 0.5X is about half the paper, 2X is double. Each section can have its own size."
+        />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-5">
+          <div className="grid grid-cols-1 content-start gap-4 sm:grid-cols-2 sm:gap-5">
+            <div className="flex items-center gap-4 rounded-card bg-card p-5 shadow-soft sm:col-span-2">
+              <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl', tones.sky.tile, tones.sky.ink)}>
+                <Receipt className="size-6" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <label htmlFor="paper-size-all" className="font-semibold text-foreground">All tickets and receipts</label>
+                <p className="mt-0.5 text-meta text-muted-foreground">For this till. Used when a section has no size of its own.</p>
+              </div>
+              <PaperSizeSelect id="paper-size-all" value={paperSize} onChange={(size) => handlePaperSize(size ?? 1)} />
+            </div>
+            {availableDepartments.map((dept, i) => {
+              const tone = toneCycle[i % toneCycle.length];
+              return (
+                <div key={dept.slug} className="flex items-center gap-3 rounded-card bg-card p-5 shadow-soft">
+                  <span className={cn('grid size-10 shrink-0 place-items-center rounded-2xl', tone.tile, tone.ink)}>
+                    <Layers className="size-5" />
+                  </span>
+                  <label
+                    htmlFor={`paper-size-${dept.slug}`}
+                    className="min-w-0 flex-1 truncate font-semibold capitalize text-foreground"
+                  >
+                    {dept.name}
+                  </label>
+                  <PaperSizeSelect
+                    id={`paper-size-${dept.slug}`}
+                    value={departmentConfigs[dept.slug]?.size}
+                    inherit={t('Same as all ({size})', { size: `${paperSize}X` })}
+                    onChange={(size) => handleSectionSize(dept.slug, size)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft">
+            <div>
+              <p className="font-semibold text-foreground">{t('Sample at {size}', { size: `${sampleSize}X` })}</p>
+              <p className="mt-0.5 text-meta text-muted-foreground">
+                {sampleSize < 0.5
+                  ? 'Very small. Print a sample first to check you can read it.'
+                  : 'This is how a small order looks on the paper.'}
+              </p>
+            </div>
+            <SamplePicture size={sampleSize} />
+            <Button variant="soft" className="mt-auto w-full" disabled={printingSample} onClick={handlePrintSample}>
+              {printingSample ? <RefreshCw className="animate-spin" /> : <Printer />}
+              {printingSample ? 'Printing…' : 'Print a sample'}
+            </Button>
+          </div>
         </div>
       </section>
 
@@ -682,6 +786,21 @@ const PrinterSettingsContent: React.FC = () => {
                                   }
                                 />
                               </div>
+
+                              <div className="flex items-center justify-between gap-4">
+                                <label htmlFor={`size-${station.id}`} className="text-meta font-medium text-foreground">
+                                  Paper size
+                                </label>
+                                <PaperSizeSelect
+                                  id={`size-${station.id}`}
+                                  value={station.size}
+                                  inherit={t('Same as section ({size})', { size: `${config.size ?? paperSize}X` })}
+                                  onChange={(size) => {
+                                    handleUpdateStation(dept.slug, station.id, { size });
+                                    setSampleSize(size ?? config.size ?? paperSize);
+                                  }}
+                                />
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -716,6 +835,58 @@ const SectionTitle: React.FC<{ title: string; description?: string }> = ({ title
     {description && <p className="mt-0.5 max-w-3xl text-sm text-muted-foreground">{description}</p>}
   </div>
 );
+
+/** Sizes from 2X to 0.3X. With `inherit`, the first choice is "no size of its own". */
+const PaperSizeSelect: React.FC<{
+  id: string;
+  value: number | undefined;
+  inherit?: string;
+  onChange: (size: number | undefined) => void;
+}> = ({ id, value, inherit, onChange }) => (
+  <select
+    id={id}
+    value={value ?? ''}
+    onChange={(e) => onChange(e.target.value ? Number(e.target.value) : undefined)}
+    className="h-10 max-w-[11rem] shrink-0 rounded-field border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring"
+  >
+    {inherit && <option value="">{inherit}</option>}
+    {PAPER_SIZES.map((size) => (
+      <option key={size} value={size}>
+        {size === 1 ? t('1X (normal)') : `${size}X`}
+      </option>
+    ))}
+  </select>
+);
+
+/** The sample ticket exactly as the printer gets it. */
+const SamplePicture: React.FC<{ size: number }> = ({ size }) => {
+  const [images, setImages] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    renderReceiptImages(sampleTicketBlocks(), size)
+      .then((next) => {
+        if (active) setImages(next);
+      })
+      .catch((err) => console.error('[PrinterSettings] Sample picture failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [size]);
+  return (
+    <div className="max-h-[420px] overflow-y-auto rounded-2xl bg-muted/40 p-4">
+      <div className="bg-white shadow-soft">
+        {images.map((data, i) => (
+          <img
+            key={i}
+            src={`data:image/png;base64,${data}`}
+            alt={i === 0 ? t('Sample at {size}', { size: `${size}X` }) : ''}
+            className="block w-full"
+          />
+        ))}
+      </div>
+    </div>
+  );
+};
 
 const ChoiceCard: React.FC<{
   id: string;

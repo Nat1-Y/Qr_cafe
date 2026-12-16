@@ -5,6 +5,8 @@ import { Order } from '@/types/api.types';
 import { ReceiptFormat } from '../../hooks/useReceiptData';
 import { Button } from '@/components/ui/button';
 import toast from "@/i18n/toast";
+import { printReceiptImage } from '@/utils/receipt/thermal-printer';
+import type { ReceiptBlock } from '@/utils/receiptImage';
 import { Printer, ChevronDown } from "@/components/icons";
 
 interface ReceiptPreviewProps {
@@ -54,67 +56,46 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
     }
 
     try {
-      const { print_thermal_printer } = await import('tauri-plugin-thermal-printer');
-      const printerName = selectedPrinter;
-
-      const items = order?.items || [];
-
-      const sections: any[] = [
-        { Text: { text: format.businessName, align: 'Center' } },
-        { Text: { text: format.businessAddress, align: 'Center' } },
-        { Text: { text: format.businessPhone, align: 'Center' } },
-        { Text: { text: '--------------------------------', align: 'Center' } },
-        { Text: { text: `Date: ${new Date().toLocaleDateString('en-GB')}`, align: 'Center' } },
-        { Text: { text: `Time: ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, align: 'Center' } },
-      ];
-
-      sections.push({ Text: { text: '--------------------------------', align: 'Center' } });
-      sections.push({ Text: { text: '--------------------------------', align: 'Center' } });
-      sections.push({
-        Table: {
-          columns: 3,
-          column_widths: [24, 8, 16],
-          truncate: true,
-          header: [{ text: 'Item' }, { text: 'Qty' }, { text: 'Total' }],
-          body: items.map(item => [
-            { text: item.menu_item_name || 'Item' },
-            { text: String(item.quantity) },
-            { text: item.subtotal.toFixed(2) }
-          ])
-        }
+      const center = (text: string, bold = false): ReceiptBlock => ({
+        kind: 'text', text, align: 'center', bold, wrap: true,
       });
-      sections.push({ Text: { text: '--------------------------------', align: 'Center' } });
-      sections.push({ Text: { text: `Subtotal: ${subtotal.toFixed(2)} ${format.currency}`, align: 'Center' } });
+      const row = (cells: string[], bold = false): ReceiptBlock => ({
+        kind: 'row', widths: [24, 8, 16], align: ['left', 'center', 'right'], cells, bold,
+      });
+      const divider: ReceiptBlock = { kind: 'divider' };
 
+      // Printed as a picture, so Amharic names come out right and the paper
+      // size picked in Printer settings is used.
+      const blocks: ReceiptBlock[] = [
+        { kind: 'title', text: format.businessName },
+        ...[format.businessAddress, format.businessPhone].filter(Boolean).map((line) => center(line)),
+        divider,
+        center(`Date: ${new Date().toLocaleDateString('en-GB')}`),
+        center(`Time: ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`),
+        divider,
+        row(['Item', 'Qty', 'Total'], true),
+        ...(order.items || []).map((item) =>
+          row([item.menu_item_name || 'Item', String(item.quantity), (Number(item.subtotal) || 0).toFixed(2)]),
+        ),
+        divider,
+        center(`Subtotal: ${subtotal.toFixed(2)} ${format.currency}`),
+      ];
       if (serviceCharge > 0) {
-        sections.push({ Text: { text: `Service Charge (${format.serviceChargeRate}%): ${serviceCharge.toFixed(2)} ${format.currency}`, align: 'Center' } });
+        blocks.push(center(`Service Charge (${format.serviceChargeRate}%): ${serviceCharge.toFixed(2)} ${format.currency}`));
       }
-      if (discount > 0) {
-        sections.push({ Text: { text: `Discount: -${discount.toFixed(2)} ${format.currency}`, align: 'Center' } });
+      if (discount > 0) blocks.push(center(`Discount: -${discount.toFixed(2)} ${format.currency}`));
+      if (tax > 0) blocks.push(center(`Tax: ${tax.toFixed(2)} ${format.currency}`));
+      blocks.push(divider, center(`TOTAL: ${total.toFixed(2)} ${format.currency}`, true), divider);
+      if (format.receiptFooter) blocks.push(center(format.receiptFooter));
+      if (typeof format.showRefundPolicy === 'string' && format.showRefundPolicy) {
+        blocks.push(center(format.showRefundPolicy));
       }
-      if (tax > 0) {
-        sections.push({ Text: { text: `Tax: ${tax.toFixed(2)} ${format.currency}`, align: 'Center' } });
-      }
+      blocks.push(
+        center('This is only for use inside the business.', true),
+        center('Do not use this as a sales receipt.', true),
+      );
 
-      sections.push({ Text: { text: '--------------------------------', align: 'Center' } });
-      sections.push({ Text: { text: `TOTAL: ${total.toFixed(2)} ${format.currency}`, align: 'Center', style: 'bold' } });
-      sections.push({ Text: { text: '--------------------------------', align: 'Center' } });
-      sections.push({ Text: { text: format.receiptFooter, align: 'Center' } });
-
-      if (format.showRefundPolicy) {
-        sections.push({ Text: { text: format.showRefundPolicy, align: 'Center' } });
-      }
-      sections.push({ Text: { text: 'This is only for use inside the business.', align: 'Center', style: 'bold' } });
-      sections.push({ Text: { text: 'Do not use this as a sales receipt.', align: 'Center', style: 'bold' } });
-      sections.push({ Feed: { feed_type: 'lines', value: 3 } });
-      sections.push({ Cut: { mode: 'partial', feed: 0 } });
-
-      await print_thermal_printer({
-        printer: printerName,
-        paper_size: 'Mm80',
-        options: { code_page: 6, encode: 'WINDOWS_1252' },
-        sections,
-      } as any);
+      await printReceiptImage(selectedPrinter, blocks);
 
       toast.success('Receipt printed');
     } catch (error) {

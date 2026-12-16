@@ -167,7 +167,7 @@ export const settings: Record<string, string> = {
   "Changes work the next time the person signs in or reloads the page. These settings don't change the desktop till app.": "ለውጦቹ ሰውየው በሚቀጥለው ሲገባ ወይም ገጹን ሲያድስ ይሰራሉ። እነዚህ ሴቲንጎች የዴስክቶፕ ካሹን አይቀይሩም።",
   "No locations": "ቦታ የለም",
   "All {length}": "ሁሉም {length}",
-  "{length} of {length}": "{length} ከ{length}",
+  "{n} of {total}": "{n} ከ{total}",
 
   // Telegram alerts
   "Times and limits": "ሰዓትና ገደቦች",

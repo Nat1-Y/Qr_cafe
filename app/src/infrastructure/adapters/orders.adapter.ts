@@ -20,6 +20,8 @@ import {
   getTicketShowPrices,
   getPrintCopies,
   isNumberOnly,
+  getPaperSize,
+  getTicketPaperSize,
 } from "@/infrastructure/printing/printer-config";
 import {
   and,
@@ -91,36 +93,6 @@ const ORDER_TICKET_COLUMN_ALIGNS: ("left" | "right" | "center")[] = [
   "center",
   "center",
 ];
-
-/**
- * Word-wrap free text (e.g. an order note) into lines that fit an 80mm ticket.
- * The receipt `text` block doesn't wrap — it ellipsis-truncates — so a long note
- * would otherwise be cut off. ~40 chars/line is conservative for the bold font.
- */
-const wrapTicketText = (text: string, maxChars = 40): string[] => {
-  const words = String(text || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (candidate.length <= maxChars) {
-      line = candidate;
-      continue;
-    }
-    if (line) lines.push(line);
-    // Hard-break a single token longer than the line width.
-    line = word;
-    while (line.length > maxChars) {
-      lines.push(line.slice(0, maxChars));
-      line = line.slice(maxChars);
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
-};
 
 const findOrder = async (id: string) => {
   return findByIdOrRemote(localDbTables.orders, id);
@@ -2168,9 +2140,7 @@ const ordersAdapterImpl = {
           ];
           const itemNote = String(item.note || item.notes || "").trim();
           if (itemNote) {
-            for (const line of wrapTicketText(`- ${itemNote}`)) {
-              itemBlocks.push({ kind: "text", text: line, align: "center", bold: true });
-            }
+            itemBlocks.push({ kind: "text", text: `- ${itemNote}`, align: "center", bold: true, wrap: true });
           }
           return itemBlocks;
         }),
@@ -2197,14 +2167,7 @@ const ordersAdapterImpl = {
         blocks.push(
           { kind: "divider" },
           { kind: "text", text: "NOTE", align: "center", bold: true },
-          ...wrapTicketText(orderNote).map(
-            (line): ReceiptBlock => ({
-              kind: "text",
-              text: line,
-              align: "center",
-              bold: true,
-            }),
-          ),
+          { kind: "text", text: orderNote, align: "center", bold: true, wrap: true },
         );
       }
 
@@ -2218,10 +2181,11 @@ const ordersAdapterImpl = {
       blocks: ReceiptBlock[],
       printerName: string,
       copies: number,
+      size: number,
     ) => {
       const deptPrinter =
         resolvePrinter(printerName, availablePrinters) || targetPrinter;
-      const imageDatas = await renderReceiptImages(blocks);
+      const imageDatas = await renderReceiptImages(blocks, size);
       const printerKey = String(deptPrinter || "").trim();
       for (let copy = 0; copy < Math.max(1, copies); copy += 1) {
         if (!jobsByPrinter[printerKey]) {
@@ -2264,6 +2228,7 @@ const ordersAdapterImpl = {
               [{ kind: "number", text: String(n) }],
               pick.printer,
               station.copies,
+              getTicketPaperSize(dept, station),
             );
             continue;
           }
@@ -2275,7 +2240,7 @@ const ordersAdapterImpl = {
             ? showPricesOnTicket
             : station.showPrices;
           const blocks = buildTicketBlocks(deptItems, headerLabel, showPrices);
-          await queueTicket(blocks, pick.printer, station.copies);
+          await queueTicket(blocks, pick.printer, station.copies, getTicketPaperSize(dept, station));
         }
       } else {
         // Default: a single prep ticket to the department's printer, or the
@@ -2294,7 +2259,7 @@ const ordersAdapterImpl = {
           `DEPT: ${dept.toUpperCase()}`,
           showPrices,
         );
-        await queueTicket(blocks, pick.printer, getPrintCopies());
+        await queueTicket(blocks, pick.printer, getPrintCopies(), getTicketPaperSize(dept));
       }
     }
 
@@ -2477,9 +2442,7 @@ const ordersAdapterImpl = {
           ];
           const itemNote = String(item.note || item.notes || "").trim();
           if (itemNote) {
-            for (const line of wrapTicketText(`- ${itemNote}`)) {
-              itemBlocks.push({ kind: "text", text: line, align: "center", bold: true });
-            }
+            itemBlocks.push({ kind: "text", text: `- ${itemNote}`, align: "center", bold: true, wrap: true });
           }
           return itemBlocks;
         }),
@@ -2509,10 +2472,11 @@ const ordersAdapterImpl = {
       blocks: ReceiptBlock[],
       printerName: string,
       copies: number,
+      size: number,
     ) => {
       const deptPrinter =
         resolvePrinter(printerName, availablePrinters) || targetPrinter;
-      const imageDatas = await renderReceiptImages(blocks);
+      const imageDatas = await renderReceiptImages(blocks, size);
       const printerKey = String(deptPrinter || "").trim();
       for (let copy = 0; copy < Math.max(1, copies); copy += 1) {
         if (!jobsByPrinter[printerKey]) {
@@ -2553,6 +2517,7 @@ const ordersAdapterImpl = {
               [{ kind: "number", text: String(findCustomerNumber(order.id)) }],
               pick.printer,
               station.copies,
+              getTicketPaperSize(dept, station),
             );
             continue;
           }
@@ -2565,7 +2530,7 @@ const ordersAdapterImpl = {
             headerLabel,
             showPrices,
           );
-          await queueTicket(blocks, pick.printer, station.copies);
+          await queueTicket(blocks, pick.printer, station.copies, getTicketPaperSize(dept, station));
         }
       } else {
         const pick = pickPrinter(getPrinterForDepartment(dept));
@@ -2579,7 +2544,7 @@ const ordersAdapterImpl = {
           `DEPT: ${dept.toUpperCase()}`,
           showPrices,
         );
-        await queueTicket(blocks, pick.printer, getPrintCopies());
+        await queueTicket(blocks, pick.printer, getPrintCopies(), getTicketPaperSize(dept));
       }
     }
 
@@ -2734,9 +2699,7 @@ const ordersAdapterImpl = {
           ];
           const itemNote = String(item.note || item.notes || "").trim();
           if (itemNote) {
-            for (const line of wrapTicketText(`- ${itemNote}`)) {
-              itemBlocks.push({ kind: "text", text: line, align: "center", bold: true });
-            }
+            itemBlocks.push({ kind: "text", text: `- ${itemNote}`, align: "center", bold: true, wrap: true });
           }
           return itemBlocks;
         }),
@@ -2755,10 +2718,11 @@ const ordersAdapterImpl = {
       blocks: ReceiptBlock[],
       printerName: string,
       copies: number,
+      size: number,
     ) => {
       const deptPrinter =
         resolvePrinter(printerName, availablePrinters) || targetPrinter;
-      const imageDatas = await renderReceiptImages(blocks);
+      const imageDatas = await renderReceiptImages(blocks, size);
       const printerKey = String(deptPrinter || "").trim();
       for (let copy = 0; copy < Math.max(1, copies); copy += 1) {
         if (!jobsByPrinter[printerKey]) {
@@ -2785,7 +2749,7 @@ const ordersAdapterImpl = {
           if (!pick) continue;
           const headerLabel = station.label || `DEPT: ${dept.toUpperCase()}`;
           const blocks = buildCancelledTicketBlocks(deptItems, headerLabel);
-          await queueTicket(blocks, pick.printer, station.copies);
+          await queueTicket(blocks, pick.printer, station.copies, getTicketPaperSize(dept, station));
         }
       } else {
         const pick = pickPrinter(getPrinterForDepartment(dept));
@@ -2794,7 +2758,7 @@ const ordersAdapterImpl = {
           deptItems,
           `DEPT: ${dept.toUpperCase()}`,
         );
-        await queueTicket(blocks, pick.printer, getPrintCopies());
+        await queueTicket(blocks, pick.printer, getPrintCopies(), getTicketPaperSize(dept));
       }
     }
 
@@ -2864,7 +2828,7 @@ const ordersAdapterImpl = {
       { kind: "text", text: "Printer works!", align: "center" },
     ];
 
-    const imageDatas = await renderReceiptImages(blocks);
+    const imageDatas = await renderReceiptImages(blocks, getPaperSize());
     const job = createPrintJob(imageDatas, targetPrinter);
     await print_thermal_printer(job as any);
     return true;

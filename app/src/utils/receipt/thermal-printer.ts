@@ -3,7 +3,7 @@
  * sent as a single bitmap section so Amharic / Ge'ez text prints correctly —
  * ESC/POS text mode cannot encode Ethiopic glyphs.
  */
-import { getActivePrinterName } from "@/infrastructure/printing/printer-config";
+import { getActivePrinterName, getPaperSize } from "@/infrastructure/printing/printer-config";
 import { renderReceiptImages, ReceiptBlock } from "@/utils/receiptImage";
 
 /** True when running inside the Tauri desktop shell (native printing available). */
@@ -41,13 +41,15 @@ export async function resolveThermalPrinterName(): Promise<string> {
  * Render the given blocks to an image and print one 80mm copy on `printerName`,
  * followed by a feed + partial cut. Long receipts render as multiple image
  * strips so no single raster command exceeds what printer firmware accepts.
+ * `size` is the paper size (1 = normal); this till's size when not given.
  */
 export async function printReceiptImage(
   printerName: string,
   blocks: ReceiptBlock[],
+  size: number = getPaperSize(),
 ): Promise<void> {
   const { print_thermal_printer } = await import("tauri-plugin-thermal-printer");
-  const imageDatas = await renderReceiptImages(blocks);
+  const imageDatas = await renderReceiptImages(blocks, size);
   await print_thermal_printer({
     printer: printerName,
     paper_size: "Mm80",
