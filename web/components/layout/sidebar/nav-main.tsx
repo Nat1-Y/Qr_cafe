@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -24,8 +24,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ChevronRight } from "@/components/icons";
+import { getToken } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useIsClient } from "@/hooks/use-is-client";
+import { onPermissionsChange, permissionsVersion } from "@/lib/permissions";
 
 import { isOn, visibleNav, type NavArea, type NavLink, type VisibleNav } from "./nav-data";
 
@@ -137,7 +139,13 @@ export function NavMain() {
   const pathname = usePathname();
   // Roles come from the sign-in cookie, so read them after the first paint.
   const isClient = useIsClient();
-  const nav = useMemo<VisibleNav | null>(() => (isClient ? visibleNav() : null), [isClient]);
+  // Drawn again when the permissions change, so the menu never shows old links.
+  const version = useSyncExternalStore(onPermissionsChange, permissionsVersion, () => 0);
+  const nav = useMemo<VisibleNav | null>(
+    () => (isClient && getToken() ? visibleNav() : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isClient, version],
+  );
 
   const active = useMemo(() => {
     if (!nav) return "";

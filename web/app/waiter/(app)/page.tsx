@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ListIcon, LogOutIcon, PlusIcon } from "@/components/icons";
 
+import { BackButton } from "@/components/waiter/BackButton";
 import BranchBadge from "@/components/waiter/BranchBadge";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
 import { useWaiterData } from "@/components/waiter/dashboard/useWaiterData";
@@ -41,6 +42,7 @@ export default function WaiterDashboardPage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
+        <BackButton />
         <Skeleton className="h-10 w-48" />
         <Skeleton className="h-16 w-full rounded-full" />
         <Skeleton className="h-64 w-full rounded-card" />
@@ -50,6 +52,8 @@ export default function WaiterDashboardPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
+      <BackButton />
+
       {/* Hello, and sign out (My profile is on the New order screen) */}
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">

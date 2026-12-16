@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, KeyRound } from "@/components/icons";
+import { KeyRound } from "@/components/icons";
 import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
+import { BackButton } from "@/components/waiter/BackButton";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
 import { waiterServices } from "@/lib/waiter/api";
 import { friendlyError } from "@/lib/errors";
@@ -18,7 +18,6 @@ const isValidPin = (pin: string) => /^\d{4}$/.test(pin);
 
 /** Waiter profile: only one job, changing the 4-number PIN. Big and easy. */
 export default function WaiterProfilePage() {
-  const router = useRouter();
   const { user } = useWaiterAuth();
 
   const [saving, setSaving] = useState(false);
@@ -49,10 +48,7 @@ export default function WaiterProfilePage() {
 
   return (
     <div className="mx-auto max-w-md space-y-6 p-4 md:p-8">
-      <Button variant="ghost" className="h-12 px-3 text-base" onClick={() => router.push("/waiter")}>
-        <ArrowLeft className="size-5" />
-        Home
-      </Button>
+      <BackButton />
 
       <form onSubmit={savePin} className="space-y-6 rounded-card bg-card p-6 shadow-soft sm:p-8">
         <div className="flex flex-col items-center gap-3 text-center">

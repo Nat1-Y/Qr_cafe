@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import {
+  getWaiterToken,
   getWaiterUser,
   setWaiterUser,
   waiterLogin,
@@ -36,7 +37,8 @@ export function WaiterAuthProvider({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setUser(getWaiterUser());
+    // No sign-in left (it ran out): not signed in, whatever is saved.
+    setUser(getWaiterToken() ? getWaiterUser() : null);
     setLoading(false);
   }, []);
 

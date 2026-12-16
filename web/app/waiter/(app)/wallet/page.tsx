@@ -2,8 +2,7 @@
 
 import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeftIcon } from "@/components/icons";
+import { BackButton } from "@/components/waiter/BackButton";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/segmented";
@@ -41,12 +40,8 @@ export default function WaiterWalletPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
-      <header className="flex items-center gap-2">
-        <Button variant="ghost" size="icon-lg" asChild aria-label="Back" title="Back">
-          <Link href="/waiter">
-            <ArrowLeftIcon className="size-5" />
-          </Link>
-        </Button>
+      <BackButton />
+      <header>
         <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] sm:text-title">My wallet</h1>
       </header>
 

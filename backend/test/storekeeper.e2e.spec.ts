@@ -105,6 +105,31 @@ describe("Signing in on a storekeeper's own phone", () => {
   });
 });
 
+describe("Orders and money are not a storekeeper's", () => {
+  beforeAll(() => resetRateLimits(app));
+
+  it("refuses orders, sales totals, payments and expenses, for storekeepers and purchasers", async () => {
+    const buyer = (await person("purchaser")).token;
+    for (const token of [keeper, buyer]) {
+      for (const path of ["orders?page=1&limit=25", "orders/z-report", "payments/history", "payments/customer", "expenses", "organizations"]) {
+        await as(token)(http().get(`/api/${path}`)).expect(403);
+      }
+      const mine = await as(token)(http().get("/api/role-permissions/me")).expect(200);
+      expect(mine.body.data.permissions.orders.read).toBe(false);
+      expect(mine.body.data.permissions.payments.read).toBe(false);
+      expect(mine.body.data.permissions.inventory.read).toBe(true);
+    }
+  });
+
+  it("stays closed when the owner's role settings say open; managers still get in", async () => {
+    const me = await as(owner)(http().get("/api/role-permissions/me")).expect(200);
+    await as(owner)(http().put("/api/role-permissions/storekeeper")).send({ permissions: me.body.data.permissions }).expect(200);
+    await as(keeper)(http().get("/api/orders?page=1&limit=25")).expect(403);
+    const manager = (await person("admin")).token;
+    await as(manager)(http().get("/api/orders?page=1&limit=25")).expect(200);
+  });
+});
+
 describe("New item in a store", () => {
   const sugar = `Sugar ${randomUUID().slice(0, 6)}`;
   let sugarId: string;

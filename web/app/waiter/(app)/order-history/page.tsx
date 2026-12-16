@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
+import { BackButton } from "@/components/waiter/BackButton";
 import LoadingSpinner from "@/components/waiter/LoadingSpinner";
 import { X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,12 @@ export default function OrderHistoryPage() {
   } = useWaiterOrderHistory();
 
   if (loading) {
-    return <LoadingSpinner text="Loading your orders…" />;
+    return (
+      <div className="mx-auto max-w-5xl p-4 md:p-8">
+        <BackButton />
+        <LoadingSpinner text="Loading your orders…" />
+      </div>
+    );
   }
 
   const setTodayPreset = () => {
@@ -53,6 +59,7 @@ export default function OrderHistoryPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
+      <BackButton />
       <OrderHistoryHeader
         totalOrdersCount={orders.length}
         onNewOrder={() => router.push("/waiter/create-order")}

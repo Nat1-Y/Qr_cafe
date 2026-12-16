@@ -1,6 +1,7 @@
 import { API_BASE } from "@/lib/api";
 import { getDeviceToken } from "@/lib/waiter/device";
 import { messageForStatus } from "@/lib/errors";
+import { forgetWaiter } from "@/lib/waiter/memory";
 
 export type WaiterUser = {
   id: string;
@@ -76,6 +77,7 @@ export async function waiterLogin(
 export function waiterLogout() {
   document.cookie = `${TOKEN_COOKIE}=; path=/; max-age=0`;
   localStorage.removeItem(USER_KEY);
+  forgetWaiter();
 }
 
 export function getWaiterToken(): string | null {

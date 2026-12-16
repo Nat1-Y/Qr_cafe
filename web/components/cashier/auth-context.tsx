@@ -11,6 +11,7 @@ import React, {
 import {
   cashierLogin,
   cashierLogout,
+  getCashierToken,
   getCashierUser,
   saveCashierSections,
   type CashierUser,
@@ -37,7 +38,8 @@ export function CashierAuthProvider({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setUser(getCashierUser());
+    // No sign-in left (it ran out): not signed in, whatever is saved.
+    setUser(getCashierToken() ? getCashierUser() : null);
     setLoading(false);
   }, []);
 

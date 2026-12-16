@@ -15,6 +15,7 @@ import {
 import { buildWaiterOrderLines, waiterCartTotal } from "@/lib/ordering/cart";
 import { formatETB } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
+import { doneAddingItems, readDraft, saveDraft } from "@/lib/waiter/memory";
 
 export const useWaiterCreateOrder = () => {
   const { user, logout } = useWaiterAuth();
@@ -50,9 +51,14 @@ export const useWaiterCreateOrder = () => {
   const [selectedMainCategory, setSelectedMainCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [creatingOrder, setCreatingOrder] = useState(false);
-  const [selectedTable, setSelectedTable] = useState("");
-  const [orderItems, setOrderItems] = useState<any[]>([]);
-  const [notes, setNotes] = useState("");
+  // An order started before going Home (or to My orders) is still here on the way back.
+  const [draft] = useState(() => readDraft<any>(user?.id, orderIdParam));
+  const [selectedTable, setSelectedTable] = useState(draft?.selectedTable ?? "");
+  const [orderItems, setOrderItems] = useState<any[]>(draft?.orderItems ?? []);
+  const [notes, setNotes] = useState(draft?.notes ?? "");
+  useEffect(() => {
+    if (user?.id) saveDraft(user.id, orderIdParam, { orderItems, notes, selectedTable });
+  }, [user?.id, orderIdParam, orderItems, notes, selectedTable]);
   const [allTables, setAllTables] = useState<any[]>([]);
   const [forceTableSelection, setForceTableSelection] = useState(false);
   const [showAvailability, setShowAvailability] = useState(false);
@@ -479,6 +485,7 @@ export const useWaiterCreateOrder = () => {
         toast.success("Items added to the order");
         setOrderItems([]);
         setNotes("");
+        doneAddingItems();
         router.push("/waiter/order-history");
         return;
       }
