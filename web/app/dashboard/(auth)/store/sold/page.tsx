@@ -18,11 +18,11 @@ import { useIsStorekeeper } from "@/components/store/store-shell";
 /** "5 bottles + 27 shots", with big numbers and small units. */
 function Amount({ qty, item, big }: { qty: number; item: SoldItem; big?: boolean }) {
   return (
-    <span className="inline-flex flex-wrap items-baseline justify-end gap-x-1.5">
+    <span className="inline-flex flex-wrap items-baseline justify-end gap-x-1.5 font-bold text-foreground">
       {amountParts(qty, item).map(([n, unit], i) => (
         <span key={unit} className="whitespace-nowrap">
           {i > 0 && <span className="mr-1.5">+</span>}
-          <span className={cn("tabular-nums", big && "text-2xl leading-none font-semibold text-foreground")}>
+          <span className={cn("tabular-nums", big && "text-2xl leading-none")}>
             {qtyText(n)}
           </span>{" "}
           <span>{unitWord(n, unit)}</span>
@@ -128,15 +128,15 @@ export default function StoreSoldPage() {
                         key={item.inventory_item_id}
                         className="flex items-center justify-between gap-4 rounded-2xl px-3 py-3.5 even:bg-muted/40">
                         <div className="min-w-0">
-                          <p data-no-translate className="text-base leading-snug font-semibold break-words text-foreground">
+                          <p data-no-translate className="text-base leading-snug font-bold break-words text-foreground">
                             {item.name}
                           </p>
-                          <p className="flex flex-wrap gap-x-1.5 text-sm text-muted-foreground">
+                          <p className="flex flex-wrap items-baseline gap-x-1.5 text-base text-muted-foreground">
                             <span>Left now</span>
                             <Amount qty={item.left} item={item} />
                           </p>
                         </div>
-                        <p className="shrink-0 text-right text-sm font-medium text-muted-foreground">
+                        <p className="shrink-0 text-right text-base">
                           <Amount qty={item.sold} item={item} big />
                         </p>
                       </li>

@@ -125,7 +125,7 @@ export function ItemCard({
     <article aria-label={item.name} className="flex flex-col justify-between gap-5 rounded-card bg-card p-5 shadow-soft">
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-3">
-          <h3 data-no-translate className="min-w-0 text-lg leading-snug font-semibold break-words text-foreground">
+          <h3 data-no-translate className="min-w-0 text-lg leading-snug font-bold break-words text-foreground">
             {item.name}
           </h3>
           {/* Only said when something is wrong. */}
@@ -142,17 +142,25 @@ export function ItemCard({
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           {amounts.map(([n, unit], i) => (
             <span key={unit} className="whitespace-nowrap">
-              {i > 0 && <span className="mr-2 text-2xl font-medium text-muted-foreground">+</span>}
-              <span className="text-4xl leading-none font-semibold text-foreground tabular-nums">{qtyText(n)}</span>{" "}
-              <span className="text-base font-medium text-muted-foreground">{unitWord(n, unit)}</span>
+              {i > 0 && <span className={cn("mr-2 text-2xl font-bold", tone.ink)}>+</span>}
+              <span className="text-4xl leading-none font-bold text-foreground tabular-nums">{qtyText(n)}</span>{" "}
+              <span className="text-lg font-bold text-foreground">{unitWord(n, unit)}</span>
             </span>
           ))}
         </p>
         {bigUnit && (
-          <p className="text-sm text-muted-foreground">
-            {parts && `${qtyText(qty)} ${unitWord(qty, item.base_unit)} · `}1 {unitWord(1, item.unit)} = {qtyText(pieces)}{" "}
-            {unitWord(pieces, item.base_unit)}
-          </p>
+          <div className="flex flex-wrap gap-2 text-base leading-snug font-bold tabular-nums">
+            {/* What one bottle (or box) holds. */}
+            <p className={cn("rounded-2xl px-3.5 py-2", tone.tile, tone.ink)}>
+              {`1 ${unitWord(1, item.unit)} = ${qtyText(pieces)} ${unitWord(pieces, item.base_unit)}`}
+            </p>
+            {/* All of it in shots; with no full bottle the big number already says so. */}
+            {parts && parts.bottles > 0 && (
+              <p className="rounded-2xl bg-muted px-3.5 py-2 text-foreground">
+                {`${qtyText(qty)} ${unitWord(qty, item.base_unit)}`}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
