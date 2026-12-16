@@ -11,7 +11,7 @@ import { Segmented } from "@/components/segmented";
  * Date choices: today, one day you pick, or a date range. The quiet (inline)
  * look also offers yesterday, this week (from Monday) and this month.
  */
-export type DateFilterPreset = "today" | "yesterday" | "week" | "month" | "custom" | "range";
+export type DateFilterPreset = "today" | "yesterday" | "week" | "month" | "all" | "custom" | "range";
 export type DateRange = { from?: string; to?: string };
 
 export const DATE_PRESETS: { value: DateFilterPreset; label: string }[] = [
@@ -27,6 +27,15 @@ const QUICK_PRESETS: { value: DateFilterPreset; label: string }[] = [
   { value: "month", label: "This month" },
   { value: "custom", label: "Custom" },
   { value: "range", label: "Date range" },
+];
+
+// Only on pages that pass `allTime`. The server needs a start day, so "All
+// time" starts long before any business joined.
+const ALL_TIME_FROM = "2000-01-01";
+const QUICK_PRESETS_ALL: typeof QUICK_PRESETS = [
+  ...QUICK_PRESETS.slice(0, 4),
+  { value: "all", label: "All time" },
+  ...QUICK_PRESETS.slice(4),
 ];
 
 /** yyyy-mm-dd in local time. */
@@ -81,6 +90,7 @@ function quickRange(preset: DateFilterPreset, now: Date): DateRange | null {
     return { from: day(new Date(y, m, d - back)), to: day(now) };
   }
   if (preset === "month") return { from: day(new Date(y, m, 1)), to: day(now) };
+  if (preset === "all") return { from: ALL_TIME_FROM, to: day(now) };
   return null;
 }
 
@@ -96,6 +106,7 @@ export function rangeLabel(preset: DateFilterPreset, from?: string, to?: string)
   if (preset === "yesterday") return `Yesterday, ${shortDay(from ?? "")}`;
   if (preset === "week") return `This week, ${shortDay(from ?? "")} to ${shortDay(to ?? "")}`;
   if (preset === "month") return `This month, ${shortDay(from ?? "")} to ${shortDay(to ?? "")}`;
+  if (preset === "all") return "All time";
   if (preset === "custom" || from === to) return niceDay(from ?? "");
   return `${niceDay(from ?? "")} to ${niceDay(to ?? "")}`;
 }
@@ -114,6 +125,7 @@ export function DateFilterBar({
   viewingPrefix = "Showing:",
   showViewingBadge = true,
   inline = false,
+  allTime = false,
   className = "",
 }: {
   defaultPreset?: DateFilterPreset;
@@ -125,6 +137,8 @@ export function DateFilterBar({
   showViewingBadge?: boolean;
   /** Quiet look: one pill switch with the day boxes beside it, no card. */
   inline?: boolean;
+  /** Also offer "All time" (inline look only). */
+  allTime?: boolean;
   className?: string;
 }) {
   const [preset, setPreset] = useState<DateFilterPreset>(defaultPreset);
@@ -156,7 +170,7 @@ export function DateFilterBar({
     const box = "h-10 w-auto rounded-full bg-card shadow-soft border-0";
     return (
       <div className={`flex min-w-0 flex-wrap items-center gap-2 ${className}`}>
-        <Segmented aria-label="Date" value={preset} onChange={setPreset} options={QUICK_PRESETS} />
+        <Segmented aria-label="Date" value={preset} onChange={setPreset} options={allTime ? QUICK_PRESETS_ALL : QUICK_PRESETS} />
         {preset === "custom" && (
           <Input type="date" aria-label="Day" max={today} value={customDate} onChange={(e) => setCustomDate(e.target.value)} className={box} />
         )}

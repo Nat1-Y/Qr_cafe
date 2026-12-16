@@ -5,6 +5,7 @@ import {
   ReceiptTextIcon,
   CreditCardIcon,
   CoffeeIcon,
+  Coins as CoinsIcon,
   UtensilsCrossedIcon,
   SmartphoneIcon,
   WarehouseIcon,
@@ -95,6 +96,7 @@ export const ownerAreas: NavArea[] = [
     home: "/dashboard/daily",
     homeOnly: true,
     items: [
+      { title: "My money", href: "/dashboard/payments/mine", icon: CoinsIcon, ownerOnly: true },
       { title: "Orders", href: "/dashboard/orders", icon: ReceiptTextIcon, resource: "orders" },
       { title: "Payments", href: "/dashboard/payments", icon: CreditCardIcon, resource: "payments" },
       { title: "Customer payments", href: "/dashboard/payments/customer", icon: SmartphoneIcon, resource: "payments" },

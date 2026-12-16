@@ -9,6 +9,7 @@ import {
   BanknoteIcon,
   ChevronDownIcon,
   CoffeeIcon,
+  Coins as CoinsIcon,
   ReceiptTextIcon,
   SmartphoneIcon,
   WalletIcon,
@@ -35,9 +36,20 @@ type Section = {
   icon: IconType;
   tone: Tone;
   View: ComponentType;
+  /** Takes the whole row. */
+  wide?: boolean;
 };
 
 const sections: Record<string, Section> = {
+  "/dashboard/payments/mine": {
+    key: "mine",
+    title: "My money",
+    blurb: "In your hand and with waiters",
+    icon: CoinsIcon,
+    tone: tones.sea,
+    View: dynamic(() => import("../payments/mine/page"), { loading: opening }),
+    wide: true,
+  },
   "/dashboard/orders": {
     key: "orders",
     title: "Orders",
@@ -170,6 +182,7 @@ function DailyWork() {
                     "shadow-soft transition-[transform,filter,opacity] duration-300 ease-out hover:brightness-110 motion-safe:hover:-translate-y-0.5",
                     "focus-visible:ring-4 focus-visible:ring-ring",
                     c.tone.bold,
+                    c.wide && "col-span-full",
                     open && !isOpen && "opacity-55 hover:opacity-90",
                   )}>
                   {/* soft light circle in the corner */}

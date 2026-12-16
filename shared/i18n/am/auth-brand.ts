@@ -62,6 +62,11 @@ export const authBrand: Record<string, string> = {
   "Daily work": "የእለት ስራ",
   // Daily work cards
   "Tap a card to open it here.": "ካርዱን ይንኩ፤ መረጃው እዚሁ ይከፈታል።",
+  "My money": "ገንዘቤ",
+  "In your hand and with waiters": "እጅዎ የገባና ዌይተር ጋር ያለ ብር",
+  "In my hand": "እጄ የገባ",
+  "With waiters": "ዌይተር ጋር ያለ",
+  "Orders already paid": "የተከፈሉ ኦርደሮች",
   "Every order": "ሁሉም ኦርደሮች",
   "Money your staff took": "ሰራተኞችዎ የተቀበሉት ብር",
   "Paid by phone": "በስልክ የተከፈለ",
