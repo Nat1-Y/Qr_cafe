@@ -56,6 +56,8 @@ interface BearerClaims {
   businessId: string | null;
   branchId: string | null;
   scope: TenantScope;
+  /** Set on a waiter's long sign-in: the only device it works on. */
+  deviceId: string | null;
 }
 
 // Resolves the tenant for every request and runs the handler inside an
@@ -91,6 +93,13 @@ export class TenantMiddleware implements NestMiddleware {
     const deviceToken = req.headers["x-device-token"] as string | undefined;
     const device = deviceToken ? await this.devices.resolveToken(deviceToken) : null;
     const bearer = this.readBearer(req);
+
+    // A waiter's sign-in lasts very long, so it is checked every time: only on
+    // the phone it was made on, and only while the waiter is turned on.
+    if (bearer.claims?.deviceId && !(await this.longSignInHolds(bearer.claims, device))) {
+      if (!anonymous && !isSignInScreenRead(req)) throw new UnauthorizedException(SIGNED_OUT);
+      bearer.claims = null;
+    }
 
     if (device) {
       // Record the check-in (last_seen_at + reported app version) for the
@@ -222,6 +231,14 @@ export class TenantMiddleware implements NestMiddleware {
     return ctx;
   }
 
+  private async longSignInHolds(
+    claims: BearerClaims,
+    device: { deviceId: string } | null,
+  ): Promise<boolean> {
+    if (!claims.sub || !device || device.deviceId !== claims.deviceId) return false;
+    return this.devices.staffStillOn(claims.sub, claims.role, claims.branchId);
+  }
+
   /** May this signed-in person use this device? */
   private claimsFitDevice(
     claims: BearerClaims,
@@ -252,6 +269,7 @@ export class TenantMiddleware implements NestMiddleware {
           businessId: p.business_id ?? null,
           branchId: p.branch_id ?? null,
           scope,
+          deviceId: p.device_id ?? null,
         },
       };
     } catch {

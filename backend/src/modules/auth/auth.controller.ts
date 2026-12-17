@@ -67,6 +67,10 @@ export class AuthController {
 
   // Floor staff sign in for a shift; their sign-in lasts as long as one.
   private static readonly STAFF_SESSION = "12h";
+  // Waiters stay signed in on their phone until they sign out. Such a sign-in
+  // works on that phone only, and stops when the phone is removed or the
+  // waiter is turned off (TenantMiddleware checks both).
+  private static readonly WAITER_PHONE_SESSION = "365d";
   // Platform admins can enter every business, so their sign-in is short.
   private static readonly ADMIN_SESSION = "2h";
   private static readonly WRONG = "Wrong username, password or PIN.";
@@ -269,7 +273,11 @@ export class AuthController {
     const user = await this.staffSignIn(req, body?.name, body?.pin, (u, pin) =>
       this.usersService.verifyPin(u, pin),
     );
-    const token = await this.authService.login(user, undefined, AuthController.STAFF_SESSION);
+    const deviceId = getTenant()?.deviceId;
+    const token =
+      user.role === "cafe_waiter" && deviceId
+        ? await this.authService.login(user, undefined, AuthController.WAITER_PHONE_SESSION, deviceId)
+        : await this.authService.login(user, undefined, AuthController.STAFF_SESSION);
     return {
       status: "success",
       message: "Signed in",

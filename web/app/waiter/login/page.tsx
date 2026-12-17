@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, PackageIcon, SearchIcon, X } from "@/components/icons";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
-import { isDeviceEnrolled } from "@/lib/waiter/device";
+import { clearDeviceEnrollment, isDeviceEnrolled } from "@/lib/waiter/device";
 import { waiterServices } from "@/lib/waiter/api";
 import Logo from "@/components/layout/logo";
 import { PoweredByNyt } from "@/components/brand/nyt-promo";
@@ -115,6 +115,8 @@ export default function WaiterLoginPage() {
 
   const [waiters, setWaiters] = useState<Waiter[]>([]);
   const [loadingWaiters, setLoadingWaiters] = useState(true);
+  // The names couldn't be loaded (no internet, or the system is restarting).
+  const [cantReach, setCantReach] = useState(false);
   const [query, setQuery] = useState("");
 
   const [selected, setSelected] = useState<Waiter | null>(null);
@@ -137,10 +139,14 @@ export default function WaiterLoginPage() {
     if (isAuthenticated) router.replace("/waiter/create-order");
   }, [authLoading, isAuthenticated, router]);
 
+  // Keeps trying until the names arrive. A failed try is never shown as
+  // "no waiters yet": that sent every waiter to the manager for nothing.
   useEffect(() => {
+    if (authLoading || !isDeviceEnrolled()) return;
     let active = true;
-    (async () => {
-      setLoadingWaiters(true);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      clearTimeout(timer);
       try {
         const res: any = await waiterServices.users.getWaiters();
         const list: Waiter[] = res?.data?.data?.users ?? res?.data?.users ?? [];
@@ -150,17 +156,29 @@ export default function WaiterLoginPage() {
               .filter((u) => nameOf(u).trim())
               .sort((a, b) => nameOf(a).localeCompare(nameOf(b))),
           );
+          setCantReach(false);
+          setLoadingWaiters(false);
         }
-      } catch {
-        if (active) setWaiters([]);
-      } finally {
-        if (active) setLoadingWaiters(false);
+      } catch (err: any) {
+        if (!active) return;
+        if (err?.response?.status === 401) {
+          // The owner removed this phone from the Devices page.
+          clearDeviceEnrollment();
+          router.replace("/waiter/enroll");
+          return;
+        }
+        setCantReach(true);
+        timer = setTimeout(load, 4000);
       }
-    })();
+    };
+    void load();
+    window.addEventListener("online", load);
     return () => {
       active = false;
+      clearTimeout(timer);
+      window.removeEventListener("online", load);
     };
-  }, []);
+  }, [authLoading, router]);
 
   useEffect(() => {
     let active = true;
@@ -300,8 +318,13 @@ export default function WaiterLoginPage() {
             ) : null}
 
             {loadingWaiters ? (
-              <div className="flex justify-center py-16 text-muted-foreground">
+              <div className="flex flex-col items-center gap-4 py-16 text-center text-muted-foreground">
                 <Loader2 className="size-7 animate-spin" />
+                {cantReach ? (
+                  <p role="status" className="text-base">
+                    Can&apos;t connect right now. Trying again by itself…
+                  </p>
+                ) : null}
               </div>
             ) : waiters.length === 0 ? (
               <p className="py-16 text-center text-base text-muted-foreground">

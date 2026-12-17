@@ -8,6 +8,7 @@
 // device to its branch (see backend TenantMiddleware).
 
 import { API_BASE } from "@/lib/api";
+import { setupFromText, setupToText } from "@/lib/waiter/setup-text";
 
 export interface DeviceEnrollment {
   token: string;
@@ -19,13 +20,40 @@ export interface DeviceEnrollment {
 
 const STORAGE_KEY = "wp_device";
 
+// The set-up is kept in three places, so a phone that loses one still has it:
+// localStorage, a cookie with the same name, and the installed app's own
+// start address (app/waiter.webmanifest puts it there, after the #). The last
+// one even survives "clear browsing data".
 export function getDeviceEnrollment(): DeviceEnrollment | null {
   if (typeof window === "undefined") return null;
+  return readSaved() ?? readCookieCopy();
+}
+
+function readSaved(): DeviceEnrollment | null {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    const d = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    return d?.token ? d : null;
   } catch {
     return null;
   }
+}
+
+function readCookieCopy(): DeviceEnrollment | null {
+  const m = document.cookie.match(new RegExp(`(?:^|; )${STORAGE_KEY}=([^;]+)`));
+  return m ? setupFromText(m[1]) : null;
+}
+
+/** On every start: bring a lost copy back, and ask the phone to keep them all. */
+export function keepDeviceEnrollment(): void {
+  const fromIcon = /^#phone=(.+)$/.exec(window.location.hash);
+  const found = getDeviceEnrollment() ?? (fromIcon ? setupFromText(fromIcon[1]) : null);
+  if (fromIcon) {
+    // Not left in the address, where it could be shared by mistake.
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }
+  if (!found) return;
+  setDeviceEnrollment(found);
+  void navigator.storage?.persist?.().catch(() => undefined);
 }
 
 export function getDeviceToken(): string | null {
@@ -37,11 +65,31 @@ export function isDeviceEnrolled(): boolean {
 }
 
 export function setDeviceEnrollment(enrollment: DeviceEnrollment): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(enrollment));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(enrollment));
+  } catch {
+    // storage full or blocked: the cookie copy still works
+  }
+  const secure = window.location.protocol === "https:" ? " Secure;" : "";
+  // 400 days is the longest a browser keeps a cookie; every start renews it.
+  document.cookie = `${STORAGE_KEY}=${setupToText(enrollment)}; path=/; max-age=${400 * 24 * 3600}; SameSite=Lax;${secure}`;
+  refreshInstallLink();
+}
+
+/**
+ * Make the browser read the install file again, this time with cookies, so the
+ * installed app carries this phone's set-up.
+ */
+function refreshInstallLink(): void {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  if (!link) return;
+  link.crossOrigin = "use-credentials";
+  link.setAttribute("href", link.getAttribute("href") ?? "/waiter.webmanifest");
 }
 
 export function clearDeviceEnrollment(): void {
   localStorage.removeItem(STORAGE_KEY);
+  document.cookie = `${STORAGE_KEY}=; path=/; max-age=0`;
 }
 
 interface EnrollResponse {

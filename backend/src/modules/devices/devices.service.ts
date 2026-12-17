@@ -54,6 +54,9 @@ export class DevicesService {
   // entry knows its device, so removing a device forgets it straight away.
   private readonly tokenCache = new Map<string, { tenant: DeviceTenant; at: number }>();
 
+  // Same idea for "does this person still work here?" (see staffStillOn).
+  private readonly staffCache = new Map<string, { on: boolean; at: number }>();
+
   // Throttles heartbeat writes so we don't UPDATE branch_devices on every single
   // request. Keyed by token hash -> the last version+time we persisted. We write
   // when the throttle window has elapsed OR the reported app version changed.
@@ -350,6 +353,27 @@ export class DevicesService {
     };
     this.tokenCache.set(key, { tenant, at: now });
     return tenant;
+  }
+
+  /**
+   * Is this person still turned on, with the same role and branch? Asked for
+   * sign-ins that last long, so turning someone off works within a minute.
+   */
+  async staffStillOn(userId: string, role: string | null, branchId: string | null): Promise<boolean> {
+    const key = `${userId}:${role}:${branchId}`;
+    const now = Date.now();
+    const cached = this.staffCache.get(key);
+    // Only a "yes" is remembered: someone turned on again gets in at once.
+    if (cached?.on && now - cached.at < TOKEN_CACHE_TTL_MS) return true;
+    const [row] = await db
+      .select({ is_active: users.is_active, role: users.role, branch_id: users.branch_id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    const on = !!row?.is_active && row.role === role && (row.branch_id ?? null) === branchId;
+    if (on) this.staffCache.set(key, { on, at: now });
+    else this.staffCache.delete(key);
+    return on;
   }
 
   /**

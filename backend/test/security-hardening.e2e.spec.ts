@@ -345,6 +345,48 @@ describe("an owner is the owner on any phone or computer", () => {
   });
 });
 
+describe("3b. a waiter stays signed in on their own phone", () => {
+  const orders = (device: string | null, bearer: string) => {
+    const r = http().get("/api/orders").set("Authorization", `Bearer ${bearer}`);
+    return device ? r.set("X-Device-Token", device) : r;
+  };
+  const exp = (jwt: string) => JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString()).exp as number;
+
+  it("for months, but on that phone only", async () => {
+    const jwt = await waiterJwt(webToken);
+    expect(exp(jwt) * 1000 - Date.now()).toBeGreaterThan(300 * 24 * 3600_000);
+    await orders(webToken, jwt).expect(200);
+    await orders(A.deviceToken, jwt).expect(401); // another device of the branch
+    await orders(null, jwt).expect(401); // copied off the phone
+  });
+
+  it("stops when the waiter is turned off, also if they are turned on as someone else", async () => {
+    const id = randomUUID();
+    await db.insert(users).values({
+      id, business_id: A.businessId, branch_id: A.branchId, name: "Leaver L", username: `leaver-${id.slice(0, 8)}`,
+      role: "cafe_waiter", password_hash: "x", pin_hash: await hash("7153", 4),
+    });
+    const jwt = (await pinLogin(webToken, "Leaver L", "7153").expect(201)).body.token.access_token;
+    await db.update(users).set({ is_active: false }).where(eq(users.id, id));
+    await orders(webToken, jwt).expect(401);
+    await db.update(users).set({ is_active: true, role: "cashier" }).where(eq(users.id, id));
+    await orders(webToken, jwt).expect(401);
+  });
+
+  it("stops when the phone is removed, and its sign-in screen says so", async () => {
+    const token = randomBytes(32).toString("hex");
+    const [phone] = await db
+      .insert(branchDevices)
+      .values({ business_id: A.businessId, branch_id: A.branchId, name: "Lost phone", token_hash: sha256(token), status: "active", kind: "web" })
+      .returning();
+    const jwt = await waiterJwt(token);
+    await orders(token, jwt).expect(200);
+    await http().delete(`/api/devices/${phone.id}`).query({ branch_id: A.branchId }).set("Authorization", `Bearer ${await ownerJwt()}`).expect(200);
+    await orders(token, jwt).expect(401);
+    await http().get("/api/users/public").set("X-Device-Token", token).expect(401);
+  });
+});
+
 describe("4. bulk staff sync stays inside its own branch", () => {
   it("can't change a person in another business or another branch", async () => {
     for (const victim of [B.waiterId, A2.waiterId]) {

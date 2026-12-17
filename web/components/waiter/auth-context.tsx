@@ -11,11 +11,13 @@ import React, {
 import {
   getWaiterToken,
   getWaiterUser,
+  keepWaiterSignedIn,
   setWaiterUser,
   waiterLogin,
   waiterLogout,
   type WaiterUser,
 } from "@/lib/waiter/auth";
+import { keepDeviceEnrollment } from "@/lib/waiter/device";
 
 interface WaiterAuthContextValue {
   user: WaiterUser | null;
@@ -37,6 +39,8 @@ export function WaiterAuthProvider({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    keepDeviceEnrollment();
+    keepWaiterSignedIn();
     // No sign-in left (it ran out): not signed in, whatever is saved.
     setUser(getWaiterToken() ? getWaiterUser() : null);
     setLoading(false);
