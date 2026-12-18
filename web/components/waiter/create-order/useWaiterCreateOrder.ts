@@ -62,6 +62,8 @@ export const useWaiterCreateOrder = () => {
   const [allTables, setAllTables] = useState<any[]>([]);
   const [forceTableSelection, setForceTableSelection] = useState(false);
   const [showAvailability, setShowAvailability] = useState(false);
+  // Owner switch: colours on every item tile (on) or only on the section buttons.
+  const [menuColors, setMenuColors] = useState(true);
   const [availabilityByItem, setAvailabilityByItem] = useState<
     Record<string, { status: "out" | "low" | "in_stock"; makeable: number }>
   >({});
@@ -84,11 +86,13 @@ export const useWaiterCreateOrder = () => {
         tablesResult,
         settingsResult,
         menuAvailSettingResult,
+        menuColorsResult,
       ] = await Promise.allSettled([
         api.menu.getCafeMenu(),
         api.tables.getAll(),
         api.settings.getTableSelectionSettings(),
         api.settings.getMenuAvailabilitySettings(),
+        api.settings.getWaiterMenuColorsSettings(),
       ]);
 
       let resolvedMenuItems: any[] = [];
@@ -138,6 +142,11 @@ export const useWaiterCreateOrder = () => {
           Boolean((settingsResult.value as any)?.force_table_selection),
         );
       }
+
+      setMenuColors(
+        menuColorsResult.status !== "fulfilled" ||
+          menuColorsResult.value.waiter_menu_colors !== false,
+      );
 
       // Inventory-derived stock hints are gated by an owner toggle. Only fetch
       // (and only badge) when it's on; otherwise leave the map empty.
@@ -662,6 +671,7 @@ export const useWaiterCreateOrder = () => {
     formatCurrency,
     forceTableSelection,
     showAvailability,
+    menuColors,
     availabilityByItem,
     stockFilter,
     setStockFilter,

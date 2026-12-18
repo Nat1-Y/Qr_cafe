@@ -98,6 +98,8 @@ export const settings: Record<string, string> = {
   "When on, staff can still order items when ingredients run low. When off, items that are out of stock can't be ordered.": "ሲበራ ግብአት ቢያንስም ሰራተኞች ማዘዝ ይችላሉ። ሲጠፋ ያለቁ አይነቶች ማዘዝ አይቻልም።",
   "Show waiters what is in stock": "ለዌይተሮች ያለውን እቃ አሳይ",
   "When on, waiters see which menu items are out of stock or running low. When off, waiters don't see stock.": "ሲበራ ዌይተሮች የትኞቹ አይነቶች እንዳለቁ ወይም ሊያልቁ እንደሆነ ያያሉ። ሲጠፋ ዌይተሮች ክምችት አያዩም።",
+  "Colours on the waiter's menu": "በዌይተር ሜኑ ላይ ቀለም",
+  "When on, every item on the waiter's menu has its section's colour. When off, only the section buttons at the top have colours, and the items are plain and simple.": "ሲበራ በዌይተር ሜኑ ላይ እያንዳንዱ አይነት የክፍሉን ቀለም ይይዛል። ሲጠፋ ከላይ ያሉት የክፍል ቁልፎች ብቻ ቀለም ይኖራቸዋል፤ አይነቶቹ ቀለል ያሉና ንጹህ ይሆናሉ።",
   "Cashiers can take company account orders": "ካሸሮች የድርጅት አካውንት ኦርደር መቀበል ይችላሉ",
   "When on, cashiers (not only managers) can take and pay company account orders.": "ሲበራ ማናጀሮች ብቻ ሳይሆኑ ካሸሮችም የድርጅት አካውንት ኦርደር መቀበልና ማስከፈል ይችላሉ።",
   "Print cashier receipt": "የካሸር ደረሰኝ አትም",

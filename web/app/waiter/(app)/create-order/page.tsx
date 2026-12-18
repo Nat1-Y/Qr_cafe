@@ -55,6 +55,7 @@ export default function CreateOrderPage() {
     formatCurrency,
     forceTableSelection,
     showAvailability,
+    menuColors,
     availabilityByItem,
     stockFilter,
     setStockFilter,
@@ -75,8 +76,12 @@ export default function CreateOrderPage() {
     () => departmentColors((mappedMainCategories ?? []).map((c: { id: string }) => c.id)),
     [mappedMainCategories],
   );
+  // With colours turned off by the owner, only the section buttons keep their
+  // colours: the screen stays plain and light.
   const themeColor =
-    !selectedMainCategory || selectedMainCategory === "all" ? null : (deptColors[selectedMainCategory] ?? null);
+    !menuColors || !selectedMainCategory || selectedMainCategory === "all"
+      ? null
+      : (deptColors[selectedMainCategory] ?? null);
 
   // Dress the whole screen in that colour. It goes on <html> so pop-ups
   // (cart, check order, tables) get it too, and comes off when the waiter
@@ -210,7 +215,8 @@ export default function CreateOrderPage() {
                   item={item}
                   quantity={quantityById[String(item.id)] ?? 0}
                   onAddToCart={addToOrder}
-                  color={themeColor ?? deptColors[getItemMainCategory(item)]}
+                  color={menuColors ? (themeColor ?? deptColors[getItemMainCategory(item)]) : undefined}
+                  plain={!menuColors}
                   availability={showAvailability ? availabilityByItem[String(item.id)] : undefined}
                 />
               ))}

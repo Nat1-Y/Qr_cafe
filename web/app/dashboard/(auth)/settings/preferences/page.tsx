@@ -168,6 +168,16 @@ const RULES: Rule[] = [
       }),
   },
   {
+    key: "waiter_menu_colors",
+    title: "Colours on the waiter's menu",
+    description:
+      "When on, every item on the waiter's menu has its section's colour. When off, only the section buttons at the top have colours, and the items are plain and simple.",
+    load: () =>
+      Settings.waiterMenuColors().then((d) => d.waiter_menu_colors !== false),
+    save: (enabled) =>
+      Settings.updateWaiterMenuColors({ waiter_menu_colors: enabled }),
+  },
+  {
     key: "allow_cashier_manage_org_orders",
     title: "Cashiers can take company account orders",
     description:

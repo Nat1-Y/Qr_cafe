@@ -392,6 +392,19 @@ export class SettingsService {
     return { show_menu_inventory_availability: data.show_menu_inventory_availability };
   }
 
+  // Colours on the waiter's menu. On (the default): every item tile wears its
+  // section's colour and the screen takes the picked section's colour. Off:
+  // only the section buttons at the top keep their colours; the rest is plain.
+  async getWaiterMenuColorsSettings(): Promise<{ waiter_menu_colors: boolean }> {
+    const raw = await this.getSystemSetting("waiter_menu_colors");
+    return { waiter_menu_colors: raw !== "false" };
+  }
+
+  async updateWaiterMenuColorsSettings(data: { waiter_menu_colors: boolean }): Promise<{ waiter_menu_colors: boolean }> {
+    await this.setSystemSetting("waiter_menu_colors", data.waiter_menu_colors ? "true" : "false");
+    return { waiter_menu_colors: data.waiter_menu_colors };
+  }
+
   // Per-branch list of inventory item ids the owner has chosen to expose to
   // waiters (e.g. on the sign-in page's Inventory tab). Stored as a single
   // JSON array under one key, mirroring role_history_lookback below.
