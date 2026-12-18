@@ -26,6 +26,9 @@ export type CashRecord = {
   note: string | null;
 };
 
+export type MyExpense = { id: string; what: string; amount: number; at: string };
+export type MyExpenses = { expenses: MyExpense[]; total: number };
+
 export type CashToday = { switch: CashSwitch; cashiers: CashierCash[]; received: CashRecord[] };
 export type CashHistory = { records: CashRecord[]; system_cash: number; received: number; difference: number };
 
@@ -40,6 +43,9 @@ export const CashIn = {
     apiFetch("/cash-in/receive", { method: "POST", body: JSON.stringify(body) }).then((d) => d.data),
   setSwitch: (on: boolean): Promise<CashSwitch> =>
     apiFetch("/cash-in/switch", { method: "PUT", body: JSON.stringify({ on }) }).then((d) => d.data),
+  addExpense: (body: { what: string; amount: number }): Promise<MyExpense> =>
+    apiFetch("/cash-in/expenses", { method: "POST", body: JSON.stringify(body) }).then((d) => d.data),
+  myExpenses: (): Promise<MyExpenses> => apiFetch("/cash-in/expenses").then((d) => d.data),
   history: (from?: string, to?: string): Promise<CashHistory> =>
     apiFetch(`/cash-in/history${qs({ from, to })}`).then((d) => d.data),
 };

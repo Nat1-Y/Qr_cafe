@@ -15,6 +15,11 @@ export const alerts: Record<string, string> = {
   "They tried {tries} times to pay {amount}. We could not check it. Why: {reason} Please go and help them.":
     "{amount} ለመክፈል {tries} ጊዜ ሞክረዋል። ማረጋገጥ አልተቻለም። ምክንያቱ፦ {reason} እባክዎ ሄደው ይርዷቸው።",
 
+  // Expenses the control person wrote
+  "{name} paid {amount}": "{name} {amount} ከፍሏል",
+  "Control person paid {amount}": "ኮንትሮሉ {amount} ከፍሏል",
+  "For: {what}": "ለ፦ {what}",
+
   // Buying
   "Buying request {code} waits for your OK": "የግዢ ጥያቄ {code} የእርስዎን ፈቃድ ይጠብቃል",
   "Buy order {code} waits for your OK": "የግዢ ኦርደር {code} የእርስዎን ፈቃድ ይጠብቃል",

@@ -1,9 +1,12 @@
 import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { randomUUID } from "crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { systemSettings } from "../../db/tables/system-settings.table";
-import { getTenant, requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
+import { expenses } from "../../db/tables/expenses.table";
+import { formatETB } from "../../common/format/labels";
+import { NotificationsService } from "../notifications/notifications.service";
+import { getTenant, requireBranchId, requireBusinessId, tenantInsert } from "../../common/tenant/tenant-context";
 import { isAllAccessRole } from "../../common/permissions/permissions.constants";
 import { resolveBranchTimezone, zonedDayBoundaryToUtc } from "../../common/time/branch-timezone";
 import {
@@ -12,6 +15,7 @@ import {
   RECORDS_KEY,
   SWITCH_KEY,
   cleanCashierId,
+  cleanExpense,
   cleanReceive,
   firstStart,
   lastHandover,
@@ -42,6 +46,8 @@ type Exec = Pick<typeof db, "execute">;
 
 @Injectable()
 export class CashInService {
+  constructor(private readonly notes: NotificationsService) {}
+
   private role() {
     return getTenant()?.role ?? null;
   }
@@ -252,6 +258,90 @@ export class CashInService {
     });
   }
 
+  private async myName(): Promise<string | null> {
+    const t = getTenant();
+    if (!t?.userId) return null;
+    const name = rowsOf<{ name: string | null }>(
+      await db.execute(sql`select ${personName} as name from users u where u.id = ${t.userId}`),
+    )[0]?.name;
+    return name ?? t.username ?? null;
+  }
+
+  /**
+   * The control person paid a small expense (broker, nails, …). It goes into
+   * the owner's Expenses (so Profit counts it) and only the owner gets an alert.
+   */
+  async addExpense(body: any) {
+    this.assertReceiver();
+    const branchId = requireBranchId();
+    let clean: { what: string; birr: number; cents: number };
+    try {
+      clean = cleanExpense(body);
+    } catch (e) {
+      if (e instanceof CashInInputError) throw new BadRequestException(e.message);
+      throw e;
+    }
+    const t = getTenant();
+    const byName = await this.myName();
+    const [row] = await db
+      .insert(expenses)
+      .values({
+        ...tenantInsert(),
+        category: "other",
+        description: clean.what,
+        amount: clean.birr,
+        amount_cents: clean.cents,
+        payment_method: "cash",
+        expense_date: new Date(),
+        recorded_by: t?.userId ?? null,
+        recorded_by_name: byName,
+      })
+      .returning();
+
+    const amount = clean.birr + clean.cents / 100;
+    const businessId = requireBusinessId();
+    const owners = (await this.notes.staffOf(businessId, branchId)).filter(
+      (p) => p.isOwner && p.role !== "business_admin" && p.role !== "super_admin",
+    );
+    await this.notes.push(
+      owners.map((p) => p.id),
+      {
+        businessId,
+        branchId,
+        kind: "expense",
+        title: `${byName ?? "Control person"} paid ${formatETB(amount)}`,
+        body: `For: ${clean.what}`,
+        link: "/dashboard/expenses",
+        key: `n:expense:${row.id}`,
+      },
+    );
+    return expenseDto(row);
+  }
+
+  /** The expenses I wrote today (this working day), newest first, with the total. */
+  async myExpenses() {
+    this.assertReceiver();
+    const branchId = requireBranchId();
+    const t = getTenant();
+    const tz = await resolveBranchTimezone(branchId);
+    const since = new Date(firstStart(new Date(), dayIn(tz), (day) => zonedDayBoundaryToUtc(day, tz, false)));
+    const rows = await db
+      .select()
+      .from(expenses)
+      .where(
+        and(
+          eq(expenses.branch_id, branchId),
+          eq(expenses.recorded_by, t!.userId!),
+          isNull(expenses.deleted_at),
+          gte(expenses.created_at, since),
+        ),
+      )
+      .orderBy(desc(expenses.created_at))
+      .limit(200);
+    const list = rows.map(expenseDto);
+    return { expenses: list, total: round2(list.reduce((s, e) => s + e.amount, 0)) };
+  }
+
   /** Owner: every handover in a time window (newest first) with totals. */
   async history(from?: string, to?: string) {
     this.assertOwner();
@@ -272,6 +362,16 @@ export class CashInService {
     const received = total("received");
     return { records, system_cash: system, received, difference: round2(received - system) };
   }
+}
+
+/** One expense for the control person's page. */
+function expenseDto(r: typeof expenses.$inferSelect) {
+  return {
+    id: r.id,
+    what: r.description ?? "",
+    amount: round2((r.amount ?? 0) + (r.amount_cents ?? 0) / 100),
+    at: (r.created_at ?? r.expense_date).toISOString(),
+  };
 }
 
 /** A handover with its difference (received − system; minus = money short). */

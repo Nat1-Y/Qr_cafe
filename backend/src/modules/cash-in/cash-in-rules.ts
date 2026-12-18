@@ -150,6 +150,18 @@ export function cleanReceive(body: any): { amount: number; note: string | null }
   return { amount: round2(amount), note: note || null };
 }
 
+/** A small expense the control person paid (broker, nails, …): what for and how much. */
+export function cleanExpense(body: any): { what: string; birr: number; cents: number } {
+  const what = typeof body?.what === "string" ? body.what.trim().replace(/\s+/g, " ").slice(0, 200) : "";
+  if (!what) throw new CashInInputError("Write what the money was for.");
+  const raw = body?.amount;
+  const amount = typeof raw === "number" ? raw : Number(String(raw ?? "").replace(/[\s,]/g, ""));
+  if (!Number.isFinite(amount) || amount <= 0) throw new CashInInputError("Write the money you paid.");
+  if (amount > MAX_AMOUNT) throw new CashInInputError("This amount is too big.");
+  const total = Math.round(amount * 100);
+  return { what, birr: Math.floor(total / 100), cents: total % 100 };
+}
+
 /**
  * Where cash starts counting the first time the switch is turned on: the start
  * of that working day. A café open past midnight is still on yesterday's

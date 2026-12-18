@@ -51,6 +51,16 @@ export const cashIn: Record<string, string> = {
   "Difference": "ልዩነት",
   "No cash taken on these days.": "በእነዚህ ቀኖች የተቀበሉት ካሽ የለም።",
 
+  // Expenses (control person)
+  "Write each small thing you pay for. The owner sees it at once.": "የሚከፍሉትን እያንዳንዱን ትንሽ ወጪ ይጻፉ። ባለቤቱ ወዲያው ያየዋል።",
+  "What for?": "ለምን?",
+  "Example: broker, nails": "ለምሳሌ፦ ደላላ፣ ሚስማር",
+  "How much?": "ስንት?",
+  "Saved: {amount}": "ተመዝግቧል፦ {amount}",
+  "Nothing written today.": "ዛሬ ምንም አልተጻፈም።",
+  "Write what the money was for.": "ብሩ ለምን እንደወጣ ይጻፉ።",
+  "Write the money you paid.": "የከፈሉትን ብር ይጻፉ።",
+
   // Server messages
   "Only the control person can take the cash.": "ካሹን መቀበል የሚችለው ኮንትሮሉ ብቻ ነው።",
   "The owner has not opened today's cash yet.": "ባለቤቱ የዛሬውን ካሽ ገና አልከፈተም።",

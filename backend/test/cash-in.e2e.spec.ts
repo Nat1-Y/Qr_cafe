@@ -6,7 +6,8 @@ import { randomUUID } from "crypto";
 import { hash } from "bcryptjs";
 import type { INestApplication } from "@nestjs/common";
 import { db, pool } from "../src/db/drizzle";
-import { orders, payments, users } from "../src/db/tables";
+import { notifications, orders, payments, users } from "../src/db/tables";
+import { eq } from "drizzle-orm";
 import { resetRateLimits, startApp } from "./helpers/app";
 import { seedBranch, type BranchFixture } from "./helpers/fixtures";
 
@@ -14,6 +15,8 @@ let app: INestApplication;
 let A: BranchFixture;
 let B: BranchFixture;
 let owner: string;
+let ownerId: string;
+let controlId: string;
 let ownerB: string;
 let control: string;
 let cashierTok: string;
@@ -78,9 +81,9 @@ beforeAll(async () => {
   resetRateLimits(app);
   A = await seedBranch();
   B = await seedBranch();
-  owner = (await person(A, "owner", "Owner A", false)).token;
+  ({ token: owner, id: ownerId } = await person(A, "owner", "Owner A", false));
   ownerB = (await person(B, "owner", "Owner B", false)).token;
-  control = (await person(A, "control_person", "Kebede Control")).token;
+  ({ token: control, id: controlId } = await person(A, "control_person", "Kebede Control"));
   ({ token: cashierTok, id: c1 } = await person(A, "cashier", "Abebe Cashier"));
   c2 = (await person(A, "cashier", "Sara Cashier")).id;
 });
@@ -157,5 +160,28 @@ describe("Cash in", () => {
     // Another business sees none of it.
     const other = await as(ownerB, B)(http().get("/api/cash-in/history")).expect(200);
     expect(other.body.data.records).toEqual([]);
+  });
+
+  it("the control person writes small expenses; only the owner gets the alert", async () => {
+    await as(control, A)(http().post("/api/cash-in/expenses")).send({ what: "", amount: 50 }).expect(400);
+    await as(control, A)(http().post("/api/cash-in/expenses")).send({ what: "Nails", amount: 0 }).expect(400);
+    await as(cashierTok, A)(http().post("/api/cash-in/expenses")).send({ what: "Nails", amount: 50 }).expect(403);
+
+    await as(control, A)(http().post("/api/cash-in/expenses")).send({ what: "Broker", amount: "1,500" }).expect(201);
+    const saved = await as(control, A)(http().post("/api/cash-in/expenses")).send({ what: "Nails", amount: 45.5 }).expect(201);
+    expect(saved.body.data.amount).toBe(45.5);
+
+    const mine = await as(control, A)(http().get("/api/cash-in/expenses")).expect(200);
+    expect(mine.body.data.total).toBe(1545.5);
+    expect(mine.body.data.expenses.map((e: any) => e.what)).toEqual(["Nails", "Broker"]);
+    // Still no way into the owner's Expenses list.
+    await as(control, A)(http().get("/api/expenses")).expect(403);
+
+    // The owner has them in Expenses (so Profit counts them) and in the bell.
+    const list = await as(owner, A)(http().get("/api/expenses")).expect(200);
+    expect(list.body.data.expenses.filter((e: any) => e.recorded_by === controlId)).toHaveLength(2);
+    const bell = await db.select().from(notifications).where(eq(notifications.kind, "expense"));
+    expect(bell.map((n) => n.user_id).every((id) => id === ownerId)).toBe(true);
+    expect(bell.map((n) => n.title).sort()).toEqual(["Kebede Control paid 1,500 ETB", "Kebede Control paid 45.50 ETB"].sort());
   });
 });

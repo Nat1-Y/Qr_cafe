@@ -21,6 +21,18 @@ export class CashInController {
     return { status: "success", message: "Saved", data: await this.cash.receive(body) };
   }
 
+  @ApiOperation({ summary: "Write a small expense I paid; the owner gets an alert (control person or owner)" })
+  @Post("expenses")
+  async addExpense(@Body() body: any) {
+    return { status: "success", message: "Expense saved", data: await this.cash.addExpense(body) };
+  }
+
+  @ApiOperation({ summary: "The expenses I wrote today (control person or owner)" })
+  @Get("expenses")
+  async myExpenses() {
+    return { status: "success", data: await this.cash.myExpenses() };
+  }
+
   @ApiOperation({ summary: "Let the control person see the cash now, or stop it (owner)" })
   @Put("switch")
   async setSwitch(@Body() body: any) {

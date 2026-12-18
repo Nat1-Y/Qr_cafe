@@ -252,6 +252,7 @@ export const purchaserLinks: NavLink[] = [
 // The control person takes the cash at closing time: one page.
 export const controlPersonLinks: NavLink[] = [
   { title: "Cash in", href: "/dashboard/cash-in", icon: BanknoteIcon },
+  { title: "Expenses", href: "/dashboard/cash-in/expenses", icon: ReceiptTextIcon },
 ];
 
 export type VisibleNav =

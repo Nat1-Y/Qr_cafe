@@ -27,6 +27,7 @@ const KIND_DOT: Record<string, string> = {
   profit: "bg-amber-500",
   debts: "bg-rose-500",
   fine: "bg-orange-500",
+  expense: "bg-amber-600",
 };
 
 /** Sound, vibrate and "when the app is closed" switches for this device. */
