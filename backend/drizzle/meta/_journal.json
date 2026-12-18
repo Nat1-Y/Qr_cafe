@@ -253,6 +253,13 @@
       "when": 1797448731187,
       "tag": "0035_web_push_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797614194943,
+      "tag": "0036_purchase_fb_check",
+      "breakpoints": true
     }
   ]
 }

@@ -61,6 +61,7 @@ export const cashierWaiter: Record<string, string> = {
   "Signing in…": "እየገባ ነው…",
   "Find your name": "ስምዎን ይፈልጉ",
   "No waiters yet. Ask your manager to add you.": "እስካሁን ዌይተር የለም። ማናጀርዎ እንዲጨምርዎ ይጠይቁ።",
+  "Can't connect right now. Trying again by itself…": "አሁን መገናኘት አልተቻለም። በራሱ እንደገና እየሞከረ ነው…",
   "No name like that.": "እንደዚህ ያለ ስም የለም።",
   "Back to names": "ወደ ስሞች ተመለስ",
   "Till": "ካሽ",

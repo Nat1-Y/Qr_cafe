@@ -1366,3 +1366,12 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS "web_push_devices_endpoint_idx" ON "web_push_devices" USING btree ("endpoint");
 CREATE INDEX IF NOT EXISTS "web_push_devices_user_idx" ON "web_push_devices" USING btree ("user_id");
+
+-- 0036_purchase_fb_check (F&B manager checks purchases, then the owner's final OK)
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "fb_check" boolean DEFAULT false NOT NULL;
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "checked_by" uuid;
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "checked_at" timestamp;
+DO $$ BEGIN
+  ALTER TABLE "store_requests" ADD CONSTRAINT "store_requests_checked_by_users_id_fk" FOREIGN KEY ("checked_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;

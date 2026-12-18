@@ -11,7 +11,7 @@ export default function PurchasesPage() {
   const toBuy = useRequestList("todo", "purchase");
   const all = useRequestList("all", "purchase");
   const placeTone = usePlaceTones();
-  const bought = (all.rows ?? []).filter((r) => r.status === "bought" || r.status === "received");
+  const bought = (all.rows ?? []).filter((r) => ["bought", "checking", "final_check", "received"].includes(r.status));
   const buyRows = toBuy.rows?.filter((r) => r.status === "approved") ?? null;
 
   const reload = async () => {

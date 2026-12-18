@@ -156,6 +156,43 @@ export const buyingForms: Record<string, string> = {
   "Approved · to buy": "ጸድቋል · የሚገዛ",
   "Bought · to receive": "ተገዝቷል · የሚገባ",
   "Done · items moved": "ተጠናቋል · እቃዎቹ ተዛውረዋል",
+  "Sent back · buy again": "ተመልሷል · እንደገና ይገዛ",
+  "Waiting for the F&B check": "የምግብና መጠጥ ኃላፊን ፍተሻ እየጠበቀ",
+  "Waiting for the owner's final OK": "የባለቤቱን የመጨረሻ ፈቃድ እየጠበቀ",
+  "Checked. Sent to the owner.": "ተፈትሿል። ወደ ባለቤቱ ተልኳል።",
+  "Done. The items are in the store.": "ተጠናቋል። እቃዎቹ ስቶር ውስጥ ገብተዋል።",
+  "Measure what came. If an amount is different, change it, then tap Checked.":
+    "የመጣውን ይለኩ። ብዛቱ የተለየ ከሆነ ይቀይሩት፣ ከዚያ “ተፈትሿል” ይንኩ።",
+  "Checked": "ተፈትሿል",
+  "Final OK": "የመጨረሻ ፈቃድ",
+  "Checked by F&B: {checked_by_name}{checked_at}": "የፈተሸው የምግብና መጠጥ ኃላፊ፦ {checked_by_name}{checked_at}",
+  "Final OK: {received_by_name}{received_at}": "የመጨረሻ ፈቃድ፦ {received_by_name}{received_at}",
+
+  // F&B manager: Purchases to check
+  "Purchases to check": "የሚፈተሹ ግዢዎች",
+  "To check": "የሚፈተሽ",
+  "The purchaser bought these. Measure what came, then tap Checked.": "ገዢው እነዚህን ገዝቷል። የመጣውን ለክተው “ተፈትሿል” ይንኩ።",
+  "Nothing to check now.": "አሁን የሚፈተሽ የለም።",
+  "Nothing checked yet.": "እስካሁን የተፈተሸ የለም።",
+
+  // Platform admin: Purchase steps
+  "Purchase steps": "የግዢ ደረጃዎች",
+  "Who checks what the purchaser bought before it goes into the store.": "ገዢው የገዛውን ስቶር ከመግባቱ በፊት ማን እንደሚፈትሽ።",
+  "F&B manager checks purchases": "የምግብና መጠጥ ኃላፊ ግዢዎችን ይፈትሻል",
+  "The F&B manager measures what came, then the owner gives the final OK.":
+    "የምግብና መጠጥ ኃላፊው የመጣውን ይለካል፣ ከዚያ ባለቤቱ የመጨረሻ ፈቃድ ይሰጣል።",
+  "Storekeeper asks": "ስቶር ኪፐሩ ይጠይቃል",
+  "Owner approves": "ባለቤቱ ያጸድቃል",
+  "Purchaser buys": "ገዢው ይገዛል",
+  "Storekeeper receives": "ስቶር ኪፐሩ ይቀበላል",
+  "F&B manager checks": "የምግብና መጠጥ ኃላፊ ይፈትሻል",
+  "Owner's final OK": "የባለቤቱ የመጨረሻ ፈቃድ",
+  "No F&B manager in: {names}": "የምግብና መጠጥ ኃላፊ የሌለበት፦ {names}",
+  "Purchases there wait at the F&B check. Add an F&B manager to that branch in Staff.":
+    "እዚያ ያሉ ግዢዎች የምግብና መጠጥ ኃላፊ ፍተሻ ላይ ይቆማሉ። በሰራተኞች ገጽ ለዚያ ቅርንጫፍ የምግብና መጠጥ ኃላፊ ይጨምሩ።",
+  "Requests already sent finish with the steps they started with.": "የተላኩ ጥያቄዎች በጀመሩበት ደረጃ ይጨርሳሉ።",
+  "F&B check is on": "የምግብና መጠጥ ፍተሻ በርቷል",
+  "F&B check is off": "የምግብና መጠጥ ፍተሻ ጠፍቷል",
   "Approved. The items moved.": "ጸድቋል። እቃዎቹ ተዛውረዋል።",
   "Other stores ask you": "ሌሎች ስቶሮች የጠየቁዎት",
   "Bought · please receive": "ተገዝቷል · እባክዎ ይቀበሉ",

@@ -179,6 +179,7 @@ export const server: Record<string, string> = {
   "This is not yours to send back.": "ይህን የመመለስ ስልጣን የለዎትም።",
   "You can't cancel this request.": "ይህን ጥያቄ መሰረዝ አይችሉም።",
   "Only the purchaser can mark this as bought.": "እንደተገዛ መመዝገብ የሚችለው ገዢው ብቻ ነው።",
+  "Turn the purchase steps on or off.": "የግዢ ደረጃዎችን ያብሩ ወይም ያጥፉ።",
   "Only this store's storekeeper can receive it.": "መቀበል የሚችለው የዚህ ስቶር ስቶር ኪፐር ብቻ ነው።",
 
   // Menu, recipes

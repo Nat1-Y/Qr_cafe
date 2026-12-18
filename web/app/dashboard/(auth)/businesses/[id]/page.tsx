@@ -43,6 +43,7 @@ import { BrandBadge } from "@/components/brand/brand-badge";
 import { BusinessBrandCard } from "@/components/brand/business-brand-card";
 import { BusinessLinkCard } from "@/components/brand/business-link-card";
 import { OwnerPasswordCard } from "@/components/brand/owner-password-card";
+import { PurchaseStepsCard } from "@/components/brand/purchase-steps-card";
 import { NO_BRAND, businessLogoSrc, type BrandInfo } from "@/lib/branding";
 
 type Branch = { id: string; name: string; slug: string; is_active: boolean };
@@ -71,6 +72,7 @@ type Business = {
   plan: string;
   max_branches: number | null;
   is_active: boolean;
+  meta?: { purchase_fb_check?: boolean } | null;
   brand?: BrandInfo;
   owner: { id: string; username: string | null; name: string } | null;
   branches: Branch[];
@@ -361,6 +363,14 @@ export default function BusinessDetailPage() {
       <BusinessLinkCard businessId={biz.id} slug={biz.slug} onChange={(slug) => setBiz((b) => (b ? { ...b, slug } : b))} />
 
       <OwnerPasswordCard owner={biz.owner} />
+
+      <PurchaseStepsCard
+        businessId={biz.id}
+        on={biz.meta?.purchase_fb_check === true}
+        branches={biz.branches}
+        users={biz.users}
+        onChange={(on) => setBiz((b) => (b ? { ...b, meta: { ...(b.meta ?? {}), purchase_fb_check: on } } : b))}
+      />
 
       <BusinessBrandCard
         businessId={biz.id}

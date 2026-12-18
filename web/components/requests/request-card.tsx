@@ -51,9 +51,15 @@ export function statusInfo(r: StoreRequest): { label: string; pill: string } {
     case "sent_back":
       return { label: "Sent back", pill: pill.back };
     case "approved":
+      // The F&B manager sent it back to the purchaser.
+      if (r.back_note) return { label: "Sent back · buy again", pill: pill.back };
       return { label: "Approved · to buy", pill: pill.info };
     case "bought":
       return { label: "Bought · to receive", pill: pill.info };
+    case "checking":
+      return { label: "Waiting for the F&B check", pill: pill.wait };
+    case "final_check":
+      return { label: "Waiting for the owner's final OK", pill: pill.wait };
     case "received":
       return { label: "Received", pill: pill.good };
     case "done":
@@ -105,7 +111,17 @@ export function useRequestActions(reload: () => Promise<void> | void) {
   const actions = {
     busy,
     approve: (r: StoreRequest, items?: { id: string; quantity: number }[]) =>
-      run(r.id, () => StoreRequests.approve(r.id, items), r.status === "waiting_owner" && r.kind === "item" ? "Approved. The items moved." : "Approved"),
+      run(
+        r.id,
+        () => StoreRequests.approve(r.id, items),
+        r.status === "waiting_owner" && r.kind === "item"
+          ? "Approved. The items moved."
+          : r.status === "checking"
+            ? "Checked. Sent to the owner."
+            : r.status === "final_check"
+              ? "Done. The items are in the store."
+              : "Approved",
+      ),
     sendBack: (r: StoreRequest) => {
       setNote("");
       setAsk({ id: r.id, kind: "back", title: `Send back #${r.number}` });
@@ -184,7 +200,9 @@ export function RequestCard({
 
   // The giving store's keeper may change the amounts before saying OK. It
   // starts at what was asked, or at what the store has when that is less.
+  // The F&B manager does the same with what really came (F&B check).
   const changing = !!actions && can.change_amounts;
+  const fbChecking = r.status === "checking";
   const [typed, setTyped] = useState<Record<string, number>>({});
   const amountOf = (l: StoreRequest["items"][number]) =>
     (l.id ? typed[l.id] : undefined) ?? Math.max(0, Math.min(l.quantity, l.in_store ?? l.quantity));
@@ -200,7 +218,9 @@ export function RequestCard({
     r.store_ok_by_name && `OK from ${r.from?.name ?? "store"}: ${r.store_ok_by_name}`,
     r.owner_ok_by_name && `Owner OK: ${r.owner_ok_by_name}`,
     r.bought_by_name && `Bought by ${r.bought_by_name}${r.bought_at ? `, ${dayTime(r.bought_at)}` : ""}`,
-    r.received_by_name && `Received by ${r.received_by_name}${r.received_at ? `, ${dayTime(r.received_at)}` : ""}`,
+    r.checked_by_name && `Checked by F&B: ${r.checked_by_name}${r.checked_at ? `, ${dayTime(r.checked_at)}` : ""}`,
+    r.received_by_name && r.fb_check && `Final OK: ${r.received_by_name}${r.received_at ? `, ${dayTime(r.received_at)}` : ""}`,
+    r.received_by_name && !r.fb_check && `Received by ${r.received_by_name}${r.received_at ? `, ${dayTime(r.received_at)}` : ""}`,
   ].filter(Boolean) as string[];
 
   return (
@@ -236,11 +256,18 @@ export function RequestCard({
         </div>
 
         {/* items */}
-        {changing && <p className="text-sm text-muted-foreground">You can change the amounts, then approve.</p>}
+        {changing && (
+          <p className="text-sm text-muted-foreground">
+            {fbChecking
+              ? "Measure what came. If an amount is different, change it, then tap Checked."
+              : "You can change the amounts, then approve."}
+          </p>
+        )}
         <ul className="divide-y divide-border/60 rounded-2xl bg-muted/40">
           {r.items.map((l, i) => {
             // Asked 20, gives 15: show both.
-            const asked = changing ? (amountOf(l) !== l.quantity ? l.quantity : null) : (l.asked_quantity ?? null);
+            const first = fbChecking ? (l.asked_quantity ?? l.quantity) : l.quantity;
+            const asked = changing ? (amountOf(l) !== first ? first : null) : (l.asked_quantity ?? null);
             return (
               <li key={l.id ?? i} className={cn("flex items-center gap-3 px-4 py-2.5 text-sm", changing && "flex-wrap justify-end")}>
                 <span className={cn("min-w-0 flex-1 font-medium text-foreground", changing ? "basis-full sm:basis-0" : "truncate")}>
@@ -286,7 +313,7 @@ export function RequestCard({
 
         {r.note && <p className="text-sm text-muted-foreground">“{r.note}”</p>}
 
-        {r.status === "sent_back" && r.back_note && (
+        {r.back_note && ["sent_back", "approved", "checking"].includes(r.status) && (
           <div className="rounded-2xl bg-[#fdebef] px-4 py-3 text-sm text-[#a3304d]">
             <p className="font-semibold">{r.sent_back_by_name ? t("Sent back by {name}:", { name: r.sent_back_by_name }) : t("Sent back:")}</p>
             <p>{r.back_note}</p>
@@ -301,7 +328,7 @@ export function RequestCard({
           {can.approve && (
             <Button size="sm" className="bg-[#13875c] text-white hover:bg-[#13875c]/90" disabled={busy} onClick={approve}>
               {busy ? <Loader2Icon className="animate-spin" /> : <CheckIcon />}
-              Approve
+              {r.status === "checking" ? "Checked" : r.status === "final_check" ? "Final OK" : "Approve"}
             </Button>
           )}
           {can.send_back && (

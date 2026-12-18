@@ -29,9 +29,11 @@ import {
   ShoppingCartIcon,
   TruckIcon,
   HistoryIcon,
+  PackageCheckIcon,
   type IconType,
 } from "@/components/icons";
 import { getUser } from "@/lib/auth";
+import { fbCheckOn } from "@/lib/purchase-steps";
 import { can, isAllAccessRole, type ResourceId } from "@/lib/permissions";
 
 // The one list of places in the staff dashboard. The side menu and the home
@@ -235,6 +237,14 @@ export const fbOverviewLink: NavLink = {
   icon: GaugeIcon,
 };
 
+// The F&B manager checks bought goods, when the business has "F&B manager
+// checks purchases" on (platform admin → Businesses).
+export const fbCheckLink: NavLink = {
+  title: "Purchases to check",
+  href: "/dashboard/requests/check",
+  icon: PackageCheckIcon,
+};
+
 // Storekeepers and purchasers get a tiny, fixed menu - nothing else.
 export const storekeeperLinks: NavLink[] = [
   { title: "My stores", href: "/dashboard/store/locations", icon: WarehouseIcon },
@@ -277,6 +287,7 @@ export function visibleNav(): VisibleNav {
 
   const top: NavLink[] = [];
   if (role === "fb_manager") top.push(fbOverviewLink);
+  if (role === "fb_manager" && fbCheckOn()) top.push(fbCheckLink);
   if (allowed(homeLink)) top.push(homeLink);
 
   const areas = ownerAreas

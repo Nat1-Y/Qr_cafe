@@ -25,6 +25,7 @@ import {
 import { AuthService } from "../auth/auth.service";
 import { BrandingService, parseBrandColor } from "../branding/branding.service";
 import { RESERVED_SLUGS, parseBusinessSlug, slugify } from "../../common/business-slug";
+import { PURCHASE_FB_CHECK } from "../store-requests/purchase-steps";
 
 // How long without a heartbeat before a device counts as offline.
 const DEVICE_ONLINE_WINDOW_MS = 5 * 60 * 1000;
@@ -639,6 +640,8 @@ export class PlatformService {
       plan?: string;
       max_branches?: number | null;
       is_active?: boolean;
+      /** "F&B manager checks purchases" (see store-requests/purchase-steps.ts). */
+      purchase_fb_check?: boolean;
     },
   ) {
     const updates: Record<string, any> = { updated_at: new Date() };
@@ -654,6 +657,15 @@ export class PlatformService {
     if (patch.max_branches !== undefined)
       updates.max_branches = patch.max_branches;
     if (patch.is_active !== undefined) updates.is_active = patch.is_active;
+    if (patch.purchase_fb_check !== undefined) {
+      if (typeof patch.purchase_fb_check !== "boolean") {
+        throw new BadRequestException("Turn the purchase steps on or off.");
+      }
+      // Only this key changes; the rest of meta stays.
+      updates.meta = sql`coalesce(${businesses.meta}, '{}'::jsonb) || ${JSON.stringify({
+        [PURCHASE_FB_CHECK]: patch.purchase_fb_check,
+      })}::jsonb`;
+    }
 
     const [updated] = await db
       .update(businesses)

@@ -149,7 +149,18 @@ export type StoreRequest = {
   id: string;
   number: number;
   kind: "item" | "purchase";
-  status: "waiting_store" | "waiting_owner" | "sent_back" | "approved" | "bought" | "received" | "done" | "cancelled";
+  status:
+    | "waiting_store"
+    | "waiting_owner"
+    | "sent_back"
+    | "approved"
+    | "bought"
+    // F&B steps: the F&B manager checks, then the owner's final OK.
+    | "checking"
+    | "final_check"
+    | "received"
+    | "done"
+    | "cancelled";
   from: { id: string; name: string | null } | null;
   to: { id: string; name: string | null } | null;
   note: string | null;
@@ -164,6 +175,10 @@ export type StoreRequest = {
   bought_by_name: string | null;
   bought_at: string | null;
   bought_note: string | null;
+  /** This request goes through the F&B check (fixed when it was sent). */
+  fb_check: boolean;
+  checked_by_name: string | null;
+  checked_at: string | null;
   received_by_name: string | null;
   received_at: string | null;
   sent_back_by_name: string | null;
@@ -172,7 +187,7 @@ export type StoreRequest = {
   items: StoreRequestLine[];
   can: {
     approve: boolean;
-    /** The giving store may change the amounts while approving. */
+    /** The giving store, or the F&B manager checking, may change the amounts while approving. */
     change_amounts: boolean;
     send_back: boolean;
     edit: boolean;
@@ -201,7 +216,16 @@ export const StoreRequests = {
     apiFetch("/store-requests/catalog").then((d) => d.data),
   list: (scope: "mine" | "todo" | "all", kind?: "item" | "purchase"): Promise<StoreRequest[]> =>
     apiFetch(`/store-requests${qs({ scope, ...(kind ? { kind } : {}) })}`).then((d) => d.data.requests ?? []),
-  summary: (): Promise<{ todo: number; to_approve: number; to_buy: number; to_receive: number; sent_back: number }> =>
+  summary: (): Promise<{
+    todo: number;
+    to_approve: number;
+    to_buy: number;
+    to_receive: number;
+    to_check: number;
+    sent_back: number;
+    /** "F&B manager checks purchases" is on for this business. */
+    fb_check: boolean;
+  }> =>
     apiFetch("/store-requests/summary").then((d) => d.data),
   get: (id: string) => apiFetch(`/store-requests/${id}`).then(oneRequest),
   create: (b: StoreRequestBody) => apiFetch("/store-requests", j(b)).then(oneRequest),

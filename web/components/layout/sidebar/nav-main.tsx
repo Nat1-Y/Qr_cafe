@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -28,6 +28,9 @@ import { getToken } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useIsClient } from "@/hooks/use-is-client";
 import { onPermissionsChange, permissionsVersion } from "@/lib/permissions";
+import { getUser } from "@/lib/auth";
+import { StoreRequests } from "@/lib/resources";
+import { fbCheckOn, onFbCheckChange, setFbCheckOn } from "@/lib/purchase-steps";
 
 import { isOn, visibleNav, type NavArea, type NavLink, type VisibleNav } from "./nav-data";
 
@@ -141,10 +144,18 @@ export function NavMain() {
   const isClient = useIsClient();
   // Drawn again when the permissions change, so the menu never shows old links.
   const version = useSyncExternalStore(onPermissionsChange, permissionsVersion, () => 0);
+  // The F&B manager's "Purchases to check" link follows the business's switch.
+  const fbCheck = useSyncExternalStore(onFbCheckChange, fbCheckOn, () => false);
+  useEffect(() => {
+    if (!isClient || !getToken() || getUser()?.role !== "fb_manager") return;
+    StoreRequests.summary()
+      .then((s) => setFbCheckOn(!!s?.fb_check))
+      .catch(() => {});
+  }, [isClient]);
   const nav = useMemo<VisibleNav | null>(
     () => (isClient && getToken() ? visibleNav() : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isClient, version],
+    [isClient, version, fbCheck],
   );
 
   const active = useMemo(() => {

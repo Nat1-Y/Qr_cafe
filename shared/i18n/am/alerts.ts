@@ -71,6 +71,15 @@ export const alerts: Record<string, string> = {
   "New to buy: request #{number} for {store}": "አዲስ የሚገዛ፦ ጥያቄ #{number} ለ{store}",
   "Bought: request #{number} for {store}. Please receive it.": "ተገዝቷል፦ ጥያቄ #{number} ለ{store}። እባክዎ ይቀበሉ።",
   "Received: request #{number} is in {store}": "ገብቷል፦ የጥያቄ #{number} እቃ {store} ውስጥ ነው",
+  // F&B check (platform switch "F&B manager checks purchases")
+  "Bought: request #{number} for {store}. Please check it.": "ተገዝቷል፦ ጥያቄ #{number} ለ{store}። እባክዎ ይፈትሹ።",
+  "F&B checked request #{number} for {store}. Please give the final OK.":
+    "የምግብና መጠጥ ኃላፊ ጥያቄ #{number}ን ለ{store} ፈትሿል። እባክዎ የመጨረሻ ፈቃድ ይስጡ።",
+  "F&B changed some amounts.": "የምግብና መጠጥ ኃላፊው አንዳንድ ብዛቶችን ቀይሯል።",
+  "Request #{number} is done. The items are in {store}.": "ጥያቄ #{number} ተጠናቋል። እቃዎቹ {store} ውስጥ ገብተዋል።",
+  "Request #{number} was sent back to you. Please fix it and buy again.":
+    "ጥያቄ #{number} ወደ እርስዎ ተመልሷል። እባክዎ አስተካክለው እንደገና ይግዙ።",
+  "Request #{number} was sent back to you. Please check it again.": "ጥያቄ #{number} ወደ እርስዎ ተመልሷል። እባክዎ እንደገና ይፈትሹ።",
 
   // Cleaning, profit, debts, fines
   "1 cleaning job is not done": "1 የጽዳት ስራ አልተሰራም",
