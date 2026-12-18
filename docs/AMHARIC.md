@@ -83,6 +83,8 @@ English. Read the Amharic out loud: if a waiter would not say it, rewrite it.
 | manager | ማናጀር | |
 | storekeeper | ስቶር ኪፐር | |
 | buyer / purchaser | ገዢ | |
+| control person (takes the cash at closing) | ኮንትሮል | not ገንዘብ ተቀባይ: that is easy to mix up with ካሸር |
+| cash in | ካሽ ገቢ | |
 | staff / staff member | ሰራተኞች / ሰራተኛ | |
 | store / stock | ስቶር / ክምችት | "in stock" = ያለ, "out of stock" = አልቋል |
 | kitchen / bar | ኩሽና / ባር | |

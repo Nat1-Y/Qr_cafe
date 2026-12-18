@@ -103,6 +103,7 @@ export class RegisterUserRequestDto {
       "housekeeping",
       "buyer",
       "purchaser",
+      "control_person",
     ],
   })
   role?: string;

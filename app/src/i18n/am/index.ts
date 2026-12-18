@@ -14,6 +14,7 @@ import { more } from "./more";
 import { sentences } from "./sentences";
 import { server } from "./server";
 import { alerts } from "./alerts";
+import { cashIn } from "./cash-in";
 import { till } from "./till";
 
-export const amharic: Dict[] = [common, authBrand, cashierWaiter, settings, buying, buyingForms, storeMenu, staff, money, more, sentences, server, alerts, till];
+export const amharic: Dict[] = [common, authBrand, cashierWaiter, settings, buying, buyingForms, storeMenu, staff, money, more, sentences, server, alerts, cashIn, till];

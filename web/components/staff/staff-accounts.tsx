@@ -37,6 +37,7 @@ const GROUP_ORDER = [
   "storekeeper",
   "buyer",
   "purchaser",
+  "control_person",
 ];
 
 /** Several old role names mean the same job: keep them in one group. */
@@ -59,6 +60,7 @@ const PLURAL: Record<string, string> = {
   storekeeper: "Storekeepers",
   buyer: "Buyers",
   purchaser: "Purchasers",
+  control_person: "Control people",
 };
 
 const groupTitle = (job: string) => PLURAL[job] ?? roleLabel(job);

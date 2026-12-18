@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  BanknoteIcon,
   ChevronRightIcon,
   DatabaseIcon,
   MonitorSmartphoneIcon,
@@ -48,6 +49,12 @@ const SECTIONS: SettingLink[] = [
     description: "Sales reports and alerts on Telegram, for you and your staff.",
     href: "/dashboard/settings/telegram",
     icon: SendIcon,
+  },
+  {
+    title: "Cash in",
+    description: "Let the control person see and take the cash after closing.",
+    href: "/dashboard/settings/cash-in",
+    icon: BanknoteIcon,
   },
   {
     title: "Payment types",

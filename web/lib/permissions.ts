@@ -109,6 +109,7 @@ const CONFIGURABLE_ROLE_VALUES = [
   "housekeeping",
   "buyer",
   "purchaser",
+  "control_person",
 ];
 
 export const CONFIGURABLE_ROLES: { value: string; readonly label: string }[] =

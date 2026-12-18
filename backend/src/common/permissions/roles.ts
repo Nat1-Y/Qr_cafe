@@ -65,7 +65,7 @@ export const MANAGER_ONLY_RESOURCES = new Set(["staff", "roles", "devices"]);
 // requests). Orders and money are never theirs, whatever the role settings
 // say: every switch starts "on", so without this the server would send a
 // storekeeper the café's sales.
-const NO_MONEY_ROLES = new Set(["storekeeper", "purchaser"]);
+const NO_MONEY_ROLES = new Set(["storekeeper", "purchaser", "control_person"]);
 
 export function isNoMoneyRole(role: unknown): boolean {
   return NO_MONEY_ROLES.has(normalizeRole(role));

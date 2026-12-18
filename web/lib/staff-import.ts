@@ -17,6 +17,7 @@ export const STAFF_ROLES = [
   "housekeeping",
   "buyer",
   "purchaser",
+  "control_person",
 ] as const;
 
 export interface ParsedStaffRow {

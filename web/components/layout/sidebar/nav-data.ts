@@ -249,6 +249,11 @@ export const purchaserLinks: NavLink[] = [
   { title: "History & report", href: "/dashboard/requests/history", icon: HistoryIcon },
 ];
 
+// The control person takes the cash at closing time: one page.
+export const controlPersonLinks: NavLink[] = [
+  { title: "Cash in", href: "/dashboard/cash-in", icon: BanknoteIcon },
+];
+
 export type VisibleNav =
   | { kind: "platform"; links: NavLink[] }
   | { kind: "business"; top: NavLink[]; areas: NavArea[]; menuAreas: NavArea[] };
@@ -267,6 +272,7 @@ export function visibleNav(): VisibleNav {
 
   if (role === "storekeeper") return { kind: "business", top: storekeeperLinks, areas: [], menuAreas: [] };
   if (role === "purchaser") return { kind: "business", top: purchaserLinks, areas: [], menuAreas: [] };
+  if (role === "control_person") return { kind: "business", top: controlPersonLinks, areas: [], menuAreas: [] };
 
   const top: NavLink[] = [];
   if (role === "fb_manager") top.push(fbOverviewLink);

@@ -17,19 +17,24 @@ export const OWNER_PAGES = [
   "/dashboard/waiter-wallet",
   "/dashboard/expenses/profit",
   "/dashboard/expenses/percents",
+  "/dashboard/settings/cash-in",
 ];
 
 /** Storekeepers see only their stores, their requests and their profile. */
 export const STOREKEEPER_PAGES = ["/dashboard/store", "/dashboard/requests", "/dashboard/profile"];
 /** Purchasers see only what they must buy. */
 export const PURCHASER_PAGES = ["/dashboard/purchases", "/dashboard/requests/history", "/dashboard/profile"];
+/** The control person takes the cash at closing time: one page and their profile. */
+export const CONTROL_PERSON_PAGES = ["/dashboard/cash-in", "/dashboard/profile"];
+/** Pages only the control person (and owners) open. */
+const CONTROL_ONLY_PAGES = ["/dashboard/cash-in"];
 
 const under = (pages: string[], pathname: string) =>
   pages.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
 /** Has this role a fixed, short list of pages (no permission settings needed)? */
 export function hasFixedPages(role?: string | null): boolean {
-  return role === "storekeeper" || role === "purchaser";
+  return role === "storekeeper" || role === "purchaser" || role === "control_person";
 }
 
 /** May this role ever open this page? (Staff permissions are checked on top of this.) */
@@ -37,7 +42,8 @@ export function roleMayOpen(role: string | null | undefined, pathname: string): 
   if (isOwnerRole(role)) return true;
   if (role === "storekeeper") return under(STOREKEEPER_PAGES, pathname);
   if (role === "purchaser") return under(PURCHASER_PAGES, pathname);
-  return !under(OWNER_PAGES, pathname);
+  if (role === "control_person") return under(CONTROL_PERSON_PAGES, pathname);
+  return !under(OWNER_PAGES, pathname) && !under(CONTROL_ONLY_PAGES, pathname);
 }
 
 /** A role's own first page, or null when it depends on their permissions. */
@@ -52,6 +58,8 @@ export function ownFirstPage(role?: string | null): string | null {
       return "/dashboard/store/locations";
     case "purchaser":
       return "/dashboard/purchases";
+    case "control_person":
+      return "/dashboard/cash-in";
     case "fb_manager":
       return "/dashboard/fb";
     case "housekeeping":
