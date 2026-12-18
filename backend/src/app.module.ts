@@ -20,6 +20,7 @@ import { BranchesModule } from "./modules/branches/branches.module";
 import { PlatformModule } from "./modules/platform/platform.module";
 import { ExpensesModule } from "./modules/expenses/expenses.module";
 import { DebtsModule } from "./modules/debts/debts.module";
+import { ReceiptChecksModule } from "./modules/receipt-checks/receipt-checks.module";
 import { HousekeepingModule } from "./modules/housekeeping/housekeeping.module";
 import { ProcurementModule } from "./modules/procurement/procurement.module";
 import { WaiterWalletModule } from "./modules/waiter-wallet/waiter-wallet.module";
@@ -60,6 +61,7 @@ import { jwtSecret } from "./common/config/secrets";
     PlatformModule,
     ExpensesModule,
     DebtsModule,
+    ReceiptChecksModule,
     HousekeepingModule,
     ProcurementModule,
     WaiterWalletModule,

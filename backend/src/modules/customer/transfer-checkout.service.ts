@@ -14,12 +14,8 @@ import { transferReceipts } from "../../db/tables/transfer-receipts.table";
 import { branches } from "../../db/tables/branches.table";
 import { PaymentIntentsService } from "../payment/providers/payment-intents.service";
 import { ReceiptServiceDown } from "../payment/transfer/http";
-import { fetchTelebirrReceipt, TELEBIRR_REF } from "../payment/transfer/telebirr";
-import { fetchCbeReceipt, parseCbeInput } from "../payment/transfer/cbe";
-import { fetchBoaReceipt, parseBoaInput } from "../payment/transfer/boa";
-import { fetchAwashReceipt, parseAwashInput } from "../payment/transfer/awash";
-import { fetchDashenReceipt, parseDashenInput } from "../payment/transfer/dashen";
-import { matchAwash, matchBoa, matchDashen, matchCbe, matchTelebirr, TRANSFER_METHODS, type MatchResult, type TransferMethod } from "../payment/transfer/match";
+import { lookupReceipt, METHOD_NAME } from "../payment/transfer/check";
+import { TRANSFER_METHODS, type MatchResult, type TransferMethod } from "../payment/transfer/match";
 import { accountFor, readTransferAccounts, receiptAccepted } from "../payment/transfer/transfer-accounts";
 import { AssistService } from "../order/assist.service";
 import { sniffImage } from "./branch-images.service";
@@ -36,7 +32,6 @@ type IntentRow = typeof paymentIntents.$inferSelect & { age_ms: number };
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const MAX_ATTEMPTS_KEPT = 10;
-const METHOD_NAME: Record<TransferMethod, string> = { telebirr: "telebirr", cbe: "CBE", boa: "Bank of Abyssinia", awash: "Awash Bank", dashen: "Dashen Bank" };
 
 /**
  * A guest paying by transfer to the café's own telebirr, CBE, Bank of Abyssinia, Awash or Dashen account (see
@@ -129,51 +124,7 @@ export class TransferCheckoutService {
     let result: MatchResult;
     let receipt: unknown;
     try {
-      if (method === "telebirr") {
-        const reference = typed.replace(/\s+/g, "").toUpperCase();
-        if (!TELEBIRR_REF.test(reference)) {
-          throw new BadRequestException("A telebirr transaction number is 10 letters and numbers, like CHU8KX3A1B.");
-        }
-        await this.assertUnused(method, reference, intent.id);
-        const r = await fetchTelebirrReceipt(reference);
-        receipt = r;
-        result = r ? matchTelebirr(reference, r, matchInput) : { ok: false, reason: "telebirr has no payment with that number. Check it and try again." };
-      } else if (method === "awash") {
-        const link = parseAwashInput(typed);
-        if (!link) throw new BadRequestException("Paste the receipt link from Awash Bank's SMS (it starts with awashpay.awashbank.com).");
-        const r = await fetchAwashReceipt(link);
-        receipt = r;
-        result = r ? matchAwash(r, matchInput) : { ok: false, reason: "Awash Bank has no receipt at that link. Check it and try again." };
-        // The link doesn't show the transaction ID: check it once Awash has given it.
-        if (result.ok) await this.assertUnused(method, result.reference, intent.id);
-      } else if (method === "dashen") {
-        const reference = parseDashenInput(typed);
-        if (!reference) throw new BadRequestException("Enter the Transaction Reference from your Dashen Bank receipt, like 173WDTS2631301Yz.");
-        await this.assertUnused(method, reference.toUpperCase(), intent.id);
-        const r = await fetchDashenReceipt(reference);
-        receipt = r;
-        result = r ? matchDashen(r, reference, matchInput) : { ok: false, reason: "Dashen Bank has no payment with that reference. Check it, letter for letter, and try again." };
-      } else if (method === "boa") {
-        const input = parseBoaInput(typed);
-        if (!input) throw new BadRequestException("Enter the Bank of Abyssinia reference (it starts with FT).");
-        await this.assertUnused(method, input.reference, intent.id);
-        const r = await fetchBoaReceipt(input, accounts.boaAccount);
-        receipt = r;
-        result = r
-          ? matchBoa(r, input.reference, matchInput)
-          : { ok: false, reason: "Bank of Abyssinia has no payment with that reference. Check it and try again." };
-      } else {
-        const input = parseCbeInput(typed);
-        if (!input) {
-          throw new BadRequestException("Enter the CBE reference (it starts with FT) or paste the receipt link.");
-        }
-        if (input.kind === "legacy") await this.assertUnused(method, input.reference, intent.id);
-        const r = await fetchCbeReceipt(input, accounts.cbeAccount);
-        receipt = r;
-        result = r
-          ? matchCbe(r, input.kind === "legacy" ? input.reference : null, matchInput)
-          : { ok: false, reason: "CBE has no payment with that reference. Check it and try again." };
-      }
+      ({ result, receipt } = await lookupReceipt(method, typed, matchInput, (reference) => this.assertUnused(method, reference, intent.id)));
     } catch (err) {
       if (err instanceof ReceiptServiceDown) {
         this.logger.warn(`Transfer check ${intent.id} (${method}): ${err.message}`);

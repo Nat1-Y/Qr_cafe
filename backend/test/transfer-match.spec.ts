@@ -554,3 +554,31 @@ describe("transfer: Dashen receipts", () => {
     expect(() => transferAccountWrites({ transferAccounts: { dashenAccount: "12ab" } })).toThrow();
   });
 });
+
+describe("transfer: the owner's bulk check (any amount, last 24 hours)", () => {
+  const now = new Date("2026-12-10T10:20:00Z");
+  const owner: MatchInput = {
+    totalBirr: 0,
+    accounts,
+    startedAt: new Date(now.getTime() - 24 * 60 * 60_000),
+    now,
+    staleReason: "This receipt is more than 24 hours old.",
+  };
+
+  it("accepts any amount paid within the last 24 hours", () => {
+    const r = matchTelebirr("CHU8KX3A1B", telebirr({ settledAmount: "12.00 Birr", paymentDate: "09-12-2026 14:00:00" }), owner);
+    expect(r).toMatchObject({ ok: true, amount: 12 });
+  });
+
+  it("refuses a receipt older than 24 hours, in the owner's words", () => {
+    const r = matchTelebirr("CHU8KX3A1B", telebirr({ paymentDate: "08-12-2026 13:05:10" }), owner);
+    expect(r).toEqual({ ok: false, reason: "This receipt is more than 24 hours old." });
+    const c = matchCbe(cbe({ dateText: "12/8/2026, 1:07:00 PM" }), "FT26344ABCDE", owner);
+    expect(c).toEqual({ ok: false, reason: "This receipt is more than 24 hours old." });
+  });
+
+  it("keeps the guest's wording when no reason is given", () => {
+    const r = matchTelebirr("CHU8KX3A1B", telebirr({ paymentDate: "08-12-2026 13:05:10" }), input);
+    expect(r).toEqual({ ok: false, reason: "This receipt is from before you placed this order." });
+  });
+});

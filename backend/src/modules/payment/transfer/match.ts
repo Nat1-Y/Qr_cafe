@@ -32,6 +32,8 @@ export interface MatchInput {
   /** When the guest started paying; the transfer can't be older (give or take a few minutes). */
   startedAt: Date;
   now?: Date;
+  /** Why a receipt from before startedAt is refused (default: the guest's wording). */
+  staleReason?: string;
 }
 
 export type MatchResult =
@@ -187,7 +189,7 @@ export function matchTelebirr(reference: string, r: TelebirrReceipt, input: Matc
   }
   const paidAt = parseTelebirrDate(r.paymentDate);
   if (!paidAt) return { ok: false, reason: "We couldn't read the date on the receipt." };
-  if (!inWindow(paidAt, input)) return { ok: false, reason: "This receipt is from before you placed this order." };
+  if (!inWindow(paidAt, input)) return { ok: false, reason: input.staleReason ?? "This receipt is from before you placed this order." };
   return { ok: true, reference: r.receiptNo.toUpperCase(), amount, paidAt: paidAt.toISOString(), payer: r.payerName || null };
 }
 
@@ -210,7 +212,7 @@ export function matchCbe(r: CbeReceipt, expectedRef: string | null, input: Match
   const dates = r.dateText ? cbeDateCandidates(r.dateText) : [];
   if (dates.length === 0) return { ok: false, reason: "We couldn't read the date on the receipt." };
   const paidAt = dates.find((d) => inWindow(d, input));
-  if (!paidAt) return { ok: false, reason: "This receipt is from before you placed this order." };
+  if (!paidAt) return { ok: false, reason: input.staleReason ?? "This receipt is from before you placed this order." };
   return { ok: true, reference: r.reference, amount: r.amount, paidAt: paidAt.toISOString(), payer: r.payer };
 }
 
@@ -286,7 +288,7 @@ export function matchAwash(r: AwashReceipt, input: MatchInput): MatchResult {
   const dates = r.dateText ? cbeDateCandidates(r.dateText) : [];
   if (dates.length === 0) return { ok: false, reason: "We couldn't read the date on the receipt." };
   const paidAt = dates.find((d) => inWindow(d, input));
-  if (!paidAt) return { ok: false, reason: "This receipt is from before you placed this order." };
+  if (!paidAt) return { ok: false, reason: input.staleReason ?? "This receipt is from before you placed this order." };
   return { ok: true, reference: r.reference, amount: r.amount, paidAt: paidAt.toISOString(), payer: r.payer };
 }
 
@@ -322,7 +324,7 @@ export function matchDashen(r: DashenReceipt, expectedRef: string, input: MatchI
   const dates = r.dateText ? boaDateCandidates(r.dateText) : [];
   if (dates.length === 0) return { ok: false, reason: "We couldn't read the date on the receipt." };
   const paidAt = dates.find((d) => inWindow(d, input));
-  if (!paidAt) return { ok: false, reason: "This receipt is from before you placed this order." };
+  if (!paidAt) return { ok: false, reason: input.staleReason ?? "This receipt is from before you placed this order." };
   // Upper case, so the same transaction can't be used twice by changing its letters' case.
   return { ok: true, reference: r.reference.toUpperCase(), amount: r.amount, paidAt: paidAt.toISOString(), payer: r.payer };
 }
@@ -347,6 +349,6 @@ export function matchBoa(r: BoaReceipt, expectedRef: string, input: MatchInput):
   const dates = r.dateText ? boaDateCandidates(r.dateText) : [];
   if (dates.length === 0) return { ok: false, reason: "We couldn't read the date on the receipt." };
   const paidAt = dates.find((d) => inWindow(d, input));
-  if (!paidAt) return { ok: false, reason: "This receipt is from before you placed this order." };
+  if (!paidAt) return { ok: false, reason: input.staleReason ?? "This receipt is from before you placed this order." };
   return { ok: true, reference: r.reference, amount: r.amount, paidAt: paidAt.toISOString(), payer: r.payer };
 }
