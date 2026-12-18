@@ -35,7 +35,7 @@ import {
 import db from "../../db/drizzle";
 import { syncEvents } from "../../db/tables/sync-events.table";
 import { desc, gt } from "drizzle-orm";
-import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { AlsoReadWith, RequirePermission } from "../../common/permissions/require-permission.decorator";
 import { mySections, refuseSectionCashier } from "../../common/permissions/cashier-sections";
 import { normalizeOrderStatus } from "../../common/status/order-status.constants";
 import { requireBranchId } from "../../common/tenant/tenant-context";
@@ -145,6 +145,7 @@ export class OrderController {
     description: "Drop orders attributed to an organization — used by the dashboard Orders page",
   })
   @ApiOkResponse({ type: OrdersResponseDto })
+  @AlsoReadWith("items_sold")
   @Get()
   async getAllOrders(@Query() query: any) {
     const filters: any = {};

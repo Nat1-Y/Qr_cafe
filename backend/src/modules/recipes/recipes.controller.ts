@@ -10,7 +10,7 @@ import {
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { RecipesService } from "./recipes.service";
-import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { AlsoReadWith, RequirePermission } from "../../common/permissions/require-permission.decorator";
 
 @ApiTags("recipes")
 @RequirePermission("menu")
@@ -18,6 +18,7 @@ import { RequirePermission } from "../../common/permissions/require-permission.d
 export class RecipesController {
   constructor(private readonly recipesService: RecipesService) {}
 
+  @AlsoReadWith("items_sold")
   @Get()
   async getAll(@Query("menu_item_id") menuItemId?: string) {
     const recipes = await this.recipesService.findAll(menuItemId);

@@ -17,7 +17,7 @@ import {
   PaymentsResponseDto,
   QRDataRequestDto,
 } from "./dto/payment.dto";
-import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { AlsoReadWith, RequirePermission } from "../../common/permissions/require-permission.decorator";
 import { mySections, refuseSectionCashier, sectionKey } from "../../common/permissions/cashier-sections";
 import { normalizePaymentRowStatus } from "../../common/status/order-status.constants";
 import { requireBranchId } from "../../common/tenant/tenant-context";
@@ -96,6 +96,7 @@ export class PaymentController {
       "true to only return payments where the client-sent amount disagreed with the order total (meta.amount_mismatch)",
   })
   @ApiOkResponse({ type: PaymentsResponseDto })
+  @AlsoReadWith("items_sold")
   @Get("history")
   async getPaymentHistory(@Query() query: any) {
     const filters: any = {};

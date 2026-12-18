@@ -25,7 +25,7 @@ import {
   MenuItemUpdateDto,
   MenuItemsResponseDto,
 } from "./dto/menu.dto";
-import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { AlsoReadWith, RequirePermission } from "../../common/permissions/require-permission.decorator";
 
 @ApiTags("menu")
 @RequirePermission("menu")
@@ -65,6 +65,7 @@ export class MenuController {
   @ApiQuery({ name: "search", required: false })
   @ApiQuery({ name: "is_available", required: false, type: Boolean })
   @ApiOkResponse({ type: MenuItemsResponseDto })
+  @AlsoReadWith("items_sold")
   @Get()
   async getAllMenuItems(@Query() query: any) {
     const filters: any = {};
