@@ -201,7 +201,7 @@ export const QrOrdering = {
   get: () => apiFetch("/settings/qr").then((d) => d.data),
   update: (b: Partial<QrSettings>) => apiFetch("/settings/qr", put(b)).then((d) => d.data.settings as QrSettings),
   // The café's telebirr number / CBE account for "pay by transfer".
-  updateTransferAccounts: (b: Partial<TransferAccounts>) =>
+  updateTransferAccounts: (b: Partial<TransferAccounts> | { lists: NonNullable<TransferAccounts["lists"]> }) =>
     apiFetch("/settings/qr", put({ transferAccounts: b })).then(
       (d) => d.data as { transfer_accounts: TransferAccounts; payments: QrPayments },
     ),

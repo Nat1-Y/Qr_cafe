@@ -10,10 +10,15 @@ const connectionString =
 // A transaction left open (a request that hangs mid-way) keeps its table locks
 // and blocks the next deploy's database update. Postgres ends any of ours that
 // sit idle inside a transaction for 2 minutes.
+//
+// timestamp-without-time-zone columns store UTC wall clock. A local Postgres
+// install often defaults the session to the PC zone, so now() writes local
+// time and today's lists miss those rows. Pin every session to UTC.
 export const pool = new Pool({
   connectionString,
   keepAlive: true,
   idle_in_transaction_session_timeout: 120_000,
+  options: "-c timezone=UTC",
 });
 
 // node-postgres emits 'error' on the Pool when an *idle* pooled client hits a

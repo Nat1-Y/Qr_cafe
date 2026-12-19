@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import {
   getWaiterUser,
+  isWaiterAuthenticated,
   setWaiterUser,
   waiterLogin,
   waiterLogout,
@@ -34,21 +35,27 @@ export function WaiterAuthProvider({
 }) {
   const [user, setUser] = useState<WaiterUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
-    setUser(getWaiterUser());
+    const next = isWaiterAuthenticated() ? getWaiterUser() : null;
+    if (!next) waiterLogout();
+    setUser(next);
+    setSignedIn(!!next);
     setLoading(false);
   }, []);
 
   const login = useCallback(async (name: string, pin: string) => {
     const u = await waiterLogin(name, pin);
     setUser(u);
+    setSignedIn(true);
     return u;
   }, []);
 
   const logout = useCallback(() => {
     waiterLogout();
     setUser(null);
+    setSignedIn(false);
   }, []);
 
   const updateUser = useCallback((next: WaiterUser) => {
@@ -58,7 +65,7 @@ export function WaiterAuthProvider({
 
   return (
     <WaiterAuthContext.Provider
-      value={{ user, loading, isAuthenticated: !!user, login, logout, updateUser }}
+      value={{ user, loading, isAuthenticated: signedIn, login, logout, updateUser }}
     >
       {children}
     </WaiterAuthContext.Provider>

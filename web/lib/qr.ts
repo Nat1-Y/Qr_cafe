@@ -38,6 +38,11 @@ export interface CafeQr {
   rotated_at: string | null;
 }
 
+export interface NamedAccount {
+  account: string;
+  name: string;
+}
+
 /** The café's own accounts guests can pay into ("pay by transfer"). "" = not set. */
 export interface TransferAccounts {
   telebirrPhone: string;
@@ -51,6 +56,14 @@ export interface TransferAccounts {
   awashName: string;
   dashenAccount: string;
   dashenName: string;
+  /** Every account of each bank. Older saves only have the single fields above. */
+  lists?: {
+    telebirr: NamedAccount[];
+    cbe: NamedAccount[];
+    boa: NamedAccount[];
+    awash: NamedAccount[];
+    dashen: NamedAccount[];
+  };
 }
 
 export interface QrSettingsResponse {

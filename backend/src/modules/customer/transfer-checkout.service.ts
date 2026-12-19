@@ -15,8 +15,8 @@ import { branches } from "../../db/tables/branches.table";
 import { PaymentIntentsService } from "../payment/providers/payment-intents.service";
 import { ReceiptServiceDown } from "../payment/transfer/http";
 import { lookupReceipt, METHOD_NAME } from "../payment/transfer/check";
-import { TRANSFER_METHODS, type MatchResult, type TransferMethod } from "../payment/transfer/match";
-import { accountFor, readTransferAccounts, receiptAccepted } from "../payment/transfer/transfer-accounts";
+import { accountsForMethod, TRANSFER_METHODS, type MatchResult, type TransferMethod } from "../payment/transfer/match";
+import { readTransferAccounts, receiptAccepted } from "../payment/transfer/transfer-accounts";
 import { AssistService } from "../order/assist.service";
 import { sniffImage } from "./branch-images.service";
 import { CustomerAccessService, type CafeAccess } from "./customer-access.service";
@@ -64,7 +64,7 @@ export class TransferCheckoutService {
       .where(eq(transferReceipts.intent_id, intent.id))
       .limit(1);
     // Every account the café takes, in a fixed order (telebirr, CBE, BOA, Awash, Dashen).
-    const methods = TRANSFER_METHODS.map((id) => ({ id, ...accountFor(a, id) })).filter((m) => m.account);
+    const methods = TRANSFER_METHODS.flatMap((id) => accountsForMethod(a, id).map((acc) => ({ id, ...acc })));
     // Whose receipts it takes: those banks, and Awash's and Dashen's also for money sent to the café's CBE.
     const receipts = TRANSFER_METHODS.filter((id) => receiptAccepted(a, id));
     return {

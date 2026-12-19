@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ListIcon, LogOutIcon, PlusIcon, UserIcon } from "@/components/icons";
+import { BanknoteIcon, ListIcon, LogOutIcon, PlusIcon, ScanLineIcon, UserIcon } from "@/components/icons";
 
 import BranchBadge from "@/components/waiter/BranchBadge";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
@@ -17,6 +17,7 @@ import { formatETB } from "@/lib/format";
 import { QrTableOrders } from "@/components/waiter/dashboard/QrTableOrders";
 import { getDeviceToken } from "@/lib/waiter/device";
 import { getWaiterToken } from "@/lib/waiter/auth";
+import { waiterServices } from "@/lib/waiter/api";
 import { NotificationBell } from "@/components/notify/notification-bell";
 import { WalletCard } from "@/components/waiter/dashboard/WalletCard";
 
@@ -30,6 +31,25 @@ export default function WaiterDashboardPage() {
 
   const { loading, dashboardData } = useWaiterData(user?.id);
   const { rangeOrders, stats } = useWaiterStats(dashboardData.myOrders, today);
+  const [left, setLeft] = useState<number | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      waiterServices.receipts
+        .mine()
+        .then((r) => {
+          const data = (r.data?.data ?? r.data) as { left?: number } | undefined;
+          if (live && typeof data?.left === "number") setLeft(data.left);
+        })
+        .catch(() => {});
+    load();
+    const t = setInterval(load, 10_000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -86,7 +106,7 @@ export default function WaiterDashboardPage() {
       {/* Two plain numbers for today */}
       <div className="grid grid-cols-2 gap-3">
         <Figure label="My orders today" value={String(stats.ordersCreated)} />
-        <Figure label="Still to pay" value={formatETB(stats.pendingBalance)} />
+        <Figure label="Left to send" value={left == null ? "…" : formatETB(left)} />
       </div>
 
       {/* Money I get for the items I sell */}
@@ -95,6 +115,16 @@ export default function WaiterDashboardPage() {
       <QrTableOrders auth={qrAuth} waiterId={user?.id ? String(user.id) : null} />
 
       <RecentOrdersPanel orders={rangeOrders} />
+
+      <Button variant="outline" size="lg" className="w-full" onClick={() => router.push("/waiter/profile")}>
+        <BanknoteIcon />
+        My bank accounts
+      </Button>
+
+      <Button variant="outline" size="lg" className="w-full" onClick={() => router.push("/waiter/check-receipts")}>
+        <ScanLineIcon />
+        Send receipts
+      </Button>
 
       <Button variant="outline" size="lg" className="w-full" onClick={() => router.push("/waiter/order-history")}>
         <ListIcon />

@@ -14,7 +14,9 @@ import {
 import { BigButton } from "@/components/customer/bits";
 import { GuestApiError, transferPayment, type TransferDetails, type TransferMethod } from "@/lib/customer/api";
 import { ImagePrepError, RECEIPT_SHAPE, prepareImage } from "@/lib/image-prep";
-import { readReceiptQr, type ReceiptQr } from "@/lib/receipt-qr";
+import { readReceipt, type ReadReceipt } from "@/lib/read-receipt";
+import { type ReceiptQr } from "@/lib/receipt-qr";
+import { receiptNumberMissing } from "@/lib/receipt-text";
 import { cn } from "@/lib/utils";
 
 const METHOD: Record<
@@ -80,8 +82,9 @@ function errorText(e: unknown, fallback: string): string {
  * every account the café takes, sends the money, then attaches the receipt:
  * it must be a telebirr, CBE or Bank of Abyssinia receipt showing the money
  * arriving in the café's account at that bank. The receipt's QR code says which bank it is and gives the
- * transaction number; only when it can't be read does the guest say which app
- * they paid with and type the number. The server looks it up with that bank
+ * transaction number from the QR code or the printed words; only when neither
+ * can be read does the guest say which app they paid with and type the number.
+ * The server looks it up with that bank
  * and only then places the order (see backend transfer-checkout.service.ts).
  * Anyone who can't pay this way calls a waiter.
  */
@@ -94,13 +97,14 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
   /** "Call a waiter for help": asking a waiter / asked. */
   const [help, setHelp] = useState<"idle" | "sending" | "sent">("idle");
   /** The account just copied. */
-  const [copied, setCopied] = useState<TransferMethod | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [hasPhoto, setHasPhoto] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [reference, setReference] = useState("");
-  /** The receipt's QR code was read: no typing needed (unless the guest asks to). */
+  /** The receipt's QR code or printed number was read: no typing needed (unless the guest asks to). */
   const [fromQr, setFromQr] = useState<ReceiptQr | null>(null);
+  const [ocrTries, setOcrTries] = useState<string[]>([]);
   /** The QR code said which bank, but not the number (Dashen's): the guest types it. */
   const [qrBankOnly, setQrBankOnly] = useState<TransferMethod | null>(null);
   const [typing, setTyping] = useState(false);
@@ -132,8 +136,8 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
   const copyAccount = async (m: { id: TransferMethod; account: string }) => {
     try {
       await navigator.clipboard.writeText(m.account);
-      setCopied(m.id);
-      setTimeout(() => setCopied((c) => (c === m.id ? null : c)), 1600);
+      setCopied(m.account);
+      setTimeout(() => setCopied((c) => (c === m.account ? null : c)), 1600);
     } catch {
       // Copy isn't allowed here; the number is on screen to type.
     }
@@ -144,12 +148,13 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
     setError(null);
     setUploading(true);
     setFromQr(null);
+    setOcrTries([]);
     setQrBankOnly(null);
     setTyping(false);
-    let qr: ReceiptQr | null = null;
+    let qr: ReadReceipt | null = null;
     try {
-      // Read the QR code from the full-size picture while the small copy uploads.
-      const [image, read] = await Promise.all([prepareImage(file, RECEIPT_SHAPE), readReceiptQr(file)]);
+      // Read the QR code or printed number from the full-size picture while the small copy uploads.
+      const [image, read] = await Promise.all([prepareImage(file, RECEIPT_SHAPE), readReceipt(file)]);
       await transferPayment.photo(ref, image);
       setPhotoUrl(URL.createObjectURL(image));
       setHasPhoto(true);
@@ -160,7 +165,8 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
       } else if (read && receiptsOf(details).includes(read.method)) {
         qr = read;
         setMethod(read.method);
-        setReference(read.reference);
+        setReference(read.candidates[0] ?? read.reference);
+        setOcrTries(read.from === "ocr" ? read.candidates : []);
         setFromQr(read);
       } else if (read) {
         setError(`This is a ${METHOD[read.method].name} receipt, but ${details?.merchant ?? "the café"} doesn't take ${METHOD[read.method].name} transfers.`);
@@ -172,22 +178,34 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
       if (fileRef.current) fileRef.current.value = "";
     }
     // Everything we need is on the receipt: check it straight away.
-    if (qr) await check(qr.method, qr.reference);
+    if (qr) await check(qr.method, qr.candidates[0] ?? qr.reference, qr.from === "ocr" ? qr.candidates : []);
   };
 
-  const check = async (m: TransferMethod | null = method, typed: string = reference) => {
+  const check = async (m: TransferMethod | null = method, typed: string = reference, tries: string[] = ocrTries) => {
     if (!m || !typed.trim()) return;
     setError(null);
     setChecking(true);
+    const refs = tries.length ? tries : [typed.trim()];
     try {
-      const r = await transferPayment.verify(ref, m, typed.trim());
-      if (r.status === "succeeded") {
-        setPaid(true);
-        const back = r.return_url ?? details?.return_url;
-        if (back) setTimeout(() => window.location.replace(back), 1300);
-      } else {
-        setError("We couldn't confirm this payment yet. Please try again.");
+      let lastError: unknown = null;
+      for (const reference of refs) {
+        try {
+          const r = await transferPayment.verify(ref, m, reference);
+          if (r.status === "succeeded") {
+            setPaid(true);
+            const back = r.return_url ?? details?.return_url;
+            if (back) setTimeout(() => window.location.replace(back), 1300);
+            return;
+          }
+          setError("We couldn't confirm this payment yet. Please try again.");
+          return;
+        } catch (e) {
+          lastError = e;
+          const message = e instanceof GuestApiError ? e.message : "";
+          if (!receiptNumberMissing(message)) throw e;
+        }
       }
+      throw lastError;
     } catch (e) {
       setError(errorText(e, "We couldn't check your payment. Please try again."));
     } finally {
@@ -275,7 +293,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
               </p>
               <div className="mt-3 flex flex-col gap-2.5">
                 {details.methods.map((m) => (
-                  <div key={m.id} className="rounded-2xl bg-secondary px-4 py-3.5">
+                  <div key={`${m.id}-${m.account}`} className="rounded-2xl bg-secondary px-4 py-3.5">
                     <p className="text-xs text-muted-foreground">
                       {METHOD[m.id].accountLabel}
                     </p>
@@ -286,8 +304,8 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
                         onClick={() => void copyAccount(m)}
                         aria-label={`Copy the ${METHOD[m.id].accountLabel}`}
                         className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-soft hover:text-primary">
-                        {copied === m.id ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-                        {copied === m.id ? "Copied" : "Copy"}
+                        {copied === m.account ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+                        {copied === m.account ? "Copied" : "Copy"}
                       </button>
                     </div>
                     {m.name && <p className="mt-1 text-sm text-body">{m.name}</p>}
@@ -325,7 +343,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
               </BigButton>
             </Panel>
 
-            {/* 3. The transaction number: read from the receipt's QR code, typed only when it can't be. */}
+            {/* 3. The transaction number: read from the receipt, typed only when it can't be. */}
             {hasPhoto && fromQr && !typing && (
               <Panel className="mt-4 p-5">
                 <Step n={3} title="Payment details" done />
@@ -358,7 +376,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
                   <p className="mt-2 text-sm text-body">
                     {qrBankOnly
                       ? `This is a ${METHOD[qrBankOnly].name} receipt. Its code doesn't include the number, so please type it.`
-                      : "We couldn't read the code on this receipt, so please type the number."}
+                      : "We couldn't read this receipt, so please type the number."}
                   </p>
                 )}
                 {receiptsOf(details).length > 1 && (

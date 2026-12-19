@@ -51,11 +51,15 @@ function clean(s: string | undefined | null): string {
  * cell (the "transaction status" row has no </td>), so the </td> is optional;
  * the search may pass other tags in the label's cell but never another cell or
  * row, so a missing value reads as "" instead of the next row's text.
+ * The value cell itself may wrap the text in a <label> (bank-account rows).
  */
 function valueAfter(html: string, label: string): string {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const m = html.match(
-    new RegExp(`${escaped}(?:[^<]|<(?!\\/?t[dr]\\b)[^>]*>)*?(?:<\\/td>\\s*)?<td[^>]*>\\s*([^<]*)`, "i"),
+    new RegExp(
+      `${escaped}(?:[^<]|<(?!\\/?t[dr]\\b)[^>]*>)*?(?:<\\/td>\\s*)?<td[^>]*>((?:[^<]|<(?!\\/?t[dr]\\b)[^>]*>)*)`,
+      "i",
+    ),
   );
   return clean(m?.[1]);
 }
@@ -112,15 +116,30 @@ export function parseTelebirrReceipt(html: string): TelebirrReceipt {
 export async function fetchTelebirrReceipt(reference: string): Promise<TelebirrReceipt | null> {
   if (!TELEBIRR_REF.test(reference)) return null;
   const base = String(process.env.TELEBIRR_RECEIPT_URL ?? "").trim() || PRIMARY;
-  const res = await httpsGet(`${base}${encodeURIComponent(reference)}`, { timeoutMs: 25_000 });
-  if (res.status === 404) return null;
-  if (res.status >= 500 || res.status === 0 || res.status === 429 || res.status === 401 || res.status === 403) {
-    throw new ReceiptServiceDown(`telebirr answered ${res.status}`);
+  const url = `${base}${encodeURIComponent(reference)}`;
+  // The integration guide uses a 30 s primary timeout. telebirr's receipt site
+  // sometimes stalls, so one retry covers a single dropped request.
+  let lastDown: ReceiptServiceDown | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await httpsGet(url, {
+        timeoutMs: 30_000,
+        headers: { "Accept-Language": "am-ET,am;q=0.9,en;q=0.8" },
+      });
+      if (res.status === 404) return null;
+      if (res.status >= 500 || res.status === 0 || res.status === 429 || res.status === 401 || res.status === 403) {
+        throw new ReceiptServiceDown(`telebirr answered ${res.status}`);
+      }
+      if (res.status !== 200) return null;
+      const receipt = parseTelebirrReceipt(res.body.toString("utf8"));
+      // No receipt number, payer or status: not a receipt (telebirr shows an
+      // empty page for numbers it doesn't know).
+      if (!receipt.receiptNo || !receipt.payerName || !receipt.transactionStatus) return null;
+      return receipt;
+    } catch (err) {
+      if (!(err instanceof ReceiptServiceDown)) throw err;
+      lastDown = err;
+    }
   }
-  if (res.status !== 200) return null;
-  const receipt = parseTelebirrReceipt(res.body.toString("utf8"));
-  // No receipt number, payer or status: not a receipt (telebirr shows an
-  // empty page for numbers it doesn't know).
-  if (!receipt.receiptNo || !receipt.payerName || !receipt.transactionStatus) return null;
-  return receipt;
+  throw lastDown ?? new ReceiptServiceDown("telebirr didn't answer");
 }

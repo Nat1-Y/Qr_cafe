@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Post, Put } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Post, Put } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
@@ -9,7 +9,8 @@ import { branches } from "../../db/tables/branches.table";
 import { diningTables } from "../../db/tables/dining-tables.table";
 import { generateQrToken } from "../../common/qr/qr-token";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
-import { requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
+import { isFloorRole } from "../../common/permissions/roles";
+import { getTenant, requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
 import {
   QR_DISPLAY_NAME_MAX,
   QR_MAX_ITEMS_LIMIT,
@@ -23,7 +24,7 @@ import { PaymentProviderRegistry } from "../payment/providers/payment-provider.r
 import { OrdersGateway } from "../order/orders.gateway";
 import { cleanText } from "./customer.validation";
 import { publicAllowedOrigins } from "../../common/tenant/public-path";
-import { readTransferAccounts, transferAccountWrites } from "../payment/transfer/transfer-accounts";
+import { readTransferAccounts, transferAccountListWrites, transferAccountWrites } from "../payment/transfer/transfer-accounts";
 
 /** One printer section ("where it prints") and whether it has a printer. */
 export interface SectionRouting {
@@ -89,6 +90,10 @@ export class QrSettingsController {
 
   @Put()
   async update(@Body() body: Record<string, unknown>) {
+    // Café bank accounts stay on the owner's settings. Waiters save their own.
+    if (body?.transferAccounts !== undefined && isFloorRole(getTenant()?.role)) {
+      throw new ForbiddenException("Only the owner can change the café's accounts.");
+    }
     const branchId = requireBranchId();
     const writes: Array<[string, string]> = [];
     const bool = (k: keyof typeof QR_SETTING_KEYS, v: unknown) => {
@@ -131,6 +136,7 @@ export class QrSettingsController {
     }
 
     writes.push(...transferAccountWrites(body));
+    writes.push(...transferAccountListWrites(body));
 
     for (const [key, value] of writes) {
       await db

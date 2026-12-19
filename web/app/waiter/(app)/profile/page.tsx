@@ -35,6 +35,7 @@ import { waiterServices } from "@/lib/waiter/api";
 import { roleLabel } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { friendlyError } from "@/lib/errors";
+import { WaiterBankAccountsCard } from "@/components/receipts/waiter-bank-accounts";
 
 // waiterApi rejects with an axios-shaped `{ message }` object, but a thrown
 // Error is also possible — friendlyError() words either for people.
@@ -148,7 +149,7 @@ export default function WaiterProfilePage() {
     <div className="mx-auto max-w-2xl space-y-6 p-4 md:p-8">
       <PageHeader
         title="My profile"
-        description="Your name and sign-in PIN."
+        description="Your name, sign-in PIN, and the bank accounts guests may pay you on."
         action={
           <>
             <BranchBadge />
@@ -284,6 +285,8 @@ export default function WaiterProfilePage() {
           </CardContent>
         </Card>
       </div>
+
+      <WaiterBankAccountsCard />
 
       {/* Change PIN */}
       <Card className="max-w-2xl">

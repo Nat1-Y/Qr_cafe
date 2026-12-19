@@ -12,7 +12,8 @@ import {
 } from "../src/modules/payment/transfer/match";
 import { parseTelebirrReceipt, type TelebirrReceipt } from "../src/modules/payment/transfer/telebirr";
 import { parseCbeInput, parseCbePdfText, type CbeReceipt } from "../src/modules/payment/transfer/cbe";
-import { transferAccountWrites } from "../src/modules/payment/transfer/transfer-accounts";
+import { applyTransferAccountBody, transferAccountListWrites, transferAccountWrites } from "../src/modules/payment/transfer/transfer-accounts";
+import { accountsForMethod } from "../src/modules/payment/transfer/match";
 import { mapBoaRow, parseBoaInput, type BoaReceipt } from "../src/modules/payment/transfer/boa";
 import { boaDateCandidates, matchAwash, matchBoa, matchDashen, maskedAccountMatches } from "../src/modules/payment/transfer/match";
 import { parseAwashInput, parseAwashReceipt } from "../src/modules/payment/transfer/awash";
@@ -108,13 +109,25 @@ describe("transfer: telebirr receipts", () => {
   it("accepts paying a little more", () => {
     expect(matchTelebirr("CHU8KX3A1B", telebirr({ settledAmount: "500.00 Birr" }), input).ok).toBe(true);
   });
+  it("accepts a telebirr payment that landed in the café's CBE account", () => {
+    const r = matchTelebirr(
+      "CHU8KX3A1B",
+      telebirr({
+        bankName: "Commercial Bank of Ethiopia",
+        creditedPartyAccountNo: "1000123455678",
+        creditedPartyName: "Abebe Kebede Cafe",
+      }),
+      input,
+    );
+    expect(r).toMatchObject({ ok: true, reference: "CHU8KX3A1B", amount: 450 });
+  });
   it.each([
     ["less than the order", { settledAmount: "449.00 Birr" }, /receipt is for 449.00/],
-    ["another receiver", { creditedPartyAccountNo: "2519****0000" }, /didn't go to the café's telebirr number/],
-    ["no receiver shown", { creditedPartyAccountNo: "" }, /didn't go to the café's telebirr number/],
+    ["another receiver", { creditedPartyAccountNo: "2519****0000" }, /isn't one of the café's telebirr numbers/],
+    ["no receiver shown", { creditedPartyAccountNo: "" }, /didn't go to any of the café's telebirr numbers/],
     ["a different name", { creditedPartyName: "Someone Else" }, /telebirr account/],
     ["not completed", { transactionStatus: "Failed" }, /isn't completed/],
-    ["paid to a bank", { bankName: "Commercial Bank of Ethiopia" }, /bank account/],
+    ["paid to a bank that isn't the café's", { bankName: "Commercial Bank of Ethiopia", creditedPartyAccountNo: "1000999999999", creditedPartyName: "Someone Else" }, /bank account/],
     ["an old receipt", { paymentDate: "09-12-2026 09:00:00" }, /before you placed/],
     ["no date", { paymentDate: "" }, /date/],
     ["a different number", { receiptNo: "ZZZ8KX3A1B" }, /doesn't match/],
@@ -208,6 +221,28 @@ describe("transfer: telebirr receipts", () => {
     expect(matchTelebirr("CHU8KX3A1B", r, { ...input, totalBirr: 4160 }).ok).toBe(true);
   });
 
+  it("reads a telebirr-to-bank receipt whose account sits inside a label", () => {
+    const html = `
+      <tr><td>የከፋይ ስም/Payer Name</td><td> Sara Tesfaye</td></tr>
+      <tr><td>የገንዘብ ተቀባይ ስም/Credited Party name</td><td> Commercial Bank of Ethiopia</label></td></tr>
+      <tr><td>የገንዘብ ተቀባይ ቴሌብር ቁ./Credited party account no</td><td> 0003</td></tr>
+      <tr><td>የክፍያው ሁኔታ/transaction status<td>Completed</td></tr>
+      <tr><td>የባንክ አካውንት ቁጥር/Bank account number
+        <td><label id="paid_reference_number">1000123455678   Abebe Kebede Cafe</label></td></tr>
+      <tr><td>የተከፈለው መጠን/Settled Amount</td></tr>
+      <tr><td class="receipttableTd receipttableTd2"> CHU8KX3A1B</td>
+      <td class="receipttableTd"> 10-12-2026 13:05:10</td>
+      <td class="receipttableTd"> 450.00 Birr</td></tr>`;
+    const r = parseTelebirrReceipt(html);
+    expect(r).toMatchObject({
+      bankName: "Commercial Bank of Ethiopia",
+      creditedPartyAccountNo: "1000123455678",
+      creditedPartyName: "Abebe Kebede Cafe",
+      receiptNo: "CHU8KX3A1B",
+    });
+    expect(matchTelebirr("CHU8KX3A1B", r, input).ok).toBe(true);
+  });
+
   it("reads a label with no value cell as empty, not as the next row's text", () => {
     const html = `
       <tr><td>የክፍያው ሁኔታ/transaction status</td></tr>
@@ -271,6 +306,143 @@ describe("transfer: the café's accounts", () => {
     expect(() => transferAccountWrites({ transferAccounts: { telebirrPhone: "12345" } })).toThrow();
     expect(() => transferAccountWrites({ transferAccounts: { cbeAccount: "abc" } })).toThrow();
     expect(transferAccountWrites({})).toEqual([]);
+  });
+
+  it("lets a waiter save their own accounts with the same checks", () => {
+    const empty = {
+      telebirrPhone: "",
+      telebirrName: "",
+      cbeAccount: "",
+      cbeName: "",
+      boaAccount: "",
+      boaName: "",
+      awashAccount: "",
+      awashName: "",
+      dashenAccount: "",
+      dashenName: "",
+    };
+    expect(applyTransferAccountBody(empty, { transferAccounts: { telebirrPhone: "0911223344", cbeAccount: "1000123455678", cbeName: "Dawit" } })).toMatchObject({
+      telebirrPhone: "0911223344",
+      cbeAccount: "1000123455678",
+      cbeName: "Dawit",
+    });
+    expect(() => applyTransferAccountBody(empty, { transferAccounts: { telebirrPhone: "12345" } })).toThrow();
+  });
+
+  it("stores several accounts of the same bank", () => {
+    const writes = transferAccountListWrites({
+      transferAccounts: {
+        lists: {
+          cbe: [
+            { account: "1000123455678", name: "Abebe Cafe" },
+            { account: "1000987654321", name: "Kebede Cafe" },
+          ],
+        },
+      },
+    });
+    expect(writes).toEqual([
+      ["transfer_cbe_list", JSON.stringify([
+        { account: "1000123455678", name: "Abebe Cafe" },
+        { account: "1000987654321", name: "Kebede Cafe" },
+      ])],
+      ["transfer_cbe_account", "1000123455678"],
+      ["transfer_cbe_name", "Abebe Cafe"],
+    ]);
+    expect(() =>
+      transferAccountListWrites({
+        transferAccounts: { lists: { cbe: [{ account: "1000123455678", name: "A" }, { account: "1000123455678", name: "B" }] } },
+      }),
+    ).toThrow();
+  });
+});
+
+describe("transfer: more than one account of the same bank", () => {
+  const twoCbe = {
+    ...accounts,
+    lists: {
+      telebirr: [{ account: accounts.telebirrPhone, name: accounts.telebirrName }],
+      cbe: [
+        { account: "1000123455678", name: "Abebe Kebede Cafe" },
+        { account: "1000987612345", name: "Kebede Cafe" },
+      ],
+      boa: [{ account: accounts.boaAccount, name: accounts.boaName }],
+      awash: [],
+      dashen: [],
+    },
+  };
+
+  it("accepts a CBE payment to the second account", () => {
+    const r = matchCbe(cbe({ receiver: "Kebede Cafe", receiverAccount: "1****2345", amount: 450 }), "FT26344ABCDE", {
+      ...input,
+      accounts: twoCbe,
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("still refuses a CBE payment to an account the café does not have", () => {
+    const r = matchCbe(cbe({ receiver: "Someone Else", receiverAccount: "1****9999", amount: 450 }), "FT26344ABCDE", {
+      ...input,
+      accounts: twoCbe,
+    });
+    expect(r.ok).toBe(false);
+  });
+
+  it("reads the list, or the old single account", () => {
+    expect(accountsForMethod(twoCbe, "cbe")).toHaveLength(2);
+    expect(accountsForMethod(accounts, "cbe")).toEqual([{ account: accounts.cbeAccount, name: accounts.cbeName }]);
+  });
+
+  const twoTelebirr = {
+    ...accounts,
+    lists: {
+      telebirr: [
+        { account: "0911223344", name: "Abebe Kebede" },
+        { account: "0935153865", name: "Natnael Yohanis Bogale" },
+      ],
+      cbe: [
+        { account: "1000123455678", name: "Abebe Kebede Cafe" },
+        { account: "1000223054367", name: "Natnael Yohanis Bogale" },
+      ],
+      boa: [{ account: accounts.boaAccount, name: accounts.boaName }],
+      awash: [],
+      dashen: [],
+    },
+  };
+
+  it("accepts a telebirr payment to the second café telebirr number", () => {
+    const r = matchTelebirr(
+      "CHU8KX3A1B",
+      telebirr({ creditedPartyName: "Natnael Yohannes Bogale", creditedPartyAccountNo: "2519****3865" }),
+      { ...input, accounts: twoTelebirr },
+    );
+    expect(r.ok).toBe(true);
+  });
+
+  it("accepts a telebirr payment that landed in the second café CBE account", () => {
+    const r = matchTelebirr(
+      "CHU8KX3A1B",
+      telebirr({
+        bankName: "Commercial Bank of Ethiopia",
+        creditedPartyAccountNo: "1000223054367",
+        creditedPartyName: "Natnael Yohanis Bogale",
+      }),
+      { ...input, accounts: twoTelebirr },
+    );
+    expect(r.ok).toBe(true);
+  });
+
+  it("refuses a telebirr payment whose number is on neither café telebirr", () => {
+    const r = matchTelebirr(
+      "DLJ5SWML3T",
+      telebirr({
+        receiptNo: "DLJ5SWML3T",
+        creditedPartyName: "Natnael Yohannes Bogale",
+        creditedPartyAccountNo: "2519****0384",
+      }),
+      { ...input, accounts: twoTelebirr },
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toMatch(/2519\*\*\*\*0384/);
   });
 });
 

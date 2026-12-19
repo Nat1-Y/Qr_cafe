@@ -11,6 +11,12 @@ export type TransferMethod = "telebirr" | "cbe" | "boa" | "awash" | "dashen";
 
 export const TRANSFER_METHODS: readonly TransferMethod[] = ["telebirr", "cbe", "boa", "awash", "dashen"];
 
+/** One telebirr number or bank account, with the name on it. */
+export interface NamedAccount {
+  account: string;
+  name: string;
+}
+
 /** Where the café takes transfers (Settings › QR ordering). */
 export interface TransferAccounts {
   telebirrPhone: string;
@@ -24,6 +30,28 @@ export interface TransferAccounts {
   awashName: string;
   dashenAccount: string;
   dashenName: string;
+  /**
+   * Every account of each bank. The fields above stay the first of each list,
+   * so older readers still see one account. Missing lists mean that one account.
+   */
+  lists?: {
+    telebirr: NamedAccount[];
+    cbe: NamedAccount[];
+    boa: NamedAccount[];
+    awash: NamedAccount[];
+    dashen: NamedAccount[];
+  };
+}
+
+/** Every account the café takes at this bank (the list, or the single field). */
+export function accountsForMethod(a: TransferAccounts, method: TransferMethod): NamedAccount[] {
+  const listed = (a.lists?.[method] ?? []).filter((x) => x.account);
+  if (listed.length) return listed;
+  if (method === "telebirr") return a.telebirrPhone ? [{ account: a.telebirrPhone, name: a.telebirrName }] : [];
+  if (method === "cbe") return a.cbeAccount ? [{ account: a.cbeAccount, name: a.cbeName }] : [];
+  if (method === "awash") return a.awashAccount ? [{ account: a.awashAccount, name: a.awashName }] : [];
+  if (method === "dashen") return a.dashenAccount ? [{ account: a.dashenAccount, name: a.dashenName }] : [];
+  return a.boaAccount ? [{ account: a.boaAccount, name: a.boaName }] : [];
 }
 
 export interface MatchInput {
@@ -166,21 +194,60 @@ function inWindow(d: Date, input: MatchInput): boolean {
 
 const money = (n: number) => `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Birr`;
 
+/** The receipt paid someone who is not on the café's list for this kind of account. */
+function paidElsewhere(shown: string | null | undefined, kind: string): string {
+  const to = String(shown ?? "").trim();
+  return to
+    ? `This payment went to ${to}, which isn't one of the café's ${kind}.`
+    : `This payment didn't go to any of the café's ${kind}.`;
+}
+
+/** telebirr receipts that paid a bank name the bank in credited-party / bankName. */
+function telebirrBankMethod(bankName: string): TransferMethod | null {
+  const n = bankName.toLowerCase();
+  if (/commercial bank of ethiopia|\bcbe\b/.test(n)) return "cbe";
+  if (/abyssinia|\bboa\b/.test(n)) return "boa";
+  if (/awash/.test(n)) return "awash";
+  if (/dashen/.test(n)) return "dashen";
+  return null;
+}
+
 export function matchTelebirr(reference: string, r: TelebirrReceipt, input: MatchInput): MatchResult {
   const { accounts } = input;
-  if (!accounts.telebirrPhone) return { ok: false, reason: "This café doesn't take telebirr transfers." };
+  const targets = accountsForMethod(accounts, "telebirr");
+  if (targets.length === 0) return { ok: false, reason: "This café doesn't take telebirr transfers." };
   if (r.receiptNo.toUpperCase() !== reference.toUpperCase()) {
     return { ok: false, reason: "That transaction number doesn't match telebirr's receipt." };
   }
   if (!/complet/i.test(r.transactionStatus)) {
     return { ok: false, reason: "telebirr says this payment isn't completed." };
   }
-  if (r.bankName) return { ok: false, reason: "This telebirr payment went to a bank account, not to the café's telebirr number." };
-  if (!r.creditedPartyAccountNo || !telebirrAccountMatches(r.creditedPartyAccountNo, accounts.telebirrPhone)) {
-    return { ok: false, reason: "This payment didn't go to the café's telebirr number." };
-  }
-  if (!nameMatches(r.creditedPartyName, accounts.telebirrName)) {
-    return { ok: false, reason: "This payment didn't go to the café's telebirr account." };
+  if (r.bankName) {
+    const bank = telebirrBankMethod(r.bankName);
+    const bankTargets = bank ? accountsForMethod(accounts, bank) : [];
+    const bankHits = r.creditedPartyAccountNo
+      ? bankTargets.filter((t) =>
+          bank === "cbe"
+            ? cbeAccountMatches(r.creditedPartyAccountNo, t.account)
+            : maskedAccountMatches(r.creditedPartyAccountNo, t.account),
+        )
+      : [];
+    if (bankHits.length === 0) {
+      return { ok: false, reason: paidElsewhere(r.creditedPartyAccountNo, "bank accounts") };
+    }
+    if (!bankHits.some((t) => nameMatches(r.creditedPartyName, t.name))) {
+      return { ok: false, reason: paidElsewhere(r.creditedPartyAccountNo, "bank accounts") };
+    }
+  } else {
+    const telebirrHits = r.creditedPartyAccountNo
+      ? targets.filter((t) => telebirrAccountMatches(r.creditedPartyAccountNo, t.account))
+      : [];
+    if (telebirrHits.length === 0) {
+      return { ok: false, reason: paidElsewhere(r.creditedPartyAccountNo, "telebirr numbers") };
+    }
+    if (!telebirrHits.some((t) => nameMatches(r.creditedPartyName, t.name))) {
+      return { ok: false, reason: paidElsewhere(r.creditedPartyAccountNo, "telebirr accounts") };
+    }
   }
   const amount = parseBirr(r.settledAmount);
   if (amount === null) return { ok: false, reason: "We couldn't read the amount on the receipt." };
@@ -195,15 +262,14 @@ export function matchTelebirr(reference: string, r: TelebirrReceipt, input: Matc
 
 export function matchCbe(r: CbeReceipt, expectedRef: string | null, input: MatchInput): MatchResult {
   const { accounts } = input;
-  if (!accounts.cbeAccount) return { ok: false, reason: "This café doesn't take CBE transfers." };
+  const targets = accountsForMethod(accounts, "cbe");
+  if (targets.length === 0) return { ok: false, reason: "This café doesn't take CBE transfers." };
   if (expectedRef && r.reference !== expectedRef.toUpperCase()) {
     return { ok: false, reason: "That transaction number doesn't match CBE's receipt." };
   }
-  if (!r.receiverAccount || !cbeAccountMatches(r.receiverAccount, accounts.cbeAccount)) {
-    return { ok: false, reason: "This payment didn't go to the café's CBE account." };
-  }
-  if (!nameMatches(r.receiver, accounts.cbeName)) {
-    return { ok: false, reason: "This payment didn't go to the café's CBE account." };
+  const cbeHits = r.receiverAccount ? targets.filter((t) => cbeAccountMatches(r.receiverAccount!, t.account)) : [];
+  if (cbeHits.length === 0 || !cbeHits.some((t) => nameMatches(r.receiver, t.name))) {
+    return { ok: false, reason: paidElsewhere(r.receiverAccount, "CBE accounts") };
   }
   if (r.amount === null) return { ok: false, reason: "We couldn't read the amount on the receipt." };
   if (r.amount + 0.005 < input.totalBirr) {
@@ -270,10 +336,7 @@ export function boaDateCandidates(text: string): Date[] {
  */
 export function matchAwash(r: AwashReceipt, input: MatchInput): MatchResult {
   const { accounts } = input;
-  const targets = [
-    { account: accounts.awashAccount, name: accounts.awashName },
-    { account: accounts.cbeAccount, name: accounts.cbeName },
-  ].filter((t) => t.account);
+  const targets = [...accountsForMethod(accounts, "awash"), ...accountsForMethod(accounts, "cbe")];
   if (targets.length === 0) return { ok: false, reason: "This café doesn't take Awash Bank transfers." };
   if (!r.successful) return { ok: false, reason: "Awash Bank says this transfer didn't go through." };
   const receiverAccount = r.receiverAccount;
@@ -301,9 +364,9 @@ export function matchAwash(r: AwashReceipt, input: MatchInput): MatchResult {
 export function matchDashen(r: DashenReceipt, expectedRef: string, input: MatchInput): MatchResult {
   const { accounts } = input;
   const targets = [
-    { account: accounts.dashenAccount, name: accounts.dashenName, bank: /dashen/i },
-    { account: accounts.cbeAccount, name: accounts.cbeName, bank: /commercial bank of ethiopia|\bcbe\b/i },
-  ].filter((t) => t.account);
+    ...accountsForMethod(accounts, "dashen").map((t) => ({ ...t, bank: /dashen/i })),
+    ...accountsForMethod(accounts, "cbe").map((t) => ({ ...t, bank: /commercial bank of ethiopia|\bcbe\b/i })),
+  ];
   if (targets.length === 0) return { ok: false, reason: "This café doesn't take Dashen Bank transfers." };
   if (r.reference.toUpperCase() !== expectedRef.toUpperCase()) {
     return { ok: false, reason: "That transaction reference doesn't match Dashen Bank's receipt." };
@@ -331,16 +394,15 @@ export function matchDashen(r: DashenReceipt, expectedRef: string, input: MatchI
 
 export function matchBoa(r: BoaReceipt, expectedRef: string, input: MatchInput): MatchResult {
   const { accounts } = input;
-  if (!accounts.boaAccount) return { ok: false, reason: "This café doesn't take Bank of Abyssinia transfers." };
+  const targets = accountsForMethod(accounts, "boa");
+  if (targets.length === 0) return { ok: false, reason: "This café doesn't take Bank of Abyssinia transfers." };
   if (r.reference.toUpperCase() !== expectedRef.toUpperCase()) {
     return { ok: false, reason: "That transaction number doesn't match Bank of Abyssinia's receipt." };
   }
   // verifier-api skipped this check when BOA sent no receiver account; we never do.
-  if (!r.receiverAccount || !maskedAccountMatches(r.receiverAccount, accounts.boaAccount)) {
-    return { ok: false, reason: "This payment didn't go to the café's Bank of Abyssinia account." };
-  }
-  if (!nameMatches(r.receiver, accounts.boaName)) {
-    return { ok: false, reason: "This payment didn't go to the café's Bank of Abyssinia account." };
+  const boaHits = r.receiverAccount ? targets.filter((t) => maskedAccountMatches(r.receiverAccount!, t.account)) : [];
+  if (boaHits.length === 0 || !boaHits.some((t) => nameMatches(r.receiver, t.name))) {
+    return { ok: false, reason: paidElsewhere(r.receiverAccount, "Bank of Abyssinia accounts") };
   }
   if (r.amount === null) return { ok: false, reason: "We couldn't read the amount on the receipt." };
   if (r.amount + 0.005 < input.totalBirr) {

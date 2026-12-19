@@ -51,7 +51,7 @@ async function request<T = any>(
   // The sign-in ran out (or this phone needs a fresh one): the cookie can
   // outlive it, so the app would look signed in while every call is refused.
   // Clear it and go back to the sign-in screen.
-  if (res.status === 401 && token && typeof window !== "undefined") {
+  if (res.status === 401 && typeof window !== "undefined") {
     waiterLogout();
     if (!window.location.pathname.startsWith("/waiter/login")) {
       window.location.href = "/waiter/login";
@@ -103,6 +103,14 @@ export const waiterServices = {
   wallet: {
     // The signed-in waiter's own wallet. from/to: YYYY-MM-DD (default today).
     mine: (params?: { from?: string; to?: string }) => waiterApi.get("/waiter-wallet/me", params),
+  },
+  receipts: {
+    accounts: () => waiterApi.get("/receipt-checks/accounts"),
+    saveAccounts: (transferAccounts: Record<string, string> | object) =>
+      waiterApi.put("/receipt-checks/accounts", { transferAccounts }),
+    check: (body: { method: string; reference: string; file_name: string }) =>
+      waiterApi.post("/receipt-checks", body),
+    mine: () => waiterApi.get("/receipt-checks/mine"),
   },
   users: {
     // Public (no-auth) list of café waiters for the enrolled branch's business.
