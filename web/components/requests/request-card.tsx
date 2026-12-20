@@ -91,7 +91,7 @@ export function useRequestActions(reload: () => Promise<void> | void) {
     setBusy(id);
     try {
       await job();
-      toast.success(done);
+      if (done) toast.success(done);
       await reload();
     } catch (e) {
       toast.error(friendlyError(e));
@@ -102,7 +102,15 @@ export function useRequestActions(reload: () => Promise<void> | void) {
 
   const actions = {
     busy,
-    approve: (r: StoreRequest) => run(r.id, () => StoreRequests.approve(r.id), r.status === "waiting_owner" && r.kind === "item" ? "Approved. The items moved." : "Approved"),
+    approve: (r: StoreRequest) =>
+      run(
+        r.id,
+        async () => {
+          const next = await StoreRequests.approve(r.id);
+          toast.success(next.status === "done" ? "Approved. The items moved." : "Approved");
+        },
+        "",
+      ),
     sendBack: (r: StoreRequest) => {
       setNote("");
       setAsk({ id: r.id, kind: "back", title: `Send back #${r.number}` });

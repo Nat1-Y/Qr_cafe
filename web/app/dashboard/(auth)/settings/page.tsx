@@ -8,6 +8,7 @@ import {
   QrCodeIcon,
   SendIcon,
   ShieldIcon,
+  ClipboardCheckIcon,
   SlidersHorizontalIcon,
   UserIcon,
   WalletCardsIcon,
@@ -36,6 +37,12 @@ const SECTIONS: SettingLink[] = [
     description: "How the tills work at this branch.",
     href: "/dashboard/settings/preferences",
     icon: SlidersHorizontalIcon,
+  },
+  {
+    title: "Item requests",
+    description: "Who gives the final approval: you, or the store.",
+    href: "/dashboard/settings/item-requests",
+    icon: ClipboardCheckIcon,
   },
   {
     title: "QR ordering",

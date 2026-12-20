@@ -6,6 +6,7 @@ import {
   users,
   orders,
   payments,
+  branches,
   systemSettings,
 } from "../../db/schema";
 import { and, eq } from "drizzle-orm";
@@ -20,6 +21,11 @@ import {
   parseLookbackMap,
   resolveLookbackDays,
 } from "../../common/history/lookback";
+import {
+  ITEM_REQUEST_FINAL_APPROVER_KEY,
+  parseFinalApprover,
+  type ItemRequestFinalApprover,
+} from "../../common/store-requests/final-approver";
 import {
   WAITER_VISIBLE_INVENTORY_SETTING_KEY,
   cleanItemIdList,
@@ -594,5 +600,33 @@ export class SettingsService {
     const hashed = await hash(password, 10);
     await this.setSystemSetting("printer_settings_password", hashed);
     return { is_set: true };
+  }
+
+  async getItemRequestFinalApprover(): Promise<{ final_approver: ItemRequestFinalApprover }> {
+    const businessId = requireBusinessId();
+    const rows = await db
+      .select({ branch_id: systemSettings.branch_id, value: systemSettings.value })
+      .from(systemSettings)
+      .where(and(eq(systemSettings.business_id, businessId), eq(systemSettings.key, ITEM_REQUEST_FINAL_APPROVER_KEY)));
+    const here = rows.find((r) => r.branch_id === requireBranchId()) ?? rows[0];
+    return { final_approver: parseFinalApprover(here?.value) };
+  }
+
+  async updateItemRequestFinalApprover(value: unknown): Promise<{ final_approver: ItemRequestFinalApprover }> {
+    if (value !== "owner" && value !== "store") {
+      throw new Error("Choose Owner or Receiving Store.");
+    }
+    const businessId = requireBusinessId();
+    const branchRows = await db.select({ id: branches.id }).from(branches).where(eq(branches.business_id, businessId));
+    for (const branch of branchRows) {
+      await db
+        .insert(systemSettings)
+        .values({ business_id: businessId, branch_id: branch.id, key: ITEM_REQUEST_FINAL_APPROVER_KEY, value })
+        .onConflictDoUpdate({
+          target: [systemSettings.branch_id, systemSettings.key],
+          set: { value, updated_at: new Date() },
+        });
+    }
+    return { final_approver: value };
   }
 }

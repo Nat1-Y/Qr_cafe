@@ -110,6 +110,8 @@ export const waiterServices = {
       waiterApi.put("/receipt-checks/accounts", { transferAccounts }),
     check: (body: { method: string; reference: string; file_name: string }) =>
       waiterApi.post("/receipt-checks", body),
+    verify: (body: { method: string; reference: string; file_name: string }) =>
+      waiterApi.post("/receipt-checks/verify", body),
     mine: () => waiterApi.get("/receipt-checks/mine"),
   },
   users: {

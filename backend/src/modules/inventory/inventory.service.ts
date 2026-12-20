@@ -1690,7 +1690,7 @@ export class InventoryService {
     };
   }
 
-  async createTransfer(payload: any) {
+  async createTransfer(payload: any, opts?: { skipLocationCheck?: boolean }) {
     const fromLocationId = String(payload.from_location_id || "");
     const toLocationId = String(payload.to_location_id || "");
     const lines = Array.isArray(payload.items) ? payload.items : [];
@@ -1709,9 +1709,13 @@ export class InventoryService {
       throw new BadRequestException("Add at least one item to move.");
     }
 
-    const allowedLocations = await this.rolePermissions.getAllowedLocations("transfers");
-    this.assertLocationAllowed(allowedLocations, fromLocationId);
-    this.assertLocationAllowed(allowedLocations, toLocationId);
+    // An approved item request already decided who may move these items.
+    // The reviewing storekeeper often cannot open the receiving store.
+    if (!opts?.skipLocationCheck) {
+      const allowedLocations = await this.rolePermissions.getAllowedLocations("transfers");
+      this.assertLocationAllowed(allowedLocations, fromLocationId);
+      this.assertLocationAllowed(allowedLocations, toLocationId);
+    }
 
     const branchId = requireBranchId();
     return db.transaction(async (tx) => {

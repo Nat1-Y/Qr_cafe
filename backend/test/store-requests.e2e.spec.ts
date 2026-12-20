@@ -116,6 +116,81 @@ describe("Item request", () => {
   });
 });
 
+describe("Item request final approver", () => {
+  const settings = (token: string) =>
+    as(token)(http().get("/api/settings/system/item-request-final-approver")).set("X-App-Client", "tauri-pos-app");
+  const save = (token: string, final_approver: string) =>
+    as(token)(http().put("/api/settings/system/item-request-final-approver"))
+      .set("X-App-Client", "tauri-pos-app")
+      .send({ final_approver });
+
+  afterAll(async () => {
+    await save(owner.token, "owner").expect(200);
+  });
+
+  it("defaults to the owner, and a storekeeper cannot change it", async () => {
+    const got = await settings(owner.token).expect(200);
+    expect(got.body.data.final_approver).toBe("owner");
+    await settings(keeperA.token).expect(403);
+    await save(keeperA.token, "store").expect(403);
+  });
+
+  it("when the store is the final approver, that store's OK moves the items", async () => {
+    await save(owner.token, "store").expect(200);
+    const beforeA = await qtyAt(colaId, bar1);
+    const beforeB = await qtyAt(colaId, bar2);
+    const created = await as(keeperA.token)(http().post("/api/store-requests"))
+      .send({ kind: "item", from_location_id: bar2, to_location_id: bar1, items: [{ inventory_item_id: colaId, quantity: 2 }] })
+      .expect(201);
+    const id = created.body.data.request.id as string;
+    expect(created.body.data.request.status).toBe("waiting_store");
+
+    await as(keeperA.token)(http().post(`/api/store-requests/${id}/approve`)).expect(403);
+    const done = await as(keeperB.token)(http().post(`/api/store-requests/${id}/approve`)).expect(201);
+    expect(done.body.data.request.status).toBe("done");
+    expect(await qtyAt(colaId, bar1)).toBe(beforeA + 2);
+    expect(await qtyAt(colaId, bar2)).toBe(beforeB - 2);
+    await as(owner.token)(http().post(`/api/store-requests/${id}/approve`)).expect(403);
+  });
+
+  it("purchase requests still wait for the owner", async () => {
+    await save(owner.token, "store").expect(200);
+    const res = await as(keeperA.token)(http().post("/api/store-requests"))
+      .send({ kind: "purchase", to_location_id: bar1, items: [{ inventory_item_id: colaId, quantity: 1 }] })
+      .expect(201);
+    expect(res.body.data.request.status).toBe("waiting_owner");
+    await as(owner.token)(http().post(`/api/store-requests/${res.body.data.request.id}/cancel`)).expect(201);
+  });
+
+  it("another business keeps its own final approver", async () => {
+    await save(owner.token, "store").expect(200);
+    const B = await seedBranch();
+    const username = `sr-ownerb-${randomUUID().slice(0, 8)}`;
+    await db.insert(users).values({
+      business_id: B.businessId,
+      branch_id: null,
+      name: "owner",
+      username,
+      password_hash: await hash("sr-pass-1234", 4),
+      role: "owner",
+      is_active: true,
+    });
+    const login = await http()
+      .post("/api/auth/login")
+      .set("X-Device-Token", B.deviceToken)
+      .send({ username, password: "sr-pass-1234" })
+      .expect(201);
+    const got = await http()
+      .get("/api/settings/system/item-request-final-approver")
+      .set("Authorization", `Bearer ${login.body.token.access_token}`)
+      .set("X-Branch-Id", B.branchId)
+      .set("X-Device-Token", B.deviceToken)
+      .set("X-App-Client", "tauri-pos-app")
+      .expect(200);
+    expect(got.body.data.final_approver).toBe("owner");
+  });
+});
+
 describe("Purchase request", () => {
   let id: string;
   const lemon = `Lemon ${randomUUID().slice(0, 4)}`;
@@ -189,7 +264,7 @@ describe("Purchase request", () => {
     await as(keeperB.token)(http().post(`/api/store-requests/${id}/receive`)).expect(403);
     const r = await as(keeperA.token)(http().post(`/api/store-requests/${id}/receive`)).expect(201);
     expect(r.body.data.request.status).toBe("received");
-    expect(await qtyAt(colaId, bar1)).toBe(13);
+    expect(await qtyAt(colaId, bar1)).toBe(15);
 
     const lemonId = r.body.data.request.items[1].inventory_item_id;
     expect(lemonId).toBeTruthy();
@@ -200,6 +275,6 @@ describe("Purchase request", () => {
   it("history shows the storekeeper their requests", async () => {
     const res = await as(keeperA.token)(http().get("/api/store-requests?scope=all")).expect(200);
     const statuses = res.body.data.requests.map((r: { status: string }) => r.status).sort();
-    expect(statuses).toEqual(["done", "received"]);
+    expect(statuses).toEqual(["cancelled", "done", "done", "received"]);
   });
 });

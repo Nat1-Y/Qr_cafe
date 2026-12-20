@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { BanknoteIcon, ListIcon, LogOutIcon, PlusIcon, ScanLineIcon, UserIcon } from "@/components/icons";
+import { BanknoteIcon, ListIcon, LogOutIcon, PlusIcon, ScanLineIcon, ShieldCheckIcon, UserIcon } from "@/components/icons";
 
 import BranchBadge from "@/components/waiter/BranchBadge";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
@@ -119,6 +119,11 @@ export default function WaiterDashboardPage() {
       <Button variant="outline" size="lg" className="w-full" onClick={() => router.push("/waiter/profile")}>
         <BanknoteIcon />
         My bank accounts
+      </Button>
+
+      <Button variant="outline" size="lg" className="w-full" onClick={() => router.push("/waiter/verify-receipts")}>
+        <ShieldCheckIcon />
+        Verify receipts
       </Button>
 
       <Button variant="outline" size="lg" className="w-full" onClick={() => router.push("/waiter/check-receipts")}>

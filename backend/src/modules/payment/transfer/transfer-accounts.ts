@@ -144,6 +144,21 @@ export function hasTransferAccount(a: TransferAccounts): boolean {
   return TRANSFER_METHODS.some((m) => accountFor(a, m).account);
 }
 
+/** Café accounts plus one waiter's own accounts, for a verify that accepts either. */
+export function mergeTransferAccounts(cafe: TransferAccounts, waiter: TransferAccounts): TransferAccounts {
+  const lists = emptyLists();
+  for (const method of TRANSFER_METHODS) {
+    const seen = new Set<string>();
+    for (const row of [...accountsForMethod(cafe, method), ...accountsForMethod(waiter, method)]) {
+      const key = `${row.account}\n${row.name}`;
+      if (!row.account || seen.has(key)) continue;
+      seen.add(key);
+      lists[method].push(row);
+    }
+  }
+  return withPrimary(lists);
+}
+
 /** Accounts saved on a waiter (users.meta.transfer_accounts). Unknown keys are ignored. */
 export function accountsFromStored(raw: unknown): TransferAccounts {
   const out: TransferAccounts = { ...NO_ACCOUNTS };

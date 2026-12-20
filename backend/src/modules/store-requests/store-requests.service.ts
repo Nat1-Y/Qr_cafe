@@ -7,8 +7,13 @@ import {
   stockLocations,
   storeRequestItems,
   storeRequests,
+  systemSettings,
   users,
 } from "../../db/schema";
+import {
+  ITEM_REQUEST_FINAL_APPROVER_KEY,
+  parseFinalApprover,
+} from "../../common/store-requests/final-approver";
 import { getTenant, requireBranchId, requireBusinessId, tenantInsert } from "../../common/tenant/tenant-context";
 import { isAllAccessRole } from "../../common/permissions/permissions.constants";
 import { normalizeRole } from "../../common/permissions/roles";
@@ -444,6 +449,10 @@ export class StoreRequestsService {
     if (!this.actions(row, c).approve) throw new ForbiddenException("This is not yours to approve.");
 
     if (row.status === "waiting_store") {
+      // The owner can let the reviewing store finish an item request.
+      if (row.kind === "item" && (await this.finalApprover()) === "store") {
+        return this.finishItemRequest(id, row, c.userId, "waiting_store");
+      }
       const [u] = await db
         .update(storeRequests)
         .set({ status: "waiting_owner", store_ok_by: c.userId, store_ok_at: new Date(), back_note: null, updated_at: new Date() })
@@ -455,35 +464,77 @@ export class StoreRequestsService {
     }
 
     // waiting_owner — claim it first, so a double tap can't move stock twice.
-    const next = row.kind === "item" ? "done" : "approved";
+    if (row.kind === "item") return this.finishItemRequest(id, row, c.userId, "waiting_owner");
+
     const [u] = await db
       .update(storeRequests)
-      .set({ status: next, owner_ok_by: c.userId, owner_ok_at: new Date(), back_note: null, updated_at: new Date() })
+      .set({ status: "approved", owner_ok_by: c.userId, owner_ok_at: new Date(), back_note: null, updated_at: new Date() })
       .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "waiting_owner")))
       .returning();
     if (!u) throw new BadRequestException("This request changed. Please look again.");
+    await this.tell(u, "approved");
+    return this.get(id);
+  }
 
-    if (row.kind === "item") {
-      try {
-        const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
-        const transfer = await this.inventory.createTransfer({
+  /** This business's choice. Missing or unknown values keep the owner as the final approver. */
+  private async finalApprover() {
+    const rows = await db
+      .select({ branch_id: systemSettings.branch_id, value: systemSettings.value })
+      .from(systemSettings)
+      .where(and(eq(systemSettings.business_id, requireBusinessId()), eq(systemSettings.key, ITEM_REQUEST_FINAL_APPROVER_KEY)));
+    const here = rows.find((r) => r.branch_id === requireBranchId()) ?? rows[0];
+    return parseFinalApprover(here?.value);
+  }
+
+  /** Move the items and mark the item request done. A failed move puts the request back. */
+  private async finishItemRequest(
+    id: string,
+    row: typeof storeRequests.$inferSelect,
+    userId: string,
+    fromStatus: "waiting_store" | "waiting_owner",
+  ) {
+    const now = new Date();
+    const [u] = await db
+      .update(storeRequests)
+      .set({
+        status: "done",
+        back_note: null,
+        updated_at: now,
+        ...(fromStatus === "waiting_store"
+          ? { store_ok_by: userId, store_ok_at: now }
+          : { owner_ok_by: userId, owner_ok_at: now }),
+      })
+      .where(and(eq(storeRequests.id, id), eq(storeRequests.status, fromStatus)))
+      .returning();
+    if (!u) throw new BadRequestException("This request changed. Please look again.");
+
+    try {
+      const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+      const transfer = await this.inventory.createTransfer(
+        {
           from_location_id: row.from_location_id,
           to_location_id: row.to_location_id,
           status: "received",
           notes: `Item request #${row.number}`,
-          user_id: c.userId,
+          user_id: userId,
           items: lines.map((l) => ({ inventory_item_id: l.inventory_item_id, quantity: l.quantity })),
-        });
-        await db.update(storeRequests).set({ transfer_id: transfer.id }).where(eq(storeRequests.id, id));
-      } catch (e) {
-        await db
-          .update(storeRequests)
-          .set({ status: "waiting_owner", owner_ok_by: null, owner_ok_at: null })
-          .where(eq(storeRequests.id, id));
-        throw e;
-      }
+        },
+        { skipLocationCheck: true },
+      );
+      await db.update(storeRequests).set({ transfer_id: transfer.id }).where(eq(storeRequests.id, id));
+    } catch (e) {
+      await db
+        .update(storeRequests)
+        .set({
+          status: fromStatus,
+          ...(fromStatus === "waiting_store"
+            ? { store_ok_by: null, store_ok_at: null }
+            : { owner_ok_by: null, owner_ok_at: null }),
+        })
+        .where(eq(storeRequests.id, id));
+      throw e;
     }
-    await this.tell(u, row.kind === "item" ? "moved" : "approved");
+    await this.tell(u, "moved");
     return this.get(id);
   }
 

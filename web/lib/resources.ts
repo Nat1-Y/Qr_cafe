@@ -544,6 +544,14 @@ export const Settings = {
     apiFetch("/settings/system/organizations").then((d) => d.data),
   updateOrganizations: (b: { allow_cashier_manage_org_orders: boolean }) =>
     apiFetch("/settings/system/organizations", put(b)).then((d) => d.data),
+  itemRequestFinalApprover: () =>
+    apiFetch("/settings/system/item-request-final-approver").then(
+      (d) => d.data as { final_approver: "owner" | "store" },
+    ),
+  updateItemRequestFinalApprover: (final_approver: "owner" | "store") =>
+    apiFetch("/settings/system/item-request-final-approver", put({ final_approver })).then(
+      (d) => d.data as { final_approver: "owner" | "store" },
+    ),
   receipt: () => apiFetch("/settings/system/receipt").then((d) => d.data),
   updateReceipt: (b: { enable_cashier_receipt: boolean }) =>
     apiFetch("/settings/system/receipt", put(b)).then((d) => d.data),

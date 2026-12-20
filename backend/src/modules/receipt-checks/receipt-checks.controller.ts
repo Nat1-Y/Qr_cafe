@@ -40,6 +40,24 @@ export class ReceiptChecksController {
     return { status: "success", data: await this.checks.waiterSummary(id, from, to) };
   }
 
+  @ApiOperation({ summary: "Waiter income history: each day on its own, or all time" })
+  @Get("waiters/:id/history")
+  async waiterHistory(
+    @Param("id") id: string,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("all") all?: string,
+  ) {
+    return { status: "success", data: await this.checks.incomeHistory(id, from, to, all === "1") };
+  }
+
+  @ApiOperation({ summary: "Waiter verify: real payment to the waiter's account or the café. Does not send." })
+  @Post("verify")
+  @HttpCode(200)
+  async verify(@Body() body: { method?: unknown; reference?: unknown; file_name?: unknown } | null) {
+    return { status: "success", data: await this.checks.verify(body) };
+  }
+
   @ApiOperation({ summary: "Check one transfer receipt with its bank: valid, duplicate or failed (with the reason)" })
   @Post()
   @HttpCode(200)

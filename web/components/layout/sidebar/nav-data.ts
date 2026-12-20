@@ -22,6 +22,7 @@ import {
   ArmchairIcon,
   ScrollTextIcon,
   SlidersHorizontalIcon,
+  ClipboardCheckIcon,
   SettingsIcon,
   SendIcon,
   TrendingUpIcon,
@@ -208,6 +209,7 @@ export const ownerAreas: NavArea[] = [
     items: [
       { title: "All settings", href: "/dashboard/settings", icon: SettingsIcon, resource: "settings" },
       { title: "Order rules", href: "/dashboard/settings/preferences", icon: SlidersHorizontalIcon, resource: "settings" },
+      { title: "Item requests", href: "/dashboard/settings/item-requests", icon: ClipboardCheckIcon, resource: "settings" },
       { title: "Telegram", href: "/dashboard/settings/telegram", icon: SendIcon, resource: "settings" },
       { title: "Payment types", href: "/dashboard/settings/payment-methods", icon: WalletCardsIcon, resource: "payment_methods" },
       { title: "Roles", href: "/dashboard/settings/roles", icon: ShieldIcon, resource: "roles" },

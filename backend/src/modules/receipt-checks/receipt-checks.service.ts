@@ -23,6 +23,7 @@ import {
 import {
   accountsFromStored,
   applyTransferAccountBody,
+  mergeTransferAccounts,
   readTransferAccounts,
   receiptAccepted,
 } from "../payment/transfer/transfer-accounts";
@@ -147,6 +148,19 @@ export class ReceiptChecksService {
 
   async check(body: { method?: unknown; reference?: unknown; file_name?: unknown } | null): Promise<ReceiptCheckResult> {
     this.assertCanCheck();
+    return this.runCheck(body, "send");
+  }
+
+  /** Waiter verify only: real payment to the waiter's account or the café. Nothing is saved or sent. */
+  async verify(body: { method?: unknown; reference?: unknown; file_name?: unknown } | null): Promise<ReceiptCheckResult> {
+    if (!this.isWaiter()) throw new ForbiddenException("Only a waiter can verify a receipt here.");
+    return this.runCheck(body, "verify");
+  }
+
+  private async runCheck(
+    body: { method?: unknown; reference?: unknown; file_name?: unknown } | null,
+    mode: "send" | "verify",
+  ): Promise<ReceiptCheckResult> {
     const { business_id, branch_id } = tenantInsert();
     const method = TRANSFER_METHODS.find((m) => m === body?.method) ?? null;
     if (!method) throw new BadRequestException("Choose the bank of this receipt.");
@@ -164,7 +178,7 @@ export class ReceiptChecksService {
       status: "failed",
       method,
       reference,
-      reason,
+      reason: mode === "verify" ? verifyReason(reason) : reason,
       retry,
       amount,
     });
@@ -172,11 +186,15 @@ export class ReceiptChecksService {
     const waiter = this.isWaiter();
     if (waiter && !getTenant()?.userId) throw new UnauthorizedException("Please sign in again.");
     const cafe = await readTransferAccounts(branch_id);
-    if (!receiptAccepted(cafe, method)) {
+    const accounts =
+      mode === "verify" ? mergeTransferAccounts(cafe, await this.readWaiterAccounts(getTenant()!.userId!)) : cafe;
+    if (!receiptAccepted(accounts, method)) {
       return failed(
-        waiter
-          ? `The café has no account that takes ${METHOD_NAME[method]} receipts.`
-          : `Your café has no account that takes ${METHOD_NAME[method]} receipts. Add it in Settings › QR ordering.`,
+        mode === "verify"
+          ? `Add your ${METHOD_NAME[method]} account, or ask the owner to add the café account.`
+          : waiter
+            ? `The café has no account that takes ${METHOD_NAME[method]} receipts.`
+            : `Your café has no account that takes ${METHOD_NAME[method]} receipts. Add it in Settings › QR ordering.`,
       );
     }
 
@@ -189,8 +207,8 @@ export class ReceiptChecksService {
       lookup = await lookupReceipt(
         method,
         typed,
-        { totalBirr: 0, accounts: cafe, startedAt: since, now, staleReason },
-        (reference) => this.assertNotSeen(business_id, method, reference),
+        { totalBirr: 0, accounts, startedAt: since, now, staleReason },
+        mode === "send" ? (reference) => this.assertNotSeen(business_id, method, reference) : async () => {},
       );
     } catch (err) {
       if (err instanceof AlreadyChecked) return waiter ? failed(ALREADY_SENT, err.result.reference, false, err.result.amount) : err.result;
@@ -206,6 +224,17 @@ export class ReceiptChecksService {
     if (!result.ok) return failed(result.reason, null, false, amountOnReceipt(receipt));
     // The matcher allows a few minutes for clocks; the age rule is strict.
     if (new Date(result.paidAt).getTime() < since.getTime()) return failed(staleReason, result.reference, false, result.amount);
+
+    if (mode === "verify") {
+      return {
+        status: "valid",
+        method,
+        reference: result.reference,
+        amount: result.amount,
+        paid_at: result.paidAt,
+        payer: result.payer,
+      };
+    }
 
     const [saved] = await db
       .insert(receiptChecks)
@@ -279,7 +308,14 @@ export class ReceiptChecksService {
         sent: r.sent ?? 0,
         left: r.left ?? 0,
       })),
-      all: { id: "all", name: "All waiters", cash: all.cash ?? 0, sent: all.sent ?? 0, left: all.left ?? 0 },
+      all: {
+        id: "all",
+        name: "All waiters",
+        cash: all.cash ?? 0,
+        sent: all.sent ?? 0,
+        left: all.left ?? 0,
+        accounts: all.accounts ?? [],
+      },
     };
   }
 
@@ -333,21 +369,98 @@ export class ReceiptChecksService {
     const range = fromRaw && toRaw ? checkedRange(fromRaw, toRaw) : null;
     const startDay = range?.from ?? before;
     const endDay = range?.to ?? today;
+    const maps = await this.loadDayMaps(branch_id, waiterId, startDay, endDay, tz);
+    const period = (key: string, label: string, date: string | null, days: string[]) =>
+      this.periodFrom(maps, key, label, date, days);
+    if (range) {
+      const days = daysBetween(range.from, range.to);
+      const one = period("range", range.from === range.to ? range.from : `${range.from} to ${range.to}`, range.from === range.to ? range.from : null, days);
+      return {
+        waiter: { id: all ? "all" : waiterId, name: waiterName },
+        cash: one.cash,
+        sent: one.sent,
+        left: one.left,
+        accounts: one.accounts,
+        periods: [one],
+      };
+    }
+    const parts = [
+      period("before_yesterday", "Before yesterday", before, [before]),
+      period("yesterday", "Yesterday", yesterday, [yesterday]),
+      period("today", "Today", today, [today]),
+    ];
+    return {
+      waiter: { id: all ? "all" : waiterId, name: waiterName },
+      periods: [...parts, period("total", "Total", null, [before, yesterday, today])],
+    };
+  }
+
+  /**
+   * Each calendar day on its own, newest first. `allTime` covers every day
+   * this branch has recorded. A date range still lists the days separately.
+   */
+  async incomeHistory(waiterId: string, fromRaw?: string, toRaw?: string, allTime = false) {
+    this.assertOwner();
+    const { branch_id } = tenantInsert();
+    const tz = await resolveBranchTimezone(branch_id);
+    const today = todayInZone(tz);
+    const range = allTime ? { from: "2000-01-01", to: today } : checkedRange(fromRaw ?? today, toRaw ?? fromRaw ?? today);
+    const who = await this.waiterIdentity(branch_id, waiterId);
+    const maps = await this.loadDayMaps(branch_id, waiterId, range.from, range.to, tz);
+    const days = [...new Set([...maps.cashBy.keys(), ...maps.sentBy.keys()])]
+      .filter((day) => day >= range.from && day <= range.to)
+      .filter((day) => (maps.cashBy.get(day) ?? 0) > 0 || (maps.sentBy.get(day) ?? 0) > 0)
+      .sort((a, b) => (a < b ? 1 : -1))
+      .map((day) => this.periodFrom(maps, day, day, day, [day]));
+    const total = this.periodFrom(
+      maps,
+      "total",
+      "Total",
+      null,
+      days.map((d) => d.key),
+    );
+    return { waiter: who, days, total: { cash: total.cash, sent: total.sent, left: total.left, accounts: total.accounts } };
+  }
+
+  private async waiterIdentity(branchId: string, waiterId: string) {
+    if (waiterId === "all") return { id: "all", name: "All waiters" };
+    const [waiter] = await db
+      .select({
+        id: users.id,
+        name: users.name,
+        first_name: users.first_name,
+        last_name: users.last_name,
+        username: users.username,
+        role: users.role,
+      })
+      .from(users)
+      .where(and(eq(users.id, waiterId), eq(users.branch_id, branchId)))
+      .limit(1);
+    if (!waiter || !WAITER_ROLES.includes(waiter.role)) throw new BadRequestException("Choose a waiter.");
+    return {
+      id: waiter.id,
+      name: [waiter.first_name, waiter.last_name].filter(Boolean).join(" ").trim() || waiter.name || waiter.username || "Waiter",
+    };
+  }
+
+  /** Orders and verified receipts, grouped by the branch's calendar day. */
+  private async loadDayMaps(branchId: string, waiterId: string, startDay: string, endDay: string, tz: string) {
+    const all = waiterId === "all";
     const start = zonedDayBoundaryToUtc(startDay, tz, false);
     const end = zonedDayBoundaryToUtc(endDay, tz, true);
     const zone = tz.replace(/'/g, "");
-    const cafe = await readTransferAccounts(branch_id);
+    const cafe = await readTransferAccounts(branchId);
     const cashWho = all
       ? sql`and coalesce(o.waiter_id, o.employee_id) in (
             select id from users
-             where branch_id = ${branch_id}
+             where branch_id = ${branchId}
                and role in ('cafe_waiter', 'waiter')
                and is_active = true)`
       : sql`and coalesce(o.waiter_id, o.employee_id) = ${waiterId}`;
     const sentWho = all
       ? sql`and checked_by in (
             select id from users
-             where branch_id = ${branch_id}
+             where branch_id = ${branchId}
                and role in ('cafe_waiter', 'waiter')
                and is_active = true)`
       : sql`and checked_by = ${waiterId}`;
@@ -360,7 +473,7 @@ export class ReceiptChecksService {
         select to_char((o.created_at at time zone 'UTC') at time zone ${zone}, 'YYYY-MM-DD') as day,
                coalesce(sum(coalesce(o.total_amount, 0)), 0) as cash
           from orders o
-         where o.branch_id = ${branch_id}
+         where o.branch_id = ${branchId}
            and o.status <> 'cancelled'
            ${cashWho}
            and o.created_at >= ${start}
@@ -372,7 +485,7 @@ export class ReceiptChecksService {
         select to_char(created_at at time zone ${zone}, 'YYYY-MM-DD') as day,
                amount, method, receipt
           from receipt_checks
-         where branch_id = ${branch_id}
+         where branch_id = ${branchId}
            ${sentWho}
            and created_at >= ${start}
            and created_at <= ${end}`),
@@ -396,49 +509,37 @@ export class ReceiptChecksService {
       });
       accountsBy.set(row.day, dayMap);
     }
-    const accountsOn = (days: string[]) => {
-      const merged = new Map<string, AccountTotal>();
-      for (const day of days) {
-        for (const [key, row] of accountsBy.get(day) ?? []) {
-          const prev = merged.get(key);
-          merged.set(key, { ...row, amount: round2((prev?.amount ?? 0) + row.amount) });
-        }
+    return { cashBy, sentBy, accountsBy };
+  }
+
+  private periodFrom(
+    maps: {
+      cashBy: Map<string, number>;
+      sentBy: Map<string, number>;
+      accountsBy: Map<string, Map<string, AccountTotal>>;
+    },
+    key: string,
+    label: string,
+    date: string | null,
+    days: string[],
+  ) {
+    const cash = round2(days.reduce((s, d) => s + (maps.cashBy.get(d) ?? 0), 0));
+    const sent = round2(days.reduce((s, d) => s + (maps.sentBy.get(d) ?? 0), 0));
+    const merged = new Map<string, AccountTotal>();
+    for (const day of days) {
+      for (const [accountKey, row] of maps.accountsBy.get(day) ?? []) {
+        const prev = merged.get(accountKey);
+        merged.set(accountKey, { ...row, amount: round2((prev?.amount ?? 0) + row.amount) });
       }
-      return labelAccounts([...merged.values()].filter((a) => a.amount > 0));
-    };
-    const period = (key: string, label: string, date: string | null, days: string[]) => {
-      const cash = round2(days.reduce((s, d) => s + (cashBy.get(d) ?? 0), 0));
-      const sent = round2(days.reduce((s, d) => s + (sentBy.get(d) ?? 0), 0));
-      return {
-        key,
-        label,
-        date,
-        cash,
-        sent,
-        left: round2(Math.max(0, cash - sent)),
-        accounts: accountsOn(days),
-      };
-    };
-    if (range) {
-      const days = daysBetween(range.from, range.to);
-      const one = period("range", range.from === range.to ? range.from : `${range.from} to ${range.to}`, range.from === range.to ? range.from : null, days);
-      return {
-        waiter: { id: all ? "all" : waiterId, name: waiterName },
-        cash: one.cash,
-        sent: one.sent,
-        left: one.left,
-        accounts: one.accounts,
-        periods: [one],
-      };
     }
-    const parts = [
-      period("before_yesterday", "Before yesterday", before, [before]),
-      period("yesterday", "Yesterday", yesterday, [yesterday]),
-      period("today", "Today", today, [today]),
-    ];
     return {
-      waiter: { id: all ? "all" : waiterId, name: waiterName },
-      periods: [...parts, period("total", "Total", null, [before, yesterday, today])],
+      key,
+      label,
+      date,
+      cash,
+      sent,
+      left: round2(Math.max(0, cash - sent)),
+      accounts: labelAccounts([...merged.values()].filter((a) => a.amount > 0)),
     };
   }
 
@@ -505,6 +606,13 @@ function amountOnReceipt(receipt: unknown): number | null {
   if (typeof r.amount === "number" && Number.isFinite(r.amount)) return r.amount;
   if (typeof r.settledAmount === "string") return parseBirr(r.settledAmount);
   return null;
+}
+
+/** Verify talks about the waiter's account and the café, not the café alone. */
+function verifyReason(reason: string): string {
+  return reason
+    .replaceAll("the café's", "your or the café's")
+    .replaceAll("This café doesn't take", "Neither you nor the café take");
 }
 
 const rowsOf = <T>(res: unknown): T[] => ((res as { rows?: T[] })?.rows ?? []) as T[];

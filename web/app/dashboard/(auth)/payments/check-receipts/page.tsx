@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { Segmented } from "@/components/segmented";
 import { CheckReceiptsBoard, type CheckResult } from "@/components/receipts/check-receipts";
 import { WaiterReceiptsPanel } from "@/components/receipts/waiter-receipts-panel";
+import { WaiterIncomeHistory } from "@/components/receipts/waiter-income-history";
 import { apiFetch } from "@/lib/api";
 import { getUser } from "@/lib/auth";
 import { isAllAccessRole } from "@/lib/permissions";
@@ -14,7 +15,7 @@ import { useIsClient } from "@/hooks/use-is-client";
 // screenshots. The Waiters tab is the night check: cash sales, receipts the
 // waiter sent, and what is still left.
 
-type Tab = "check" | "waiters";
+type Tab = "check" | "waiters" | "history";
 
 export default function CheckReceiptsPage() {
   const isClient = useIsClient();
@@ -39,6 +40,7 @@ export default function CheckReceiptsPage() {
         options={[
           { value: "check", label: "Check receipts" },
           { value: "waiters", label: "Waiters" },
+          { value: "history", label: "Income history" },
         ]}
       />
 
@@ -54,13 +56,21 @@ export default function CheckReceiptsPage() {
             return res.data;
           }}
         />
-      ) : (
+      ) : tab === "waiters" ? (
         <>
           <PageHeader
             title="Waiters"
             description="Money to get, receipts the waiter sent you, which café account the money went to, and what is still left. Before yesterday, yesterday, today, and the total."
           />
           <WaiterReceiptsPanel />
+        </>
+      ) : (
+        <>
+          <PageHeader
+            title="Income history"
+            description="Each day stays on its own. Filter one day, a range, or all time."
+          />
+          <WaiterIncomeHistory />
         </>
       )}
     </div>

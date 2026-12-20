@@ -20,6 +20,8 @@ import {
 } from "@nestjs/swagger";
 import { SettingsService } from "./settings.service";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { isAllAccessRole } from "../../common/permissions/permissions.constants";
+import { getTenant } from "../../common/tenant/tenant-context";
 import {
   PaymentMethodRequestDto,
   PaymentMethodResponseDto,
@@ -40,6 +42,13 @@ import {
 @Controller("settings")
 export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
+
+  /** Owner settings for this business only. Platform admin screens do not own this choice. */
+  private assertBusinessOwner() {
+    const t = getTenant();
+    if (t?.scope === "owner" || isAllAccessRole(t?.role)) return;
+    throw new ForbiddenException("Only the owner can change who gives the final approval.");
+  }
 
   // ── Payment Methods ────────────────────────────────────────────────────────
   // Own "payment_methods" resource, not the class-level settings gate —
@@ -630,6 +639,35 @@ export class SettingsController {
       body.printer_password,
     );
     return { status: "success", data: { valid } };
+  }
+
+  @ApiOperation({ summary: "Who gives the final OK on item requests" })
+  @Get("system/item-request-final-approver")
+  async getItemRequestFinalApprover(@Headers("x-app-client") appClient: string) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    this.assertBusinessOwner();
+    const data = await this.settingsService.getItemRequestFinalApprover();
+    return { status: "success", data };
+  }
+
+  @ApiOperation({ summary: "Set who gives the final OK on item requests (owner)" })
+  @Put("system/item-request-final-approver")
+  async updateItemRequestFinalApprover(
+    @Headers("x-app-client") appClient: string,
+    @Body() body: { final_approver?: unknown },
+  ) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    this.assertBusinessOwner();
+    try {
+      const data = await this.settingsService.updateItemRequestFinalApprover(body?.final_approver);
+      return { status: "success", data };
+    } catch (error: any) {
+      throw new BadRequestException(error.message);
+    }
   }
 
   @ApiOperation({ summary: "Set the branch printer-settings password (owner)" })

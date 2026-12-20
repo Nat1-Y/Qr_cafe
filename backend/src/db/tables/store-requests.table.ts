@@ -8,6 +8,8 @@ import { stockLocations } from "./stock-locations.table";
 //
 //   kind "item"      move items from another store into mine
 //                    waiting_store (that store's keeper) → waiting_owner → done
+//                    If the owner set the final approver to the store, the
+//                    store's OK finishes the request and the items move.
 //   kind "purchase"  buy items for my store
 //                    waiting_owner → approved (the purchaser buys) → bought
 //                    → received (stock goes into the store)

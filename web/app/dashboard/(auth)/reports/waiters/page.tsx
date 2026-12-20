@@ -18,7 +18,8 @@ import { cn } from "@/lib/utils";
 
 type AccountTotal = { method: string; account: string; name: string; label: string; amount: number };
 type WaiterMoney = { id: string; name: string; cash: number; sent: number; left: number };
-type WaiterDetail = WaiterMoney & { accounts: AccountTotal[] };
+type WaiterTotals = WaiterMoney & { accounts: AccountTotal[] };
+type WaiterDetail = WaiterTotals;
 
 const initials = (name: string) =>
   name
@@ -34,7 +35,7 @@ export default function WaiterEarningsPage() {
   const [dateRange, setDateRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
   const [viewingLabel, setViewingLabel] = useState("Today");
   const [waiters, setWaiters] = useState<WaiterMoney[]>([]);
-  const [all, setAll] = useState<WaiterMoney | null>(null);
+  const [all, setAll] = useState<WaiterTotals | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [detail, setDetail] = useState<WaiterDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -43,7 +44,7 @@ export default function WaiterEarningsPage() {
   const to = dateRange.to || from;
 
   const fetchList = async () => {
-    const res = await apiFetch<{ data: { waiters: WaiterMoney[]; all: WaiterMoney } }>(
+    const res = await apiFetch<{ data: { waiters: WaiterMoney[]; all: WaiterTotals } }>(
       `/receipt-checks/waiters?from=${from}&to=${to}`,
     );
     setWaiters(res.data?.waiters ?? []);
@@ -120,7 +121,7 @@ export default function WaiterEarningsPage() {
     }
   };
 
-  const totals = all ?? { id: "all", name: "All waiters", cash: 0, sent: 0, left: 0 };
+  const totals = all ?? { id: "all", name: "All waiters", cash: 0, sent: 0, left: 0, accounts: [] };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -164,6 +165,19 @@ export default function WaiterEarningsPage() {
             <StoreStat label="Verified sent" value={formatETB(totals.sent)} icon={SendIcon} tone={tones.sea} />
             <StoreStat label="Left to send" value={formatETB(totals.left)} icon={WalletIcon} tone={tones.sun} />
           </div>
+          {totals.accounts.length > 0 ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {totals.accounts.map((a) => (
+                <StoreStat
+                  key={`${a.method}:${a.account || a.label}`}
+                  label={a.label}
+                  value={formatETB(a.amount)}
+                  icon={WalletIcon}
+                  tone={tones.sea}
+                />
+              ))}
+            </div>
+          ) : null}
 
           <div className="space-y-3">
             <h2 className="text-lg font-medium">Each waiter · {viewingLabel}</h2>
