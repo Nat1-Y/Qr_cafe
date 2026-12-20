@@ -1,9 +1,10 @@
 "use client";
+import { t } from "@/lib/i18n";
 /* eslint-disable react-hooks/set-state-in-effect -- forms reset when a dialog opens; lists reload when a filter changes */
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { BanknoteIcon, HistoryIcon, PackageCheckIcon, ReceiptTextIcon, TrendingDownIcon, TrendingUpIcon, WalletIcon } from "@/components/icons";
 import { Input } from "@/components/ui/input";
@@ -174,9 +175,7 @@ export default function HistoryPage() {
                     <div className="h-2 overflow-hidden rounded-full bg-muted">
                       <div className={cn("h-full rounded-full", toneOf(s.id).bold)} style={{ width: `${(s.received / max) * 100}%` }} />
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Bills {formatETB(s.billed)} · paid {formatETB(s.paid)}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{t("Bills {amount} · paid {amount2}", { amount: formatETB(s.billed), amount2: formatETB(s.paid) })}</p>
                   </Link>
                 </li>
               );
@@ -226,7 +225,7 @@ export default function HistoryPage() {
                       </p>
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground">Price for 1 {i.unit}, VAT inside.</p>
+                  <p className="text-xs text-muted-foreground">{t("Price for 1 {unit}, VAT inside.", { unit: i.unit })}</p>
                 </article>
               );
             })}

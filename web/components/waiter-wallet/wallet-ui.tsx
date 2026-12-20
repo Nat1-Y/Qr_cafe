@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { BanknoteIcon, Loader2, Undo2Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -100,7 +101,7 @@ export function PayDialog({ who, onClose, onSaved }: { who: PayWho | null; onClo
     <Dialog open={who != null} onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Pay {who?.name}</DialogTitle>
+          <DialogTitle>{t("Pay {name}", { name: who?.name })}</DialogTitle>
           <DialogDescription>Write down the money you gave from the wallet.</DialogDescription>
         </DialogHeader>
 
@@ -245,9 +246,7 @@ export function WaiterSheet({
               <div>
                 <p className={cn("text-sm font-medium", tones.sea.ink)}>In the wallet</p>
                 <p className="text-[32px] leading-tight font-semibold tabular-nums">{formatETB(shown.balance)}</p>
-                <p className="text-sm text-muted-foreground">
-                  Earned {formatETB(shown.earned_total)} · paid {formatETB(shown.paid_total)}
-                </p>
+                <p className="text-sm text-muted-foreground">{t("Earned {amount} · paid {amount2}", { amount: formatETB(shown.earned_total), amount2: formatETB(shown.paid_total) })}</p>
               </div>
               <Button
                 className="w-full"
@@ -452,8 +451,8 @@ export function RewardsEditor({ onSaved }: { onSaved: () => void }) {
     <div className="space-y-4 pb-24">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
-          How much a waiter gets for each one sold. {withMoney} of {items.length} items have money
-          {since ? ` · since ${longDate(since)}` : ""}. A change counts from today.
+          {t("How much a waiter gets for each one sold.")} {t("{withMoney} of {total} items have money", { withMoney, total: items.length })}
+          {since ? ` · ${t("since {date}", { date: longDate(since) })}` : ""}. {t("A change counts from today.")}
         </p>
         <SearchInput
           value={search}
@@ -478,14 +477,14 @@ export function RewardsEditor({ onSaved }: { onSaved: () => void }) {
                 <li key={i.id} className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-muted/40">
                   <div className="min-w-0 flex-1">
                     <p className={cn("truncate font-medium", !i.available && "text-muted-foreground")}>{i.name}</p>
-                    <p className="text-xs text-muted-foreground">Price {formatETB(i.price)}</p>
+                    <p className="text-xs text-muted-foreground">{t("Price {amount}", { amount: formatETB(i.price) })}</p>
                   </div>
                   <div className="relative w-32 shrink-0">
                     <Input
                       type="text"
                       inputMode="decimal"
                       autoComplete="off"
-                      aria-label={`Money for ${i.name}`}
+                      aria-label={t("Money for {name}", { name: i.name })}
                       value={draft[i.id] ?? ""}
                       onChange={(e) => setDraft((d) => ({ ...d, [i.id]: moneyText(e.target.value) }))}
                       className="h-10 pr-12 text-right font-semibold tabular-nums"

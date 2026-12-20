@@ -6,9 +6,9 @@ import { ChevronRightIcon, WalletCardsIcon } from "@/components/icons";
 import { waiterServices as api } from "@/lib/waiter/api";
 import { formatETB } from "@/lib/format";
 
-type Mine = { balance: number; earned_today: number };
+type Mine = { balance: number };
 
-/** Waiter home: what is in my wallet, and what I earned today. Opens My wallet. */
+/** Waiter home: one line with the money in my wallet. Opens My wallet. */
 export function WalletCard() {
   const [data, setData] = useState<Mine | null>(null);
 
@@ -31,18 +31,13 @@ export function WalletCard() {
   return (
     <Link
       href="/waiter/wallet"
-      className="flex items-center gap-4 rounded-card bg-[#0b7d86] p-5 text-white shadow-soft transition-[transform,box-shadow] duration-200 outline-none hover:shadow-pop focus-visible:ring-4 focus-visible:ring-ring motion-safe:hover:-translate-y-px">
-      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/15">
-        <WalletCardsIcon className="size-6" />
+      className="flex h-14 items-center gap-3 rounded-full bg-card pr-4 pl-2 shadow-soft transition-colors outline-none hover:bg-row-hover focus-visible:ring-4 focus-visible:ring-ring">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#0b7d86] text-white">
+        <WalletCardsIcon className="size-5" />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-white/80">My wallet</p>
-        <p className="text-2xl leading-tight font-semibold tabular-nums">{data ? formatETB(data.balance) : "…"}</p>
-        {data && data.earned_today > 0 && (
-          <p className="text-sm text-white/85">+{formatETB(data.earned_today)} today</p>
-        )}
-      </div>
-      <ChevronRightIcon className="size-5 shrink-0 text-white/80" />
+      <span className="min-w-0 flex-1 truncate text-base font-medium text-muted-foreground">My wallet</span>
+      <span className="text-lg font-semibold text-foreground tabular-nums">{data ? formatETB(data.balance) : "…"}</span>
+      <ChevronRightIcon className="size-5 shrink-0 text-muted-foreground" />
     </Link>
   );
 }

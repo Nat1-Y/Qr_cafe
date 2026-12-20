@@ -1216,7 +1216,9 @@ export interface ItemsSoldPdfRow {
   item: string;
   qtySold: number;
   revenue: number;
-  /** Left in store right now; null = not linked to the store. */
+  /** In the store before these sales; null = not linked to the store. */
+  was?: number | null;
+  /** Left in the store after these sales; null = not linked to the store. */
   left?: number | null;
   /** Number from paid / unpaid orders (when the page counts unpaid too). */
   paidQty?: number;
@@ -1276,18 +1278,20 @@ export function exportItemsSoldPdf(
   const share = (v: number) =>
     meta.totalRevenue > 0 ? `${((v / meta.totalRevenue) * 100).toFixed(1)}%` : "-";
   const left = (r: ItemsSoldPdfRow) => (r.left == null ? "-" : r.left.toLocaleString());
+  const was = (r: ItemsSoldPdfRow) => (r.was == null ? "-" : r.was.toLocaleString());
 
   if (withUnpaid) {
     const paidTotal = rows.reduce((s, r) => s + (r.paidQty ?? 0), 0);
     const unpaidTotal = rows.reduce((s, r) => s + (r.unpaidQty ?? 0), 0);
     autoTable(doc, {
       startY: 44,
-      head: [["#", "Item", "Section", "Price each", "Sold", "Paid", "Unpaid", "Value", "Left in store"]],
+      head: [["#", "Item", "Section", "Price each", "Was in store", "Sold", "Paid", "Unpaid", "Value", "Left"]],
       body: rows.map((r, i) => [
         String(i + 1),
         r.item,
         humanize(r.unit),
         r.qtySold > 0 ? formatETB(r.revenue / r.qtySold) : "-",
+        was(r),
         r.qtySold.toLocaleString(),
         (r.paidQty ?? 0).toLocaleString(),
         (r.unpaidQty ?? 0).toLocaleString(),
@@ -1297,6 +1301,7 @@ export function exportItemsSoldPdf(
       foot: [[
         "",
         "Total",
+        "",
         "",
         "",
         meta.totalQty.toLocaleString(),
@@ -1317,6 +1322,7 @@ export function exportItemsSoldPdf(
         6: { halign: "right" },
         7: { halign: "right" },
         8: { halign: "right" },
+        9: { halign: "right" },
       },
     });
   } else {

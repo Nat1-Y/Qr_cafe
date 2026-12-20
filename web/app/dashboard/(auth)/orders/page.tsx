@@ -13,7 +13,7 @@ import {
 } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
 import { DateFilterBar, periodFromParams } from "@/components/date-filter-bar";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { StatCards, type StatCard } from "@/components/stat-cards";

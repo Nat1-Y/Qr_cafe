@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import api from "@/application";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import { syncEngine } from "@/infrastructure/sync/sync-engine";
 import { useSyncRefetch } from "@/hooks/useSyncRefetch";
 import { UserItem, UserFormData, SyncStatusData, RoleOption } from "../types";

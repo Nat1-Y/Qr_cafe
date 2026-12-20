@@ -70,6 +70,7 @@ export const CONFIGURABLE_ROLES = [
   "housekeeping",
   "buyer",
   "purchaser",
+  "control_person",
 ] as const;
 
 // Roles that bypass all permission checks (full access).

@@ -1,6 +1,8 @@
+import { stopPhoneAlerts } from "@/lib/notify/phone-alerts";
 import { API_BASE } from "@/lib/api";
 import { getDeviceToken } from "@/lib/waiter/device";
 import { messageForStatus } from "@/lib/errors";
+import { forgetWaiter } from "@/lib/waiter/memory";
 
 export type WaiterUser = {
   id: string;
@@ -15,6 +17,8 @@ export type WaiterUser = {
 
 const TOKEN_COOKIE = "wp_token";
 const USER_KEY = "wp_user";
+// Matches how long the server keeps a waiter signed in on their own phone.
+const SIGNED_IN_SECONDS = 365 * 24 * 3600;
 
 // Roles allowed to use the waiter portal. Kept narrow on purpose — this device
 // is meant for floor staff taking table orders.
@@ -61,6 +65,19 @@ export async function waiterLogin(
     throw new Error("This page is for waiters only.");
   }
 
+  saveToken(token);
+  localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+  return data.user;
+}
+
+// The token is kept twice: proxy.ts needs the cookie, but iPhones delete such
+// cookies after 7 days, so a copy in localStorage brings it back.
+function saveToken(token: string) {
+  try {
+    localStorage.setItem(TOKEN_COOKIE, token);
+  } catch {
+    // storage full or blocked: the cookie still works
+  }
   // Mobile Safari/Chrome drop SameSite=Lax cookies set from JS over HTTPS unless
   // `Secure` is present, which made a fresh tab look logged out. Match the
   // attribute handling used for the back-office session in lib/auth.ts.
@@ -68,14 +85,21 @@ export async function waiterLogin(
     typeof window !== "undefined" && window.location.protocol === "https:"
       ? " Secure;"
       : "";
-  document.cookie = `${TOKEN_COOKIE}=${encodeURIComponent(token)}; path=/; max-age=${12 * 3600}; SameSite=Lax;${secure}`;
-  localStorage.setItem(USER_KEY, JSON.stringify(data.user));
-  return data.user;
+  document.cookie = `${TOKEN_COOKIE}=${encodeURIComponent(token)}; path=/; max-age=${SIGNED_IN_SECONDS}; SameSite=Lax;${secure}`;
+}
+
+/** On every start: bring back whichever copy of the sign-in the phone lost. */
+export function keepWaiterSignedIn() {
+  const token = getWaiterToken();
+  if (token) saveToken(token);
 }
 
 export function waiterLogout() {
+  stopPhoneAlerts(getWaiterToken());
   document.cookie = `${TOKEN_COOKIE}=; path=/; max-age=0`;
+  localStorage.removeItem(TOKEN_COOKIE);
   localStorage.removeItem(USER_KEY);
+  forgetWaiter();
 }
 
 export function getWaiterToken(): string | null {
@@ -83,7 +107,12 @@ export function getWaiterToken(): string | null {
   const m = document.cookie.match(
     new RegExp(`(?:^|; )${TOKEN_COOKIE}=([^;]+)`),
   );
-  return m ? decodeURIComponent(m[1]) : null;
+  if (m) return decodeURIComponent(m[1]);
+  try {
+    return localStorage.getItem(TOKEN_COOKIE);
+  } catch {
+    return null;
+  }
 }
 
 export function getWaiterUser(): WaiterUser | null {

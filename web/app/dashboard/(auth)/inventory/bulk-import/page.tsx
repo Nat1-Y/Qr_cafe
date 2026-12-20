@@ -1,5 +1,7 @@
 "use client";
 
+import { tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -11,7 +13,7 @@ import {
   CheckCircle2Icon,
   XCircleIcon,
 } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -250,12 +252,12 @@ export default function BulkInventoryImportPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <StepTitle n={2} tone={tones.mint} title="Check and add" />
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-              <span className="rounded-full bg-[#e1f6ee] px-3 py-1 text-[#17855c]">{validRows.length} ready</span>
+              <span className="rounded-full bg-[#e1f6ee] px-3 py-1 text-[#17855c]">{t("{validRowsCount} ready", { validRowsCount: validRows.length })}</span>
               {warningCount > 0 && (
-                <span className="rounded-full bg-[#fdf1d6] px-3 py-1 text-[#a46800]">{warningCount} to check</span>
+                <span className="rounded-full bg-[#fdf1d6] px-3 py-1 text-[#a46800]">{t("{warningCount} to check", { warningCount })}</span>
               )}
               {errorCount > 0 && (
-                <span className="rounded-full bg-[#fdebef] px-3 py-1 text-[#c23a5b]">{errorCount} with problems</span>
+                <span className="rounded-full bg-[#fdebef] px-3 py-1 text-[#c23a5b]">{t("{errorCount} with problems", { errorCount })}</span>
               )}
             </div>
           </div>
@@ -303,7 +305,7 @@ export default function BulkInventoryImportPage() {
           </Button>
           <Button onClick={handleImport} disabled={submitting || validRows.length === 0}>
             {submitting ? <Loader2Icon className="animate-spin" /> : <UploadIcon />}
-            Add all {validRows.length} item{validRows.length === 1 ? "" : "s"}
+            {tn(validRows.length, "Add all {n} item", "Add all {n} items")}
           </Button>
         </div>
       )}

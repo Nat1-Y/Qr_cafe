@@ -12,7 +12,7 @@ import {
   TrendingDownIcon,
   TrendingUpIcon,
 } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { DataTable, type Column } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";

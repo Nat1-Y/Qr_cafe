@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PlusIcon } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/data-table";

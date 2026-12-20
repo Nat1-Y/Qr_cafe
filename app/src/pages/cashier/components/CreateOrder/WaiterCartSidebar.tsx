@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { AlertTriangle, Minus, Plus, X } from "@/components/icons";
 import { Button } from '@/components/ui/button';
@@ -134,12 +135,12 @@ export const WaiterCartSidebar: React.FC<WaiterCartSidebarProps> = ({
                       <Plus className="h-4 w-4" />
                     </button>
                   </div>
-                  <span className="text-meta text-muted-foreground">{formatCurrency(item.price)} each</span>
+                  <span className="text-meta text-muted-foreground">{t("{amount} each", { amount: formatCurrency(item.price) })}</span>
                   <button
                     type="button"
                     className="ml-auto flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive"
                     onClick={() => onRemoveFromOrder(item.menu_item_id)}
-                    aria-label={`Remove ${item.menu_item_name}`}
+                    aria-label={t("Remove {menu_item_name}", { menu_item_name: item.menu_item_name })}
                   >
                     <X className="h-4 w-4" />
                   </button>

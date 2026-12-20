@@ -81,10 +81,24 @@ export function countLowOverall(items: StockItem[]): number {
   }).length;
 }
 
+// ── bottles ──────────────────────────────────────────────────────────────
+
+/** How many small units (shots) are in one bottle, or 0 when it isn't counted in bottles. */
+export function bottleSize(item: Pick<StockItem, "unit" | "base_unit" | "pieces_per_unit"> | null | undefined): number {
+  const per = Number(item?.pieces_per_unit || 1);
+  return item && per > 1 && item.unit?.toLowerCase() === "bottle" && item.base_unit !== item.unit ? per : 0;
+}
+
+/** 227 shots of 40 → 5 full bottles and 27 loose shots. Null when it can't be said in bottles. */
+export function inBottles(qty: number, per: number): { bottles: number; loose: number } | null {
+  if (per <= 1 || qty < 0) return null;
+  return { bottles: Math.floor(qty / per), loose: qty % per };
+}
+
 // ── units ────────────────────────────────────────────────────────────────
 // Weight and volume units carry a `factor`, so the size of one in another is
-// worked out for you. Containers (box, carton…) have no fixed size: the user
-// types how many small units are in one.
+// worked out for you. Anything else (box, bottle…) is typed under "Other…"; an
+// item with such a unit keeps it, and the user types how many are in one.
 
 export type UnitDef = {
   value: string;
@@ -99,17 +113,6 @@ export const UNIT_GROUPS: { group: string; units: UnitDef[] }[] = [
     units: [
       { value: "piece", label: "Piece" },
       { value: "dozen", label: "Dozen (12 pieces)" },
-      { value: "pack", label: "Pack" },
-      { value: "box", label: "Box" },
-      { value: "carton", label: "Carton" },
-      { value: "case", label: "Case" },
-      { value: "crate", label: "Crate" },
-      { value: "bag", label: "Bag" },
-      { value: "sack", label: "Sack" },
-      { value: "bottle", label: "Bottle" },
-      { value: "can", label: "Can" },
-      { value: "sachet", label: "Sachet" },
-      { value: "roll", label: "Roll" },
     ],
   },
   {
@@ -162,33 +165,4 @@ export function withUnits<T extends { unit: string; base_unit: string; pieces_pe
   const suggested = suggestPiecesPerUnit(merged.unit, merged.base_unit);
   if (suggested != null) merged.pieces_per_unit = String(suggested);
   return merged;
-}
-
-// ── changing an amount ──────────────────────────────────────────────────
-
-export type AdjustInput = {
-  mode: "set" | "delta";
-  value: string;
-  unit: "base" | "purchase";
-  piecesPerUnit: number | undefined;
-};
-
-/**
- * The body for "change stock amount", always in small (base) units, or a
- * plain-words error to show instead.
- */
-export function adjustBody(
-  placeId: string,
-  input: AdjustInput,
-): { ok: true; body: { location_id: string; quantity?: number; delta?: number } } | { ok: false; error: string } {
-  const pieces = Math.max(1, Number(input.piecesPerUnit || 1));
-  const entered = Number(input.value);
-  if (input.value.trim() === "" || Number.isNaN(entered)) return { ok: false, error: "Enter an amount." };
-  const base = input.unit === "purchase" ? entered * pieces : entered;
-  if (input.mode === "delta") {
-    if (base === 0) return { ok: false, error: "Enter an amount to add or take away." };
-    return { ok: true, body: { location_id: placeId, delta: base } };
-  }
-  if (base < 0) return { ok: false, error: "The amount can't be below zero." };
-  return { ok: true, body: { location_id: placeId, quantity: base } };
 }

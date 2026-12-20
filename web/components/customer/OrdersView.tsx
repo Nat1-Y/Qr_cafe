@@ -56,7 +56,7 @@ function Progress({ order }: { order: GuestOrder }) {
   );
 }
 
-/** Paid online, or (testing option) still to pay at the counter. */
+/** Paid online. Older unpaid orders are still paid at the counter. */
 function PaidLine({ order }: { order: GuestOrder }) {
   const { t } = useI18n();
   if (order.stage === "cancelled") return null;

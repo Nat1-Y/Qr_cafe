@@ -1,3 +1,4 @@
+import { tn } from "@/lib/i18n";
 import React from "react";
 import { Plus, LogOut } from "@/components/icons";
 import BranchBadge from "@/components/waiter/BranchBadge";
@@ -22,7 +23,7 @@ export const OrderHistoryHeader: React.FC<OrderHistoryHeaderProps> = ({
         </h1>
         <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <span>
-            {totalOrdersCount} {totalOrdersCount === 1 ? "order" : "orders"} taken by you
+            {tn(totalOrdersCount, "{n} order taken by you", "{n} orders taken by you")}
           </span>
           <BranchBadge />
         </div>

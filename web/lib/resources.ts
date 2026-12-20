@@ -36,6 +36,19 @@ export const Menu = {
   createDepartment: (b: any) => apiFetch("/menu/main-categories", j(b)),
 };
 
+/** One item sold from one store. Amounts are in the small unit (base_unit). */
+export type SoldItem = {
+  location_id: string;
+  inventory_item_id: string;
+  name: string;
+  unit: string;
+  base_unit: string;
+  pieces_per_unit: number;
+  sold: number;
+  /** In the store now. */
+  left: number;
+};
+
 export const Inventory = {
   // Every item in the branch: reads page after page, so big stores get all of them.
   list: async (): Promise<InventoryRow[]> => {
@@ -109,6 +122,10 @@ export const Inventory = {
       window: null,
       stats: d.data.stats ?? {},
     })),
+  // What was sold from each store in the chosen days. Storekeepers get only
+  // their own stores (the server checks).
+  sold: (params: { date_from?: string; date_to?: string; location_id?: string }): Promise<SoldItem[]> =>
+    apiFetch(`/inventory/sold${qs(params)}`).then((d) => d.data.items ?? []),
   // One-to-many transfer links: a source item is received as its target item
   // (quantity × conversion_factor) when transferred. Create upserts by source.
   links: () => apiFetch("/inventory/links").then((d) => d.data.links ?? []),
@@ -123,12 +140,27 @@ export type StoreRequestLine = {
   name: string;
   unit: string;
   quantity: number;
+  /** What was asked for, when the giving store changed the amount. */
+  asked_quantity?: number | null;
+  /** What the giving store has now; only for the people who decide. */
+  in_store?: number | null;
 };
 export type StoreRequest = {
   id: string;
   number: number;
   kind: "item" | "purchase";
-  status: "waiting_store" | "waiting_owner" | "sent_back" | "approved" | "bought" | "received" | "done" | "cancelled";
+  status:
+    | "waiting_store"
+    | "waiting_owner"
+    | "sent_back"
+    | "approved"
+    | "bought"
+    // F&B steps: the F&B manager checks, then the owner's final OK.
+    | "checking"
+    | "final_check"
+    | "received"
+    | "done"
+    | "cancelled";
   from: { id: string; name: string | null } | null;
   to: { id: string; name: string | null } | null;
   note: string | null;
@@ -143,13 +175,26 @@ export type StoreRequest = {
   bought_by_name: string | null;
   bought_at: string | null;
   bought_note: string | null;
+  /** This request goes through the F&B check (fixed when it was sent). */
+  fb_check: boolean;
+  checked_by_name: string | null;
+  checked_at: string | null;
   received_by_name: string | null;
   received_at: string | null;
   sent_back_by_name: string | null;
   created_at: string;
   updated_at: string;
   items: StoreRequestLine[];
-  can: { approve: boolean; send_back: boolean; edit: boolean; cancel: boolean; bought: boolean; receive: boolean };
+  can: {
+    approve: boolean;
+    /** The giving store, or the F&B manager checking, may change the amounts while approving. */
+    change_amounts: boolean;
+    send_back: boolean;
+    edit: boolean;
+    cancel: boolean;
+    bought: boolean;
+    receive: boolean;
+  };
 };
 export type StoreRequestBody = {
   kind?: "item" | "purchase";
@@ -163,19 +208,30 @@ export type CatalogStore = {
   id: string;
   name: string;
   is_default: boolean;
-  items: { id: string; name: string; unit: string; quantity: number }[];
+  /** quantity is null for a store whose amounts this person may not see. */
+  items: { id: string; name: string; unit: string; quantity: number | null }[];
 };
 export const StoreRequests = {
   catalog: (): Promise<{ my_store_ids: string[]; stores: CatalogStore[] }> =>
     apiFetch("/store-requests/catalog").then((d) => d.data),
   list: (scope: "mine" | "todo" | "all", kind?: "item" | "purchase"): Promise<StoreRequest[]> =>
     apiFetch(`/store-requests${qs({ scope, ...(kind ? { kind } : {}) })}`).then((d) => d.data.requests ?? []),
-  summary: (): Promise<{ todo: number; to_approve: number; to_buy: number; to_receive: number; sent_back: number }> =>
+  summary: (): Promise<{
+    todo: number;
+    to_approve: number;
+    to_buy: number;
+    to_receive: number;
+    to_check: number;
+    sent_back: number;
+    /** "F&B manager checks purchases" is on for this business. */
+    fb_check: boolean;
+  }> =>
     apiFetch("/store-requests/summary").then((d) => d.data),
   get: (id: string) => apiFetch(`/store-requests/${id}`).then(oneRequest),
   create: (b: StoreRequestBody) => apiFetch("/store-requests", j(b)).then(oneRequest),
   resend: (id: string, b: StoreRequestBody) => apiFetch(`/store-requests/${id}`, put(b)).then(oneRequest),
-  approve: (id: string) => apiFetch(`/store-requests/${id}/approve`, j({})).then(oneRequest),
+  approve: (id: string, items?: { id: string; quantity: number }[]) =>
+    apiFetch(`/store-requests/${id}/approve`, j(items ? { items } : {})).then(oneRequest),
   sendBack: (id: string, note: string) => apiFetch(`/store-requests/${id}/send-back`, j({ note })).then(oneRequest),
   cancel: (id: string) => apiFetch(`/store-requests/${id}/cancel`, j({})).then(oneRequest),
   bought: (id: string, note?: string) => apiFetch(`/store-requests/${id}/bought`, j({ note })).then(oneRequest),
@@ -248,8 +304,11 @@ export const Users = {
     apiFetch(`/users/${id}/reset-password`, j(b)),
   changeRole: (id: string, role: string) =>
     apiFetch(`/users/${id}/role`, patch({ role })),
-  // Attach a cashier to one or more departments (order item main_category
-  // slugs). Drives the web cashier portal's split-payment scope.
+  // A one-time code (shown as a QR) that sets up this person's own phone.
+  signInCode: (id: string): Promise<{ code: string; expires_at: string }> =>
+    apiFetch(`/users/${id}/sign-in-code`, j({})).then((d) => d.data),
+  // The menu sections a cashier takes payment for (main_category slugs).
+  // They see and confirm only these; an empty list means all sections.
   setCashierDepartments: (id: string, departments: string[]) =>
     apiFetch(`/users/${id}/cashier-departments`, put({ departments })),
   // The stores (Store locations) a storekeeper works in.
@@ -530,6 +589,10 @@ export const Settings = {
     apiFetch("/settings/system/menu-availability").then((d) => d.data),
   updateMenuAvailability: (b: { show_menu_inventory_availability: boolean }) =>
     apiFetch("/settings/system/menu-availability", put(b)).then((d) => d.data),
+  waiterMenuColors: () =>
+    apiFetch("/settings/system/waiter-menu-colors").then((d) => d.data),
+  updateWaiterMenuColors: (b: { waiter_menu_colors: boolean }) =>
+    apiFetch("/settings/system/waiter-menu-colors", put(b)).then((d) => d.data),
   // Inventory item ids the owner has chosen to expose to waiters (sign-in
   // page's Inventory tab).
   waiterVisibleInventory: () =>

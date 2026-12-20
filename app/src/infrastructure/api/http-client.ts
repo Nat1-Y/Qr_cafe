@@ -3,7 +3,7 @@ import axios, {
   AxiosResponse,
   AxiosError,
 } from "axios";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import { getSessionUser } from "@/shared/utils/sessionUser";
 import { getApproximateServerNow } from "@/shared/utils/serverTime";
 import { getDeviceToken } from "@/shared/utils/deviceToken";
@@ -112,7 +112,7 @@ export function generateEscPosBase64(order: any, waiterName: string): string {
   } else {
     ticket += left + boldOn + `${ticketNoTableText(order)}\n` + boldOff;
   }
-  ticket += `Waiter: ${waiterName}\n`;
+  if (waiterName) ticket += `Waiter: ${waiterName}\n`;
   ticket += `Date: ${new Date(order.created_at).toLocaleString()}\n`;
   ticket += line;
   ticket += left + boldOn + "Item         Qty   Price   Sub\n" + boldOff;

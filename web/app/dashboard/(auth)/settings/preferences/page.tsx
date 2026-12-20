@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { BoxesIcon, HistoryIcon, KeyRoundIcon, SlidersHorizontalIcon } from "@/components/icons";
 
 import {
@@ -166,6 +166,16 @@ const RULES: Rule[] = [
       Settings.updateMenuAvailability({
         show_menu_inventory_availability: enabled,
       }),
+  },
+  {
+    key: "waiter_menu_colors",
+    title: "Colours on the waiter's menu",
+    description:
+      "When on, every item on the waiter's menu has its section's colour. When off, only the section buttons at the top have colours, and the items are plain and simple.",
+    load: () =>
+      Settings.waiterMenuColors().then((d) => d.waiter_menu_colors !== false),
+    save: (enabled) =>
+      Settings.updateWaiterMenuColors({ waiter_menu_colors: enabled }),
   },
   {
     key: "allow_cashier_manage_org_orders",

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { Save } from "@/components/icons";
 import api from '@/application';
 import PageHeader from '@/components/layout/PageHeader';

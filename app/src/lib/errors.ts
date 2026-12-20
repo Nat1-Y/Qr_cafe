@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 // Turns any thrown error (fetch Error, axios error, rejected { message,
 // response } object, or a plain string) into one short sentence a cafe worker
 // can act on. Keep this file the same as web/lib/errors.ts.
@@ -107,14 +108,19 @@ function isPlain(text: string): boolean {
   if (!text || text.length > 160) return false;
   if (/_/.test(text)) return false;
   if (/[{}[\]<>=`\\]/.test(text)) return false;
-  if (/\b[A-Z]{2,}[A-Z0-9]*\b/.test(text.replace(/\b(PIN|ETB|POS|OK|CBE|VAT|TIN|ID)\b/g, ""))) return false;
+  if (/\b[A-Z]{2,}[A-Z0-9]*\b/.test(text.replace(/\b(PIN|QR|ETB|POS|OK|CBE|VAT|TIN|ID)\b/g, ""))) return false;
   if (/\b\d{3}\b/.test(text) && /status|code|error|request/i.test(text)) return false;
   if (/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(text)) return false;
   if (/\b(invalid|payload|entity|context|record|undefined|null|exception|request failed|uuid|sql|constraint|token|ID)\b/i.test(text)) return false;
   return true;
 }
 
+/** A short message for people, in the chosen language. */
 export function friendlyError(err: unknown, fallback: string = ERROR_TEXT.generic): string {
+  return tr(englishError(err, fallback));
+}
+
+function englishError(err: unknown, fallback: string): string {
   if (err == null) return fallback;
   const e: Loose = typeof err === "object" ? (err as Loose) : { message: err };
   const data = (e.response?.data ?? null) as Record<string, unknown> | null;

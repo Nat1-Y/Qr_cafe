@@ -8,7 +8,6 @@ interface Employee {
   username: string;
   full_name: string;
   role: string;
-  is_active: boolean;
 }
 
 interface EmployeeSelectViewProps {
@@ -74,9 +73,7 @@ export const EmployeeSelectView: React.FC<EmployeeSelectViewProps> = ({
                     </p>
                     <div className="mt-1 flex items-center gap-1.5">
                       <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          e.is_active ? 'bg-success' : 'bg-muted-foreground'
-                        }`}
+                        className="h-1.5 w-1.5 rounded-full bg-success"
                       />
                       <span className="truncate text-xs text-muted-foreground">
                         {humanize(e.role)}

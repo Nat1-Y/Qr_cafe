@@ -1,5 +1,6 @@
 "use client";
 
+import { t as tx, tn } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeftRightIcon,
@@ -11,7 +12,7 @@ import {
   XIcon,
 } from "@/components/icons";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -92,7 +93,7 @@ function MoveCard({ t, placeTone }: { t: Transfer; placeTone: Record<string, Ton
 
         <div>
           <p className="text-2xl leading-tight font-semibold text-foreground tabular-nums">
-            {t.item_count} item{t.item_count === 1 ? "" : "s"}
+            {tn(t.item_count, "{n} item", "{n} items")}
           </p>
           {names.length > 0 && (
             <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
@@ -104,8 +105,9 @@ function MoveCard({ t, placeTone }: { t: Transfer; placeTone: Record<string, Ton
 
         <div className="space-y-0.5 text-xs text-muted-foreground">
           <p>
-            Sent {shortDate(t.created_at)}
-            {t.created_by_name && ` by ${t.created_by_name}`}
+            {t.created_by_name
+                ? tx("Sent {date} by {name}", { date: shortDate(t.created_at), name: t.created_by_name })
+                : tx("Sent {date}", { date: shortDate(t.created_at) })}
           </p>
           {t.received_by_name && (
             <p>

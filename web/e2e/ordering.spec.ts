@@ -46,11 +46,13 @@ test("guest orders and pays, owner sees the paid order", async ({ page, browser 
   await owner.getByRole("textbox", { name: "Username" }).fill(OWNER_USER);
   await owner.getByRole("textbox", { name: "Password" }).fill(OWNER_PASS);
   await owner.getByRole("button", { name: "Sign in", exact: true }).click();
-  await owner.waitForURL(/\/dashboard/);
+  // Signing in lands on Home by itself.
+  await owner.waitForURL(/\/dashboard\/home/);
 
-  await owner.getByRole("button", { name: "Daily work", exact: true }).click();
-  await owner.getByRole("link", { name: "Orders", exact: true }).click();
-  await expect(owner.getByRole("heading", { name: "Orders", level: 1 })).toBeVisible();
+  // Home card → Daily work cards → the Orders card opens the orders below.
+  await owner.getByRole("link", { name: "Daily work", exact: true }).click();
+  await owner.getByRole("button", { name: /^Orders/ }).click();
+  await expect(owner.getByRole("heading", { name: "Orders", level: 2 })).toBeVisible();
   // Item order in the row is not fixed, so match each part on its own.
   const row = owner
     .getByRole("row", { name: new RegExp(`^(?=.*Table ${table} )(?=.*2× Macchiato)(?=.*1× Beef tibs)`) })

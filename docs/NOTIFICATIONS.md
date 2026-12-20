@@ -1,8 +1,7 @@
 # Alerts (the bell) and Telegram
 
 Every signed-in person has a bell in the web app: the owner dashboard header,
-the cashier home and the waiter home. A new alert rings, reads itself out
-loud and vibrates the phone. Each device can switch these off under the bell's
+the cashier home and the waiter home. A new alert rings and vibrates the phone. Each device can switch these off under the bell's
 settings button (saved in that browser).
 
 ## How it works
@@ -22,6 +21,35 @@ settings button (saved in that browser).
   `components/notify/notification-bell.tsx`. QR orders and "call waiter" on
   the cashier and waiter screens ring and vibrate the same way.
 
+## When the web app is closed (phone alerts)
+
+Every bell alert also goes to the person's phones with Web Push, so the phone
+shows it while the web app is closed. New QR orders and "Call waiter" / "Ask
+for the bill" go to the branch's cashiers and the table's own waiter (these are
+not kept in the bell).
+
+- **Turning it on:** each person, once per phone: bell → **Turn on** → Allow.
+  The bell's settings have the switch and "Send a test to this phone". On
+  iPhone the app must first be added to the Home Screen and opened from there.
+- **No internet on the phone:** nothing can arrive at that moment. The phone
+  maker's service keeps the alert and shows it when the phone is online again:
+  guest calls for 10 minutes, transfer problems 30 minutes, QR orders 1 hour,
+  everything else 3 days (`keepMinutes`).
+- **Signing out** stops alerts on that phone. A shared phone belongs to the
+  last person who signed in. Switched-off staff get nothing.
+- **App open:** the service worker asks the open page first. If the page rings
+  by itself, the phone stays quiet (Safari always shows it; Apple requires it).
+- **Code:** `backend/src/modules/web-push` (keys, phones, sending),
+  `web/lib/notify/phone-alerts.ts`, `web/public/sw.js`. Table
+  `web_push_devices` (migration 0035).
+- **Nothing to set up.** The server makes its own keys the first time and keeps
+  them encrypted in `platform_settings`. If JWT_SECRET (or
+  SETTINGS_ENCRYPTION_KEY) changes, it makes new ones and each phone signs up
+  again the next time the web app is opened there. Optional: `WEB_PUSH_CONTACT`
+  (`mailto:…` or https address) tells Google/Apple/Mozilla who to contact.
+- The server must reach Google, Apple, Mozilla and Microsoft push services on
+  port 443. The website must be on https.
+
 ## What sends what
 
 | Event | In the app | Telegram alert |
@@ -36,6 +64,7 @@ settings button (saved in that browser).
 | Daily profit at report time | Owner, only when low | `profit` (every day, loud when low) |
 | Someone owing for 30+ days, or above the debt limit | Owner, once per person | `debts` |
 | A warning or fine was written for a staff member | That person | — |
+| Store request sent, approved, sent back, bought or received | The next person who has something to do | — |
 
 The times and limits are on Settings › Telegram: "Check the cleaning list at"
 (default 21:00), "Profit target" (default 10%) and "Debt limit" (default

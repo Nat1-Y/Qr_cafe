@@ -22,8 +22,8 @@ const ANONYMOUS_ROUTES = [
   /^\/api\/?$/,
   /^\/api\/health(\/|$)/,
   /^\/api\/docs(\/|-json|$)/,
-  /^\/api\/auth\/(login|admin\/login|pin-login|staff-login|time|logout)\/?$/,
-  /^\/api\/devices\/enroll\/?$/,
+  /^\/api\/auth\/(login|admin\/login|pin-login|person-login|staff-login|time|logout)\/?$/,
+  /^\/api\/devices\/(enroll|person-code)\/?$/,
 ];
 
 function isAnonymousRoute(req: { originalUrl?: string; url?: string; method?: string }): boolean {
@@ -56,6 +56,8 @@ interface BearerClaims {
   businessId: string | null;
   branchId: string | null;
   scope: TenantScope;
+  /** Set on a waiter's long sign-in: the only device it works on. */
+  deviceId: string | null;
 }
 
 // Resolves the tenant for every request and runs the handler inside an
@@ -92,6 +94,13 @@ export class TenantMiddleware implements NestMiddleware {
     const device = deviceToken ? await this.devices.resolveToken(deviceToken) : null;
     const bearer = this.readBearer(req);
 
+    // A waiter's sign-in lasts very long, so it is checked every time: only on
+    // the phone it was made on, and only while the waiter is turned on.
+    if (bearer.claims?.deviceId && !(await this.longSignInHolds(bearer.claims, device))) {
+      if (!anonymous && !isSignInScreenRead(req)) throw new UnauthorizedException(SIGNED_OUT);
+      bearer.claims = null;
+    }
+
     if (device) {
       // Record the check-in (last_seen_at + reported app version) for the
       // platform device monitor. Fire-and-forget + throttled, so it never adds
@@ -101,10 +110,19 @@ export class TenantMiddleware implements NestMiddleware {
         req.headers["x-app-version"] as string | undefined,
       );
 
+      // An owner or platform admin is the owner on ANY phone or computer, also
+      // one that was set up for waiters or cashiers: the device must not turn
+      // them into branch staff or hold them to its branch. This opens nothing
+      // new, since the same sign-in works with no device token at all. (Not on
+      // the sign-in routes: there the device still says which branch it is.)
+      if (!anonymous && bearer.claims && bearer.claims.scope !== "branch") {
+        return this.signedInContext(req, bearer.claims, device);
+      }
+
       // The device token pins the branch; a sign-in token says WHO is using
-      // the device. It must be for this same branch (or this business's owner,
-      // or the platform admin): a token from somewhere else is refused, so a
-      // role earned in one branch can't be carried into another.
+      // the device. It must be for this same branch: a token from somewhere
+      // else is refused, so a role earned in one branch can't be carried into
+      // another.
       let claims = bearer.claims;
       if (claims && !this.claimsFitDevice(claims, device)) {
         if (!anonymous) throw new UnauthorizedException(SIGNED_OUT);
@@ -143,36 +161,7 @@ export class TenantMiddleware implements NestMiddleware {
         if (anonymous) return ANONYMOUS_TENANT;
         throw new UnauthorizedException(SIGNED_OUT);
       }
-      const ctx: TenantContext = {
-        businessId: claims.businessId,
-        branchId: claims.branchId,
-        scope: claims.scope,
-        userId: claims.sub,
-        username: claims.username,
-        role: claims.role,
-        signedIn: true,
-      };
-
-      // Owners/platform admins aren't pinned to a branch — they pick one via
-      // the branch switcher (x-branch-id). Validate it before honoring it.
-      const selected = req.headers["x-branch-id"] as string | undefined;
-      if (selected && ctx.scope === "platform") {
-        ctx.branchId = selected;
-        const selBusiness = req.headers["x-business-id"] as string | undefined;
-        if (selBusiness) ctx.businessId = selBusiness;
-      } else if (selected && ctx.scope === "owner" && ctx.businessId) {
-        if (await this.branches.belongsToBusiness(selected, ctx.businessId)) {
-          ctx.branchId = selected;
-        }
-      }
-
-      // Owner hasn't picked a branch yet (fresh login, before the switcher
-      // sets x-branch-id) — fall back to their first branch so branch-scoped
-      // reads/writes don't crash. The switcher reconciles the selection.
-      if (!ctx.branchId && ctx.scope === "owner" && ctx.businessId) {
-        ctx.branchId = await this.branches.firstBranchId(ctx.businessId);
-      }
-      return ctx;
+      return this.signedInContext(req, claims, null);
     }
 
     // No device token and no sign-in token.
@@ -196,6 +185,58 @@ export class TenantMiddleware implements NestMiddleware {
       throw new UnauthorizedException("Sign in, or set up this device for your branch first.");
     }
     return ANONYMOUS_TENANT;
+  }
+
+  /** Who a sign-in token says this is, and the branch they are working on. */
+  private async signedInContext(
+    req: any,
+    claims: BearerClaims,
+    /** The paired device the request came from, if any. */
+    device: { deviceId: string; businessId: string; branchId: string } | null,
+  ): Promise<TenantContext> {
+    const ctx: TenantContext = {
+      businessId: claims.businessId,
+      branchId: claims.branchId,
+      scope: claims.scope,
+      userId: claims.sub,
+      username: claims.username,
+      role: claims.role,
+      deviceId: device?.deviceId ?? null,
+      signedIn: true,
+    };
+
+    // Owners/platform admins aren't pinned to a branch — they pick one via
+    // the branch switcher (x-branch-id). Validate it before honoring it.
+    const selected = req.headers["x-branch-id"] as string | undefined;
+    if (selected && ctx.scope === "platform") {
+      ctx.branchId = selected;
+      const selBusiness = req.headers["x-business-id"] as string | undefined;
+      if (selBusiness) ctx.businessId = selBusiness;
+    } else if (selected && ctx.scope === "owner" && ctx.businessId) {
+      if (await this.branches.belongsToBusiness(selected, ctx.businessId)) {
+        ctx.branchId = selected;
+      }
+    }
+
+    // Owner hasn't picked a branch yet (fresh login, before the switcher
+    // sets x-branch-id) — use the branch this device is set up for, else
+    // their first branch, so branch-scoped reads/writes don't crash. The
+    // switcher reconciles the selection.
+    if (!ctx.branchId && ctx.scope === "owner" && ctx.businessId) {
+      ctx.branchId =
+        device?.businessId === ctx.businessId
+          ? device.branchId
+          : await this.branches.firstBranchId(ctx.businessId);
+    }
+    return ctx;
+  }
+
+  private async longSignInHolds(
+    claims: BearerClaims,
+    device: { deviceId: string } | null,
+  ): Promise<boolean> {
+    if (!claims.sub || !device || device.deviceId !== claims.deviceId) return false;
+    return this.devices.staffStillOn(claims.sub, claims.role, claims.branchId);
   }
 
   /** May this signed-in person use this device? */
@@ -228,6 +269,7 @@ export class TenantMiddleware implements NestMiddleware {
           businessId: p.business_id ?? null,
           branchId: p.branch_id ?? null,
           scope,
+          deviceId: p.device_id ?? null,
         },
       };
     } catch {

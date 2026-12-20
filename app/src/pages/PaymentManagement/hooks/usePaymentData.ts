@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import api from "@/application";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import { useHistoryLookbackDays } from "@/shared/hooks/useHistoryLookbackDays";
 import { getApproximateServerDateString } from "@/shared/utils/serverTime";
 import { PaymentRecord, PendingOrderRecord } from "../types";

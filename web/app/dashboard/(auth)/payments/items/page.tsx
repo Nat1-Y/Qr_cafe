@@ -1,8 +1,9 @@
 "use client";
 
+import { t, tn } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Coffee, Coins, Download, PackageIcon, RefreshCw, TrendingUp } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -46,10 +47,21 @@ type AggregatedItemRow = {
 /**
  * What is left in the store for one item sold. When there is no number,
  * `note` says why in plain words (no recipe, empty recipe, recipe off).
+ * `takenOnSale`: true when each sale already took this item out of the store
+ * (it has a recipe), false for a store item matched only by its name (a sale
+ * does not touch it). `min` is the store's own low stock alert, 0 = none.
  */
 type LeftInStore =
-  | { qty: number; low: boolean; from: string }
+  | { qty: number; low: boolean; from: string; takenOnSale: boolean; min: number }
   | { qty: null; note: string };
+
+/**
+ * The store before and after the sales in the chosen days:
+ * was (before) − sold = left (after).
+ */
+type StoreCount =
+  | { was: number; left: number; low: boolean; from: string }
+  | { was: null; left: null; note: string };
 
 /** At or under this many left counts as running low (same as the server). */
 const LOW_LEFT = 5;
@@ -213,7 +225,9 @@ export default function PaymentsItemsPage() {
     const fromStoreItem = (h: StoreHit): LeftInStore => ({
       qty: Math.max(0, h.qty),
       low: h.qty <= 0 || (h.min > 0 ? h.qty <= h.min : h.qty <= LOW_LEFT),
-      from: `Store item: ${h.name}`,
+      from: t("Store item: {name}", { name: h.name }),
+      takenOnSale: false,
+      min: h.min,
     });
 
     // 2. Worked out here from the recipe and the store stock, for items the
@@ -235,7 +249,7 @@ export default function PaymentsItemsPage() {
       }
       if (!Number.isFinite(makeable)) return { qty: null, note: "Recipe has no store items" };
       const qty = Math.max(0, makeable);
-      return { qty, low: qty <= LOW_LEFT, from: "From the recipe" };
+      return { qty, low: qty <= LOW_LEFT, from: "From the recipe", takenOnSale: true, min: 0 };
     };
 
     const forMenuId = (id: string | null | undefined): LeftInStore | undefined => {
@@ -243,7 +257,7 @@ export default function PaymentsItemsPage() {
       const a = serverLeft.get(id);
       if (a) {
         const qty = Math.max(0, Number(a.makeable) || 0);
-        return { qty, low: a.status !== "in_stock", from: "From the recipe" };
+        return { qty, low: a.status !== "in_stock", from: "From the recipe", takenOnSale: true, min: 0 };
       }
       const recipe = recipeByMenuId.get(id);
       return recipe ? fromRecipe(recipe) : undefined;
@@ -297,6 +311,61 @@ export default function PaymentsItemsPage() {
       .map((o) => ({ order: o, paid: isPaidOrder(o) }));
   }, [orders, payments, dateRange]);
 
+  // The section and name an order line is counted under.
+  const lineKey = useMemo(
+    () => (o: any, it: any) => {
+      const orderFallback = String(o?.type || "").trim().toLowerCase();
+      const fallbackDept = orderFallback === "bakery" ? "cafe" : orderFallback;
+      const unit = getItemDepartment(it) || fallbackDept || "uncategorized";
+      const name = String(it?.menu_item_name || it?.name || "").trim();
+      return { unit, name, key: `${unit}__${name}` };
+    },
+    [getItemDepartment],
+  );
+
+  // How many of each item sold AFTER the chosen days (up to now). The store
+  // number is today's, so for days in the past these sales are added back to
+  // find what was left at the end of those days.
+  const soldAfter = useMemo(() => {
+    const m = new Map<string, number>();
+    if (!dateRange.to || dateRange.to >= todayIso()) return m;
+    const to = endOfLocalDay(new Date(`${dateRange.to}T00:00:00`));
+    for (const o of orders) {
+      if (isVoidedOrderStatus(o?.status)) continue;
+      const dt = toDate(o?.created_at || o?.updated_at);
+      if (!dt || dt <= to) continue;
+      for (const it of Array.isArray(o?.items) ? o.items : []) {
+        const { name, key } = lineKey(o, it);
+        if (!name) continue;
+        m.set(key, (m.get(key) ?? 0) + (parseInt(it?.quantity, 10) || 0));
+      }
+    }
+    return m;
+  }, [orders, dateRange, lineKey]);
+
+  // Store before and after for one item: was − sold = left.
+  const storeFor = useMemo(
+    () =>
+      (row: AggregatedItemRow): StoreCount => {
+        const s = leftFor(row);
+        if (s.qty === null) return { was: null, left: null, note: s.note };
+        let was: number;
+        let left: number;
+        if (s.takenOnSale) {
+          // Each sale already took it out: today's number is after the sales.
+          left = s.qty + (soldAfter.get(`${row.unit}__${row.item}`) ?? 0);
+          was = left + row.qtySold;
+        } else {
+          // Sales don't touch this store item: today's number is before them.
+          was = s.qty;
+          left = Math.max(0, was - row.qtySold);
+        }
+        const low = left <= 0 || left <= (s.min > 0 ? s.min : LOW_LEFT);
+        return { was, left, low, from: s.from };
+      },
+    [leftFor, soldAfter],
+  );
+
   const orderCounts = useMemo(() => {
     const paid = ordersInRange.filter((x) => x.paid).length;
     return { all: ordersInRange.length, paid, unpaid: ordersInRange.length - paid };
@@ -305,18 +374,14 @@ export default function PaymentsItemsPage() {
   const itemsRows = useMemo<AggregatedItemRow[]>(() => {
     const map = new Map<string, AggregatedItemRow>();
     for (const { order: o, paid } of ordersInRange) {
-      const orderFallback = String(o?.type || "").trim().toLowerCase();
-      const fallbackDept = orderFallback === "bakery" ? "cafe" : orderFallback;
       const items = Array.isArray(o?.items) ? o.items : [];
       for (const it of items) {
-        const unit = getItemDepartment(it) || fallbackDept || "uncategorized";
+        const { unit, name, key } = lineKey(o, it);
         if (unitFilter !== "all" && unit !== unitFilter) continue;
-        const name = String(it?.menu_item_name || it?.name || "").trim();
         if (!name) continue;
         const qty = parseInt(it?.quantity, 10) || 0;
         const sub = getItemSubtotal(it);
         const money = Number.isFinite(sub) ? sub : 0;
-        const key = `${unit}__${name}`;
         const menuId =
           it?.menu_item_id != null && it.menu_item_id !== ""
             ? String(it.menu_item_id)
@@ -358,7 +423,7 @@ export default function PaymentsItemsPage() {
           ? b.qtySold - a.qtySold || b.revenue - a.revenue
           : b.revenue - a.revenue || b.qtySold - a.qtySold,
       );
-  }, [ordersInRange, getItemDepartment, menuIdByName, unitFilter, sortBy]);
+  }, [ordersInRange, lineKey, menuIdByName, unitFilter, sortBy]);
 
   const counts = useMemo(() => {
     const total = emptySplit();
@@ -415,7 +480,7 @@ export default function PaymentsItemsPage() {
 
   const handleExportPdf = () => {
     try {
-      exportItemsSoldPdf(itemsRows.map((r) => ({ ...r, left: leftFor(r).qty })), {
+      exportItemsSoldPdf(itemsRows.map((r) => ({ ...r, ...storeFor(r) })), {
         periodLabel: periodText,
         unitFilter,
         foodQty: counts.food.all,
@@ -437,7 +502,7 @@ export default function PaymentsItemsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Food & drinks sold"
-        description="How many of each item was ordered, split into paid and unpaid, and how many are left in the store."
+        description="For each item: what was in the store, how many sold, and what is left. Paid and unpaid are shown apart."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleExportPdf}>
@@ -456,10 +521,10 @@ export default function PaymentsItemsPage() {
         <div className="space-y-6">
           <Skeleton className="h-24 w-full rounded-card" />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <Skeleton className="h-40 w-full" />
-            <Skeleton className="h-40 w-full" />
-            <Skeleton className="h-40 w-full" />
-            <Skeleton className="h-40 w-full" />
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-28 w-full" />
           </div>
           <Skeleton className="h-96 w-full rounded-card" />
         </div>
@@ -491,36 +556,34 @@ export default function PaymentsItemsPage() {
           </Card>
 
           {storeError && (
-            <p className="bg-warning-soft text-warning rounded-2xl px-4 py-3 text-sm font-semibold">
-              Left in store can&apos;t be shown right now: {storeError}
-            </p>
+            <p className="bg-warning-soft text-warning rounded-2xl px-4 py-3 text-sm font-semibold">{t("Left in store can't be shown right now: {storeError}", { storeError })}</p>
           )}
 
           {/* Totals, split into paid and unpaid */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <SplitStatCard
               label="All items"
               split={counts.total}
               show={(n) => n.toLocaleString()}
-              icon={<PackageIcon className="text-foreground size-6" />}
+              icon={<PackageIcon className="text-foreground size-5" />}
             />
             <SplitStatCard
               label="Food"
               split={counts.food}
               show={(n) => n.toLocaleString()}
-              icon={<Coffee className="text-success size-6" />}
+              icon={<Coffee className="text-success size-5" />}
             />
             <SplitStatCard
               label="Drinks"
               split={counts.drinks}
               show={(n) => n.toLocaleString()}
-              icon={<TrendingUp className="text-primary size-6" />}
+              icon={<TrendingUp className="text-primary size-5" />}
             />
             <SplitStatCard
               label="Value of items"
               split={counts.money}
               show={formatETB}
-              icon={<Coins className="text-warning size-6" />}
+              icon={<Coins className="text-warning size-5" />}
             />
           </div>
 
@@ -530,14 +593,13 @@ export default function PaymentsItemsPage() {
               <div className="space-y-2">
                 <CardTitle>Each item</CardTitle>
                 <CardDescription>
-                  {periodText} · {sectionText} · {itemsRows.length.toLocaleString()} different{" "}
-                  {itemsRows.length === 1 ? "item" : "items"}.{" "}
+                  {periodText} · {sectionText} · {tn(itemsRows.length, "{n} different item.", "{n} different items.")}{" "}
                   {sortBy === "qty" ? "Most sold first." : "Most money first."}
                 </CardDescription>
                 <div className="flex flex-wrap gap-1.5">
                   <CountPill label="Orders" value={orderCounts.all} />
                   <CountPill label="Paid" value={orderCounts.paid} tone="success" />
-                  <CountPill label="Unpaid" value={orderCounts.unpaid} tone="warning" />
+                  <CountPill label="Unpaid" value={orderCounts.unpaid} tone={orderCounts.unpaid > 0 ? "danger" : undefined} />
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -572,13 +634,13 @@ export default function PaymentsItemsPage() {
                 </p>
               ) : (
                 <>
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {shownRows.map((r, idx) => (
                       <ItemCard
                         key={`${r.unit}-${r.item}`}
                         rank={idx + 1}
                         row={r}
-                        left={leftFor(r)}
+                        store={storeFor(r)}
                       />
                     ))}
                   </div>
@@ -586,7 +648,7 @@ export default function PaymentsItemsPage() {
                   {/* Total */}
                   <div className="bg-primary/5 mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-4">
                     <p className="font-semibold">
-                      Total{search.trim() ? " (items shown)" : ""}
+                      {search.trim() ? t("Total (items shown)") : t("Total")}
                     </p>
                     <div className="flex flex-wrap items-center gap-6">
                       <div className="text-right">
@@ -608,15 +670,44 @@ export default function PaymentsItemsPage() {
             </CardContent>
           </Card>
           <p className="text-muted-foreground text-xs">
-            Paid = the order has been paid. Unpaid = the order is still open. Cancelled orders and
-            orders charged to an organisation account are not counted. Left in store = how many
-            you can still sell from the store right now (from the item&apos;s recipe, or the store
-            item with the same name — each card says which). &quot;No recipe or store item&quot; means
-            the item is not linked to the store yet: add a recipe to it in Menu, or give the
-            store item the same name.
+            Was in store − Sold = Left. Paid = the order has been paid. Unpaid = the order is still
+            open. Cancelled orders and orders charged to an organisation account are not counted. The
+            store numbers come from the item&apos;s recipe, or the store item with the same name (each
+            card says which). Items added to the store during these days are counted in Was in store.
+            &quot;No recipe or store item&quot; means the item is not linked to the store yet: add a
+            recipe to it in Menu, or give the store item the same name.
           </p>
         </>
       )}
+    </div>
+  );
+}
+
+/** Paid (green) and Unpaid (red, only when something is unpaid), one short line each. */
+function PaidUnpaid({ paid, unpaid, owing }: { paid: string; unpaid: string; owing: boolean }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <PayPill label="Paid" value={paid} cls="bg-success-soft text-success" dot="bg-success" />
+      <PayPill
+        label="Unpaid"
+        value={unpaid}
+        cls={owing ? "bg-destructive-soft text-destructive" : "bg-muted text-muted-foreground"}
+        dot={owing ? "bg-destructive" : "bg-muted-foreground/40"}
+      />
+    </div>
+  );
+}
+
+function PayPill({ label, value, cls, dot }: { label: string; value: string; cls: string; dot: string }) {
+  return (
+    <div className={`min-w-0 rounded-xl px-3 py-1.5 ${cls}`}>
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold">
+        <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot}`} />
+        {label}
+      </p>
+      <p className="truncate text-sm font-bold tabular-nums" title={value}>
+        {value}
+      </p>
     </div>
   );
 }
@@ -634,25 +725,14 @@ function SplitStatCard({
   icon: React.ReactNode;
 }) {
   return (
-    <Card>
-      <CardContent className="space-y-4 pt-6">
-        <div className="flex items-start justify-between">
-          <p className="text-muted-foreground text-sm font-semibold">{label}</p>
-          {icon}
-        </div>
-        <p className="text-3xl font-bold tabular-nums">{show(split.all)}</p>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="bg-success-soft rounded-xl px-3 py-2">
-            <p className="text-success text-xs font-semibold">Paid</p>
-            <p className="text-success truncate font-bold tabular-nums">{show(split.paid)}</p>
-          </div>
-          <div className="bg-warning-soft rounded-xl px-3 py-2">
-            <p className="text-warning text-xs font-semibold">Unpaid</p>
-            <p className="text-warning truncate font-bold tabular-nums">{show(split.unpaid)}</p>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="bg-card shadow-soft space-y-3 rounded-2xl p-4">
+      <div className="flex items-center gap-2">
+        {icon}
+        <p className="text-muted-foreground min-w-0 flex-1 truncate text-sm font-semibold">{label}</p>
+        <p className="text-xl font-bold tabular-nums">{show(split.all)}</p>
+      </div>
+      <PaidUnpaid paid={show(split.paid)} unpaid={show(split.unpaid)} owing={split.unpaid > 0} />
+    </div>
   );
 }
 
@@ -663,13 +743,13 @@ function CountPill({
 }: {
   label: string;
   value: number;
-  tone?: "success" | "warning";
+  tone?: "success" | "danger";
 }) {
   const cls =
     tone === "success"
       ? "bg-success-soft text-success"
-      : tone === "warning"
-        ? "bg-warning-soft text-warning"
+      : tone === "danger"
+        ? "bg-destructive-soft text-destructive"
         : "bg-muted text-foreground";
   return (
     <span className={`rounded-full px-3 py-1 text-xs font-semibold ${cls}`}>
@@ -678,104 +758,84 @@ function CountPill({
   );
 }
 
-/** One item sold, shown as a clear card. */
+/** One item sold, as a short card: name, was − sold = left, paid and unpaid. */
 function ItemCard({
   rank,
   row,
-  left,
+  store,
 }: {
   rank: number;
   row: AggregatedItemRow;
-  left: LeftInStore;
+  store: StoreCount;
 }) {
   const priceEach = row.qtySold > 0 ? row.revenue / row.qtySold : 0;
   const top = rank <= 3;
 
-  let leftValue = "—";
-  let leftNote = left.qty === null ? left.note : "";
-  let leftBox = "bg-muted";
-  let leftText = "text-muted-foreground";
-  if (left.qty !== null) {
-    leftValue = left.qty.toLocaleString();
-    if (left.qty <= 0) {
-      leftValue = "0";
-      leftNote = "None left";
-      leftBox = "bg-destructive/10";
-      leftText = "text-destructive";
-    } else if (left.low) {
-      leftNote = "Running low";
-      leftBox = "bg-warning-soft";
-      leftText = "text-warning";
+  // The word says it too, so the colour is never the only sign.
+  let leftLabel = "Left";
+  let leftCls = "text-muted-foreground";
+  if (store.left !== null) {
+    if (store.left <= 0) {
+      leftLabel = "None left";
+      leftCls = "text-destructive";
+    } else if (store.low) {
+      leftLabel = "Running low";
+      leftCls = "text-warning";
     } else {
-      leftNote = "In store";
-      leftBox = "bg-success-soft";
-      leftText = "text-success";
+      leftCls = "text-success";
     }
   }
+  const num = (n: number | null) => (n === null ? "—" : n.toLocaleString());
+  // Where the store number comes from, or why there is none.
+  const storeNote = store.left === null ? store.note : store.from;
+  const money = (qty: number, birr: number) => `${qty.toLocaleString()} · ${formatETB(birr)}`;
 
   return (
-    <div className="bg-card flex flex-col gap-4 rounded-2xl p-5 shadow-sm">
-      {/* Name */}
-      <div className="flex items-start gap-3">
+    <div className="bg-card shadow-soft flex flex-col gap-3 rounded-2xl p-4">
+      <div className="flex items-center gap-3">
         <span
-          className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums ${
+          className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
             top ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
           }`}>
           {rank}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-foreground truncate text-base font-semibold" title={row.item}>
+          <p className="text-foreground truncate font-semibold" title={row.item}>
             {row.item}
           </p>
-          <p className="text-muted-foreground text-xs">
-            {humanize(row.unit)} · {row.qtySold > 0 ? formatETB(priceEach) : "—"} each
-          </p>
+          <p className="text-muted-foreground truncate text-xs">{t("{humanize} · {value} each", { humanize: humanize(row.unit), value: row.qtySold > 0 ? formatETB(priceEach) : "—" })}</p>
         </div>
+        <p className="shrink-0 font-bold tabular-nums">{formatETB(row.revenue)}</p>
       </div>
 
-      {/* Sold, value, left in store */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="bg-primary/5 rounded-xl px-3 py-2.5">
-          <p className="text-muted-foreground text-xs font-semibold">Sold</p>
-          <p className="text-2xl font-bold tabular-nums">{row.qtySold.toLocaleString()}</p>
+      {/* Store before and after: was − sold = left */}
+      <div>
+        <div className="bg-muted/50 grid grid-cols-3 rounded-xl py-2 text-center">
+          <StoreNumber label="Was in store" value={num(store.was)} />
+          <StoreNumber label="Sold" value={row.qtySold.toLocaleString()} cls="text-primary" />
+          <StoreNumber label={leftLabel} value={num(store.left)} cls={leftCls} />
         </div>
-        <div className="bg-primary/5 min-w-0 rounded-xl px-3 py-2.5">
-          <p className="text-muted-foreground text-xs font-semibold">Value</p>
-          <p className="truncate text-base font-bold tabular-nums leading-8" title={formatETB(row.revenue)}>
-            {formatETB(row.revenue)}
-          </p>
-        </div>
-        <div className={`min-w-0 rounded-xl px-3 py-2.5 ${leftBox}`}>
-          <p className={`text-xs font-semibold ${leftText}`}>Left in store</p>
-          <p className={`text-2xl font-bold tabular-nums ${leftText}`}>{leftValue}</p>
-          <p className={`text-[11px] font-semibold leading-tight ${leftText}`}>{leftNote}</p>
-        </div>
-      </div>
-
-      {/* Where the store number comes from, so it can be checked */}
-      {left.qty !== null && (
-        <p className="text-muted-foreground -mt-2 truncate text-xs" title={left.from}>
-          {left.from}
+        <p className="text-muted-foreground mt-1 truncate text-[11px]" title={storeNote}>
+          {storeNote}
         </p>
-      )}
-
-      {/* Paid / unpaid */}
-      <div className="mt-auto grid grid-cols-2 gap-2 text-sm">
-        <div className="bg-success-soft text-success rounded-xl px-3 py-2">
-          <p className="text-xs font-semibold">Paid</p>
-          <p className="font-bold tabular-nums">
-            {row.paidQty.toLocaleString()}{" "}
-            <span className="font-semibold opacity-80">· {formatETB(row.paidMoney)}</span>
-          </p>
-        </div>
-        <div className="bg-warning-soft text-warning rounded-xl px-3 py-2">
-          <p className="text-xs font-semibold">Unpaid</p>
-          <p className="font-bold tabular-nums">
-            {row.unpaidQty.toLocaleString()}{" "}
-            <span className="font-semibold opacity-80">· {formatETB(row.unpaidMoney)}</span>
-          </p>
-        </div>
       </div>
+
+      <div className="mt-auto">
+        <PaidUnpaid
+          paid={money(row.paidQty, row.paidMoney)}
+          unpaid={money(row.unpaidQty, row.unpaidMoney)}
+          owing={row.unpaidQty > 0}
+        />
+      </div>
+    </div>
+  );
+}
+
+function StoreNumber({ label, value, cls = "text-foreground" }: { label: string; value: string; cls?: string }) {
+  return (
+    <div className={`min-w-0 px-2 ${cls}`}>
+      <p className="truncate text-[11px] font-semibold opacity-80">{label}</p>
+      <p className="text-lg leading-tight font-bold tabular-nums">{value}</p>
     </div>
   );
 }

@@ -6,9 +6,10 @@ import { ZReportService } from "./z-report.service";
 import { OrdersGateway } from "./orders.gateway";
 import { AssistService } from "./assist.service";
 import { TelegramCoreModule } from "../telegram/telegram-core.module";
+import { WebPushModule } from "../web-push/web-push.module";
 
 @Module({
-  imports: [TelegramCoreModule],
+  imports: [TelegramCoreModule, WebPushModule],
   providers: [
     OrderService,
     OrderInventoryService,

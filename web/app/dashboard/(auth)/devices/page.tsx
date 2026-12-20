@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/data-table";
@@ -115,8 +116,7 @@ export default function PlatformDevicesPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Devices</h1>
         <p className="text-muted-foreground text-sm">
-          {online} of {devices.length} device{devices.length === 1 ? "" : "s"} online
-          (seen in the last 5 minutes).
+          {t("{online} of {total} devices online (seen in the last 5 minutes).", { online, total: devices.length })}
         </p>
       </div>
 

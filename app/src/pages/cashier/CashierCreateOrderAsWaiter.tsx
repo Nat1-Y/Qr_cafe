@@ -1,3 +1,4 @@
+import { tn } from '@/i18n';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
@@ -103,8 +104,8 @@ const CashierCreateOrderAsWaiter = () => {
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
                 {trimmedSearchQuery
-                  ? `${filteredItems.length} ${filteredItems.length === 1 ? 'match' : 'matches'} for “${trimmedSearchQuery}”`
-                  : `${filteredItems.length} ${filteredItems.length === 1 ? 'item' : 'items'}`}
+                  ? tn(filteredItems.length, '{n} match for “{q}”', '{n} matches for “{q}”', { q: trimmedSearchQuery })
+                  : tn(filteredItems.length, '{n} item', '{n} items')}
               </p>
               {trimmedSearchQuery ? (
                 <Button type="button" variant="ghost" size="sm" onClick={() => setSearchQuery('')}>

@@ -1,3 +1,4 @@
+import { stopPhoneAlerts } from "@/lib/notify/phone-alerts";
 import { apiFetch, getAdminToken, getToken, tokenRole } from "./api";
 import {
   CONFIGURABLE_ROLES,
@@ -138,7 +139,23 @@ export async function operatorLogin(
   return user;
 }
 
+// PIN sign-in on a person's own phone (/branch/pin), set up with their QR code.
+export async function personLogin(userId: string, pin: string): Promise<SessionUser> {
+  logout();
+  const data = await apiFetch<{ token?: { access_token?: string }; user?: SessionUser }>(
+    "/auth/person-login",
+    { method: "POST", body: JSON.stringify({ user_id: userId, pin }) },
+  );
+  const token = data?.token?.access_token;
+  if (!token || !data.user) throw new Error("We couldn't sign you in. Please try again.");
+  await startSession(token, data.user, SESSION_MAX_AGE);
+  // Signing out, or the sign-in running out, comes back to the PIN page.
+  rememberSignInPage("branch/pin");
+  return data.user;
+}
+
 export function logout() {
+  stopPhoneAlerts(getToken());
   document.cookie = "pa_token=; path=/; max-age=0";
   localStorage.removeItem("pa_user");
   clearPermissions();
@@ -234,6 +251,7 @@ const ROLE_LABELS: Record<string, string> = {
   housekeeping: "Housekeeping",
   buyer: "Buyer",
   purchaser: "Purchaser",
+  control_person: "Control person",
 };
 
 export function roleLabel(role?: string | null): string {

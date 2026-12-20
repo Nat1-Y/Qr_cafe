@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { apiBase } from "@/lib/staff/qr-live";
 import { announce, unlockAlertSound } from "./alert-sound";
+import { answerPhone } from "./phone-alerts";
 
 export interface AppNotification {
   id: string;
@@ -20,6 +21,8 @@ export interface AppNotification {
 
 const POLL_MS = 30_000;
 const URGENT_KINDS = new Set(["transfer"]);
+/** Guest alerts that only the cashier and waiter home ring for. */
+const FLOOR_KINDS = new Set(["qr_order", "assist"]);
 
 function headers(bearer: string): Record<string, string> {
   return {
@@ -29,7 +32,12 @@ function headers(bearer: string): Record<string, string> {
   };
 }
 
-export function useNotifications(bearer: string | null, onNew?: (n: AppNotification) => void) {
+export function useNotifications(
+  bearer: string | null,
+  onNew?: (n: AppNotification) => void,
+  /** This page also rings for QR orders and guest calls (cashier and waiter home). */
+  ringsForGuests = false,
+) {
   const [items, setItems] = useState<AppNotification[]>([]);
   const seen = useRef<Set<string>>(new Set());
   const loaded = useRef(false);
@@ -124,6 +132,13 @@ export function useNotifications(bearer: string | null, onNew?: (n: AppNotificat
     },
     [bearer],
   );
+
+  // The phone asks open pages before it shows an alert itself. When this page
+  // is live it rings on its own, so the phone stays quiet (see public/sw.js).
+  useEffect(() => {
+    if (!bearer) return;
+    return answerPhone((kind) => connected.current && (!FLOOR_KINDS.has(kind) || ringsForGuests));
+  }, [bearer, ringsForGuests]);
 
   const unread = items.filter((n) => !n.read).length;
   return { items, unread, markRead, reload: load };

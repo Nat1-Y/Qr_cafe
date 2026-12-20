@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageSwitch } from "@/components/language-switch";
 import { Wordmark } from "@/components/brand/wordmark";
 import { useTenantBrand } from "@/components/brand/tenant-brand";
 import { PLATFORM, nytLink } from "@/lib/brand";
@@ -43,7 +44,7 @@ export function AuthSplitLayout({
         {tenant ? (
           <PoweredByNyt placement="business-sign-in" className="relative w-fit" />
         ) : (
-          <p className="relative flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <p data-no-translate className="relative flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span lang="am" className="font-[family-name:var(--font-ethiopic)] font-semibold text-primary">
               እንኳን ደህና መጡ
             </span>
@@ -57,8 +58,11 @@ export function AuthSplitLayout({
         )}
       </aside>
 
-      <main className="flex min-h-screen flex-col px-5 py-8 md:px-12">
-        <Wordmark className="md:hidden" />
+      <main className="flex min-h-screen min-w-0 flex-col px-5 py-8 md:px-12">
+        <div className="flex items-center gap-3">
+          <Wordmark className="md:hidden" />
+          <LanguageSwitch className="ml-auto" />
+        </div>
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-[27rem] animate-rise rounded-[2rem] bg-card/85 px-6 py-8 shadow-soft backdrop-blur-sm motion-reduce:animate-none sm:px-9 sm:py-10">
             {children}

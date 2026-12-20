@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { QrCodeIcon } from "@/components/icons";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatETB } from "@/lib/format";
@@ -30,9 +31,7 @@ export function SourceSalesCard({ rows }: { rows: SourceSales[] }) {
               <li key={r.key} className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="font-medium text-foreground">{r.label}</span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {formatETB(r.revenue)} · {r.paidOrders} paid of {r.orders} · {pct}%
-                  </span>
+                  <span className="text-muted-foreground tabular-nums">{t("{amount} · {paidOrders} paid of {orders} · {pct}%", { amount: formatETB(r.revenue), paidOrders: r.paidOrders, orders: r.orders, pct })}</span>
                 </div>
                 <div className="h-2.5 overflow-hidden rounded-full bg-muted" role="presentation">
                   <div className={`h-full rounded-full ${BAR[r.key]}`} style={{ width: `${pct}%` }} />

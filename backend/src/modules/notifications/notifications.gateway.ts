@@ -2,6 +2,7 @@ import { Logger } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { OnGatewayConnection, WebSocketGateway, WebSocketServer } from "@nestjs/websockets";
 import { Namespace, Socket } from "socket.io";
+import { DevicesService } from "../devices/devices.service";
 
 /** A signed-in person's private room on the /notifications namespace. */
 export function userRoom(userId: string) {
@@ -21,7 +22,10 @@ export class NotificationsGateway implements OnGatewayConnection {
   @WebSocketServer()
   server!: Namespace;
 
-  constructor(private readonly jwt: JwtService) {}
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly devices: DevicesService,
+  ) {}
 
   async handleConnection(client: Socket) {
     try {
@@ -31,8 +35,20 @@ export class NotificationsGateway implements OnGatewayConnection {
         (typeof auth.token === "string" && auth.token) ||
         (typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : "");
       if (!raw) throw new Error("no token");
-      const claims = this.jwt.verify(raw) as { sub?: string };
+      const claims = this.jwt.verify(raw) as {
+        sub?: string;
+        role?: string;
+        branch_id?: string | null;
+        device_id?: string;
+      };
       if (!claims?.sub) throw new Error("no user");
+      // A waiter's long sign-in stops working once they are turned off.
+      if (
+        claims.device_id &&
+        !(await this.devices.staffStillOn(claims.sub, claims.role ?? null, claims.branch_id ?? null))
+      ) {
+        throw new Error("turned off");
+      }
       client.data.userId = claims.sub;
       await client.join(userRoom(claims.sub));
     } catch {

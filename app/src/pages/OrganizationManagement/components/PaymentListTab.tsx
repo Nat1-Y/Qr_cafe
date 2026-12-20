@@ -1,3 +1,4 @@
+import { tn } from '@/i18n';
 import { useState } from 'react';
 import { TrendingUp, ChevronDown, ChevronUp } from "@/components/icons";
 
@@ -94,7 +95,7 @@ export const PaymentListTab = ({
                             <div className="flex items-center gap-2">
                               {linkedTxns.length > 0 && (
                                 <Badge variant="outline">
-                                  {linkedTxns.length} uses{linkedTxns.length > 1 ? 's' : ''}
+                                  {tn(linkedTxns.length, '{n} use', '{n} uses')}
                                 </Badge>
                               )}
                               <span className="text-muted-foreground text-xs">

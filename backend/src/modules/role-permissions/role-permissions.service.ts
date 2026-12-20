@@ -10,7 +10,12 @@ import {
   isAllAccessRole,
   withDefaults,
 } from "../../common/permissions/permissions.constants";
-import { MANAGER_ONLY_RESOURCES, isFloorRole } from "../../common/permissions/roles";
+import {
+  MANAGER_ONLY_RESOURCES,
+  MONEY_RESOURCES,
+  isFloorRole,
+  isNoMoneyRole,
+} from "../../common/permissions/roles";
 import { myStoreIds } from "../../common/permissions/storekeeper";
 
 @Injectable()
@@ -42,6 +47,12 @@ export class RolePermissionsService {
         if (matrix[resource]) {
           matrix[resource] = { ...matrix[resource], write: false, update: false, delete: false };
         }
+      }
+    }
+    // Storekeepers and purchasers never get orders or money.
+    if (isNoMoneyRole(role)) {
+      for (const resource of MONEY_RESOURCES) {
+        matrix[resource] = { read: false, write: false, update: false, delete: false };
       }
     }
     return matrix;

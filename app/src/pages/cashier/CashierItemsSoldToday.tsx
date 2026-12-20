@@ -1,6 +1,8 @@
+import { isSectionPayment } from '@/lib/sections';
+import { t } from "@/i18n";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { RefreshCw, Printer, Coffee, TrendingUp } from "@/components/icons";
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import api from '@/application';
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -142,7 +144,8 @@ export const CashierItemsSoldToday: React.FC = () => {
 
     const paid = pay.filter((p) => normalizeStatus(p?.status) === 'paid');
     const paidOrderIdSet = new Set(
-      paid.map((p) => String(p?.order_id ?? '')).filter(Boolean),
+      // Money for one section doesn't make the whole order paid.
+      paid.filter((p) => !isSectionPayment(p)).map((p) => String(p?.order_id ?? '')).filter(Boolean),
     );
 
     const isPaidOrder = (o: any) => {
@@ -350,11 +353,9 @@ export const CashierItemsSoldToday: React.FC = () => {
         <CardHeader className="pb-3 border-b flex flex-row items-center justify-between">
           <div>
             <CardTitle>Items sold today</CardTitle>
-            <CardDescription>{itemsRows.length} different items</CardDescription>
+            <CardDescription>{t("{itemsRowsCount} different items", { itemsRowsCount: itemsRows.length })}</CardDescription>
           </div>
-          <Badge variant="secondary">
-            Orders: {todaysOrders.length} · Paid: {paidCount}
-          </Badge>
+          <Badge variant="secondary">{t("Orders: {todaysOrdersCount} · Paid: {paidCount}", { todaysOrdersCount: todaysOrders.length, paidCount })}</Badge>
         </CardHeader>
         <CardContent className="p-0">
           <Table>

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Coffee } from "@/components/icons";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -23,11 +24,9 @@ export const ItemsTable: React.FC<ItemsTableProps> = ({
       <CardHeader className="pb-3 border-b flex flex-row items-center justify-between">
         <div>
           <CardTitle>Items sold</CardTitle>
-          <CardDescription>Matches {itemsRows.length} different items</CardDescription>
+          <CardDescription>{t("Matches {itemsRowsCount} different items", { itemsRowsCount: itemsRows.length })}</CardDescription>
         </div>
-        <Badge variant="secondary">
-          Orders: {ordersCount} · Paid: {paidCount}
-        </Badge>
+        <Badge variant="secondary">{t("Orders: {ordersCount} · Paid: {paidCount}", { ordersCount, paidCount })}</Badge>
       </CardHeader>
       <CardContent className="p-0">
         <Table>

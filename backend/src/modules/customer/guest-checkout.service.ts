@@ -40,15 +40,13 @@ interface CheckoutSnapshot {
 }
 
 export interface CheckoutStartResult {
-  /** The payment attempt; null for "pay at the counter" (testing), which has none. */
-  intent_id: string | null;
+  /** The payment attempt. */
+  intent_id: string;
   status: PaymentIntentStatus;
   /** Where to send the guest to pay; null once it's already paid. */
   checkout_url: string | null;
   total: number;
   provider: string;
-  /** "Pay at the counter" (testing): the order, already sent, unpaid. */
-  order?: GuestOrder;
 }
 
 export interface CheckoutStatus {
@@ -146,12 +144,6 @@ export class GuestCheckoutService {
     if (paid) {
       await this.fulfill(paid.id);
       return { intent_id: paid.id, status: "succeeded", checkout_url: null, total: paid.amount_cents / 100, provider: paid.provider };
-    }
-    // TESTING ONLY — "Pay at the counter": the order goes in now, unpaid;
-    // the cashier collects at the Till.
-    if (provider.id === "counter") {
-      const { order } = await this.guestOrders.placeUnpaid(table, session, input);
-      return { intent_id: null, status: "pending", checkout_url: null, total: order.total, provider: "counter", order };
     }
     const open = previous.find(
       (i) =>

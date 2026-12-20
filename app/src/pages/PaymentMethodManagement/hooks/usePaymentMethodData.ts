@@ -5,7 +5,7 @@ import {
   PaymentMethodFormData,
   DEFAULT_PAYMENT_METHOD_FORM,
 } from "../types";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 
 export const usePaymentMethodData = () => {
   const [loading, setLoading] = useState(true);

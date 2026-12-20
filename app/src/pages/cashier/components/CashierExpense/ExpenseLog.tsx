@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Calendar, Pencil, Trash2, Receipt } from "@/components/icons";
 import { Button } from '@/components/ui/button';
@@ -54,7 +55,7 @@ const ItemSummary: React.FC<{ items: ExpenseEntry['items'] }> = ({ items }) => {
   return (
     <span className="block truncate text-sm" title={names.join(', ')}>
       {shown || '—'}
-      {rest > 0 && <span className="text-muted-foreground"> +{rest} more</span>}
+      {rest > 0 && <span className="text-muted-foreground">{" "}{t("+{rest} more", { rest })}</span>}
     </span>
   );
 };
@@ -107,7 +108,7 @@ export const ExpenseLog: React.FC<ExpenseLogProps> = ({
         <span className="text-muted-foreground">
           {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
         </span>
-        <span className="font-semibold">Total: {formatETB(grandTotal)}</span>
+        <span className="font-semibold">{t("Total: {amount}", { amount: formatETB(grandTotal) })}</span>
       </div>
 
       {/* Mobile: stacked cards */}

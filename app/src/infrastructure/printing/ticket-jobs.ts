@@ -1,4 +1,5 @@
 import type { ReceiptBlock } from "@/utils/receiptImage";
+import { cleanStaffName } from "@/lib/staff-name";
 import {
   hasOrderBeenPrintedHere,
   recordOrderPrintedHere,
@@ -62,6 +63,14 @@ export async function runTicketJobs(
   }
 }
 
+/** "Waiter: Sara", or nothing when the name isn't known. */
+export function waiterTicketLine(waiterName?: string | null): ReceiptBlock[] {
+  const name = cleanStaffName(waiterName);
+  return name
+    ? [{ kind: "text", text: `Waiter: ${name}`, align: "center", bold: true, big: true }]
+    : [];
+}
+
 /** True for orders guests placed by scanning their table's QR code. */
 export function isQrOrder(order: { source?: unknown } | null | undefined): boolean {
   return order?.source === "qr";
@@ -92,13 +101,13 @@ export function qrTicketHeader(
     blocks.push({ kind: "text", text: "PAY AT COUNTER", align: "center", bold: true, large: true });
   }
   const waiter =
-    (typeof order.employee_name === "string" && order.employee_name.trim()) ||
-    (waiterName && waiterName !== "Unknown" ? waiterName : "");
+    cleanStaffName(order.employee_name) || cleanStaffName(waiterName);
   blocks.push({
     kind: "text",
     text: waiter ? `Waiter: ${waiter}` : "Waiter: none",
     align: "center",
     bold: true,
+    big: Boolean(waiter),
   });
   return blocks;
 }

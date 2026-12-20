@@ -1,6 +1,7 @@
+import { t } from "@/i18n";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, MapPin, Plus, Search, Trash2, X } from '@/components/icons';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -215,7 +216,7 @@ export function RecipeDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Recipe · {menuItem?.name}</DialogTitle>
+          <DialogTitle>{t("Recipe · {name}", { name: menuItem?.name })}</DialogTitle>
           <DialogDescription>
             What one serving uses from the store. Each time it is sold, this is taken from the store.
           </DialogDescription>
@@ -233,7 +234,7 @@ export function RecipeDialog({
                   <>
                     <p className="text-sm text-[#16304d]/75">Taken from</p>
                     <p className="text-lg font-semibold leading-tight text-[#16304d]">{sourceNow.name}</p>
-                    <p className="text-xs text-[#16304d]/70">Because {sourceNow.why}.</p>
+                    <p className="text-xs text-[#16304d]/70">{t("Because {why}.", { why: sourceNow.why })}</p>
                   </>
                 ) : locations.length === 0 ? (
                   <p className="text-sm font-medium text-[#16304d]">You have no store location yet. Add one in the Store first.</p>
@@ -288,9 +289,7 @@ export function RecipeDialog({
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-foreground">{item?.name ?? 'Item not in the store any more'}</p>
                       {left != null && (
-                        <p className={cn('text-xs', left > 0 ? 'text-muted-foreground' : 'text-destructive')}>
-                          {sourceNow?.name} has {qtyText(left)} {unit}
-                        </p>
+                        <p className={cn('text-xs', left > 0 ? 'text-muted-foreground' : 'text-destructive')}>{t("{name} has {qtyText} {unit}", { name: sourceNow?.name, qtyText: qtyText(left), unit })}</p>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -298,7 +297,7 @@ export function RecipeDialog({
                         ref={(el) => {
                           amountRefs.current[line.key] = el;
                         }}
-                        aria-label={`Amount of ${item?.name ?? 'item'}`}
+                        aria-label={t("Amount of {value}", { value: item?.name ?? 'item' })}
                         inputMode="numeric"
                         className="h-11 w-24 text-right text-[17px] tabular-nums"
                         placeholder="0"
@@ -311,7 +310,7 @@ export function RecipeDialog({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={`Remove ${item?.name ?? 'item'}`}
+                      aria-label={t("Remove {value}", { value: item?.name ?? 'item' })}
                       className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       onClick={() => removeLine(line.key)}
                     >

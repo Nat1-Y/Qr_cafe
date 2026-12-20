@@ -1,9 +1,11 @@
 "use client";
+import { t } from "@/lib/i18n";
+import { tn } from "@/lib/i18n";
 /* eslint-disable react-hooks/set-state-in-effect -- forms reset when a dialog opens; lists reload when a filter changes */
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import {
   ArrowLeftIcon,
@@ -73,7 +75,8 @@ export function todayStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+// The English words are keys in the Amharic word list: "{n} item" / "{n} items".
+export const plural = (n: number, one: string, many = one + "s") => tn(n, `{n} ${one}`, `{n} ${many}`);
 
 let keySeed = 0;
 export const newKey = () => `l${Date.now().toString(36)}${(keySeed++).toString(36)}`;
@@ -532,8 +535,9 @@ export function ItemPicker({
                 </div>
                 {withPrice && item?.last_price != null && (
                   <p className="mt-2 pl-[52px] text-xs text-muted-foreground">
-                    Last time: {formatETB(item.last_price)} for 1 {item.last_price_unit}
-                    {item.last_supplier ? ` from ${item.last_supplier.name}` : ""}
+                    {item.last_supplier
+                ? t("Last time: {price} for 1 {unit} from {supplier}", { price: formatETB(item.last_price), unit: item.last_price_unit, supplier: item.last_supplier.name })
+                : t("Last time: {price} for 1 {unit}", { price: formatETB(item.last_price), unit: item.last_price_unit })}
                   </p>
                 )}
                 {withPrice && (l.unit_price ?? 0) > 0 && (

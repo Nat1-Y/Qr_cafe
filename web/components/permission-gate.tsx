@@ -1,69 +1,84 @@
 "use client";
-/* eslint-disable react-hooks/set-state-in-effect */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
+import { Loader2 } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { useIsClient } from "@/hooks/use-is-client";
+import { getToken, tokenRole } from "@/lib/api";
 import { getUser } from "@/lib/auth";
+import { signInPath } from "@/lib/business-link";
 import {
-  can,
   fetchMyPermissions,
   isAllAccessRole,
   landingRoute,
-  fixedRoleMayOpen,
-  resourceForPath,
+  onPermissionsChange,
+  pageAccess,
+  permissionsLoaded,
+  permissionsVersion,
 } from "@/lib/permissions";
 
-// Client-side route guard for the dashboard. Refreshes the cached permission
-// matrix on mount (so owner edits take effect on next navigation) and blocks
-// direct-URL access to a page the current role can't read, redirecting to the
-// role's landing page. Pages with no mapped resource (overview, fb, profile)
-// are always allowed, except /dashboard/home (the revenue dashboard), which is
-// hard-restricted to owner-tier roles below. The backend guard is the real
-// enforcement; this is for UX so users don't land on pages that would 403.
+/**
+ * Guards every dashboard page. A page is drawn only AFTER we know this person
+ * may open it; until then there is just a quiet spinner. (It used to draw the
+ * page first and move people away later, so a storekeeper saw the orders and
+ * the money for a second or two.) The server checks every request too, and
+ * proxy.ts sends each role to its own page before anything is drawn.
+ */
 export function PermissionGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [ready, setReady] = useState(false);
+  const isClient = useIsClient();
+  // Draw again when permissions arrive, or someone signs in or out.
+  useSyncExternalStore(onPermissionsChange, permissionsVersion, () => 0);
+  const [failed, setFailed] = useState(false);
 
-  // Keep the cache fresh once per mount.
-  useEffect(() => {
-    let active = true;
-    if (isAllAccessRole(getUser()?.role)) {
-      setReady(true);
-      return;
-    }
-    fetchMyPermissions().finally(() => {
-      if (active) setReady(true);
-    });
-    return () => {
-      active = false;
-    };
+  // The role lives in the sign-in cookie, which only the browser reads.
+  const signedIn = isClient && !!getToken();
+  const role = signedIn ? (tokenRole() ?? getUser()?.role) : undefined;
+  const access = signedIn ? pageAccess(role, pathname) : "wait";
+
+  const load = useCallback(() => {
+    setFailed(false);
+    void fetchMyPermissions().then(() => setFailed(!permissionsLoaded()));
   }, []);
 
+  // Keep the permissions fresh, once per visit and person (owner changes then
+  // work the next time a page opens). Owners don't have any to load.
   useEffect(() => {
-    if (!ready) return;
-    const role = getUser()?.role;
-    if (isAllAccessRole(role)) return;
-    // The revenue dashboard is hard-restricted to owner/business_admin/
-    // super_admin regardless of the configurable permission matrix — it has
-    // no `resource` mapping on purpose, so it needs its own check here.
-    if (pathname === "/dashboard/home") {
-      router.replace(landingRoute(role));
-      return;
-    }
-    if (!fixedRoleMayOpen(role, pathname)) {
-      router.replace(landingRoute(role));
-      return;
-    }
-    if (role === "storekeeper" || role === "purchaser") return;
-    const resource = resourceForPath(pathname);
-    if (resource && !can(resource, "read")) {
-      toast.error("You can't open that page. Ask your manager.");
-      router.replace(landingRoute(role));
-    }
-  }, [ready, pathname, router]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (signedIn && !isAllAccessRole(role)) load();
+  }, [signedIn, role, load]);
 
-  return <>{children}</>;
+  useEffect(() => {
+    if (!isClient) return;
+    if (!signedIn) {
+      router.replace(signInPath());
+      return;
+    }
+    if (access !== "no" && access !== "denied") return;
+    if (access === "denied") toast.error("You can't open that page. Ask your manager.");
+    router.replace(landingRoute(role));
+  }, [isClient, signedIn, access, role, pathname, router]);
+
+  if (access === "yes") return <>{children}</>;
+
+  if (access === "wait" && signedIn && failed) {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
+        <p className="text-base font-medium text-foreground">No internet. Check the connection and try again.</p>
+        <Button size="lg" onClick={load}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div role="status" aria-label="Loading" className="flex min-h-[50vh] items-center justify-center">
+      <Loader2 className="size-7 animate-spin text-primary" />
+    </div>
+  );
 }

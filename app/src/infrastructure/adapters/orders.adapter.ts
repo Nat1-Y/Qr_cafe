@@ -19,6 +19,9 @@ import {
   getSimplePrintMode,
   getTicketShowPrices,
   getPrintCopies,
+  isNumberOnly,
+  getPaperSize,
+  getTicketPaperSize,
 } from "@/infrastructure/printing/printer-config";
 import {
   and,
@@ -50,9 +53,22 @@ import {
   pickTicketPrinter,
   qrTicketHeader,
   runTicketJobs,
+  waiterTicketLine,
 } from "@/infrastructure/printing/ticket-jobs";
+import {
+  findCustomerNumber,
+  takeCustomerNumber,
+} from "@/infrastructure/printing/customer-number";
 import { formatOrderNumber, ticketNoTableText } from "@/lib/utils";
 import { getSessionUser } from "@/shared/utils/sessionUser";
+import {
+  cleanStaffName,
+  orderStaffId,
+  pickStaffName,
+  staffNameFromUser,
+} from "@/lib/staff-name";
+import { refreshStaffFor } from "@/infrastructure/adapters/users.adapter";
+import { ordersForMe, ordersToPay } from "@/infrastructure/adapters/cashier-sections";
 
 // How far back a cancelled order is still eligible for its void ticket. The
 // query below can only narrow on the indexed status/is_printed columns —
@@ -72,41 +88,11 @@ const DEFAULT_TABLE_COLUMN_ALIGNS: ("left" | "right")[] = ["left", "right"];
 
 // Kitchen ticket lines: quantity and item name each centered within their column,
 // matching the centered header/meta lines on the rest of the ticket.
-const ORDER_TICKET_COLUMN_WIDTHS = [8, 40];
+const ORDER_TICKET_COLUMN_WIDTHS = [9, 39];
 const ORDER_TICKET_COLUMN_ALIGNS: ("left" | "right" | "center")[] = [
   "center",
   "center",
 ];
-
-/**
- * Word-wrap free text (e.g. an order note) into lines that fit an 80mm ticket.
- * The receipt `text` block doesn't wrap — it ellipsis-truncates — so a long note
- * would otherwise be cut off. ~40 chars/line is conservative for the bold font.
- */
-const wrapTicketText = (text: string, maxChars = 40): string[] => {
-  const words = String(text || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (candidate.length <= maxChars) {
-      line = candidate;
-      continue;
-    }
-    if (line) lines.push(line);
-    // Hard-break a single token longer than the line width.
-    line = word;
-    while (line.length > maxChars) {
-      lines.push(line.slice(0, maxChars));
-      line = line.slice(maxChars);
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
-};
 
 const findOrder = async (id: string) => {
   return findByIdOrRemote(localDbTables.orders, id);
@@ -116,57 +102,83 @@ const findUser = async (id: string) => {
   return findById(localDbTables.users, id);
 };
 
-const DEFAULT_WAITER_NAME = "Unknown";
-
-const orderWaiterId = (order: any): string | null => {
-  const id = order?.waiter_id ?? order?.employee_id ?? order?.created_by_id;
-  return id ? String(id) : null;
+/** The waiter's name from what this till already has, or "" (see staff-name.ts). */
+const resolveWaiterName = async (order: any): Promise<string> => {
+  const waiterId = orderStaffId(order);
+  const waiterUser = waiterId ? await findUser(waiterId) : null;
+  return pickStaffName(order, waiterUser, getSessionUser());
 };
 
-const nameFromUserRow = (waiterUser: any): string =>
-  [waiterUser?.first_name, waiterUser?.last_name]
-    .filter(Boolean)
-    .join(" ")
-    .trim() ||
-  waiterUser?.full_name ||
-  waiterUser?.name ||
-  waiterUser?.username ||
-  DEFAULT_WAITER_NAME;
+// How long a ticket may wait for a missing waiter name. The ticket prints
+// either way; food is never held back for a name.
+const TICKET_NAME_WAIT_MS = 4000;
+const TICKET_NAME_RETRY_MS = 60_000;
+const ticketNameLookups = new Map<string, { name: string; at: number }>();
 
-const resolveWaiterName = async (order: any): Promise<string> => {
-  const waiterId = orderWaiterId(order);
-  if (!waiterId) return DEFAULT_WAITER_NAME;
-  const waiterUser = await findUser(waiterId);
-  if (!waiterUser) return DEFAULT_WAITER_NAME;
-  return nameFromUserRow(waiterUser);
+const lookUpTicketWaiterName = async (order: any): Promise<string> => {
+  await refreshStaffFor([orderStaffId(order)]);
+  const listed = await resolveWaiterName(order);
+  if (listed) return listed;
+  // Someone outside this branch's staff list (e.g. the owner): the server
+  // still knows who placed the order.
+  const resp = await api.get(`/orders/${order.id}`, {
+    timeout: FAST_PROBE_TIMEOUT_MS,
+  });
+  const remote = resp.data?.data?.order ?? resp.data?.order ?? null;
+  return cleanStaffName(remote?.employee_name);
+};
+
+/**
+ * The waiter's name for a printed ticket. Nearly always known already; if not,
+ * asks the server for a few seconds. "" means nobody knows it, and the ticket
+ * prints without a waiter line.
+ */
+const resolveTicketWaiterName = async (order: any): Promise<string> => {
+  const known = await resolveWaiterName(order);
+  if (known || !order?.id || !isOnline()) return known;
+
+  const key = String(order.id);
+  const last = ticketNameLookups.get(key);
+  if (last && (last.name || Date.now() - last.at < TICKET_NAME_RETRY_MS)) {
+    return last.name;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const name = await Promise.race([
+    lookUpTicketWaiterName(order).catch((err) => {
+      console.warn("[print] Couldn't look up the waiter's name", err);
+      return "";
+    }),
+    new Promise<string>((resolve) => {
+      timer = setTimeout(() => resolve(""), TICKET_NAME_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  ticketNameLookups.set(key, { name, at: Date.now() });
+  return name;
 };
 
 /**
  * Bulk version of resolveWaiterName for order lists (getOrdersForPayment,
- * getOccupiedTables). Those loop over every order in the list; resolving one
- * waiter at a time meant one local-DB IPC round trip per order. This loads the
- * users table once and joins in memory instead.
+ * getOccupiedTables), by order id. Those loop over every order in the list;
+ * resolving one waiter at a time meant one local-DB IPC round trip per order.
+ * This loads the users table once and joins in memory instead.
  */
 const resolveWaiterNamesFor = async (
   orders: any[],
 ): Promise<Map<string, string>> => {
-  const neededIds = new Set<string>();
-  for (const order of orders) {
-    const id = orderWaiterId(order);
-    if (id) neededIds.add(id);
-  }
   const names = new Map<string, string>();
-  if (neededIds.size === 0) return names;
+  if (orders.length === 0) return names;
 
   const allUsers = await readRows(localDbTables.users);
   const usersById = new Map<string, any>(
     allUsers.map((u: any) => [String(u.id), u]),
   );
-  for (const id of neededIds) {
-    const waiterUser = usersById.get(id);
+  const sessionUser = getSessionUser();
+  for (const order of orders) {
+    const id = orderStaffId(order);
     names.set(
-      id,
-      waiterUser ? nameFromUserRow(waiterUser) : DEFAULT_WAITER_NAME,
+      String(order.id),
+      pickStaffName(order, id ? usersById.get(id) : null, sessionUser),
     );
   }
   return names;
@@ -291,6 +303,23 @@ const ticketSections = (imageDatas: string[]) => [
   { Feed: { feed_type: "lines", value: 3 } },
   { Cut: { mode: "partial", feed: 0 } },
 ];
+
+/** "Customer number: 7" on the butcher's and kitchen's tickets, so they can
+ * match the plain number paper the customer holds. */
+const customerNumberLine = (order: any): ReceiptBlock[] => {
+  const n = findCustomerNumber(order?.id);
+  return n === null
+    ? []
+    : [
+        {
+          kind: "text",
+          text: `Customer number: ${n}`,
+          align: "center",
+          bold: true,
+          large: true,
+        },
+      ];
+};
 
 const createPrintJob = (imageDatas: string[], printer: string) => ({
   printer,
@@ -486,7 +515,7 @@ const mapServerOrderToLocal = (remote: any, cached?: any) => ({
   // Keep the server-resolved names/role so back-office-placed orders (owner/
   // admin) display the creator even when that user isn't in the local users
   // map. Falls back to usersMap lookups when absent (locally-created orders).
-  employee_name: remote.employee_name,
+  employee_name: remote.employee_name ?? cached?.employee_name,
   employee_role: remote.employee_role,
   cashier_name: remote.cashier_name,
   cashier_role: remote.cashier_role,
@@ -574,6 +603,9 @@ export const persistServerOrders = async (remoteOrders: any[]) => {
   // socket, the pull-sync task) already passes a day-scoped or single-order
   // batch, so there's no need to pull the till's entire order history through
   // the IPC boundary just to look up a handful of rows by id.
+  // An order from someone this till doesn't know yet (a waiter added after
+  // sign-in): fetch the staff list now, without holding the order up.
+  void refreshStaffFor(remoteOrders.map(orderStaffId));
   const remoteIds = remoteOrders
     .map((o) => (o?.id != null ? String(o.id) : null))
     .filter((id): id is string => id !== null);
@@ -679,6 +711,7 @@ export const persistServerItemAddition = async (remote: any) => {
     id: remote.id,
     order_id: remote.order_id,
     added_by: remote.added_by,
+    added_by_name: remote.added_by_name ?? existing?.added_by_name,
     added_at: remote.added_at,
     items: remote.items,
     printed,
@@ -1176,7 +1209,7 @@ const ordersAdapterImpl = {
           console.log("[Orders Sync] Upserting", upserted, "orders");
 
           const freshLocalOrders = await readLocalOrdersForParams(params);
-          const filtered = filterOrdersByParams(freshLocalOrders, params);
+          const filtered = await ordersForMe(filterOrdersByParams(freshLocalOrders, params));
           return {
             data: { status: "success", data: filtered },
             status: 200,
@@ -1192,7 +1225,7 @@ const ordersAdapterImpl = {
 
     // Fallback to local data
     const localOrders = await readLocalOrdersForParams(params);
-    const filtered = filterOrdersByParams(localOrders, params);
+    const filtered = await ordersForMe(filterOrdersByParams(localOrders, params));
 
     return {
       data: { status: "success", data: filtered },
@@ -1225,9 +1258,16 @@ const ordersAdapterImpl = {
       }
     }
 
+    // A section cashier sees only their part (null when none of it is theirs).
+    if (order) order = (await ordersForMe([order]))[0] ?? null;
+
     if (order) {
       const waiterName = await resolveWaiterName(order);
-      order = { ...order, waiter_name: waiterName, employee_name: waiterName };
+      order = {
+        ...order,
+        waiter_name: waiterName || null,
+        employee_name: waiterName || null,
+      };
       return {
         data: {
           status: "success",
@@ -1697,11 +1737,12 @@ const ordersAdapterImpl = {
       );
     });
 
-    const waiterNameById = await resolveWaiterNamesFor(activeLocalOrders);
-    const ordersWithWaiter = activeLocalOrders.map((order) => {
-      const waiterId = orderWaiterId(order);
-      const waiterName =
-        (waiterId && waiterNameById.get(waiterId)) || DEFAULT_WAITER_NAME;
+    // Only this cashier's sections, and only what is still to be paid.
+    const toPay = await ordersToPay(activeLocalOrders);
+
+    const waiterNameByOrder = await resolveWaiterNamesFor(toPay);
+    const ordersWithWaiter = toPay.map((order) => {
+      const waiterName = waiterNameByOrder.get(String(order.id)) || null;
       return { ...order, waiter_name: waiterName, employee_name: waiterName };
     });
 
@@ -1735,11 +1776,9 @@ const ordersAdapterImpl = {
       return String(a.table_number).localeCompare(String(b.table_number));
     });
 
-    const waiterNameById = await resolveWaiterNamesFor(occupiedOrders);
+    const waiterNameByOrder = await resolveWaiterNamesFor(occupiedOrders);
     const results = occupiedOrders.map((order) => {
-      const waiterId = orderWaiterId(order);
-      const waiterName =
-        (waiterId && waiterNameById.get(waiterId)) || DEFAULT_WAITER_NAME;
+      const waiterName = waiterNameByOrder.get(String(order.id)) || null;
       return {
         table_number: order.table_number,
         order_id: order.id,
@@ -1930,7 +1969,9 @@ const ordersAdapterImpl = {
           : null;
         return {
           ...row,
-          added_by_name: addedByUser ? nameFromUserRow(addedByUser) : null,
+          added_by_name: staffNameFromUser(addedByUser) ||
+            cleanStaffName(row.added_by_name) ||
+            null,
         };
       })
       .sort(
@@ -1957,7 +1998,7 @@ const ordersAdapterImpl = {
       throw new Error("We couldn't find that order on this till.");
     }
 
-    const waiterName = await resolveWaiterName(order);
+    const waiterName = await resolveTicketWaiterName(order);
     const { print_thermal_printer } =
       await import("tauri-plugin-thermal-printer");
     const availablePrinters = await listAvailablePrinters();
@@ -2021,7 +2062,7 @@ const ordersAdapterImpl = {
       headerLabel: string,
       showPrices: boolean,
     ): ReceiptBlock[] => {
-      const colWidths = showPrices ? [6, 26, 16] : ORDER_TICKET_COLUMN_WIDTHS;
+      const colWidths = showPrices ? [9, 28, 11] : ORDER_TICKET_COLUMN_WIDTHS;
       const colAligns: ("left" | "right" | "center")[] = showPrices
         ? ["center", "left", "right"]
         : ORDER_TICKET_COLUMN_ALIGNS;
@@ -2041,6 +2082,7 @@ const ordersAdapterImpl = {
           bold: true,
           large: true,
         },
+        ...customerNumberLine(order),
         { kind: "divider" },
         // QR orders: a loud "QR ORDER · Table 7" + the guest's name instead
         // of Table/Waiter (a guest placed it, not a waiter).
@@ -2060,12 +2102,7 @@ const ordersAdapterImpl = {
                     align: "center",
                     bold: true,
                   },
-              {
-                kind: "text",
-                text: `Waiter: ${waiterName}`,
-                align: "center",
-                bold: true,
-              },
+              ...waiterTicketLine(waiterName),
             ] as ReceiptBlock[])),
         {
           kind: "text",
@@ -2092,6 +2129,7 @@ const ordersAdapterImpl = {
               widths: colWidths,
               align: colAligns,
               bold: true,
+              bigCells: [0, 1],
               cells: showPrices
                 ? [
                     `X ${String(item.quantity)}`,
@@ -2103,9 +2141,7 @@ const ordersAdapterImpl = {
           ];
           const itemNote = String(item.note || item.notes || "").trim();
           if (itemNote) {
-            for (const line of wrapTicketText(`- ${itemNote}`)) {
-              itemBlocks.push({ kind: "text", text: line, align: "center", bold: true });
-            }
+            itemBlocks.push({ kind: "text", text: `- ${itemNote}`, align: "center", bold: true, wrap: true });
           }
           return itemBlocks;
         }),
@@ -2132,14 +2168,7 @@ const ordersAdapterImpl = {
         blocks.push(
           { kind: "divider" },
           { kind: "text", text: "NOTE", align: "center", bold: true },
-          ...wrapTicketText(orderNote).map(
-            (line): ReceiptBlock => ({
-              kind: "text",
-              text: line,
-              align: "center",
-              bold: true,
-            }),
-          ),
+          { kind: "text", text: orderNote, align: "center", bold: true, wrap: true },
         );
       }
 
@@ -2153,10 +2182,11 @@ const ordersAdapterImpl = {
       blocks: ReceiptBlock[],
       printerName: string,
       copies: number,
+      size: number,
     ) => {
       const deptPrinter =
         resolvePrinter(printerName, availablePrinters) || targetPrinter;
-      const imageDatas = await renderReceiptImages(blocks);
+      const imageDatas = await renderReceiptImages(blocks, size);
       const printerKey = String(deptPrinter || "").trim();
       for (let copy = 0; copy < Math.max(1, copies); copy += 1) {
         if (!jobsByPrinter[printerKey]) {
@@ -2170,6 +2200,12 @@ const ordersAdapterImpl = {
     };
 
     const skippedDepartments: string[] = [];
+
+    // Give the order its customer number before any ticket is drawn, so the
+    // butcher's and kitchen's tickets can show it too.
+    if (departments.some((d) => getDepartmentStations(d).some(isNumberOnly))) {
+      takeCustomerNumber(order.id, `order:${order.id}`);
+    }
 
     for (const dept of departments) {
       const deptItems = itemsByDept[dept];
@@ -2186,6 +2222,17 @@ const ordersAdapterImpl = {
             skippedDepartments.push(`${dept} (${station.label || "station"})`);
             continue;
           }
+          // The customer's paper: blank, with only their number.
+          if (isNumberOnly(station)) {
+            const { n } = takeCustomerNumber(order.id, `order:${order.id}`);
+            await queueTicket(
+              [{ kind: "number", text: String(n) }],
+              pick.printer,
+              station.copies,
+              getTicketPaperSize(dept, station),
+            );
+            continue;
+          }
           const headerLabel = station.label || `DEPT: ${dept.toUpperCase()}`;
           // A station keeps its own price flag when it prints on its own route.
           // If it fell back to simple printing, the simple-print price toggle
@@ -2194,7 +2241,7 @@ const ordersAdapterImpl = {
             ? showPricesOnTicket
             : station.showPrices;
           const blocks = buildTicketBlocks(deptItems, headerLabel, showPrices);
-          await queueTicket(blocks, pick.printer, station.copies);
+          await queueTicket(blocks, pick.printer, station.copies, getTicketPaperSize(dept, station));
         }
       } else {
         // Default: a single prep ticket to the department's printer, or the
@@ -2213,7 +2260,7 @@ const ordersAdapterImpl = {
           `DEPT: ${dept.toUpperCase()}`,
           showPrices,
         );
-        await queueTicket(blocks, pick.printer, getPrintCopies());
+        await queueTicket(blocks, pick.printer, getPrintCopies(), getTicketPaperSize(dept));
       }
     }
 
@@ -2269,7 +2316,7 @@ const ordersAdapterImpl = {
       return true;
     }
 
-    const waiterName = await resolveWaiterName(order);
+    const waiterName = await resolveTicketWaiterName(order);
     const { print_thermal_printer } =
       await import("tauri-plugin-thermal-printer");
     const availablePrinters = await listAvailablePrinters();
@@ -2314,7 +2361,7 @@ const ordersAdapterImpl = {
       headerLabel: string,
       showPrices: boolean,
     ): ReceiptBlock[] => {
-      const colWidths = showPrices ? [6, 26, 16] : ORDER_TICKET_COLUMN_WIDTHS;
+      const colWidths = showPrices ? [9, 28, 11] : ORDER_TICKET_COLUMN_WIDTHS;
       const colAligns: ("left" | "right" | "center")[] = showPrices
         ? ["center", "left", "right"]
         : ORDER_TICKET_COLUMN_ALIGNS;
@@ -2326,7 +2373,7 @@ const ordersAdapterImpl = {
           text: "⚠ ITEMS ADDED",
           align: "center",
           bold: true,
-          large: true,
+          warn: true,
         },
         {
           kind: "text",
@@ -2341,6 +2388,7 @@ const ordersAdapterImpl = {
           bold: true,
           large: true,
         },
+        ...customerNumberLine(order),
         { kind: "divider" },
         // QR orders: a loud "QR ORDER · Table 7" + the guest's name instead
         // of Table/Waiter (a guest placed it, not a waiter).
@@ -2360,12 +2408,7 @@ const ordersAdapterImpl = {
                     align: "center",
                     bold: true,
                   },
-              {
-                kind: "text",
-                text: `Waiter: ${waiterName}`,
-                align: "center",
-                bold: true,
-              },
+              ...waiterTicketLine(waiterName),
             ] as ReceiptBlock[])),
         {
           kind: "text",
@@ -2389,6 +2432,7 @@ const ordersAdapterImpl = {
               widths: colWidths,
               align: colAligns,
               bold: true,
+              bigCells: [0, 1],
               cells: showPrices
                 ? [
                     `X ${String(item.quantity)}`,
@@ -2400,9 +2444,7 @@ const ordersAdapterImpl = {
           ];
           const itemNote = String(item.note || item.notes || "").trim();
           if (itemNote) {
-            for (const line of wrapTicketText(`- ${itemNote}`)) {
-              itemBlocks.push({ kind: "text", text: line, align: "center", bold: true });
-            }
+            itemBlocks.push({ kind: "text", text: `- ${itemNote}`, align: "center", bold: true, wrap: true });
           }
           return itemBlocks;
         }),
@@ -2432,10 +2474,11 @@ const ordersAdapterImpl = {
       blocks: ReceiptBlock[],
       printerName: string,
       copies: number,
+      size: number,
     ) => {
       const deptPrinter =
         resolvePrinter(printerName, availablePrinters) || targetPrinter;
-      const imageDatas = await renderReceiptImages(blocks);
+      const imageDatas = await renderReceiptImages(blocks, size);
       const printerKey = String(deptPrinter || "").trim();
       for (let copy = 0; copy < Math.max(1, copies); copy += 1) {
         if (!jobsByPrinter[printerKey]) {
@@ -2448,15 +2491,36 @@ const ordersAdapterImpl = {
       }
     };
 
+    // A customer who already has a number keeps that paper. They only get one
+    // now if these added items are the first that need it.
+    const additionSource = opts?.jobKey || `addition:${order.id}`;
+    const printsNumber =
+      departments.some((d) => getDepartmentStations(d).some(isNumberOnly)) &&
+      takeCustomerNumber(order.id, additionSource).source === additionSource;
+    let keptNumber = false;
+
     for (const dept of departments) {
       const deptItems = itemsByDept[dept];
       const stations = getDepartmentStations(dept);
 
       if (stations.length > 0) {
         for (const station of stations) {
+          if (isNumberOnly(station) && !printsNumber) {
+            keptNumber = true;
+            continue;
+          }
           const pick = pickPrinter(station.printer);
           if (!pick) {
             missingSections.push(`${dept} (${station.label || "station"})`);
+            continue;
+          }
+          if (isNumberOnly(station)) {
+            await queueTicket(
+              [{ kind: "number", text: String(findCustomerNumber(order.id)) }],
+              pick.printer,
+              station.copies,
+              getTicketPaperSize(dept, station),
+            );
             continue;
           }
           const headerLabel = station.label || `DEPT: ${dept.toUpperCase()}`;
@@ -2468,7 +2532,7 @@ const ordersAdapterImpl = {
             headerLabel,
             showPrices,
           );
-          await queueTicket(blocks, pick.printer, station.copies);
+          await queueTicket(blocks, pick.printer, station.copies, getTicketPaperSize(dept, station));
         }
       } else {
         const pick = pickPrinter(getPrinterForDepartment(dept));
@@ -2482,13 +2546,16 @@ const ordersAdapterImpl = {
           `DEPT: ${dept.toUpperCase()}`,
           showPrices,
         );
-        await queueTicket(blocks, pick.printer, getPrintCopies());
+        await queueTicket(blocks, pick.printer, getPrintCopies(), getTicketPaperSize(dept));
       }
     }
 
     // Same guarantee as order tickets: no printer at all means the addition
     // stays unprinted and is retried, never silently marked done.
-    if (missingSections.length > 0 || Object.keys(jobsByPrinter).length === 0) {
+    if (
+      missingSections.length > 0 ||
+      (Object.keys(jobsByPrinter).length === 0 && !keptNumber)
+    ) {
       throw new Error(
         `No printer is connected for: ${(missingSections.length ? missingSections : departments).join(", ")}. Connect a printer and the added items will print.`,
       );
@@ -2517,7 +2584,7 @@ const ordersAdapterImpl = {
       throw new Error("We couldn't find that order on this till.");
     }
 
-    const waiterName = await resolveWaiterName(order);
+    const waiterName = await resolveTicketWaiterName(order);
     const { print_thermal_printer } =
       await import("tauri-plugin-thermal-printer");
     const availablePrinters = await listAvailablePrinters();
@@ -2573,7 +2640,7 @@ const ordersAdapterImpl = {
           text: "*** ORDER CANCELLED ***",
           align: "center",
           bold: true,
-          large: true,
+          warn: true,
         },
         {
           kind: "text",
@@ -2588,6 +2655,7 @@ const ordersAdapterImpl = {
           bold: true,
           large: true,
         },
+        ...customerNumberLine(order),
         { kind: "divider" },
         order.table_number
           ? {
@@ -2602,12 +2670,7 @@ const ordersAdapterImpl = {
               align: "center",
               bold: true,
             },
-        {
-          kind: "text",
-          text: `Waiter: ${waiterName}`,
-          align: "center",
-          bold: true,
-        },
+        ...waiterTicketLine(waiterName),
         {
           kind: "text",
           text: `Cancelled: ${cancelledAtDate.toLocaleString()}`,
@@ -2632,15 +2695,14 @@ const ordersAdapterImpl = {
               widths: colWidths,
               align: colAligns,
               bold: true,
+              bigCells: [0, 1],
               strike: true,
               cells: [`X ${String(item.quantity)}`, name],
             },
           ];
           const itemNote = String(item.note || item.notes || "").trim();
           if (itemNote) {
-            for (const line of wrapTicketText(`- ${itemNote}`)) {
-              itemBlocks.push({ kind: "text", text: line, align: "center", bold: true });
-            }
+            itemBlocks.push({ kind: "text", text: `- ${itemNote}`, align: "center", bold: true, wrap: true });
           }
           return itemBlocks;
         }),
@@ -2650,7 +2712,7 @@ const ordersAdapterImpl = {
           text: "DO NOT MAKE",
           align: "center",
           bold: true,
-          large: true,
+          warn: true,
         },
       ];
     };
@@ -2659,10 +2721,11 @@ const ordersAdapterImpl = {
       blocks: ReceiptBlock[],
       printerName: string,
       copies: number,
+      size: number,
     ) => {
       const deptPrinter =
         resolvePrinter(printerName, availablePrinters) || targetPrinter;
-      const imageDatas = await renderReceiptImages(blocks);
+      const imageDatas = await renderReceiptImages(blocks, size);
       const printerKey = String(deptPrinter || "").trim();
       for (let copy = 0; copy < Math.max(1, copies); copy += 1) {
         if (!jobsByPrinter[printerKey]) {
@@ -2683,11 +2746,13 @@ const ordersAdapterImpl = {
 
       if (stations.length > 0) {
         for (const station of stations) {
+          // The customer holds only a number: nothing to tell them on paper.
+          if (isNumberOnly(station)) continue;
           const pick = pickPrinter(station.printer);
           if (!pick) continue;
           const headerLabel = station.label || `DEPT: ${dept.toUpperCase()}`;
           const blocks = buildCancelledTicketBlocks(deptItems, headerLabel);
-          await queueTicket(blocks, pick.printer, station.copies);
+          await queueTicket(blocks, pick.printer, station.copies, getTicketPaperSize(dept, station));
         }
       } else {
         const pick = pickPrinter(getPrinterForDepartment(dept));
@@ -2696,7 +2761,7 @@ const ordersAdapterImpl = {
           deptItems,
           `DEPT: ${dept.toUpperCase()}`,
         );
-        await queueTicket(blocks, pick.printer, getPrintCopies());
+        await queueTicket(blocks, pick.printer, getPrintCopies(), getTicketPaperSize(dept));
       }
     }
 
@@ -2766,7 +2831,7 @@ const ordersAdapterImpl = {
       { kind: "text", text: "Printer works!", align: "center" },
     ];
 
-    const imageDatas = await renderReceiptImages(blocks);
+    const imageDatas = await renderReceiptImages(blocks, getPaperSize());
     const job = createPrintJob(imageDatas, targetPrinter);
     await print_thermal_printer(job as any);
     return true;

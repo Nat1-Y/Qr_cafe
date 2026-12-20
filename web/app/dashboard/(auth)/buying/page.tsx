@@ -1,9 +1,10 @@
 "use client";
+import { t } from "@/lib/i18n";
 /* eslint-disable react-hooks/set-state-in-effect -- forms reset when a dialog opens; lists reload when a filter changes */
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { ArrowRightIcon, ClipboardListIcon, Loader2, PlusIcon, SettingsIcon, SparklesIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -109,7 +110,7 @@ export default function BuyingHomePage() {
           <div className="space-y-2">
             <p className={cn("text-sm font-semibold", tones.berry.ink)}>Buying</p>
             <h1 className="text-[28px] leading-tight font-medium tracking-[-0.02em] text-foreground sm:text-[34px]">
-              {name ? `Hello ${name}.` : "Hello."} What do you need?
+              {name ? t("Hello {name}. What do you need?", { name }) : t("Hello. What do you need?")}
             </h1>
             <p className="max-w-md text-muted-foreground">Tap the items, send. Your manager says yes, or sends it back with a note.</p>
           </div>

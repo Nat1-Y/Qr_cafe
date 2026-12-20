@@ -152,6 +152,11 @@ async function linkFor(chatId: number) {
   return row;
 }
 
+// Chats start in Amharic. The checks below read English, so switch on purpose.
+async function useEnglish(chatId: number) {
+  await db.update(telegramLinks).set({ language: "en" }).where(eq(telegramLinks.chat_id, String(chatId)));
+}
+
 async function signIn(username: string, password: string) {
   const res = await http().post("/api/auth/login").send({ username, password }).expect(201);
   return res.body.token.access_token as string;
@@ -248,23 +253,24 @@ describe("connecting chats", () => {
     const code = await connect("person");
     await privateMessage(OWNER_CHAT, `/start ${code}`).expect(200);
     const link = await linkFor(OWNER_CHAT);
-    expect(link).toMatchObject({ kind: "person", user_id: ownerId, branch_id: null, is_active: true });
-    expect(lastTo(OWNER_CHAT)!.text).toContain("Connected");
-    expect(lastTo(OWNER_CHAT)!.text).toContain("every branch");
+    expect(link).toMatchObject({ kind: "person", user_id: ownerId, branch_id: null, is_active: true, language: "am" });
+    expect(lastTo(OWNER_CHAT)!.text).toContain("ተገናኝቷል");
+    expect(lastTo(OWNER_CHAT)!.text).toContain("ሁሉም ቅርንጫፎች");
+    await useEnglish(OWNER_CHAT);
 
     // The same link again does nothing.
     await privateMessage(9999, `/start ${code}`).expect(200);
-    expect(lastTo(9999)!.text).toContain("expired or was already used");
+    expect(lastTo(9999)!.text).toContain("ጊዜው አልፏል");
     expect(await linkFor(9999)).toBeUndefined();
   });
 
   it("a person link opened in a group is refused, and stays usable", async () => {
     const code = await connect("person", asManager);
     await groupMessage(STAFF_GROUP, `/start@QrCafeTestBot ${code}`).expect(200);
-    expect(lastTo(STAFF_GROUP)!.text).toContain("for your own chat");
+    expect(lastTo(STAFF_GROUP)!.text).toContain("የግል ቻት");
     await privateMessage(MANAGER_CHAT, `/start ${code}`, { language_code: "am" }).expect(200);
     const link = await linkFor(MANAGER_CHAT);
-    // A manager's alerts are for their branch; Telegram in Amharic → Amharic.
+    // A manager's alerts are for their branch; every chat starts in Amharic.
     expect(link).toMatchObject({ kind: "person", user_id: managerId, branch_id: A.branchId, language: "am" });
     expect(lastTo(MANAGER_CHAT)!.text).toContain("ተገናኝቷል");
   });
@@ -277,12 +283,14 @@ describe("connecting chats", () => {
     const staff = await connect("staff_group");
     await groupMessage(STAFF_GROUP, `/start@QrCafeTestBot ${staff}`).expect(200);
     expect(await linkFor(STAFF_GROUP)).toMatchObject({ kind: "staff_group", branch_id: A.branchId });
-    expect(lastTo(STAFF_GROUP)!.text).toContain("staff group for Telegram Café");
+    expect(lastTo(STAFF_GROUP)!.text).toContain("የሰራተኞች ግሩፕ ሆኗል");
+    await useEnglish(STAFF_GROUP);
 
     const kitchen = await connect("kitchen_group");
     await groupMessage(KITCHEN_GROUP, `/start ${kitchen}`).expect(200);
     const link = await linkFor(KITCHEN_GROUP);
     expect(link).toMatchObject({ kind: "kitchen_group", branch_id: A.branchId });
+    await useEnglish(KITCHEN_GROUP);
     // Only the food section ("kitchen") goes to this group.
     const res = await asOwner(http().patch(`/api/telegram/links/${link.id}`)).send({ sections: ["kitchen"] }).expect(200);
     expect(res.body.data.link.sections).toEqual(["kitchen"]);
@@ -371,7 +379,7 @@ describe("scheduled checks", () => {
     expect(owner.some((x) => x.includes("Order cancelled") && x.includes("#501") && x.includes("900 ETB"))).toBe(true);
     expect(owner.some((x) => x.includes("#502"))).toBe(false);
     // The manager (Amharic) gets it too: their role may see reports.
-    expect(sentTo(MANAGER_CHAT).some((m) => m.text.includes("ትዕዛዝ ተሰርዟል"))).toBe(true);
+    expect(sentTo(MANAGER_CHAT).some((m) => m.text.includes("ኦርደር ተሰርዟል"))).toBe(true);
 
     clearCalls();
     await tick();
@@ -475,7 +483,7 @@ describe("commands", () => {
     expect(texts.some((x) => x.includes("Second Café"))).toBe(true);
 
     await privateMessage(7777, "/today").expect(200);
-    expect(lastTo(7777)!.text).toContain("not connected");
+    expect(lastTo(7777)!.text).toContain("አልተገናኘም");
   });
 
   it("/stock, /open, /branches and /help", async () => {

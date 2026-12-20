@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useEffect, useRef } from 'react';
 import { Download, RefreshCw, Sparkles } from "@/components/icons";
 import {
@@ -52,7 +53,7 @@ export default function UpdateManager() {
           </div>
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/70">{PLATFORM.company}</p>
-            <p className="text-lg font-bold">{PLATFORM.product} update</p>
+            <p className="text-lg font-bold">{t("{product} update", { product: PLATFORM.product })}</p>
           </div>
         </div>
         <DialogHeader>
@@ -95,7 +96,7 @@ export default function UpdateManager() {
         ) : null}
 
         {status === 'error' && error ? (
-          <p className="text-xs text-destructive">Update didn&apos;t finish: {error}</p>
+          <p className="text-xs text-destructive">{t("Update didn't finish: {error}", { error })}</p>
         ) : null}
 
         <DialogFooter>

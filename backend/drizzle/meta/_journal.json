@@ -243,8 +243,29 @@
     {
       "idx": 34,
       "version": "7",
+      "when": 1797443619572,
+      "tag": "0034_request_asked_quantity",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797448731187,
+      "tag": "0035_web_push_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797614194943,
+      "tag": "0036_purchase_fb_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
       "when": 1797621822486,
-      "tag": "0034_receipt_checks",
+      "tag": "0037_receipt_checks",
       "breakpoints": true
     }
   ]

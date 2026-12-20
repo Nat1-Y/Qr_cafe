@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { CheckCircle2Icon, ClockIcon, ShoppingCartIcon, TruckIcon } from "@/components/icons";
 import { Skeleton } from "@/components/ui/skeleton";

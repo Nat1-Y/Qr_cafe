@@ -35,7 +35,8 @@ export default function CashierAppLayout({
     setReady(true);
   }, [loading, isAuthenticated, router]);
 
-  if (loading || !ready || !allowed) {
+  // Signed out: hide the page at once, don't wait for the sign-in page.
+  if (loading || !ready || !allowed || !isAuthenticated) {
     return <LoadingSpinner text="Loading…" />;
   }
 

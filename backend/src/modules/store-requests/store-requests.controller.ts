@@ -42,9 +42,10 @@ export class StoreRequestsController {
     return { status: "success", message: "Request sent again", data: { request: await this.service.resend(id, body) } };
   }
 
+  @ApiOperation({ summary: "Approve. The giving store's keeper may send items [{ id, quantity }] to change the amounts" })
   @Post(":id/approve")
-  async approve(@Param("id") id: string) {
-    return { status: "success", message: "Approved", data: { request: await this.service.approve(id) } };
+  async approve(@Param("id") id: string, @Body() body: any) {
+    return { status: "success", message: "Approved", data: { request: await this.service.approve(id, body?.items) } };
   }
 
   @Post(":id/send-back")

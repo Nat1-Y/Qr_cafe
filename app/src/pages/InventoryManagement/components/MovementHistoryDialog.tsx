@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -67,9 +68,7 @@ export const MovementHistoryDialog: React.FC<MovementHistoryDialogProps> = ({
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
                       {place && <span className={cn('rounded-full px-2 py-0.5 font-semibold', tone.tile, tone.ink)}>{place}</span>}
                       {m.quantity_after != null && (
-                        <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">
-                          Left: {qtyText(Number(m.quantity_after))}
-                        </span>
+                        <span className="rounded-full bg-card px-2 py-0.5 font-medium text-foreground">{t("Left: {qtyText}", { qtyText: qtyText(Number(m.quantity_after)) })}</span>
                       )}
                       <span className="text-muted-foreground">
                         {m.created_at ? when(m.created_at) : '—'} · {m.user_name || 'System'}

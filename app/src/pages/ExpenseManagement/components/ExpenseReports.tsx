@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ReportsData } from '../types';
@@ -48,7 +49,7 @@ export const ExpenseReports: React.FC<ExpenseReportsProps> = ({ reports }) => {
                 <div key={item.category_key} className="flex items-center justify-between border-b border-border py-3 last:border-b-0">
                   <div>
                     <p className="font-semibold text-xs text-foreground">{item.category}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{item.count} entries</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t("{count} entries", { count: item.count })}</p>
                   </div>
                   <p className="font-semibold text-xs text-destructive">{formatETB(item.total)}</p>
                 </div>
@@ -103,9 +104,7 @@ export const ExpenseReports: React.FC<ExpenseReportsProps> = ({ reports }) => {
               <p className="mt-1 font-semibold text-base text-foreground">{Number.parseFloat(String(expenseVsSales?.expense_ratio || 0)).toFixed(1)}%</p>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground font-medium mt-3 text-right">
-            Dates: {expenseVsSales?.date_from ? formatDateTime(expenseVsSales.date_from) : '—'} to {expenseVsSales?.date_to ? formatDateTime(expenseVsSales.date_to) : '—'}
-          </p>
+          <p className="text-xs text-muted-foreground font-medium mt-3 text-right">{t("Dates: {value} to {value2}", { value: expenseVsSales?.date_from ? formatDateTime(expenseVsSales.date_from) : '—', value2: expenseVsSales?.date_to ? formatDateTime(expenseVsSales.date_to) : '—' })}</p>
         </CardContent>
       </Card>
     </div>

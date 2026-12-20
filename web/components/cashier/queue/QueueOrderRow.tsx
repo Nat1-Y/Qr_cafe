@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
 import { QrOrderBadges } from "@/components/staff/QrStaffAlerts";
@@ -6,6 +7,7 @@ import { formatETB } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   canAddItems,
+  canCancel,
   itemsForDept,
   prettyDept,
   timeAgo,
@@ -56,14 +58,16 @@ export function QueueOrderRow({
           Add items
         </Button>
       ) : null}
-      <Button
-        size="sm"
-        variant="ghost"
-        className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-        disabled={cancelling}
-        onClick={() => onCancel(order)}>
-        Cancel order
-      </Button>
+      {canCancel(order) ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+          disabled={cancelling}
+          onClick={() => onCancel(order)}>
+          Cancel order
+        </Button>
+      ) : null}
     </div>
   );
 
@@ -79,9 +83,14 @@ export function QueueOrderRow({
           <p className="mt-0.5 text-meta text-muted-foreground">{meta}</p>
           <QrOrderBadges order={order} onAccept={() => onAcceptQr(order)} />
         </div>
-        <span className="shrink-0 text-xl leading-tight font-semibold text-foreground">
-          {formatETB(order.total_amount)}
-        </span>
+        <div className="shrink-0 text-right">
+          <p className="text-xl leading-tight font-semibold text-foreground">{formatETB(order.total_amount)}</p>
+          {order.already_paid ? (
+            <p className="text-meta text-muted-foreground">
+              {t("{amount} already paid", { amount: formatETB(order.already_paid) })}
+            </p>
+          ) : null}
+        </div>
       </div>
 
       {bySection ? (

@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import {
   BanknoteIcon,
@@ -354,8 +355,8 @@ function PersonCard({
         {/* Buttons here don't open the person panel. */}
         <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {p.phone && (
-            <Button variant="ghost" size="icon" asChild title={`Call ${p.phone}`}>
-              <a href={telLink(p.phone)} aria-label={`Call ${p.name}`}>
+            <Button variant="ghost" size="icon" asChild title={t("Call {phone}", { phone: p.phone })}>
+              <a href={telLink(p.phone)} aria-label={t("Call {name}", { name: p.name })}>
                 <PhoneIcon />
               </a>
             </Button>

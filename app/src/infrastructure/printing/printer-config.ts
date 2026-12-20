@@ -3,6 +3,39 @@ export const PRINTER_DEPARTMENT_STORAGE_KEY = "app_printer_department_map";
 export const PRINT_COPIES_STORAGE_KEY = "cashier_print_copies";
 export const SIMPLE_PRINT_MODE_STORAGE_KEY = "app_simple_print_mode";
 export const TICKET_SHOW_PRICES_STORAGE_KEY = "app_ticket_show_prices";
+export const PAPER_SIZE_STORAGE_KEY = "app_ticket_paper_size";
+
+/**
+ * How big tickets print: 1 is the normal size, 0.5 is half the length, 2 is
+ * double. The paper stays 80mm wide; the words, lines and gaps change size.
+ */
+export const PAPER_SIZES = [
+  2, 1.75, 1.5, 1.25, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3,
+] as const;
+
+/** A saved size as a number, or undefined when there is none or it is wrong. */
+export function coercePaperSize(raw: unknown): number | undefined {
+  if (raw === null || raw === undefined || raw === "") return undefined;
+  const n = Number(raw);
+  return (PAPER_SIZES as readonly number[]).includes(n) ? n : undefined;
+}
+
+/** This till's size, used by everything that has no size of its own. */
+export function getPaperSize(): number {
+  try {
+    return coercePaperSize(localStorage.getItem(PAPER_SIZE_STORAGE_KEY)) ?? 1;
+  } catch {
+    return 1;
+  }
+}
+
+export function setPaperSize(size: number) {
+  try {
+    localStorage.setItem(PAPER_SIZE_STORAGE_KEY, String(size));
+  } catch {
+    /* ignore */
+  }
+}
 
 /**
  * A single ticket destination for a department. A department with no stations
@@ -13,7 +46,7 @@ export const TICKET_SHOW_PRICES_STORAGE_KEY = "app_ticket_show_prices";
  * Example — an Ethiopian butchery (ሥጋ ቤት) department routes to:
  *   [{ label: 'BUTCHER', showPrices: false },
  *    { label: 'KITCHEN', showPrices: false },
- *    { label: 'CUSTOMER COPY', showPrices: true }]
+ *    { label: 'CUSTOMER COPY', numberOnly: true }]
  */
 export interface DepartmentStation {
   id: string;
@@ -21,6 +54,24 @@ export interface DepartmentStation {
   printer: string;
   copies: number;
   showPrices: boolean;
+  /**
+   * Print only the customer's number on blank paper. Not set = decided by the
+   * ticket name, so "CUSTOMER COPY" places set up before this existed change
+   * without anyone opening the settings. Read it with `isNumberOnly`.
+   */
+  numberOnly?: boolean;
+  /** Size of this place's paper. Not set = same as its section. */
+  size?: number;
+}
+
+/** True when this place prints only the customer's number. */
+export function isNumberOnly(
+  station: Pick<DepartmentStation, "label" | "numberOnly">,
+): boolean {
+  return (
+    station.numberOnly ??
+    /customer|costumer|ከስተመር|ደንበኛ/i.test(station.label)
+  );
 }
 
 export interface DepartmentPrintConfig {
@@ -28,6 +79,13 @@ export interface DepartmentPrintConfig {
   printer: string;
   /** Ordered ticket destinations. Empty = single ticket to `printer`. */
   stations: DepartmentStation[];
+  /** Size of this section's paper. Not set = this till's size. */
+  size?: number;
+}
+
+/** True when there is nothing worth keeping for a section. */
+function isEmptyConfig(config: DepartmentPrintConfig): boolean {
+  return !config.printer && config.stations.length === 0 && !config.size;
 }
 
 function normalizeDepartment(value: string) {
@@ -38,6 +96,11 @@ function normalizeDepartment(value: string) {
 
 export function createStationId(): string {
   return `st_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function sizeField(raw: unknown): { size?: number } {
+  const size = coercePaperSize(raw);
+  return size ? { size } : {};
 }
 
 function coerceStation(raw: unknown): DepartmentStation | null {
@@ -53,6 +116,8 @@ function coerceStation(raw: unknown): DepartmentStation | null {
     printer,
     copies: Number.isFinite(copies) && copies > 0 ? Math.floor(copies) : 1,
     showPrices: Boolean(r.showPrices),
+    ...(typeof r.numberOnly === "boolean" ? { numberOnly: r.numberOnly } : {}),
+    ...sizeField(r.size),
   };
 }
 
@@ -69,7 +134,7 @@ function coerceConfig(raw: unknown): DepartmentPrintConfig {
   const stations = Array.isArray(r.stations)
     ? (r.stations.map(coerceStation).filter(Boolean) as DepartmentStation[])
     : [];
-  return { printer, stations };
+  return { printer, stations, ...sizeField(r.size) };
 }
 
 export function getDepartmentConfigMap(): Record<
@@ -89,7 +154,7 @@ export function getDepartmentConfigMap(): Record<
         const normalizedDept = normalizeDepartment(dept);
         if (!normalizedDept) return acc;
         const config = coerceConfig(value);
-        if (config.printer || config.stations.length > 0) {
+        if (!isEmptyConfig(config)) {
           acc[normalizedDept] = config;
         }
         return acc;
@@ -122,7 +187,7 @@ export function replaceDepartmentConfigMap(map: Record<string, unknown>) {
     const slug = normalizeDepartment(dept);
     if (!slug) return acc;
     const config = coerceConfig(value);
-    if (config.printer || config.stations.length > 0) acc[slug] = config;
+    if (!isEmptyConfig(config)) acc[slug] = config;
     return acc;
   }, {});
   writeDepartmentConfigMap(normalized);
@@ -142,6 +207,14 @@ export function getDepartmentStations(department: string): DepartmentStation[] {
   return getDepartmentConfig(department).stations;
 }
 
+/** The paper size for one ticket: the place's, else the section's, else the till's. */
+export function getTicketPaperSize(
+  department: string,
+  station?: Pick<DepartmentStation, "size">,
+): number {
+  return station?.size ?? getDepartmentConfig(department).size ?? getPaperSize();
+}
+
 export function setDepartmentConfig(
   department: string,
   config: DepartmentPrintConfig,
@@ -157,9 +230,10 @@ export function setDepartmentConfig(
           .map(coerceStation)
           .filter(Boolean) as DepartmentStation[])
       : [],
+    ...sizeField(config?.size),
   };
 
-  if (!next.printer && next.stations.length === 0) {
+  if (isEmptyConfig(next)) {
     delete map[normalizedDepartment];
   } else {
     map[normalizedDepartment] = next;
@@ -194,7 +268,7 @@ export function setPrinterDepartment(department: string, printerName: string) {
     Object.entries(map).forEach(([dept, config]) => {
       if (dept !== normalizedDepartment && config.printer === selectedPrinter) {
         map[dept] = { ...config, printer: "" };
-        if (!map[dept].printer && map[dept].stations.length === 0)
+        if (isEmptyConfig(map[dept]))
           delete map[dept];
       }
     });
@@ -203,7 +277,7 @@ export function setPrinterDepartment(department: string, printerName: string) {
   if (normalizedDepartment) {
     const existing = map[normalizedDepartment] || { printer: "", stations: [] };
     const updated = { ...existing, printer: selectedPrinter };
-    if (!updated.printer && updated.stations.length === 0) {
+    if (isEmptyConfig(updated)) {
       delete map[normalizedDepartment];
     } else {
       map[normalizedDepartment] = updated;

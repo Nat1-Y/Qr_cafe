@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, asc, count, desc, eq, isNull, or, sql, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, ne, or, sql, sum } from "drizzle-orm";
 import { hash } from "bcryptjs";
 import db from "../../db/drizzle";
 import { businesses } from "../../db/tables/businesses.table";
@@ -25,6 +25,7 @@ import {
 import { AuthService } from "../auth/auth.service";
 import { BrandingService, parseBrandColor } from "../branding/branding.service";
 import { RESERVED_SLUGS, parseBusinessSlug, slugify } from "../../common/business-slug";
+import { PURCHASE_FB_CHECK } from "../store-requests/purchase-steps";
 
 // How long without a heartbeat before a device counts as offline.
 const DEVICE_ONLINE_WINDOW_MS = 5 * 60 * 1000;
@@ -167,7 +168,7 @@ export class PlatformService {
         .from(businesses)
         .where(eq(businesses.is_active, true)),
       db.select({ c: count() }).from(branches),
-      db.select({ c: count() }).from(branchDevices),
+      db.select({ c: count() }).from(branchDevices).where(ne(branchDevices.status, "pending")),
       db.select({ c: count() }).from(users),
       db
         .select({ c: count(), revenue: sum(orders.total_amount) })
@@ -639,6 +640,8 @@ export class PlatformService {
       plan?: string;
       max_branches?: number | null;
       is_active?: boolean;
+      /** "F&B manager checks purchases" (see store-requests/purchase-steps.ts). */
+      purchase_fb_check?: boolean;
     },
   ) {
     const updates: Record<string, any> = { updated_at: new Date() };
@@ -654,6 +657,15 @@ export class PlatformService {
     if (patch.max_branches !== undefined)
       updates.max_branches = patch.max_branches;
     if (patch.is_active !== undefined) updates.is_active = patch.is_active;
+    if (patch.purchase_fb_check !== undefined) {
+      if (typeof patch.purchase_fb_check !== "boolean") {
+        throw new BadRequestException("Turn the purchase steps on or off.");
+      }
+      // Only this key changes; the rest of meta stays.
+      updates.meta = sql`coalesce(${businesses.meta}, '{}'::jsonb) || ${JSON.stringify({
+        [PURCHASE_FB_CHECK]: patch.purchase_fb_check,
+      })}::jsonb`;
+    }
 
     const [updated] = await db
       .update(businesses)
@@ -1171,6 +1183,8 @@ export class PlatformService {
       .from(branchDevices)
       .leftJoin(businesses, eq(branchDevices.business_id, businesses.id))
       .leftJoin(branches, eq(branchDevices.branch_id, branches.id))
+      // "pending" = a sign-in QR code nobody scanned yet, not a device.
+      .where(ne(branchDevices.status, "pending"))
       .orderBy(desc(branchDevices.last_seen_at));
 
     const now = Date.now();

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -158,8 +159,8 @@ export const SyncManagementCard: React.FC<SyncManagementCardProps> = ({
                 <span className="font-semibold text-foreground">{lastSendLabel(syncMeta.lastResponseStatus)}</span>
               </div>
               <div className="text-xs text-muted-foreground font-semibold pt-2 border-t space-y-1">
-                <div>Last tried: {syncMeta.lastAttemptAt ? new Date(syncMeta.lastAttemptAt).toLocaleString() : 'Never'}</div>
-                <div>Last sent: {syncMeta.lastSuccessAt ? new Date(syncMeta.lastSuccessAt).toLocaleString() : 'Never'}</div>
+                <div>{t('Last tried: {when}', { when: syncMeta.lastAttemptAt ? new Date(syncMeta.lastAttemptAt).toLocaleString() : t('Never') })}</div>
+                <div>{t('Last sent: {when}', { when: syncMeta.lastSuccessAt ? new Date(syncMeta.lastSuccessAt).toLocaleString() : t('Never') })}</div>
                 <div>
                   Last problem:{' '}
                   {syncMeta.lastError ? <ErrorWithDetails raw={syncMeta.lastError} /> : 'None'}

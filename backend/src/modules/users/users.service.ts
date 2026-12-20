@@ -1,10 +1,11 @@
-import { ForbiddenException, Injectable } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import db from "../../db/drizzle";
 import { users } from "../../db/tables/users.table";
 import { stockLocations } from "../../db/tables/stock-locations.table";
 import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
+import { cleanSections, isCashier } from "../../common/permissions/cashier-sections";
 import { hash, compare } from "bcryptjs";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
 import {
@@ -12,7 +13,11 @@ import {
   requireBranchId,
   requireBusinessId,
 } from "../../common/tenant/tenant-context";
-import { assertCanManageAccount, branchStaffRole } from "../../common/permissions/roles";
+import { assertCanManageAccount, branchStaffRole, normalizeRole } from "../../common/permissions/roles";
+
+// These have sign-in pages of their own (/waiter, /cashier, the till), not the
+// staff page the sign-in QR code opens.
+const OWN_APP_ROLES = new Set(["cafe_waiter", "waiter", "cashier", "cafe_cashier"]);
 
 @Injectable()
 export class UsersService {
@@ -125,6 +130,7 @@ export class UsersService {
         pin_hash: users.pin_hash,
         password_hash: users.password_hash,
         cancel_password: users.cancel_password,
+        meta: users.meta,
         created_at: users.created_at,
         updated_at: users.updated_at,
       })
@@ -203,12 +209,32 @@ export class UsersService {
     // branch). With no device there is no branch, and only cross-branch
     // accounts (owners, platform admins, F&B managers) can sign in.
     const branchId = currentBranchId();
-    const scoped = branchId
+    // Letter case and spaces around the name don't matter, and their own name
+    // works as well as their username: phone keyboards type "Abebe" for
+    // "abebe". The exact username comes first; the PIN picks between people
+    // who share a name.
+    const wanted = username.trim().toLowerCase();
+    const sameUsername = sql`lower(btrim(${users.username})) = ${wanted}`;
+    const scoped = branchId && wanted
       ? await db
           .select()
           .from(users)
-          .where(and(eq(users.username, username), eq(users.branch_id, branchId)))
-          .limit(1)
+          .where(
+            and(
+              eq(users.branch_id, branchId),
+              or(
+                sameUsername,
+                sql`lower(btrim(${users.name})) = ${wanted}`,
+                sql`lower(btrim(coalesce(${users.first_name}, '') || ' ' || coalesce(${users.last_name}, ''))) = ${wanted}`,
+              ),
+            ),
+          )
+          .orderBy(
+            sql`CASE WHEN ${users.username} = ${username} THEN 0 WHEN ${sameUsername} THEN 1 ELSE 2 END`,
+            asc(users.created_at),
+            asc(users.id),
+          )
+          .limit(5)
       : [];
 
     const crossBranch = await db
@@ -324,13 +350,7 @@ export class UsersService {
    */
   async setCashierDepartments(userId: string, departments: string[]) {
     const branchId = requireBranchId();
-    const clean = Array.from(
-      new Set(
-        (Array.isArray(departments) ? departments : [])
-          .map((d) => String(d || "").trim().toLowerCase())
-          .filter(Boolean),
-      ),
-    );
+    const clean = cleanSections(departments);
 
     const [existing] = await db
       .select({ meta: users.meta })
@@ -396,6 +416,21 @@ export class UsersService {
     const pinHash = user.pin_hash || user.password_hash;
     if (!pinHash) return false;
     return compare(pin, pinHash);
+  }
+
+  /** The person a sign-in QR code may be made for; says what is missing otherwise. */
+  async personForSignInCode(id: string) {
+    const user = /^[0-9a-f-]{36}$/i.test(id) ? await this.findById(id) : null;
+    if (!user?.business_id || !user.branch_id) {
+      throw new NotFoundException("We couldn't find that person.");
+    }
+    assertCanManageAccount(user);
+    if (OWN_APP_ROLES.has(normalizeRole(user.role))) {
+      throw new BadRequestException("Waiters and cashiers sign in on their own page. They don't need this QR code.");
+    }
+    if (!user.is_active) throw new BadRequestException("This account is turned off. Turn it on first.");
+    if (!user.pin_hash) throw new BadRequestException("Give this person a 4-number PIN first.");
+    return { id: user.id, business_id: user.business_id, branch_id: user.branch_id };
   }
 
   async toggleStatus(id: string) {
@@ -675,6 +710,11 @@ export class UsersService {
         first_name: fname,
         last_name: lname,
         phone,
+        // A cashier's sections are saved together with the account, so a new
+        // cashier can never be left with more than they were given.
+        ...(isCashier(role) && cleanSections(payload.cashier_departments).length > 0
+          ? { meta: { cashier_departments: cleanSections(payload.cashier_departments) } }
+          : {}),
       })
       .returning({
         id: users.id,

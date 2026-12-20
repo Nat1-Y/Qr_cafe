@@ -1,6 +1,7 @@
+import { t as tx, tn } from "@/i18n";
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ReceiptText, RefreshCw, X } from "@/components/icons";
+import { ReceiptText, X } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn, formatOrderNumber, getOrderCreator } from '@/lib/utils';
@@ -26,8 +27,6 @@ interface OrdersForPaymentPanelProps {
   setTableNumberFilter: (val: string) => void;
   tableSummaries: TableSummary[];
   visibleOrdersTotal: number;
-  onOpenSettleTable: () => void;
-  settlingBatch: boolean;
   formatCurrency: (val: any) => string;
   getOrderSubtotalForUnitAndMenuItem: (order: any, unit: string, itemId: string) => number;
   getOrderUnitBreakdown: (order: any, unit: string | null) => any;
@@ -55,8 +54,6 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
   setTableNumberFilter,
   tableSummaries,
   visibleOrdersTotal,
-  onOpenSettleTable,
-  settlingBatch,
   formatCurrency,
   getOrderSubtotalForUnitAndMenuItem,
   getOrderUnitBreakdown,
@@ -149,30 +146,20 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
       {tableNumberFilter && (
         <div className={cn('flex flex-wrap items-center justify-between gap-4 rounded-card p-5 text-white shadow-soft', tones.sky.bold)}>
           <div>
-            <p className="text-lg font-semibold">Table {tableNumberFilter}</p>
+            <p className="text-lg font-semibold">{tx("Table {n}", { n: tableNumberFilter })}</p>
             <p className="text-meta text-white/85">
-              {orders.length} {orders.length === 1 ? 'order' : 'orders'} · {formatCurrency(visibleOrdersTotal)} to pay
+              {tn(orders.length, "{n} order", "{n} orders")} · {tx("{amount} to pay", { amount: formatCurrency(visibleOrdersTotal) })}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-white hover:bg-white/15"
-              onClick={() => setTableNumberFilter('')}
-              aria-label="Show all tables"
-            >
-              <X />
-            </Button>
-            <Button
-              className="bg-white text-[#0b72d0] shadow-none hover:bg-white/90"
-              disabled={orders.length === 0 || settlingBatch}
-              onClick={onOpenSettleTable}
-            >
-              {settlingBatch ? <RefreshCw className="animate-spin" /> : null}
-              Pay all for Table {tableNumberFilter}
-            </Button>
-          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-white hover:bg-white/15"
+            onClick={() => setTableNumberFilter('')}
+            aria-label="Show all tables"
+          >
+            <X />
+          </Button>
         </div>
       )}
 
@@ -230,6 +217,11 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
                   <div className="shrink-0 text-right">
                     <p className="text-xl font-semibold leading-tight text-foreground">{formatCurrency(unitSubtotal)}</p>
                     {showFull && <p className="text-meta text-muted-foreground">of {formatCurrency(full)}</p>}
+                    {order.already_paid > 0 && (
+                      <p className="text-meta text-muted-foreground">
+                        {tx("{amount} already paid", { amount: formatCurrency(order.already_paid) })}
+                      </p>
+                    )}
                   </div>
                 </div>
 

@@ -1,3 +1,4 @@
+import { stopPhoneAlerts } from "@/lib/notify/phone-alerts";
 import { API_BASE } from "@/lib/api";
 import { getDeviceToken } from "@/lib/cashier/device";
 import { messageForStatus } from "@/lib/errors";
@@ -82,6 +83,7 @@ export async function cashierLogin(
 }
 
 export function cashierLogout() {
+  stopPhoneAlerts(getCashierToken());
   document.cookie = `${TOKEN_COOKIE}=; path=/; max-age=0`;
   localStorage.removeItem(USER_KEY);
 }
@@ -99,6 +101,15 @@ export function getCashierUser(): CashierUser | null {
   } catch {
     return null;
   }
+}
+
+/** Keep the saved sections in step with what the owner set on the Staff page. */
+export function saveCashierSections(sections: string[]): CashierUser | null {
+  const user = getCashierUser();
+  if (!user) return null;
+  const next = { ...user, departments: sections };
+  localStorage.setItem(USER_KEY, JSON.stringify(next));
+  return next;
 }
 
 export function isCashierAuthenticated(): boolean {

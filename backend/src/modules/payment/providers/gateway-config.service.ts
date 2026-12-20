@@ -85,8 +85,6 @@ export const GATEWAY_DEFS: Record<GatewayId, GatewayDef> = {
 
 const GATEWAY_KEY = (id: GatewayId) => `payment_gateway:${id}`;
 const PUBLIC_API_URL_KEY = "payment_public_api_url";
-/** TESTING ONLY: guests may order now and pay at the counter. Off unless switched on. */
-const COUNTER_KEY = "payment_counter";
 
 interface StoredGateway {
   enabled?: boolean;
@@ -137,7 +135,7 @@ export class GatewayConfigService {
 
   private async rows(): Promise<Map<string, { value: unknown; updated_at: Date }>> {
     if (this.cache && Date.now() - this.cache.at < CACHE_MS) return this.cache.rows;
-    const keys = [...GATEWAY_IDS.map(GATEWAY_KEY), PUBLIC_API_URL_KEY, COUNTER_KEY];
+    const keys = [...GATEWAY_IDS.map(GATEWAY_KEY), PUBLIC_API_URL_KEY];
     const rows = await db
       .select({ key: platformSettings.key, value: platformSettings.value, updated_at: platformSettings.updated_at })
       .from(platformSettings)
@@ -196,22 +194,6 @@ export class GatewayConfigService {
     return typeof url === "string" && url ? url : null;
   }
 
-  /**
-   * TESTING ONLY — "Pay at the counter": guests may send their order without
-   * paying first, and the cashier collects at the Till. Off unless the
-   * platform admin switches it on.
-   */
-  async counterEnabled(): Promise<boolean> {
-    const row = (await this.rows()).get(COUNTER_KEY);
-    return (row?.value as { enabled?: unknown } | undefined)?.enabled === true;
-  }
-
-  async setCounterEnabled(raw: unknown, actorUserId: string | null): Promise<boolean> {
-    if (typeof raw !== "boolean") throw new BadRequestException("Choose on or off.");
-    await this.put(COUNTER_KEY, { enabled: raw }, actorUserId);
-    return raw;
-  }
-
   /** Where a gateway sends its payment notices, when the public address is set. */
   async noticeUrls(id: GatewayId): Promise<{ webhook: string; callback: string } | null> {
     const base = await this.publicApiUrl();
@@ -253,8 +235,6 @@ export class GatewayConfigService {
     }
     return {
       public_api_url: await this.publicApiUrl(),
-      // TESTING ONLY: guests may order and pay at the counter.
-      counter: { enabled: await this.counterEnabled() },
       gateways,
     };
   }

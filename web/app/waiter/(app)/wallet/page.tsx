@@ -1,8 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeftIcon } from "@/components/icons";
+import { BackButton } from "@/components/waiter/BackButton";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/segmented";
@@ -40,12 +40,8 @@ export default function WaiterWalletPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
-      <header className="flex items-center gap-2">
-        <Button variant="ghost" size="icon-lg" asChild aria-label="Back" title="Back">
-          <Link href="/waiter">
-            <ArrowLeftIcon className="size-5" />
-          </Link>
-        </Button>
+      <BackButton />
+      <header>
         <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] sm:text-title">My wallet</h1>
       </header>
 
@@ -67,9 +63,7 @@ export default function WaiterWalletPage() {
           <div className="rounded-card bg-[#0b7d86] p-6 text-white shadow-soft">
             <p className="text-sm font-medium text-white/80">In my wallet</p>
             <p className="text-[40px] leading-tight font-semibold tabular-nums">{formatETB(data.balance)}</p>
-            <p className="mt-1 text-sm text-white/85">
-              +{formatETB(data.earned_today)} today · paid to me {formatETB(data.paid_total)}
-            </p>
+            <p className="mt-1 text-sm text-white/85">{t("+{amount} today · paid to me {amount2}", { amount: formatETB(data.earned_today), amount2: formatETB(data.paid_total) })}</p>
           </div>
 
           <section className="space-y-3">

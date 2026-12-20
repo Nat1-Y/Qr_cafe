@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { BellIcon, CheckIcon, SettingsIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/staff/qr-live";
 import { useNotifications, type AppNotification } from "@/lib/notify/use-notifications";
+import { usePhoneAlerts, type PhoneAlerts, type PhoneApp } from "@/lib/notify/use-phone-alerts";
 import {
   announce,
   canVibrate,
@@ -26,10 +27,11 @@ const KIND_DOT: Record<string, string> = {
   profit: "bg-amber-500",
   debts: "bg-rose-500",
   fine: "bg-orange-500",
+  expense: "bg-amber-600",
 };
 
-/** Sound and vibrate switches for this device. */
-function AlertSettings() {
+/** Sound, vibrate and "when the app is closed" switches for this device. */
+function AlertSettings({ phone }: { phone: PhoneAlerts }) {
   const [prefs, setPrefs] = useState<AlertPrefs>(() => getAlertPrefs());
   useEffect(() => onAlertPrefs(setPrefs), []);
   const row = (key: keyof AlertPrefs, label: string, hint: string, available = true) => (
@@ -48,6 +50,48 @@ function AlertSettings() {
       <Button variant="secondary" size="sm" className="mt-1 w-full" onClick={() => announce()}>
         Try it
       </Button>
+      <label className="flex items-center justify-between gap-3 pt-4 pb-2">
+        <span className="min-w-0">
+          <span className="block text-sm font-medium">When the app is closed</span>
+          <span className="block text-xs text-muted-foreground">{PHONE_HINT[phone.state]}</span>
+        </span>
+        <Switch
+          checked={phone.state === "on"}
+          disabled={phone.busy || (phone.state !== "on" && phone.state !== "off")}
+          onCheckedChange={(v) => void (v ? phone.turnOn() : phone.turnOff())}
+        />
+      </label>
+      {phone.state === "on" ? (
+        <Button variant="secondary" size="sm" className="w-full" disabled={phone.busy} onClick={() => void phone.test()}>
+          Send a test to this phone
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+const PHONE_HINT: Record<PhoneAlerts["state"], string> = {
+  on: "Show alerts on this phone even when the app is closed.",
+  off: "Show alerts on this phone even when the app is closed.",
+  blocked: "Phone alerts are blocked. Open the phone's settings for this site and allow notifications.",
+  "iphone-home-screen": "On iPhone: tap Share, then “Add to Home Screen”. Open the app from there, then turn this on.",
+  "not-possible": "This phone can't get alerts.",
+};
+
+/** Asks the person to turn on phone alerts, until they do. */
+function TurnOnPhoneAlerts({ phone }: { phone: PhoneAlerts }) {
+  if (phone.state !== "off" && phone.state !== "iphone-home-screen") return null;
+  return (
+    <div className="mx-4 mb-3 rounded-card bg-primary/10 p-3">
+      <p className="text-sm font-semibold">Get alerts when the app is closed</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        {phone.state === "off" ? "Your phone will tell you, even when this app is closed." : PHONE_HINT[phone.state]}
+      </p>
+      {phone.state === "off" ? (
+        <Button size="sm" className="mt-2 w-full" disabled={phone.busy} onClick={() => void phone.turnOn()}>
+          Turn on
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -55,19 +99,20 @@ function AlertSettings() {
 /**
  * The bell: the signed-in person's alerts, with a count of the ones not read.
  * New alerts ring and vibrate, and show a short message at the bottom.
- * `canOpenLinks` is off in the cashier and waiter apps (dashboard links don't
- * open there).
+ * Dashboard links don't open in the cashier and waiter apps (`app`).
  */
 export function NotificationBell({
   bearer,
-  canOpenLinks = true,
+  app = "dashboard",
   className,
 }: {
   bearer: string | null;
-  canOpenLinks?: boolean;
+  app?: PhoneApp;
   className?: string;
 }) {
   const router = useRouter();
+  const canOpenLinks = app === "dashboard";
+  const phone = usePhoneAlerts(bearer, app);
   const [open, setOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
@@ -93,7 +138,7 @@ export function NotificationBell({
     [canOpenLinks, router],
   );
 
-  const { items, unread, markRead } = useNotifications(bearer, onNew);
+  const { items, unread, markRead } = useNotifications(bearer, onNew, !canOpenLinks);
   if (!bearer) return null;
 
   return (
@@ -130,15 +175,18 @@ export function NotificationBell({
               variant="ghost"
               size="icon"
               className="size-8"
-              aria-label={showSettings ? "Back to alerts" : "Sound and vibrate settings"}
+              aria-label={showSettings ? "Back to alerts" : "Alert settings"}
               onClick={() => setShowSettings((v) => !v)}>
               <SettingsIcon className="size-4" />
             </Button>
           </div>
         </div>
         {showSettings ? (
-          <AlertSettings />
-        ) : items.length === 0 ? (
+          <AlertSettings phone={phone} />
+        ) : (
+          <TurnOnPhoneAlerts phone={phone} />
+        )}
+        {showSettings ? null : items.length === 0 ? (
           <p className="px-4 pt-2 pb-6 text-center text-sm text-muted-foreground">No alerts yet.</p>
         ) : (
           <ul className="max-h-[60vh] overflow-y-auto pb-2">

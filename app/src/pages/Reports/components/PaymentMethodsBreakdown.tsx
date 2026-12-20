@@ -1,3 +1,4 @@
+import { tn } from '@/i18n';
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { humanize } from '@/lib/format';
@@ -28,7 +29,7 @@ export const PaymentMethodsBreakdown: React.FC<PaymentMethodsBreakdownProps> = (
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-muted-foreground font-semibold">
-                    {count} payment{count !== 1 ? 's' : ''}
+                    {tn(count, '{n} payment', '{n} payments')}
                   </span>
                   <div className="w-24 bg-muted rounded-full h-2">
                     <div 

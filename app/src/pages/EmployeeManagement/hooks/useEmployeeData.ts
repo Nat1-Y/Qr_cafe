@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import services from "@/application";
 import { api as httpApi, isOnline } from "@/infrastructure/api/http-client";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import { EmployeeSummary, EmployeeDetailsData } from "../types";
 
 const LIVE_ORDER_TYPE = "cafe";

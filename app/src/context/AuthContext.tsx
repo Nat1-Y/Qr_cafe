@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import api from '@/application';
 import { isOnline } from '@/infrastructure/api/http-client';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import {
   clearSessionUser,
   getSessionUser,

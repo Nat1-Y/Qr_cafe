@@ -76,3 +76,18 @@ export const departmentTheme = (color: string): Record<string, string> => ({
   "--glow-shadow": `0 10px 24px -10px color-mix(in srgb, ${color} 58%, transparent)`,
   "--soft-shadow": `0 1px 2px color-mix(in srgb, ${color} 5%, transparent), 0 12px 32px -16px color-mix(in srgb, ${color} 24%, transparent)`,
 });
+
+/**
+ * The bold, solid tile in a department's colour (white text on top). The same
+ * tile on the waiter's menu and the owner's Menu page. `picked` is a deeper
+ * shade with a ring around it.
+ */
+export const departmentTile = (color: string, picked = false) => ({
+  "--c": color,
+  backgroundImage: picked
+    ? "linear-gradient(150deg, color-mix(in oklab, var(--c) 88%, black) 0%, color-mix(in oklab, var(--c) 72%, black) 100%)"
+    : "linear-gradient(150deg, color-mix(in oklab, var(--c) 88%, white) 0%, var(--c) 55%, color-mix(in oklab, var(--c) 90%, black) 100%)",
+  boxShadow: picked
+    ? "inset 0 0 0 3px rgb(255 255 255 / 85%), 0 0 0 3px var(--background), 0 0 0 6px var(--c), 0 16px 30px -14px color-mix(in srgb, var(--c) 75%, transparent)"
+    : "0 14px 28px -16px color-mix(in srgb, var(--c) 70%, transparent), 0 2px 4px color-mix(in srgb, var(--c) 18%, transparent)",
+});

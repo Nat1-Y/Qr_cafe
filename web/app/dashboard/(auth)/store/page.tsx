@@ -1,9 +1,10 @@
 "use client";
 
+import { tn } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { ArrowRightIcon, ClipboardListIcon } from "@/components/icons";
 import { tones as navTones } from "@/components/layout/sidebar/nav-data";
@@ -78,7 +79,7 @@ export default function StorePage() {
           <p className="text-4xl leading-none font-semibold tabular-nums">
             {places ? plural(places.length, "store") : "…"}
           </p>
-          {low > 0 && <p className="text-sm text-white/90">{plural(low, "item")} running low</p>}
+          {low > 0 && <p className="text-sm text-white/90">{tn(low, "{n} item running low", "{n} items running low")}</p>}
 
           {places && places.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-1">

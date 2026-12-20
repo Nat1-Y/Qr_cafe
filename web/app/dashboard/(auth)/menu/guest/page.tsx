@@ -1,8 +1,10 @@
 "use client";
 
+import { tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { CameraIcon, ExternalLinkIcon, SearchIcon, UtensilsCrossedIcon, XIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -155,14 +157,14 @@ export default function GuestMenuPage() {
               <p className="text-sm text-muted-foreground">Guests can order</p>
               <p className="text-kpi text-foreground tabular-nums">
                 {onMenu}
-                <span className="text-base font-normal text-muted-foreground"> of {all.length}</span>
+                <span className="text-base font-normal text-muted-foreground">{" "}{t("of {allCount}", { allCount: all.length })}</span>
               </p>
             </div>
             <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
               <p className="text-sm text-muted-foreground">Dishes with a photo</p>
               <p className="text-kpi text-foreground tabular-nums">
                 {withPhoto}
-                <span className="text-base font-normal text-muted-foreground"> of {all.length}</span>
+                <span className="text-base font-normal text-muted-foreground">{" "}{t("of {allCount}", { allCount: all.length })}</span>
               </p>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
                 <div className="h-full rounded-full bg-success transition-[width]" style={{ width: `${(withPhoto / all.length) * 100}%` }} />
@@ -180,7 +182,7 @@ export default function GuestMenuPage() {
               <CameraIcon className="mt-px size-4 shrink-0" />
               <span>
                 <span className="font-medium">
-                  {counts.photo === 1 ? "1 dish has" : `${counts.photo} dishes have`} no photo yet.
+                  {tn(counts.photo, "{n} dish has no photo yet.", "{n} dishes have no photo yet.")}
                 </span>{" "}
                 Guests choose faster when they can see the food. Tap “Add a photo” on a dish, or drop a picture on it.
               </span>

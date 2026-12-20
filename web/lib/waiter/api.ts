@@ -173,6 +173,17 @@ export const waiterServices = {
         return { show_menu_inventory_availability: false };
       }
     },
+    // Owner switch (Order rules page): colours on every item tile, or only on
+    // the section buttons at the top. On if the call fails.
+    getWaiterMenuColorsSettings: async (): Promise<{ waiter_menu_colors: boolean }> => {
+      try {
+        const res = await waiterApi.get<any>("/settings/system/waiter-menu-colors");
+        const body = res.data ?? {};
+        return { waiter_menu_colors: (body?.data?.waiter_menu_colors ?? body?.waiter_menu_colors) !== false };
+      } catch {
+        return { waiter_menu_colors: true };
+      }
+    },
   },
   inventory: {
     // Per-menu-item availability derived from recipes + current stock. Only items

@@ -24,6 +24,8 @@ export class AuthService {
     impersonatedBy?: { id: string; username: string },
     /** How long the sign-in lasts. Default: the module's 8 hours. */
     expiresIn?: JwtSignOptions["expiresIn"],
+    /** Ties the sign-in to one paired device (see TenantMiddleware). */
+    deviceId?: string | null,
   ) {
     // Platform super admins have no business and may cross tenants; owners act on
     // any branch of their business; everyone else is pinned to a single branch.
@@ -41,6 +43,7 @@ export class AuthService {
       business_id: user.business_id ?? null,
       branch_id: user.branch_id ?? null,
       scope,
+      ...(deviceId ? { device_id: deviceId } : {}),
       // Set only when a super admin is impersonating this user (see
       // PlatformService.impersonateOwner) — never affects auth/scope
       // resolution, it's purely a traceability marker for the audit trail.

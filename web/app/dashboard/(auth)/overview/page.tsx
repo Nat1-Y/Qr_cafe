@@ -10,7 +10,7 @@ import {
   ReceiptTextIcon,
   BanknoteIcon,
 } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 
 import { apiFetch } from "@/lib/api";

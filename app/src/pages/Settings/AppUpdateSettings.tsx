@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { CheckCircle2, Download, DownloadCloud, RefreshCw, AlertTriangle, Shield, Globe, Sparkles } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { useAppUpdater } from '@/hooks/useAppUpdater';
@@ -31,7 +32,7 @@ export default function AppUpdateSettings() {
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/70">App updates</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight md:text-3xl">{PLATFORM.product}</h1>
-            <p className="mt-1 text-sm text-white/80">by {PLATFORM.company}</p>
+            <p className="mt-1 text-sm text-white/80">{t("by {company}", { company: PLATFORM.company })}</p>
           </div>
           <div className="rounded-2xl bg-white/12 px-4 py-3 text-left ring-1 ring-white/20 backdrop-blur sm:text-right">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70">Your version</p>
@@ -49,10 +50,8 @@ export default function AppUpdateSettings() {
                 <Sparkles className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-lg font-semibold text-foreground">Version {update!.version} is ready</p>
-                <p className="text-sm text-muted-foreground">
-                  A new version from {PLATFORM.company}. You have {currentVersion || 'an older one'}.
-                </p>
+                <p className="text-lg font-semibold text-foreground">{t("Version {version} is ready", { version: update!.version })}</p>
+                <p className="text-sm text-muted-foreground">{t("A new version from {company}. You have {value}.", { company: PLATFORM.company, value: currentVersion || t('an older one') })}</p>
               </div>
             </div>
 

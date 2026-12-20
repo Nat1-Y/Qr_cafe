@@ -1,9 +1,10 @@
 "use client";
 
+import { t, tn } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon, RefreshCwIcon, SmartphoneIcon } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -127,7 +128,7 @@ export default function CustomerPaymentsPage() {
         }
       />
 
-      <DateFilterBar
+      <DateFilterBar
         viewingPrefix="Showing"
         onChange={(r, meta) => {
           setRange(r);
@@ -138,7 +139,7 @@ export default function CustomerPaymentsPage() {
 
       {/* Total */}
       <section className="rounded-card bg-card px-6 py-5 shadow-soft">
-        <p className="text-meta text-muted-foreground">Paid by customers · {rangeLabel}</p>
+        <p className="text-meta text-muted-foreground">{t("Paid by customers · {range}", { range: rangeLabel })}</p>
         {loading ? (
           <Skeleton className="mt-2 h-10 w-40" />
         ) : (
@@ -148,8 +149,8 @@ export default function CustomerPaymentsPage() {
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
               {plural(data.paid_count, "payment", "payments")}
-              {data.paid_count > 0 && <> · about {formatETB(data.average)} each</>}
-              {refundedTotal > 0 && <> · {plural(refundedTotal, "payment", "payments")} cancelled</>}
+              {data.paid_count > 0 && <> · {t("about {amount} each", { amount: formatETB(data.average) })}</>}
+              {refundedTotal > 0 && <> · {tn(refundedTotal, "{n} payment cancelled", "{n} payments cancelled")}</>}
             </p>
           </>
         )}

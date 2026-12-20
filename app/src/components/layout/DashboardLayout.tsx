@@ -1,8 +1,9 @@
+import { nextLangLabel, switchToOtherLang } from '@/components/LanguageSwitch';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '@/application';
-import { ArrowLeft, Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Receipt, UserCog, Utensils, Wrench, Printer, RefreshCw, QrCode, Store } from "@/components/icons";
+import { ArrowLeft, Menu, X, ChevronLeft, ChevronRight, LayoutDashboard, Users, ShoppingBag, ClipboardList, CreditCard, BarChart3, LogOut, User, Coffee, DollarSign, Receipt, UserCog, Utensils, Wrench, Printer, RefreshCw, QrCode, Store, Globe } from "@/components/icons";
 import { Wordmark } from '@/components/brand/Wordmark';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -53,6 +54,8 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { name: 'Items sold today', href: '/dashboard/cashier/items-sold', icon: Receipt, roles: ['cashier'], group: 'Daily work' },
   {name: 'Settings', href: '/dashboard/settings/data-management', icon: Wrench, roles: ['admin'], group: 'Settings' },
   { name: 'Printer settings', href: '/dashboard/settings/printer-settings', icon: Printer, roles: ['admin'], group: 'Settings' },
+  // Same page for cashiers. The owner's printer password (if set) still guards it.
+  { name: 'Printer settings', href: '/dashboard/cashier/printer-settings', icon: Printer, roles: ['cashier'], group: 'Settings' },
   { name: 'App updates', href: '/dashboard/settings/updates', icon: RefreshCw, roles: ['admin', 'cashier'], group: 'Settings' },
 
 ];
@@ -252,6 +255,10 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                     <DropdownMenuSeparator />
                   </>
                 )}
+                <DropdownMenuItem onClick={switchToOtherLang} data-no-translate>
+                  <Globe className="h-4 w-4" />{nextLangLabel()}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
                   <LogOut className="h-4 w-4" />Sign out
                 </DropdownMenuItem>

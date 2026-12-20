@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  adjustBody,
+  bottleSize,
   countLowOverall,
+  inBottles,
   isLow,
   isTrackedAt,
   placeStats,
@@ -79,31 +80,21 @@ describe("units", () => {
   });
 });
 
-describe("adjustBody", () => {
-  const base = { piecesPerUnit: 12 };
-  it("sets an exact amount, in small units", () => {
-    expect(adjustBody("bar", { ...base, mode: "set", value: "3", unit: "purchase" })).toEqual({
-      ok: true,
-      body: { location_id: "bar", quantity: 36 },
-    });
+describe("bottles and shots", () => {
+  const whisky = { unit: "bottle", base_unit: "shot", pieces_per_unit: 40 };
+
+  it("knows how many shots are in a bottle", () => {
+    expect(bottleSize(whisky)).toBe(40);
+    expect(bottleSize({ unit: "bottle", base_unit: "bottle", pieces_per_unit: 1 })).toBe(0);
+    expect(bottleSize({ unit: "box", base_unit: "piece", pieces_per_unit: 24 })).toBe(0);
+    expect(bottleSize(null)).toBe(0);
   });
 
-  it("adds or takes away", () => {
-    expect(adjustBody("bar", { ...base, mode: "delta", value: "-2", unit: "base" })).toEqual({
-      ok: true,
-      body: { location_id: "bar", delta: -2 },
-    });
-  });
-
-  it("refuses an empty, zero or negative amount with plain words", () => {
-    expect(adjustBody("bar", { ...base, mode: "set", value: "", unit: "base" })).toEqual({
-      ok: false,
-      error: "Enter an amount.",
-    });
-    expect(adjustBody("bar", { ...base, mode: "delta", value: "0", unit: "base" })).toMatchObject({ ok: false });
-    expect(adjustBody("bar", { ...base, mode: "set", value: "-1", unit: "base" })).toEqual({
-      ok: false,
-      error: "The amount can't be below zero.",
-    });
+  it("splits shots into full bottles and loose shots", () => {
+    expect(inBottles(227, 40)).toEqual({ bottles: 5, loose: 27 });
+    expect(inBottles(38, 30)).toEqual({ bottles: 1, loose: 8 });
+    expect(inBottles(0, 40)).toEqual({ bottles: 0, loose: 0 });
+    // Sold more than there was: said in shots only.
+    expect(inBottles(-5, 40)).toBeNull();
   });
 });

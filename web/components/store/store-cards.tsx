@@ -19,9 +19,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { humanize } from "@/lib/format";
+import { t, tn } from "@/lib/i18n";
 import type { Tone } from "@/components/layout/sidebar/nav-data";
-import type { PlaceStats, StockItem, StockPlace } from "@/lib/inventory/stock";
-import { qtyText, statusTone, stockStatus, type StoreLink } from "./store-theme";
+import { bottleSize, inBottles, type PlaceStats, type StockItem, type StockPlace } from "@/lib/inventory/stock";
+import { qtyText, statusTone, stockStatus, unitWord, type StoreLink } from "./store-theme";
 
 // ── big section card (Store overview, Store management) ─────────────────
 
@@ -89,156 +90,101 @@ export function StoreStat({
   );
 }
 
-// ── item card (Inventory) ────────────────────────────────────────────────
+// ── item card (one store) ────────────────────────────────────────────────
 
-export type ItemPlaceLine = { place: StockPlace; tone: Tone; qty: number };
-
-function StatusPill({ qty, min }: { qty: number; min: unknown }) {
-  const s = statusTone[stockStatus(qty, min)];
-  return (
-    <span className={cn("inline-flex h-7 items-center rounded-full px-3 text-xs font-semibold", s.pill)}>
-      {s.label}
-    </span>
-  );
-}
-
-/** How full the item is next to its warning level (full bar = twice the level). */
-function LevelBar({ qty, min }: { qty: number; min: number }) {
-  if (!(min > 0)) return null;
-  const pct = Math.max(qty > 0 ? 4 : 0, Math.min(100, (qty / (min * 2)) * 100));
-  return (
-    <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-      <div
-        className={cn("h-full rounded-full transition-[width] duration-500", statusTone[stockStatus(qty, min)].bar)}
-        style={{ width: `${pct}%` }}
-      />
-    </div>
-  );
-}
-
+/** One item: its name, how much is left, and two big buttons. */
 export function ItemCard({
   item,
   tone,
   qty,
-  places,
   onAdd,
-  onChange,
-  onChangeAt,
   onEdit,
   onDelete,
 }: {
   item: StockItem;
+  /** The store's colour. */
   tone: Tone;
-  /** Amount shown big: at the picked place, or in all places together. */
+  /** Amount in this store. */
   qty: number;
-  /** "All places" view: how much is in each place (tap one to change it). */
-  places?: ItemPlaceLine[];
-  /** Add more of it (the storekeeper's only action). */
+  /** Add more of it (managers only). */
   onAdd?: () => void;
-  onChange?: () => void;
-  onChangeAt?: (place: StockPlace) => void;
   onEdit?: () => void;
+  /** Only for people who may delete but not edit; others delete inside Edit. */
   onDelete?: () => void;
 }) {
   const pieces = Math.max(1, Number(item.pieces_per_unit || 1));
   const bigUnit = pieces > 1 && item.unit && item.unit !== item.base_unit;
-  const min = Number(item.min_quantity || 0);
+  const status = stockStatus(qty, item.min_quantity);
+  // Drinks kept by the shot: full bottles first, then the loose shots.
+  const parts = inBottles(qty, bottleSize(item));
+  const amounts: [number, string][] = parts
+    ? [[parts.bottles, "bottle"], ...(parts.loose ? [[parts.loose, item.base_unit] as [number, string]] : [])]
+    : [[qty, item.base_unit || item.unit]];
 
   return (
-    <article aria-label={item.name} className="flex flex-col overflow-hidden rounded-card bg-card shadow-soft">
-      <header className={cn("flex items-center gap-3 px-5 pt-5 pb-4", tone.tile)}>
-        <span
-          className={cn(
-            "grid size-11 shrink-0 place-items-center rounded-2xl text-lg font-semibold text-white uppercase",
-            tone.bold,
-          )}>
-          {item.name.trim().charAt(0) || "?"}
-        </span>
-        <div className="min-w-0">
-          <h3 className="truncate leading-tight font-semibold text-foreground" title={item.name}>
+    <article aria-label={item.name} className="flex flex-col justify-between gap-5 rounded-card bg-card p-5 shadow-soft">
+      <div className="space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <h3 data-no-translate className="min-w-0 text-lg leading-snug font-bold break-words text-foreground">
             {item.name}
           </h3>
-          <p className={cn("mt-0.5 truncate text-xs font-medium", tone.ink)}>
-            {bigUnit ? `1 ${item.unit} = ${qtyText(pieces)} ${item.base_unit}` : item.base_unit || item.unit}
-          </p>
+          {/* Only said when something is wrong. */}
+          {status !== "ok" && (
+            <span
+              className={cn(
+                "inline-flex h-7 shrink-0 items-center rounded-full px-3 text-xs font-semibold",
+                statusTone[status].pill,
+              )}>
+              {statusTone[status].label}
+            </span>
+          )}
         </div>
-      </header>
-
-      <div className="flex flex-1 flex-col gap-3 px-5 py-4">
-        <div className="flex items-end justify-between gap-2">
-          <p className="min-w-0">
-            <span className="text-3xl leading-none font-semibold text-foreground tabular-nums">{qtyText(qty)}</span>{" "}
-            <span className="text-sm font-medium text-muted-foreground">{item.base_unit}</span>
-          </p>
-          <StatusPill qty={qty} min={min} />
-        </div>
-        <LevelBar qty={qty} min={min} />
-        {min > 0 && (
-          <p className="text-xs text-muted-foreground">
-            Warn below {qtyText(min)} {item.base_unit}
-          </p>
-        )}
-
-        {places && places.length > 0 && (
-          <ul className="space-y-1.5">
-            {places.map((p) => (
-              <li key={p.place.id}>
-                <button
-                  type="button"
-                  onClick={() => onChangeAt?.(p.place)}
-                  aria-label={`Change ${item.name} in ${p.place.name}`}
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm outline-none",
-                    "transition-[filter] hover:brightness-95 focus-visible:ring-4 focus-visible:ring-ring",
-                    p.tone.tile,
-                  )}>
-                  <span className={cn("size-2.5 shrink-0 rounded-full", p.tone.dot)} />
-                  <span className={cn("min-w-0 flex-1 truncate font-medium", p.tone.ink)}>{p.place.name}</span>
-                  <span className="font-semibold text-foreground tabular-nums">
-                    {qtyText(p.qty)} <span className="text-xs font-medium text-muted-foreground">{item.base_unit}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          {amounts.map(([n, unit], i) => (
+            <span key={unit} className="whitespace-nowrap">
+              {i > 0 && <span className={cn("mr-2 text-2xl font-bold", tone.ink)}>+</span>}
+              <span className="text-4xl leading-none font-bold text-foreground tabular-nums">{qtyText(n)}</span>{" "}
+              <span className="text-lg font-bold text-foreground">{unitWord(n, unit)}</span>
+            </span>
+          ))}
+        </p>
+        {bigUnit && (
+          <div className="flex flex-wrap gap-2 text-base leading-snug font-bold tabular-nums">
+            {/* What one bottle (or box) holds. */}
+            <p className={cn("rounded-2xl px-3.5 py-2", tone.tile, tone.ink)}>
+              {`1 ${unitWord(1, item.unit)} = ${qtyText(pieces)} ${unitWord(pieces, item.base_unit)}`}
+            </p>
+            {/* All of it in shots; with no full bottle the big number already says so. */}
+            {parts && parts.bottles > 0 && (
+              <p className="rounded-2xl bg-muted px-3.5 py-2 text-foreground">
+                {`${qtyText(qty)} ${unitWord(qty, item.base_unit)}`}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
-      {(onAdd || onChange || onEdit || onDelete) && (
-        <footer className="flex items-center gap-1 bg-muted/40 px-3 py-2">
+      {(onAdd || onEdit || onDelete) && (
+        <div className="flex gap-2">
           {onAdd && (
-            <Button size="sm" className={cn("text-white shadow-none", tone.bold)} onClick={onAdd}>
+            <Button className={cn("h-12 flex-1 text-base text-white shadow-none", tone.bold)} onClick={onAdd}>
               <PlusIcon />
               Add
             </Button>
           )}
-          {onChange && (
-            <Button
-              size="sm"
-              variant={onAdd ? "ghost" : "default"}
-              className={onAdd ? tone.ink : cn("text-white shadow-none", tone.bold)}
-              onClick={onChange}>
-              Change
-            </Button>
-          )}
-          <span className="flex-1" />
           {onEdit && (
-            <Button variant="ghost" size="icon-sm" aria-label="Edit" title="Edit" onClick={onEdit}>
+            <Button variant="ghost" className={cn("h-12 flex-1 text-base", tone.tile, tone.ink)} onClick={onEdit}>
               <PencilIcon />
+              Edit
             </Button>
           )}
           {onDelete && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Delete"
-              title="Delete"
-              className="text-destructive hover:bg-destructive/10"
-              onClick={onDelete}>
+            <Button variant="destructive" className="h-12 flex-1 text-base" onClick={onDelete}>
               <Trash2Icon />
+              Delete
             </Button>
           )}
-        </footer>
+        </div>
       )}
     </article>
   );
@@ -380,13 +326,14 @@ export function StoreTile({
   stats?: PlaceStats;
   href: string;
   onEdit?: () => void;
+  /** Only for people who may delete but not edit; others delete inside Edit. */
   onDelete?: () => void;
 }) {
   return (
     <article
       aria-label={place.name}
       className={cn(
-        "group relative flex min-h-52 flex-col justify-between gap-6 overflow-hidden rounded-card p-6 text-white shadow-soft",
+        "group relative flex min-h-44 flex-col justify-between gap-6 overflow-hidden rounded-card p-6 text-white shadow-soft",
         "transition-[transform,filter] duration-300 ease-out hover:brightness-110 motion-safe:hover:-translate-y-0.5",
         "focus-within:ring-4 focus-within:ring-ring",
         tone.bold,
@@ -402,17 +349,14 @@ export function StoreTile({
           <PlaceIcon place={place} className="size-7" />
         </span>
         <div className="pointer-events-auto flex items-center gap-1">
-          {place.is_default && (
-            <span className="mr-1 rounded-full bg-white/25 px-3 py-1 text-xs font-semibold">Main</span>
-          )}
           {onEdit && (
             <button
               type="button"
               aria-label={`Edit ${place.name}`}
               title="Edit"
               onClick={onEdit}
-              className="relative z-10 grid size-9 place-items-center rounded-full bg-white/15 outline-none transition-colors hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white">
-              <PencilIcon className="size-4" />
+              className="relative z-10 grid size-11 place-items-center rounded-full bg-white/15 outline-none transition-colors hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white">
+              <PencilIcon className="size-5" />
             </button>
           )}
           {onDelete && (
@@ -421,36 +365,30 @@ export function StoreTile({
               aria-label={`Delete ${place.name}`}
               title="Delete"
               onClick={onDelete}
-              className="relative z-10 grid size-9 place-items-center rounded-full bg-white/15 outline-none transition-colors hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white">
-              <Trash2Icon className="size-4" />
+              className="relative z-10 grid size-11 place-items-center rounded-full bg-white/15 outline-none transition-colors hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white">
+              <Trash2Icon className="size-5" />
             </button>
           )}
         </div>
       </div>
 
       <div className="pointer-events-none relative space-y-3">
-        <div>
-          <h3 className="truncate text-2xl leading-tight font-semibold text-white" title={place.name}>
-            {place.name}
-          </h3>
-          {place.description && <p className="text-sm text-white/85">{place.description}</p>}
-        </div>
+        <h3
+          data-no-translate
+          className="truncate text-2xl leading-tight font-semibold text-white"
+          title={place.name}>
+          {place.name}
+        </h3>
         {stats && (
-          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-            <span className="rounded-full bg-white/20 px-3 py-1 tabular-nums">
-              {stats.totalItems} {stats.totalItems === 1 ? "item" : "items"}
-            </span>
-            {stats.lowStock > 0 ? (
-              <span className="rounded-full bg-white px-3 py-1 text-[#a46800] tabular-nums">{stats.lowStock} running low</span>
-            ) : (
-              stats.totalItems > 0 && <span className="rounded-full bg-white/20 px-3 py-1">All good</span>
+          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold tabular-nums">
+            <span className="rounded-full bg-white/20 px-3 py-1">{tn(stats.totalItems, "{n} item", "{n} items")}</span>
+            {stats.lowStock > 0 && (
+              <span className="rounded-full bg-white px-3 py-1 text-[#a46800]">
+                {t("{n} running low", { n: stats.lowStock })}
+              </span>
             )}
           </div>
         )}
-        <span className="inline-flex items-center gap-1 text-sm font-semibold text-white/90">
-          Open
-          <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-1" />
-        </span>
       </div>
     </article>
   );

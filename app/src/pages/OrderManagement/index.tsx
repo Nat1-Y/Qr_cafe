@@ -1,3 +1,4 @@
+import { t, tn } from "@/i18n";
 import React, { useState, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { AlertTriangle, X } from "@/components/icons";
@@ -99,12 +100,10 @@ const OrderManagement: React.FC<OrderManagementProps> = ({ initialFilterStatus =
                 </p>
                 <ul className="space-y-1 text-sm text-destructive">
                   {inventoryShortage.slice(0, 3).map((item, index) => (
-                    <li key={`${item.inventory_item_id}-${item.location_id}-${index}`}>
-                      {item.inventory_item_name} at {item.location_name}: needs {item.required}, has {item.available} {item.unit}
-                    </li>
+                    <li key={`${item.inventory_item_id}-${item.location_id}-${index}`}>{t("{inventory_item_name} at {location_name}: needs {required}, has {available} {unit}", { inventory_item_name: item.inventory_item_name, location_name: item.location_name, required: item.required, available: item.available, unit: item.unit })}</li>
                   ))}
                   {inventoryShortage.length > 3 && (
-                    <li>And {inventoryShortage.length - 3} more item{inventoryShortage.length - 3 === 1 ? '' : 's'} running out.</li>
+                    <li>{tn(inventoryShortage.length - 3, "And {n} more item running out.", "And {n} more items running out.")}</li>
                   )}
                 </ul>
               </div>
@@ -150,9 +149,7 @@ const OrderManagement: React.FC<OrderManagementProps> = ({ initialFilterStatus =
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between border-t border-border pt-4">
-          <div className="text-sm text-muted-foreground">
-            Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredOrders.length)} of {filteredOrders.length} orders
-          </div>
+          <div className="text-sm text-muted-foreground">{t("Showing {value} to {min} of {filteredOrdersCount} orders", { value: ((currentPage - 1) * itemsPerPage) + 1, min: Math.min(currentPage * itemsPerPage, filteredOrders.length), filteredOrdersCount: filteredOrders.length })}</div>
           <div className="flex items-center gap-2">
             <Button
               variant="outline"

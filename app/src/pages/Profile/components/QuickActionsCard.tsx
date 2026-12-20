@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -20,7 +21,7 @@ export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({ isOnline, se
           onClick={() => setShowChangePassword(true)}
           disabled={!isOnline}
         >
-          Change password {!isOnline && ' (needs internet)'}
+          {isOnline ? t('Change password') : t('Change password (needs internet)')}
         </Button>
         <Button className="w-full justify-start" variant="outline">
           Download data

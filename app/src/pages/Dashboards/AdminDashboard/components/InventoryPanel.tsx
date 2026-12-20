@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -46,9 +47,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({ items, compact =
               <li key={item.id} className="flex items-center justify-between gap-3 px-6 py-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">{item.name}</p>
-                  <p className="text-meta text-muted-foreground">
-                    {totalQty} {item.base_unit || item.unit} left · warn at {totalMinQty}
-                  </p>
+                  <p className="text-meta text-muted-foreground">{t("{totalQty} {value} left · warn at {totalMinQty}", { totalQty, value: item.base_unit || item.unit, totalMinQty })}</p>
                 </div>
                 <StatusBadge kind="stock" status={totalQty <= 0 ? 'out' : 'low'} />
               </li>

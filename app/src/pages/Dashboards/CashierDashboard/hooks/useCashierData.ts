@@ -3,8 +3,10 @@ import { flushSync } from "react-dom";
 import api from "@/application";
 import { isOnline } from "@/infrastructure/api/http-client";
 import { syncEngine } from "@/infrastructure/sync/sync-engine";
+import { staffLoadedSince } from "@/infrastructure/adapters/users.adapter";
 import { useSyncRefetch } from "@/hooks/useSyncRefetch";
-import toast from "react-hot-toast";
+import { t } from "@/i18n";
+import toast from "@/i18n/toast";
 import { friendlyError } from '@/lib/errors';
 import { isGuestOnlinePayment } from '@/lib/payments';
 
@@ -144,22 +146,40 @@ export const useCashierData = ({ user }: DataProps) => {
     [],
   );
 
+  const [manualSyncing, setManualSyncing] = useState(false);
+
   const handleManualSync = async () => {
-    if (syncStatus.syncing) return;
+    if (manualSyncing) return;
     if (!syncStatus.online) {
       toast.error(
         "No internet. Your work is saved and will send later.",
       );
       return;
     }
-    toast.loading("Sending updates…", { id: "manual-sync-progress" });
-    const success = await syncEngine.sync();
-    toast.dismiss("manual-sync-progress");
-    if (success) {
-      toast.success("All updates sent");
-      refreshDashboardData();
+    setManualSyncing(true);
+    toast.loading("Syncing…", { id: "manual-sync-progress" });
+    let success = false;
+    let notSent = 0;
+    try {
+      await syncEngine.waitUntilIdle();
+      const startedAt = Date.now();
+      // sync() is true once every step has run, even if the server couldn't be
+      // reached, so also check that the staff list really came in.
+      success = (await syncEngine.sync()) && staffLoadedSince(startedAt);
+      notSent = await syncEngine.getUnsyncedCount();
+    } catch (error) {
+      console.error("[sync] Manual sync failed", error);
+    } finally {
+      toast.dismiss("manual-sync-progress");
+      setManualSyncing(false);
+    }
+    refreshDashboardData();
+    if (success && notSent === 0) {
+      toast.success("Synced. Everything is up to date.");
+    } else if (success) {
+      toast(t("Synced, but {n} not sent yet. The till will keep trying.", { n: notSent }));
     } else {
-      toast.error("Couldn't send updates. Your work is saved. Please try again.");
+      toast.error("Sync didn't finish. Your work is saved. Please try again.");
     }
   };
 
@@ -307,15 +327,6 @@ export const useCashierData = ({ user }: DataProps) => {
     phone: "",
     address: "",
   });
-
-  // Batch settle ("confirm all payments for a table") state — mirrors the
-  // employees screen's handleSettleAll, generalized to an arbitrary order list
-  // so it can be reused for whatever's currently table-filtered.
-  const [settlingBatch, setSettlingBatch] = useState(false);
-  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(
-    null,
-  );
-  const [showSettleTableModal, setShowSettleTableModal] = useState(false);
 
   // Fetch dashboard data on mount.
   // Render from local SQLite first so the screen is usable immediately, then
@@ -547,72 +558,6 @@ export const useCashierData = ({ user }: DataProps) => {
     }
   };
 
-  // Confirm every order in `orders`, one after another. Used by the table
-  // selector's "Confirm all payments for Table N" action.
-  const handleSettleOrders = async (orders: any[], method: string) => {
-    if (settlingBatch) return;
-    const list = (Array.isArray(orders) ? orders : []).filter(
-      (o: any) =>
-        !processingOrders.has(o.id) && !processingOrdersRef.current.has(o.id),
-    );
-    if (list.length === 0) return;
-
-    setSettlingBatch(true);
-    setBatchProgress({ done: 0, total: list.length });
-    let ok = 0;
-    let fail = 0;
-
-    // Sequential — avoids hammering the backend and racing the auto-refresh.
-    for (let i = 0; i < list.length; i++) {
-      const order = list[i];
-      try {
-        setDashboardData((prev: any) => ({
-          ...prev,
-          ordersForPayment: prev.ordersForPayment.filter(
-            (o: any) => o.id !== order.id,
-          ),
-        }));
-
-        const createResp = (await api.payments.create({
-          order_id: order.id,
-          amount: order.total_amount,
-          payment_method: method,
-          status: method === "cash" ? "paid" : "pending",
-          processed_by: user.id,
-        })) as any;
-        const createdPayment = createResp?.data?.data?.payment;
-        if (createdPayment?.id) {
-          await confirmPaymentOnly(createdPayment.id);
-        }
-        ok += 1;
-      } catch (e: any) {
-        // A pre-existing payment isn't a real failure for a bulk settle.
-        if (
-          e?.response?.status === 400 &&
-          e?.response?.data?.message?.includes("already exists")
-        ) {
-          ok += 1;
-        } else {
-          fail += 1;
-        }
-      } finally {
-        setBatchProgress({ done: i + 1, total: list.length });
-      }
-    }
-
-    setSettlingBatch(false);
-    setShowSettleTableModal(false);
-    setBatchProgress(null);
-
-    if (fail === 0) toast.success(`Paid ${ok} order${ok === 1 ? "" : "s"}`);
-    else if (ok === 0)
-      toast.error(`Couldn't take payment for ${fail} order${fail === 1 ? "" : "s"}. Please try again.`);
-    else toast(`Paid ${ok}. ${fail} didn't go through. Please try again.`);
-
-    refreshDashboardData();
-    syncEngine.notifyListeners();
-  };
-
   const confirmCashPayment = (order: any, selectedPaymentMethod?: string) => {
     if (!order) return;
     if (isBlockingPaymentUi) return;
@@ -670,6 +615,7 @@ export const useCashierData = ({ user }: DataProps) => {
     menuItems,
     menuMainCategoryById,
     handleManualSync,
+    manualSyncing,
     refreshDashboardData,
     handleConfirmProcessPaymentYes,
     openProcessPaymentConfirm,
@@ -678,10 +624,5 @@ export const useCashierData = ({ user }: DataProps) => {
     confirmCashPayment,
     ordersForPaymentSorted,
     orderIndex,
-    settlingBatch,
-    batchProgress,
-    showSettleTableModal,
-    setShowSettleTableModal,
-    handleSettleOrders,
   };
 };

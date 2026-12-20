@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 import api from "@/application";
 import { SESSION_KEY } from "../CashierSelectWaiterForOrder";
 import { syncEngine } from "@/infrastructure/sync/sync-engine";

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { uuidToDisplayId } from "@/lib/utils";
 import StatusBadge from '@/components/common/StatusBadge';
 import React from 'react';
@@ -123,9 +124,7 @@ export const PaymentsTable: React.FC<PaymentsTableProps> = ({
         )}
         {!loading && totalCount > 0 && (
           <div className="flex items-center justify-between gap-2 border-t px-4 py-3">
-            <p className="text-sm text-muted-foreground">
-              Showing {rangeStart}-{rangeEnd} of {totalCount}
-            </p>
+            <p className="text-sm text-muted-foreground">{t("Showing {rangeStart}-{rangeEnd} of {totalCount}", { rangeStart, rangeEnd, totalCount })}</p>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
@@ -137,9 +136,7 @@ export const PaymentsTable: React.FC<PaymentsTableProps> = ({
                 <ChevronLeft />
                 Previous
               </Button>
-              <span className="text-sm text-muted-foreground">
-                Page {page} of {totalPages}
-              </span>
+              <span className="text-sm text-muted-foreground">{t("Page {page} of {totalPages}", { page, totalPages })}</span>
               <Button
                 variant="outline"
                 size="sm"

@@ -23,6 +23,9 @@ export interface DeviceEnrollment {
 }
 
 const STORAGE_KEY = "pa_device";
+// Whose phone this is, when it was set up with a person's sign-in QR code
+// (see lib/person.ts). Goes away together with the device set-up.
+export const PERSON_KEY = "pa_person";
 
 export function getDeviceEnrollment(): DeviceEnrollment | null {
   if (typeof window === "undefined") return null;
@@ -47,6 +50,7 @@ export function setDeviceEnrollment(enrollment: DeviceEnrollment): void {
 
 export function clearDeviceEnrollment(): void {
   localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(PERSON_KEY);
 }
 
 interface EnrollResponse {

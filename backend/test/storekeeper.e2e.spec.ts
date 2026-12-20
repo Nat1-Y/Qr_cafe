@@ -1,6 +1,6 @@
 // The new Store: "New item" (name, unit, how many, low stock alert) adds to
-// one store, and a storekeeper sees only the stores given to them and may
-// only ADD there — never set, lower, edit or delete.
+// one store. A storekeeper sees only the stores given to them and can't add,
+// move, set, edit or delete: items come in through requests.
 import request from "supertest";
 import { randomUUID } from "crypto";
 import { hash } from "bcryptjs";
@@ -68,6 +68,68 @@ afterAll(async () => {
 const qtyAt = (item: { stock_by_location: { location_id: string; quantity: number }[] }, loc: string) =>
   item.stock_by_location.find((s) => s.location_id === loc)?.quantity ?? null;
 
+describe("Signing in on a storekeeper's own phone", () => {
+  const tag = randomUUID().slice(0, 8);
+  const signIn = (username: string, password: string) =>
+    http()
+      .post("/api/auth/login")
+      .set("X-Device-Token", A.deviceToken)
+      .send({ username, password, portal: "staff" });
+
+  beforeAll(async () => {
+    resetRateLimits(app);
+    const base = { business_id: A.businessId, branch_id: A.branchId, role: "storekeeper", is_active: true };
+    await db.insert(users).values([
+      { ...base, name: `Abebe Kebede ${tag}`, username: `abebe${tag}`, password_hash: await hash("4821", 4) },
+      { ...base, name: `Abebe Kebede ${tag}`, username: `abebe2${tag}`, password_hash: await hash("7350", 4) },
+    ]);
+  });
+  beforeEach(() => resetRateLimits(app));
+
+  it("takes the username with a capital letter or a space, as phones type it", async () => {
+    for (const typed of [`abebe${tag}`, `Abebe${tag}`, ` ABEBE${tag} `]) {
+      const res = await signIn(typed, "4821").expect(201);
+      expect(res.body.user.username).toBe(`abebe${tag}`);
+    }
+  });
+
+  it("takes their full name too; the PIN picks who it is", async () => {
+    expect((await signIn(`abebe kebede ${tag}`, "4821").expect(201)).body.user.username).toBe(`abebe${tag}`);
+    expect((await signIn(`Abebe Kebede ${tag}`, "7350").expect(201)).body.user.username).toBe(`abebe2${tag}`);
+  });
+
+  it("still refuses a wrong PIN, part of a name, and a phone that isn't set up", async () => {
+    await signIn(`Abebe${tag}`, "0000").expect(401);
+    await signIn("abebe", "4821").expect(401);
+    await http().post("/api/auth/login").send({ username: `abebe${tag}`, password: "4821", portal: "staff" }).expect(401);
+  });
+});
+
+describe("Orders and money are not a storekeeper's", () => {
+  beforeAll(() => resetRateLimits(app));
+
+  it("refuses orders, sales totals, payments and expenses, for storekeepers and purchasers", async () => {
+    const buyer = (await person("purchaser")).token;
+    for (const token of [keeper, buyer]) {
+      for (const path of ["orders?page=1&limit=25", "orders/z-report", "payments/history", "payments/customer", "expenses", "organizations"]) {
+        await as(token)(http().get(`/api/${path}`)).expect(403);
+      }
+      const mine = await as(token)(http().get("/api/role-permissions/me")).expect(200);
+      expect(mine.body.data.permissions.orders.read).toBe(false);
+      expect(mine.body.data.permissions.payments.read).toBe(false);
+      expect(mine.body.data.permissions.inventory.read).toBe(true);
+    }
+  });
+
+  it("stays closed when the owner's role settings say open; managers still get in", async () => {
+    const me = await as(owner)(http().get("/api/role-permissions/me")).expect(200);
+    await as(owner)(http().put("/api/role-permissions/storekeeper")).send({ permissions: me.body.data.permissions }).expect(200);
+    await as(keeper)(http().get("/api/orders?page=1&limit=25")).expect(403);
+    const manager = (await person("admin")).token;
+    await as(manager)(http().get("/api/orders?page=1&limit=25")).expect(200);
+  });
+});
+
 describe("New item in a store", () => {
   const sugar = `Sugar ${randomUUID().slice(0, 6)}`;
   let sugarId: string;
@@ -123,23 +185,29 @@ describe("Storekeeper", () => {
     await as(keeper)(http().get(`/api/stock-locations/${kitchen}`)).expect(404);
   });
 
-  it("adds a new item and more of it in their store", async () => {
-    const made = await as(keeper)(http().post("/api/inventory/store-add"))
-      .send({ location_id: bar2, name: milk, unit: "l", quantity: 6, min_quantity: 2 })
+  it("can't add a new item, more of one, or move items, even in their own store", async () => {
+    const made = await as(owner)(http().post("/api/inventory/store-add"))
+      .send({ location_id: bar2, name: milk, unit: "l", quantity: 10, min_quantity: 2 })
       .expect(201);
     milkId = made.body.data.item.id;
-    const more = await as(keeper)(http().post("/api/inventory/store-add"))
-      .send({ location_id: bar2, item_id: milkId, name: milk, unit: "l", quantity: 4 })
-      .expect(201);
-    expect(qtyAt(more.body.data.item, bar2)).toBe(10);
-    // "Add more" through the amount route works too.
-    await as(keeper)(http().put(`/api/inventory/${milkId}/quantity`)).send({ location_id: bar2, delta: 1 }).expect(200);
-  });
 
-  it("can't add in a store that is not theirs", async () => {
-    await as(keeper)(http().post("/api/inventory/store-add"))
-      .send({ location_id: kitchen, name: milk, unit: "l", quantity: 1 })
+    const res = await as(keeper)(http().post("/api/inventory/store-add"))
+      .send({ location_id: bar2, name: "My new item", unit: "l", quantity: 6 })
       .expect(403);
+    expect(res.body.message).toContain("Send an item request or a purchase request");
+    await as(keeper)(http().post("/api/inventory/store-add"))
+      .send({ location_id: bar2, item_id: milkId, name: milk, unit: "l", quantity: 4 })
+      .expect(403);
+    await as(keeper)(http().post("/api/inventory"))
+      .send({ name: "My new item", unit: "l", stock_by_location: [{ location_id: bar2, quantity: 5 }] })
+      .expect(403);
+    await as(keeper)(http().put(`/api/inventory/${milkId}/quantity`)).send({ location_id: bar2, delta: 1 }).expect(403);
+    await as(keeper)(http().post("/api/inventory/transfers"))
+      .send({ from_location_id: bar2, to_location_id: bar1, items: [{ inventory_item_id: milkId, quantity: 1 }] })
+      .expect(403);
+
+    const after = await as(owner)(http().get(`/api/inventory/${milkId}`)).expect(200);
+    expect(qtyAt(after.body.data.item, bar2)).toBe(10);
   });
 
   it("can't set, lower, edit or delete", async () => {
@@ -165,9 +233,6 @@ describe("Storekeeper", () => {
     await as(owner)(http().put(`/api/users/${keeperId}/stores`)).send({ store_location_ids: [bar1] }).expect(200);
     const res = await as(keeper)(http().get("/api/stock-locations")).expect(200);
     expect(res.body.data.locations.map((l: { id: string }) => l.id)).toEqual([bar1]);
-    await as(keeper)(http().post("/api/inventory/store-add"))
-      .send({ location_id: bar2, item_id: milkId, name: milk, unit: "l", quantity: 1 })
-      .expect(403);
     const [row] = await db.select({ meta: users.meta }).from(users).where(eq(users.id, keeperId));
     expect((row.meta as { store_location_ids: string[] }).store_location_ids).toEqual([bar1]);
   });

@@ -20,14 +20,21 @@ import { normalizeRole } from "../../common/permissions/roles";
 import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
 import { InventoryService } from "../inventory/inventory.service";
 import { NotificationsService, personName } from "../notifications/notifications.service";
+import { FB_MANAGER_ROLE, purchaseFbCheckOn } from "./purchase-steps";
 
 // Storekeeper requests (see store-requests.table.ts for the steps).
 //
 //   who                 may
 //   storekeeper         ask for its own stores; approve item requests that
-//                       take from its stores; receive bought goods
+//                       take from its stores (and change the amounts);
+//                       receive bought goods
 //   owner               approve or send back anything; also do any step
 //   purchaser           see approved purchase requests and mark them bought
+//   F&B manager         when the business has "F&B manager checks purchases"
+//                       on: measure what was bought, change the amounts,
+//                       confirm or send it back to the purchaser. Then the
+//                       owner gives the final OK and the items go in.
+//                       (Only the F&B manager does that step, not the owner.)
 
 export type Kind = "item" | "purchase";
 const KINDS = new Set<Kind>(["item", "purchase"]);
@@ -41,6 +48,8 @@ type Caller = {
   stores: string[];
   keeper: boolean;
   purchaser: boolean;
+  /** The food & drinks manager: checks bought goods (F&B steps). */
+  fbm: boolean;
 };
 
 type LineIn = { inventory_item_id?: unknown; name?: unknown; unit?: unknown; quantity?: unknown };
@@ -51,6 +60,7 @@ const LINK = {
   item: "/dashboard/requests/items",
   purchase: "/dashboard/requests/purchase",
   purchaser: "/dashboard/purchases",
+  check: "/dashboard/requests/check",
 };
 
 @Injectable()
@@ -72,7 +82,15 @@ export class StoreRequestsService {
       const [u] = await db.select({ meta: users.meta }).from(users).where(eq(users.id, t.userId)).limit(1);
       stores = storeIdsFromMeta(u?.meta);
     }
-    return { userId: t.userId, role, boss, stores, keeper: role === "storekeeper", purchaser: role === "purchaser" };
+    return {
+      userId: t.userId,
+      role,
+      boss,
+      stores,
+      keeper: role === "storekeeper",
+      purchaser: role === "purchaser",
+      fbm: role === FB_MANAGER_ROLE,
+    };
   }
 
   private canAsk(c: Caller) {
@@ -104,7 +122,8 @@ export class StoreRequestsService {
       where.push(eq(storeRequests.requested_by, c.userId));
     } else if (scope === "todo") {
       const parts = [];
-      if (c.boss) parts.push(eq(storeRequests.status, "waiting_owner"));
+      if (c.boss) parts.push(inArray(storeRequests.status, ["waiting_owner", "final_check"]));
+      if (c.fbm) parts.push(and(eq(storeRequests.kind, "purchase"), eq(storeRequests.status, "checking")));
       if (c.keeper && c.stores.length) {
         parts.push(
           and(eq(storeRequests.status, "waiting_store"), inArray(storeRequests.from_location_id, c.stores)),
@@ -118,7 +137,19 @@ export class StoreRequestsService {
       // all
       if (c.purchaser) {
         where.push(
-          and(eq(storeRequests.kind, "purchase"), inArray(storeRequests.status, ["approved", "bought", "received"]))!,
+          and(
+            eq(storeRequests.kind, "purchase"),
+            inArray(storeRequests.status, ["approved", "bought", "checking", "final_check", "received"]),
+          )!,
+        );
+      } else if (c.fbm) {
+        // What came to them to check, and what happened to it after.
+        where.push(
+          and(
+            eq(storeRequests.kind, "purchase"),
+            eq(storeRequests.fb_check, true),
+            inArray(storeRequests.status, ["checking", "final_check", "received"]),
+          )!,
         );
       } else if (!c.boss) {
         where.push(mineOrMyStores());
@@ -143,7 +174,8 @@ export class StoreRequestsService {
 
   /**
    * What the request forms pick from: every store of the branch with its
-   * items and amounts, and which stores are "mine" (where items may go).
+   * items, and which stores are "mine" (where items may go). A storekeeper
+   * gets amounts only for their own stores; for the others quantity is null.
    */
   async catalog() {
     const c = await this.caller();
@@ -173,7 +205,12 @@ export class StoreRequestsService {
         ...s,
         items: rows
           .filter((r) => r.location_id === s.id)
-          .map((r) => ({ id: r.id, name: r.name, unit: r.unit || "piece", quantity: r.quantity })),
+          .map((r) => ({
+            id: r.id,
+            name: r.name,
+            unit: r.unit || "piece",
+            quantity: mine.includes(s.id) ? r.quantity : null,
+          })),
       })),
     };
   }
@@ -182,6 +219,7 @@ export class StoreRequestsService {
   async summary() {
     const { requests } = await this.list("todo");
     const c = await this.caller();
+    const fbCheck = await purchaseFbCheckOn(requireBusinessId());
     const [back] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(storeRequests)
@@ -194,10 +232,13 @@ export class StoreRequestsService {
       );
     return {
       todo: requests.length,
-      to_approve: requests.filter((r) => r.status === "waiting_owner" || r.status === "waiting_store").length,
+      to_approve: requests.filter((r) => ["waiting_owner", "waiting_store", "final_check"].includes(r.status)).length,
+      to_check: requests.filter((r) => r.status === "checking").length,
       to_buy: requests.filter((r) => r.status === "approved").length,
       to_receive: requests.filter((r) => r.status === "bought").length,
       sent_back: Number(back?.n ?? 0),
+      /** "F&B manager checks purchases" is on for this business. */
+      fb_check: fbCheck,
     };
   }
 
@@ -228,7 +269,7 @@ export class StoreRequestsService {
     const userIds = [
       ...new Set(
         rows
-          .flatMap((r) => [r.requested_by, r.store_ok_by, r.owner_ok_by, r.bought_by, r.received_by, r.sent_back_by])
+          .flatMap((r) => [r.requested_by, r.store_ok_by, r.owner_ok_by, r.bought_by, r.checked_by, r.received_by, r.sent_back_by])
           .filter(Boolean),
       ),
     ] as string[];
@@ -244,6 +285,18 @@ export class StoreRequestsService {
       return p ? personName(p) : null;
     };
     const at = (d: Date | null) => (d ? d.toISOString() : null);
+
+    // What the giving store has now, only for the people who decide: the one
+    // who asks must not see another store's amounts.
+    const deciding = rows.filter((r) => r.kind === "item" && r.from_location_id && this.actions(r, c).approve);
+    const stock = deciding.length
+      ? await this.stockAt(
+          deciding.map((r) => r.from_location_id!),
+          lines.filter((l) => deciding.some((r) => r.id === l.request_id)).map((l) => l.inventory_item_id!),
+        )
+      : null;
+    const inStore = (r: (typeof rows)[number], itemId: string | null) =>
+      stock && itemId && deciding.includes(r) ? (stock.get(`${r.from_location_id}:${itemId}`) ?? 0) : null;
 
     return rows.map((r) => ({
       id: r.id,
@@ -264,6 +317,9 @@ export class StoreRequestsService {
       bought_by_name: who(r.bought_by),
       bought_at: at(r.bought_at),
       bought_note: r.bought_note,
+      fb_check: r.fb_check,
+      checked_by_name: who(r.checked_by),
+      checked_at: at(r.checked_at),
       received_by_name: who(r.received_by),
       received_at: at(r.received_at),
       sent_back_by_name: who(r.sent_back_by),
@@ -271,19 +327,56 @@ export class StoreRequestsService {
       updated_at: at(r.updated_at),
       items: lines
         .filter((l) => l.request_id === r.id)
-        .map((l) => ({ id: l.id, inventory_item_id: l.inventory_item_id, name: l.name, unit: l.unit, quantity: l.quantity })),
+        .map((l) => ({
+          id: l.id,
+          inventory_item_id: l.inventory_item_id,
+          name: l.name,
+          unit: l.unit,
+          quantity: l.quantity,
+          asked_quantity: l.asked_quantity,
+          in_store: inStore(r, l.inventory_item_id),
+        })),
       can: this.actions(r, c),
     }));
+  }
+
+  /** Amounts now, by "store id:item id". */
+  private async stockAt(locationIds: string[], itemIds: string[]) {
+    const ids = itemIds.filter(Boolean);
+    const rows = ids.length
+      ? await db
+          .select({
+            loc: inventoryStock.location_id,
+            item: inventoryStock.inventory_item_id,
+            qty: inventoryStock.quantity,
+          })
+          .from(inventoryStock)
+          .where(
+            and(
+              eq(inventoryStock.branch_id, requireBranchId()),
+              inArray(inventoryStock.location_id, locationIds),
+              inArray(inventoryStock.inventory_item_id, ids),
+            ),
+          )
+      : [];
+    return new Map(rows.map((s) => [`${s.loc}:${s.item}`, s.qty]));
   }
 
   private actions(r: typeof storeRequests.$inferSelect, c: Caller) {
     const mine = r.requested_by === c.userId;
     const keeperOfFrom = !!r.from_location_id && c.stores.includes(r.from_location_id);
     const keeperOfTo = !!r.to_location_id && c.stores.includes(r.to_location_id);
+    // F&B steps: only the F&B manager checks, then only the owner gives the final OK.
+    const fbStep = r.kind === "purchase" && r.status === "checking" && c.fbm;
+    const finalStep = r.kind === "purchase" && r.status === "final_check" && c.boss;
     const decide =
-      (r.status === "waiting_owner" && c.boss) || (r.status === "waiting_store" && (keeperOfFrom || c.boss));
+      (r.status === "waiting_owner" && c.boss) ||
+      (r.status === "waiting_store" && (keeperOfFrom || c.boss)) ||
+      fbStep ||
+      finalStep;
     return {
       approve: decide,
+      change_amounts: (decide && r.status === "waiting_store") || fbStep,
       send_back: decide,
       edit: r.status === "sent_back" && mine,
       cancel: ["waiting_store", "waiting_owner", "sent_back", "approved"].includes(r.status) && (mine || c.boss),
@@ -327,19 +420,10 @@ export class StoreRequestsService {
           .from(inventoryItems)
           .where(and(eq(inventoryItems.branch_id, branchId), inArray(inventoryItems.id, itemIds)))
       : [];
-    const stock =
-      from && itemIds.length
-        ? await db
-            .select({ item: inventoryStock.inventory_item_id, qty: inventoryStock.quantity })
-            .from(inventoryStock)
-            .where(
-              and(
-                eq(inventoryStock.branch_id, branchId),
-                eq(inventoryStock.location_id, from),
-                inArray(inventoryStock.inventory_item_id, itemIds),
-              ),
-            )
-        : [];
+    // "That store has only 5" would tell a storekeeper what another store has,
+    // so their request goes through and the people who OK it see the amounts.
+    const maySee = !!from && (c.boss || c.stores.includes(from));
+    const stock = maySee ? await this.stockAt([from!], itemIds) : null;
 
     const seen = new Set<string>();
     const lines = raw.map((l, i) => {
@@ -351,8 +435,8 @@ export class StoreRequestsService {
         if (!item) throw new NotFoundException("We couldn't find one of the items.");
         if (seen.has(id)) throw new BadRequestException(`"${item.name}" is in the list twice.`);
         seen.add(id);
-        if (from) {
-          const has = stock.find((s) => s.item === id)?.qty ?? 0;
+        if (stock) {
+          const has = stock.get(`${from}:${id}`) ?? 0;
           if (has < qty) throw new BadRequestException(`That store has only ${has} ${item.base_unit || item.unit} of ${item.name}.`);
         }
         return { inventory_item_id: id, name: item.name, unit: item.base_unit || item.unit || "piece", quantity: qty, sort_order: i };
@@ -383,6 +467,7 @@ export class StoreRequestsService {
     const v = await this.clean(c, body);
     const status = await this.firstStep(v.kind, v.from, c.userId);
     const branchId = requireBranchId();
+    const fbCheck = v.kind === "purchase" && (await purchaseFbCheckOn(requireBusinessId()));
 
     const row = await db.transaction(async (tx) => {
       // One number after another per branch (lock so two at once don't clash).
@@ -402,6 +487,7 @@ export class StoreRequestsService {
           to_location_id: v.to,
           note: v.note,
           requested_by: c.userId,
+          fb_check: fbCheck,
         })
         .returning();
       await tx.insert(storeRequestItems).values(v.lines.map((l) => ({ ...l, request_id: created.id })));
@@ -418,6 +504,7 @@ export class StoreRequestsService {
     if (!this.actions(row, c).edit) throw new ForbiddenException("You can only fix a request that was sent back to you.");
     const v = await this.clean(c, { ...body, kind: row.kind });
     const status = await this.firstStep(v.kind, v.from, row.requested_by ?? c.userId);
+    const fbCheck = row.kind === "purchase" && (await purchaseFbCheckOn(requireBusinessId()));
     const [updated] = await db.transaction(async (tx) => {
       await tx.delete(storeRequestItems).where(eq(storeRequestItems.request_id, id));
       await tx.insert(storeRequestItems).values(v.lines.map((l) => ({ ...l, request_id: id })));
@@ -431,6 +518,7 @@ export class StoreRequestsService {
           rounds: row.rounds + 1,
           store_ok_by: null,
           store_ok_at: null,
+          fb_check: fbCheck,
           updated_at: new Date(),
         })
         .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "sent_back")))
@@ -443,25 +531,97 @@ export class StoreRequestsService {
 
   // ── deciding ──────────────────────────────────────────────────────────
 
-  async approve(id: string) {
+  /** The amounts the giving store's keeper typed, by line id. 0 = not this item. */
+  private newAmounts(lines: (typeof storeRequestItems.$inferSelect)[], items: unknown) {
+    const amounts = new Map(lines.map((l) => [l.id, l.quantity]));
+    if (items == null) return amounts;
+    if (!Array.isArray(items)) throw new BadRequestException("Each item needs how many, as a whole number.");
+    for (const i of items as { id?: unknown; quantity?: unknown }[]) {
+      const lineId = String(i?.id ?? "");
+      if (!amounts.has(lineId)) throw new BadRequestException("This request changed. Please look again.");
+      const qty = i?.quantity;
+      if (typeof qty !== "number" || !Number.isInteger(qty) || qty < 0) {
+        throw new BadRequestException("Each item needs how many, as a whole number.");
+      }
+      amounts.set(lineId, qty);
+    }
+    if (![...amounts.values()].some((q) => q > 0)) {
+      throw new BadRequestException("Give at least one item, or send the request back.");
+    }
+    return amounts;
+  }
+
+  /**
+   * The giving store's keeper says OK (and may change the amounts), then the
+   * owner gives the last OK and the items move at once. If the owner set the
+   * final approver to the store, that store's OK finishes the request.
+   */
+  async approve(id: string, items?: unknown) {
     const c = await this.caller();
     const row = await this.find(id);
     if (!this.actions(row, c).approve) throw new ForbiddenException("This is not yours to approve.");
 
+    if (row.status === "checking") return this.fbChecked(row, c, items);
+    if (row.status === "final_check") {
+      if (items != null) throw new BadRequestException("This request changed. Please look again.");
+      return this.finalOk(row, c);
+    }
+
     if (row.status === "waiting_store") {
+      const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+      const amounts = this.newAmounts(lines, items);
+      const stock = await this.stockAt([row.from_location_id!], lines.map((l) => l.inventory_item_id!));
+      for (const l of lines) {
+        const has = stock.get(`${row.from_location_id}:${l.inventory_item_id}`) ?? 0;
+        if (has < amounts.get(l.id)!) throw new BadRequestException(`That store has only ${has} ${l.unit} of ${l.name}.`);
+      }
+      const changed = lines.filter((l) => amounts.get(l.id) !== l.quantity);
+      const storeFinishes = row.kind === "item" && (await this.finalApprover()) === "store";
+
       // The owner can let the reviewing store finish an item request.
-      if (row.kind === "item" && (await this.finalApprover()) === "store") {
+      if (storeFinishes) {
+        if (changed.length > 0) {
+          await db.transaction(async (tx) => {
+            const [claimed] = await tx
+              .select({ id: storeRequests.id })
+              .from(storeRequests)
+              .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "waiting_store"), eq(storeRequests.rounds, row.rounds)))
+              .limit(1);
+            if (!claimed) throw new BadRequestException("This request changed. Please look again.");
+            for (const l of changed) {
+              await tx
+                .update(storeRequestItems)
+                .set({ quantity: amounts.get(l.id)!, asked_quantity: l.quantity })
+                .where(eq(storeRequestItems.id, l.id));
+            }
+          });
+        }
         return this.finishItemRequest(id, row, c.userId, "waiting_store");
       }
-      const [u] = await db
-        .update(storeRequests)
-        .set({ status: "waiting_owner", store_ok_by: c.userId, store_ok_at: new Date(), back_note: null, updated_at: new Date() })
-        .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "waiting_store")))
-        .returning();
-      if (!u) throw new BadRequestException("This request changed. Please look again.");
-      await this.tell(u, "store_ok");
+
+      const u = await db.transaction(async (tx) => {
+        const [claimed] = await tx
+          .update(storeRequests)
+          .set({ status: "waiting_owner", store_ok_by: c.userId, store_ok_at: new Date(), back_note: null, updated_at: new Date() })
+          // Same round: not fixed and sent again since we read the items.
+          .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "waiting_store"), eq(storeRequests.rounds, row.rounds)))
+          .returning();
+        if (!claimed) throw new BadRequestException("This request changed. Please look again.");
+        for (const l of changed) {
+          await tx
+            .update(storeRequestItems)
+            .set({ quantity: amounts.get(l.id)!, asked_quantity: l.quantity })
+            .where(eq(storeRequestItems.id, l.id));
+        }
+        return claimed;
+      });
+      await this.tell(u, "store_ok", changed.length > 0);
       return this.get(id);
     }
+
+    // Amounts are only changed at the store's step. Someone else finished that
+    // step while this screen was open: look again before the last OK.
+    if (items != null) throw new BadRequestException("This request changed. Please look again.");
 
     // waiting_owner — claim it first, so a double tap can't move stock twice.
     if (row.kind === "item") return this.finishItemRequest(id, row, c.userId, "waiting_owner");
@@ -508,8 +668,10 @@ export class StoreRequestsService {
       .returning();
     if (!u) throw new BadRequestException("This request changed. Please look again.");
 
+    let changed = false;
     try {
       const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+      changed = lines.some((l) => l.asked_quantity !== null);
       const transfer = await this.inventory.createTransfer(
         {
           from_location_id: row.from_location_id,
@@ -517,7 +679,9 @@ export class StoreRequestsService {
           status: "received",
           notes: `Item request #${row.number}`,
           user_id: userId,
-          items: lines.map((l) => ({ inventory_item_id: l.inventory_item_id, quantity: l.quantity })),
+          items: lines
+            .filter((l) => l.quantity > 0)
+            .map((l) => ({ inventory_item_id: l.inventory_item_id, quantity: l.quantity })),
         },
         { skipLocationCheck: true },
       );
@@ -534,7 +698,7 @@ export class StoreRequestsService {
         .where(eq(storeRequests.id, id));
       throw e;
     }
-    await this.tell(u, "moved");
+    await this.tell(u, "moved", changed);
     return this.get(id);
   }
 
@@ -544,13 +708,16 @@ export class StoreRequestsService {
     if (!text) throw new BadRequestException("Write what to change.");
     const row = await this.find(id);
     if (!this.actions(row, c).send_back) throw new ForbiddenException("This is not yours to send back.");
+    // F&B steps: the F&B manager sends it back to the purchaser (to buy
+    // again), the owner sends it back to the F&B manager (to check again).
+    const status = row.status === "checking" ? "approved" : row.status === "final_check" ? "checking" : "sent_back";
     const [u] = await db
       .update(storeRequests)
-      .set({ status: "sent_back", back_note: text.slice(0, 1000), sent_back_by: c.userId, updated_at: new Date() })
+      .set({ status, back_note: text.slice(0, 1000), sent_back_by: c.userId, updated_at: new Date() })
       .where(and(eq(storeRequests.id, id), eq(storeRequests.status, row.status)))
       .returning();
     if (!u) throw new BadRequestException("This request changed. Please look again.");
-    await this.tell(u, "sent_back");
+    await this.tell(u, status === "sent_back" ? "sent_back" : status === "approved" ? "back_to_buyer" : "back_to_fb");
     return this.get(id);
   }
 
@@ -576,7 +743,9 @@ export class StoreRequestsService {
     const [u] = await db
       .update(storeRequests)
       .set({
-        status: "bought",
+        // With the F&B steps the F&B manager checks it; else the storekeeper receives it.
+        status: row.fb_check ? "checking" : "bought",
+        back_note: null,
         bought_by: c.userId,
         bought_at: new Date(),
         bought_note: String(note ?? "").trim().slice(0, 1000) || null,
@@ -600,8 +769,64 @@ export class StoreRequestsService {
       .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "bought")))
       .returning();
     if (!u) throw new BadRequestException("This request changed. Please look again.");
+    await this.putInStore(row, "bought");
+    await this.tell(u, "received");
+    return this.get(id);
+  }
 
+  // ── F&B steps ─────────────────────────────────────────────────────────
+
+  /** The F&B manager measured the goods (and may have changed the amounts): on to the owner. */
+  private async fbChecked(row: typeof storeRequests.$inferSelect, c: Caller, items: unknown) {
+    const id = row.id;
     const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+    const amounts = this.newAmounts(lines, items);
+    const changed = lines.filter((l) => amounts.get(l.id) !== l.quantity);
+    const u = await db.transaction(async (tx) => {
+      const [claimed] = await tx
+        .update(storeRequests)
+        .set({ status: "final_check", checked_by: c.userId, checked_at: new Date(), back_note: null, updated_at: new Date() })
+        .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "checking")))
+        .returning();
+      if (!claimed) throw new BadRequestException("This request changed. Please look again.");
+      for (const l of changed) {
+        // Keep what was first asked for, to show next to what came.
+        const asked = l.asked_quantity ?? l.quantity;
+        const qty = amounts.get(l.id)!;
+        await tx
+          .update(storeRequestItems)
+          .set({ quantity: qty, asked_quantity: qty === asked ? null : asked })
+          .where(eq(storeRequestItems.id, l.id));
+      }
+      return claimed;
+    });
+    await this.tell(u, "checked", changed.length > 0);
+    return this.get(id);
+  }
+
+  /** The owner's final OK: the items go into the store at once. */
+  private async finalOk(row: typeof storeRequests.$inferSelect, c: Caller) {
+    const [u] = await db
+      .update(storeRequests)
+      .set({ status: "received", received_by: c.userId, received_at: new Date(), updated_at: new Date() })
+      .where(and(eq(storeRequests.id, row.id), eq(storeRequests.status, "final_check")))
+      .returning();
+    if (!u) throw new BadRequestException("This request changed. Please look again.");
+    await this.putInStore(row, "final_check");
+    await this.tell(u, "stored");
+    return this.get(row.id);
+  }
+
+  /**
+   * Add the bought lines to the request's store. When nothing could be added,
+   * the request goes back to `before` so it can be tried again.
+   */
+  private async putInStore(row: typeof storeRequests.$inferSelect, before: "bought" | "final_check") {
+    const id = row.id;
+    // Lines measured at 0 (not bought) add nothing.
+    const lines = (await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id))).filter(
+      (l) => l.quantity > 0,
+    );
     const done: string[] = [];
     try {
       for (const l of lines) {
@@ -625,13 +850,11 @@ export class StoreRequestsService {
       if (!done.length) {
         await db
           .update(storeRequests)
-          .set({ status: "bought", received_by: null, received_at: null })
+          .set({ status: before, received_by: null, received_at: null })
           .where(eq(storeRequests.id, id));
       }
       throw e;
     }
-    await this.tell(u, "received");
-    return this.get(id);
   }
 
   // ── telling people ────────────────────────────────────────────────────
@@ -647,7 +870,21 @@ export class StoreRequestsService {
 
   private async tell(
     r: typeof storeRequests.$inferSelect,
-    event: "sent" | "store_ok" | "approved" | "moved" | "sent_back" | "bought" | "received",
+    event:
+      | "sent"
+      | "store_ok"
+      | "approved"
+      | "moved"
+      | "sent_back"
+      | "bought"
+      | "received"
+      // F&B steps
+      | "checked"
+      | "stored"
+      | "back_to_buyer"
+      | "back_to_fb",
+    /** The giving store changed some amounts. */
+    changed = false,
   ) {
     try {
       const businessId = requireBusinessId();
@@ -655,6 +892,7 @@ export class StoreRequestsService {
       const staff = await this.notifications.staffOf(businessId, branchId);
       const bosses = staff.filter((s) => s.isOwner).map((s) => s.id);
       const purchasers = staff.filter((s) => s.role === "purchaser").map((s) => s.id);
+      const fbManagers = staff.filter((s) => s.role === FB_MANAGER_ROLE).map((s) => s.id);
       const [place] = r.to_location_id
         ? await db.select({ name: stockLocations.name }).from(stockLocations).where(eq(stockLocations.id, r.to_location_id))
         : [];
@@ -664,6 +902,7 @@ export class StoreRequestsService {
       const store = place?.name ?? "the store";
       const what = r.kind === "item" ? "Item request" : "Purchase request";
       const kind = r.kind === "item" ? "transfer" : "buying";
+      const changedText = changed ? `${fromPlace?.name ?? "The other store"} changed some amounts.` : undefined;
       const mineLink = r.kind === "item" ? LINK.item : LINK.purchase;
       const key = `store-request:${r.id}:${event}:${r.rounds}`;
       const base = { businessId, branchId, kind, key } as const;
@@ -679,25 +918,58 @@ export class StoreRequestsService {
           }
           break;
         case "store_ok":
-          await send(bosses, `${what} #${r.number} from ${store} needs your OK`, LINK.owner);
+          await send(bosses, `${what} #${r.number} from ${store} needs your OK`, LINK.owner, changedText);
           break;
         case "approved":
           await send([r.requested_by], `${what} #${r.number} was approved`, mineLink);
           await send(purchasers, `New to buy: request #${r.number} for ${store}`, LINK.purchaser);
           break;
         case "moved":
-          await send([r.requested_by], `Item request #${r.number} is done. The items are in ${store}.`, mineLink);
+          await send([r.requested_by], `Item request #${r.number} is done. The items are in ${store}.`, mineLink, changedText);
           break;
         case "sent_back":
           await send([r.requested_by], `${what} #${r.number} was sent back to you`, mineLink, r.back_note ?? undefined);
           break;
         case "bought": {
+          if (r.status === "checking") {
+            await send(fbManagers, `Bought: request #${r.number} for ${store}. Please check it.`, LINK.check, r.bought_note ?? undefined);
+            break;
+          }
           const keepers = r.to_location_id ? await this.keepersOf(r.to_location_id) : [];
           await send([...keepers, r.requested_by], `Bought: request #${r.number} for ${store}. Please receive it.`, LINK.purchase, r.bought_note ?? undefined);
           break;
         }
         case "received":
           await send(bosses, `Received: request #${r.number} is in ${store}`, LINK.owner);
+          break;
+        case "checked":
+          await send(
+            bosses,
+            `F&B checked request #${r.number} for ${store}. Please give the final OK.`,
+            LINK.owner,
+            changed ? "F&B changed some amounts." : undefined,
+          );
+          break;
+        case "stored": {
+          const keepers = r.to_location_id ? await this.keepersOf(r.to_location_id) : [];
+          await send([...new Set([...keepers, r.requested_by])], `Request #${r.number} is done. The items are in ${store}.`, LINK.purchase);
+          break;
+        }
+        case "back_to_buyer":
+          await send(
+            [...new Set([...purchasers, r.bought_by])],
+            `Request #${r.number} was sent back to you. Please fix it and buy again.`,
+            LINK.purchaser,
+            r.back_note ?? undefined,
+          );
+          break;
+        case "back_to_fb":
+          await send(
+            [...new Set([...fbManagers, r.checked_by])],
+            `Request #${r.number} was sent back to you. Please check it again.`,
+            LINK.check,
+            r.back_note ?? undefined,
+          );
           break;
       }
     } catch {

@@ -11,7 +11,9 @@ import React, {
 import {
   cashierLogin,
   cashierLogout,
+  getCashierToken,
   getCashierUser,
+  saveCashierSections,
   type CashierUser,
 } from "@/lib/cashier/auth";
 
@@ -21,6 +23,8 @@ interface CashierAuthContextValue {
   isAuthenticated: boolean;
   login: (name: string, password: string) => Promise<CashierUser>;
   logout: () => void;
+  /** The server's word on this cashier's sections ([] = all). */
+  setSections: (sections: string[]) => void;
 }
 
 const CashierAuthContext = createContext<CashierAuthContextValue | null>(null);
@@ -34,7 +38,8 @@ export function CashierAuthProvider({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setUser(getCashierUser());
+    // No sign-in left (it ran out): not signed in, whatever is saved.
+    setUser(getCashierToken() ? getCashierUser() : null);
     setLoading(false);
   }, []);
 
@@ -49,9 +54,16 @@ export function CashierAuthProvider({
     setUser(null);
   }, []);
 
+  const setSections = useCallback((sections: string[]) => {
+    setUser((prev) => {
+      if (!prev || (prev.departments ?? []).join(",") === sections.join(",")) return prev;
+      return saveCashierSections(sections) ?? { ...prev, departments: sections };
+    });
+  }, []);
+
   return (
     <CashierAuthContext.Provider
-      value={{ user, loading, isAuthenticated: !!user, login, logout }}
+      value={{ user, loading, isAuthenticated: !!user, login, logout, setSections }}
     >
       {children}
     </CashierAuthContext.Provider>

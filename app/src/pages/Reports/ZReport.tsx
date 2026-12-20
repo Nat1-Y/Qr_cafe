@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -109,9 +110,7 @@ const ZReport = () => {
           <p className="eyebrow mb-1">End of day</p>
           <h2 className="text-section text-foreground">End of day report</h2>
           {zReport && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {formatDate(zReport.period_start)} – {formatDate(zReport.period_end)} · made {formatDate(zReport.report_date)}
-            </p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("{amount} – {amount2} · made {amount3}", { amount: formatDate(zReport.period_start), amount2: formatDate(zReport.period_end), amount3: formatDate(zReport.report_date) })}</p>
           )}
         </div>
         <div className="flex flex-wrap items-end gap-2">
@@ -198,7 +197,7 @@ const ZReport = () => {
                     <TableRow key={idx}>
                       <TableCell className="text-foreground">
                         {humanize(payment.method)}
-                        <span className="block text-meta text-muted-foreground">{payment.count} payments</span>
+                        <span className="block text-meta text-muted-foreground">{t("{count} payments", { count: payment.count })}</span>
                       </TableCell>
                       <TableCell className="text-right">{formatCurrency(payment.amount)}</TableCell>
                       <TableCell className="text-right text-muted-foreground">{payment.percentage.toFixed(1)}%</TableCell>

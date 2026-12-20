@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -85,19 +86,19 @@ export const UserFormDialog: React.FC<UserFormDialogProps> = ({
 
           {authMode === 'password' ? (
             <div className="space-y-2">
-              <Label htmlFor="password">Password {selectedUser && '(leave empty to keep)'}</Label>
+              <Label htmlFor="password">{t("Password {value}", { value: selectedUser && '(leave empty to keep)' })}</Label>
               <Input id="password" type="password" value={formData.password || ''} onChange={e => setFormData(p => ({ ...p, password: e.target.value }))} required={!selectedUser} placeholder="At least 6 characters" />
             </div>
           ) : (
             <div className="space-y-2">
-              <Label htmlFor="pin">4-number PIN {selectedUser && '(leave empty to keep)'}</Label>
+              <Label htmlFor="pin">{t("4-number PIN {value}", { value: selectedUser && '(leave empty to keep)' })}</Label>
               <Input id="pin" type="tel" value={formData.pin || ''} onChange={e => setFormData(p => ({ ...p, pin: e.target.value.replace(/\D/g, '').slice(0, 4) }))} required={!selectedUser} placeholder="4-number PIN" maxLength={4} inputMode="numeric" />
             </div>
           )}
 
           {formData.role === 'admin' && authMode === 'password' && (
             <div className="space-y-2">
-              <Label htmlFor="cancel_password">Manager PIN for cancelling {selectedUser && '(leave empty to keep)'}</Label>
+              <Label htmlFor="cancel_password">{t("Manager PIN for cancelling {value}", { value: selectedUser && '(leave empty to keep)' })}</Label>
               <Input
                 id="cancel_password"
                 type="password"

@@ -8,6 +8,7 @@ import { Namespace, Socket } from "socket.io";
 import { DevicesService } from "../devices/devices.service";
 import { toGuestOrder } from "../../common/ordering/guest-order";
 import { TelegramNotifier } from "../telegram/telegram-notifier.service";
+import { StaffPushService, type AssistPush } from "../web-push/staff-push.service";
 
 /** A QR guest's private room on the /customer namespace. */
 export function guestRoom(sessionId: string) {
@@ -40,6 +41,8 @@ export class OrdersGateway implements OnGatewayConnection {
     private readonly devices: DevicesService,
     // Telegram alerts (staff group, kitchen groups) for the same events.
     private readonly telegram: TelegramNotifier,
+    // Staff phones, also while the web app is closed.
+    private readonly staffPush: StaffPushService,
   ) {}
 
   async handleConnection(client: Socket) {
@@ -81,7 +84,10 @@ export class OrdersGateway implements OnGatewayConnection {
 
   /** Push a freshly created order to every client watching its branch. */
   notifyNewOrder(branchId: string | null | undefined, order: unknown) {
-    if (branchId) this.telegram.orderCreated(order);
+    if (branchId) {
+      this.telegram.orderCreated(order);
+      this.staffPush.orderCreated(branchId, order);
+    }
     if (!branchId || !this.server) return;
     this.server.to(this.room(branchId)).emit("new_order", { order });
     this.notifyGuest(order);
@@ -137,7 +143,10 @@ export class OrdersGateway implements OnGatewayConnection {
 
   /** A guest asked for a waiter or the bill (QR ordering). */
   notifyAssist(branchId: string | null | undefined, request: unknown) {
-    if (branchId) this.telegram.assist(branchId, request as Parameters<TelegramNotifier["assist"]>[1]);
+    if (branchId) {
+      this.telegram.assist(branchId, request as Parameters<TelegramNotifier["assist"]>[1]);
+      this.staffPush.assist(branchId, request as AssistPush);
+    }
     if (!branchId || !this.server) return;
     this.server.to(this.room(branchId)).emit("assist_request", { request });
   }

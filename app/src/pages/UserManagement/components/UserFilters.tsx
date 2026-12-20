@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -51,9 +52,7 @@ export const UserFilters: React.FC<UserFiltersProps> = ({
               <SelectItem value="inactive">Not active</SelectItem>
             </SelectContent>
           </Select>
-          <div className="flex items-center text-sm text-muted-foreground whitespace-nowrap">
-            {count} users
-          </div>
+          <div className="flex items-center text-sm text-muted-foreground whitespace-nowrap">{t("{count} users", { count })}</div>
         </div>
       </CardContent>
     </Card>

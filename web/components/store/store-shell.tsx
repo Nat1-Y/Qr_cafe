@@ -8,7 +8,7 @@ import { getUser } from "@/lib/auth";
 import { useIsClient } from "@/hooks/use-is-client";
 import { locationsSection } from "./store-theme";
 
-/** Storekeepers only add items in the stores given to them. */
+/** Storekeepers only look at their stores; items come in through requests. */
 export function useIsStorekeeper() {
   const isClient = useIsClient();
   return isClient && getUser()?.role === "storekeeper";
@@ -18,6 +18,8 @@ export function useIsStorekeeper() {
 function backFor(pathname: string, storekeeper: boolean): { href: string; title: string } | null {
   if (pathname === "/dashboard/store") return null;
   if (pathname.startsWith("/dashboard/store/requests")) return { href: "/dashboard/store", title: "Store" };
+  // Storekeepers open Items sold from their menu.
+  if (pathname === "/dashboard/store/sold" && storekeeper) return null;
   if (pathname === locationsSection.href) return storekeeper ? null : { href: "/dashboard/store", title: "Store" };
   return { href: locationsSection.href, title: storekeeper ? "My stores" : "Store locations" };
 }

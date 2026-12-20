@@ -1,3 +1,4 @@
+import { tn } from '@/i18n';
 import { Plus, TrendingDown } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -157,7 +158,7 @@ export const RecordTransactionTab = ({
                       <p className="text-xs text-muted-foreground">{new Date(payment.payment_date).toLocaleDateString()}{payment.notes ? ` · ${payment.notes}` : ''}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      {linkedTxns.length > 0 && <Badge variant="secondary">{linkedTxns.length} uses{linkedTxns.length > 1 ? 's' : ''}</Badge>}
+                      {linkedTxns.length > 0 && <Badge variant="secondary">{tn(linkedTxns.length, '{n} use', '{n} uses')}</Badge>}
                       <span className="text-muted-foreground text-xs">{isOpen ? '▲' : '▼'}</span>
                     </div>
                   </div>

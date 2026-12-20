@@ -1,21 +1,15 @@
-import {
-  ArrowLeftRightIcon,
-  Link2Icon,
-  ScrollTextIcon,
-  UploadIcon,
-  WarehouseIcon,
-  type IconType,
-} from "@/components/icons";
+import { WarehouseIcon, type IconType } from "@/components/icons";
 import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
 import type { ResourceId } from "@/lib/permissions";
 import { humanize } from "@/lib/format";
+import { t } from "@/lib/i18n";
+import { bottleSize, inBottles, type StockItem } from "@/lib/inventory/stock";
 
 // Colours, words and the list of sections for the Store pages. One place,
 // so every Store screen looks and speaks the same.
 //
 // Words used everywhere in the Store:
-//   Store · Store locations / store · item · New item · Add · Move items ·
-//   Item history · Pack contents · Add many items
+//   Store · Store locations / store · item · New item · Add · Edit
 
 /** Colours handed out to items and locations. */
 export const storePalette: Tone[] = [
@@ -78,6 +72,30 @@ export function stockStatus(qty: number, min: unknown): StockStatus {
 /** Plain number: no long tails after the dot. */
 export const qtyText = (n: number) => String(Number(n.toFixed(2)));
 
+/** "shots" for 27 shots, "bottle" for 1 bottle, in the language shown. Other units stay as they are. */
+export const unitWord = (n: number, unit: string) =>
+  unit === "shot" || unit === "bottle" ? t(n === 1 ? unit : `${unit}s`) : unit;
+
+/** An amount as number + unit pairs: full bottles first, then loose shots (0 bottles is left out). */
+export function amountParts(
+  qty: number,
+  item: Pick<StockItem, "unit" | "base_unit" | "pieces_per_unit">,
+): [number, string][] {
+  const unit = item.base_unit || item.unit;
+  const parts = inBottles(qty, bottleSize(item));
+  if (!parts || parts.bottles === 0) return [[qty, unit]];
+  return parts.loose ? [[parts.bottles, "bottle"], [parts.loose, unit]] : [[parts.bottles, "bottle"]];
+}
+
+/** An amount in words: "5 bottles + 27 shots" for drinks kept by the shot, else "4 kg". */
+export function amountText(qty: number, item: Pick<StockItem, "unit" | "base_unit" | "pieces_per_unit">): string {
+  const unit = item.base_unit || item.unit;
+  const parts = inBottles(qty, bottleSize(item));
+  if (!parts) return `${qtyText(qty)} ${unitWord(qty, unit)}`;
+  const bottles = `${parts.bottles} ${unitWord(parts.bottles, "bottle")}`;
+  return parts.loose ? `${bottles} + ${qtyText(parts.loose)} ${unitWord(parts.loose, unit)}` : bottles;
+}
+
 export type StoreLink = {
   key: string;
   title: string;
@@ -99,46 +117,6 @@ export const locationsSection: StoreLink = {
 
 /** The page of one store. */
 export const storeHref = (id: string) => `/dashboard/store/locations/${id}`;
-
-/**
- * Extra tools shown on a store page for managers (never for storekeepers).
- * `withPlace` tools open already looking at that store.
- */
-export const storeTools: (StoreLink & { withPlace?: boolean })[] = [
-  {
-    key: "transfers",
-    title: "Move items",
-    href: "/dashboard/inventory/transfers",
-    icon: ArrowLeftRightIcon,
-    tone: tones.sky,
-    resource: "transfers",
-  },
-  {
-    key: "ledger",
-    title: "Item history",
-    href: "/dashboard/inventory/ledger",
-    icon: ScrollTextIcon,
-    tone: tones.rose,
-    resource: "inventory",
-    withPlace: true,
-  },
-  {
-    key: "links",
-    title: "Pack contents",
-    href: "/dashboard/inventory/links",
-    icon: Link2Icon,
-    tone: tones.mint,
-    resource: "inventory",
-  },
-  {
-    key: "bulk",
-    title: "Add many items",
-    href: "/dashboard/inventory/bulk-import",
-    icon: UploadIcon,
-    tone: tones.sun,
-    resource: "inventory",
-  },
-];
 
 /** The location types the server accepts, with their plain names. */
 export const LOCATION_TYPES = ["storage", "prep_station", "retail", "cold_storage"].map((value) => ({

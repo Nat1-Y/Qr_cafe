@@ -127,15 +127,17 @@ export class TelegramBotService {
     return { name: m[1].toLowerCase(), arg: (m[3] ?? "").trim(), addressedElsewhere: elsewhere };
   }
 
-  private langFor(chatLinks: LinkRow[], telegramLang?: string): Lang {
+  // A chat with no link yet gets Amharic, like the rest of the system. (Telegram
+  // has no Amharic of its own, so its language setting is almost always English.)
+  private langFor(chatLinks: LinkRow[], _telegramLang?: string): Lang {
     if (chatLinks[0]) return asLang(chatLinks[0].language);
-    return telegramLang === "am" ? "am" : "en";
+    return "am";
   }
 
   private async connect(msg: TelegramMessage, code: string) {
     const chatId = String(msg.chat.id);
     const res = await this.links.redeem(code, msg.chat, msg.from);
-    const fallbackLang: Lang = msg.from?.language_code === "am" ? "am" : "en";
+    const fallbackLang: Lang = "am";
     if (!res.ok) {
       const t = bot(fallbackLang);
       const html = res.reason === "needs_private" ? t.codeNeedsPrivate : res.reason === "needs_group" ? t.codeNeedsGroup : t.codeBad;

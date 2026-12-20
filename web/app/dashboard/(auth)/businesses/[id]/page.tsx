@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -14,7 +15,7 @@ import {
   BanknoteIcon,
   UsersIcon,
 } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +43,7 @@ import { BrandBadge } from "@/components/brand/brand-badge";
 import { BusinessBrandCard } from "@/components/brand/business-brand-card";
 import { BusinessLinkCard } from "@/components/brand/business-link-card";
 import { OwnerPasswordCard } from "@/components/brand/owner-password-card";
+import { PurchaseStepsCard } from "@/components/brand/purchase-steps-card";
 import { NO_BRAND, businessLogoSrc, type BrandInfo } from "@/lib/branding";
 
 type Branch = { id: string; name: string; slug: string; is_active: boolean };
@@ -70,6 +72,7 @@ type Business = {
   plan: string;
   max_branches: number | null;
   is_active: boolean;
+  meta?: { purchase_fb_check?: boolean } | null;
   brand?: BrandInfo;
   owner: { id: string; username: string | null; name: string } | null;
   branches: Branch[];
@@ -313,13 +316,13 @@ export default function BusinessDetailPage() {
           label="Orders"
           icon={ReceiptTextIcon}
           value={biz.stats.orders.toLocaleString()}
-          sub={`${biz.stats.orders_today.toLocaleString()} today`}
+          sub={t("{localeString} today", { localeString: biz.stats.orders_today.toLocaleString() })}
         />
         <StatCard
           label="Money in"
           icon={BanknoteIcon}
           value={formatETB(biz.stats.revenue)}
-          sub={`${formatETB(biz.stats.revenue_today)} today`}
+          sub={t("{amount} today", { amount: formatETB(biz.stats.revenue_today) })}
         />
         <StatCard
           label="Staff"
@@ -360,6 +363,14 @@ export default function BusinessDetailPage() {
       <BusinessLinkCard businessId={biz.id} slug={biz.slug} onChange={(slug) => setBiz((b) => (b ? { ...b, slug } : b))} />
 
       <OwnerPasswordCard owner={biz.owner} />
+
+      <PurchaseStepsCard
+        businessId={biz.id}
+        on={biz.meta?.purchase_fb_check === true}
+        branches={biz.branches}
+        users={biz.users}
+        onChange={(on) => setBiz((b) => (b ? { ...b, meta: { ...(b.meta ?? {}), purchase_fb_check: on } } : b))}
+      />
 
       <BusinessBrandCard
         businessId={biz.id}
@@ -487,7 +498,7 @@ export default function BusinessDetailPage() {
       <Dialog open={addUserOpen} onOpenChange={setAddUserOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add user to {biz.name}</DialogTitle>
+            <DialogTitle>{t("Add user to {name}", { name: biz.name })}</DialogTitle>
           </DialogHeader>
           <form onSubmit={submitUser} className="space-y-4">
             <div className="space-y-1.5">
@@ -535,7 +546,7 @@ export default function BusinessDetailPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">
-                  Branch{roleNeedsBranch ? "" : " (n/a)"}
+                  {roleNeedsBranch ? t("Branch") : t("Branch (not needed)")}
                 </label>
                 <select
                   className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 w-full"

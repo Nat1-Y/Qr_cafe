@@ -1,9 +1,10 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRightIcon, Loader2, RefreshCwIcon } from "@/components/icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -389,7 +390,7 @@ function OrganizationOrdersTab() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge variant="secondary">{activeCount} active</Badge>
+          <Badge variant="secondary">{t("{activeCount} active", { activeCount })}</Badge>
           <Button variant="outline" onClick={load} disabled={loading}>
             <RefreshCwIcon className={`mr-2 size-4 ${loading ? "animate-spin" : ""}`} />
             Refresh

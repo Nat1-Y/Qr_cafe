@@ -1,0 +1,55 @@
+// Cash in: the control person takes each cashier's cash at closing time.
+// Server: backend/src/modules/cash-in.
+import { apiFetch } from "./api";
+
+export const CONTROL_ROLE = "control_person";
+
+export type CashSwitch = { on: boolean; on_at: string | null; start_at: string | null };
+
+export type CashierCash = {
+  cashier_id: string;
+  name: string | null;
+  cash: number;
+  payments: number;
+  last_handover: string | null;
+};
+
+export type CashRecord = {
+  id: string;
+  cashier_id: string;
+  cashier_name: string | null;
+  system_cash: number;
+  received: number;
+  difference: number;
+  at: string;
+  by_name: string | null;
+  note: string | null;
+};
+
+export type MyExpense = { id: string; what: string; amount: number; at: string };
+export type MyExpenses = { expenses: MyExpense[]; total: number };
+
+export type CashToday = { switch: CashSwitch; cashiers: CashierCash[]; received: CashRecord[] };
+export type CashHistory = { records: CashRecord[]; system_cash: number; received: number; difference: number };
+
+const qs = (p: Record<string, string | undefined>) => {
+  const s = new URLSearchParams(Object.entries(p).filter(([, v]) => v) as [string, string][]).toString();
+  return s ? `?${s}` : "";
+};
+
+export const CashIn = {
+  today: (): Promise<CashToday> => apiFetch("/cash-in/today").then((d) => d.data),
+  receive: (body: { cashier_id: string; amount: number; note?: string }): Promise<{ all_done: boolean }> =>
+    apiFetch("/cash-in/receive", { method: "POST", body: JSON.stringify(body) }).then((d) => d.data),
+  setSwitch: (on: boolean): Promise<CashSwitch> =>
+    apiFetch("/cash-in/switch", { method: "PUT", body: JSON.stringify({ on }) }).then((d) => d.data),
+  addExpense: (body: { what: string; amount: number }): Promise<MyExpense> =>
+    apiFetch("/cash-in/expenses", { method: "POST", body: JSON.stringify(body) }).then((d) => d.data),
+  myExpenses: (): Promise<MyExpenses> => apiFetch("/cash-in/expenses").then((d) => d.data),
+  history: (from?: string, to?: string): Promise<CashHistory> =>
+    apiFetch(`/cash-in/history${qs({ from, to })}`).then((d) => d.data),
+};
+
+/** Name shown for a cashier ("none" = cash with no name written on it). */
+export const cashierName = (id: string, name: string | null) =>
+  name || (id === "none" ? "No name" : "Cashier");

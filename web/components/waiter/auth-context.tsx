@@ -9,13 +9,15 @@ import React, {
   useState,
 } from "react";
 import {
+  getWaiterToken,
   getWaiterUser,
-  isWaiterAuthenticated,
+  keepWaiterSignedIn,
   setWaiterUser,
   waiterLogin,
   waiterLogout,
   type WaiterUser,
 } from "@/lib/waiter/auth";
+import { keepDeviceEnrollment } from "@/lib/waiter/device";
 
 interface WaiterAuthContextValue {
   user: WaiterUser | null;
@@ -35,27 +37,24 @@ export function WaiterAuthProvider({
 }) {
   const [user, setUser] = useState<WaiterUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
-    const next = isWaiterAuthenticated() ? getWaiterUser() : null;
-    if (!next) waiterLogout();
-    setUser(next);
-    setSignedIn(!!next);
+    keepDeviceEnrollment();
+    keepWaiterSignedIn();
+    // No sign-in left (it ran out): not signed in, whatever is saved.
+    setUser(getWaiterToken() ? getWaiterUser() : null);
     setLoading(false);
   }, []);
 
   const login = useCallback(async (name: string, pin: string) => {
     const u = await waiterLogin(name, pin);
     setUser(u);
-    setSignedIn(true);
     return u;
   }, []);
 
   const logout = useCallback(() => {
     waiterLogout();
     setUser(null);
-    setSignedIn(false);
   }, []);
 
   const updateUser = useCallback((next: WaiterUser) => {
@@ -65,7 +64,7 @@ export function WaiterAuthProvider({
 
   return (
     <WaiterAuthContext.Provider
-      value={{ user, loading, isAuthenticated: signedIn, login, logout, updateUser }}
+      value={{ user, loading, isAuthenticated: !!user, login, logout, updateUser }}
     >
       {children}
     </WaiterAuthContext.Provider>

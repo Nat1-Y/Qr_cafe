@@ -1,20 +1,21 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { t } from "@/lib/i18n";
+import { toast } from "@/lib/i18n/toast";
 
-import { CheckIcon, ChevronDownIcon, Loader2Icon, PlusIcon } from "@/components/icons";
+import { CheckIcon, ChevronDownIcon, Loader2Icon, MinusIcon, PlusIcon, Trash2Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { UnitSelect } from "@/components/inventory/UnitSelect";
 import { Inventory } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import type { Tone } from "@/components/layout/sidebar/nav-data";
-import type { StockItem, StockPlace } from "@/lib/inventory/stock";
-import { qtyText, toneFor } from "./store-theme";
+import { bottleSize, inBottles, type StockItem, type StockPlace } from "@/lib/inventory/stock";
+import { amountText, toneFor } from "./store-theme";
 
 const sameName = (a: string, b: string) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -24,6 +25,124 @@ function wholeNumber(text: string): number | null {
   const n = Number(text);
   return Number.isInteger(n) && n >= 0 ? n : null;
 }
+
+/** A number with big − and + buttons, so nobody has to type. */
+function AmountField({
+  id,
+  label,
+  value,
+  onChange,
+  tone,
+  autoFocus,
+  inputRef,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  tone: Tone;
+  autoFocus?: boolean;
+  inputRef?: React.Ref<HTMLInputElement>;
+}) {
+  const now = Math.floor(Number(value) || 0);
+  const step = (by: number) => onChange(String(Math.max(0, now + by)));
+  const button = cn(
+    "grid size-14 shrink-0 place-items-center rounded-2xl outline-none transition-[filter] hover:brightness-95",
+    "focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-40",
+    tone.tile,
+    tone.ink,
+  );
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center gap-3">
+        <button type="button" aria-label="One less" className={button} disabled={now <= 0} onClick={() => step(-1)}>
+          <MinusIcon className="size-6" />
+        </button>
+        <Input
+          id={id}
+          ref={inputRef}
+          autoFocus={autoFocus}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          step={1}
+          placeholder="0"
+          className="h-14 min-w-0 flex-1 text-center text-2xl font-semibold"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button type="button" aria-label="One more" className={button} onClick={() => step(1)}>
+          <PlusIcon className="size-6" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * How much of an item, always handed on in its small unit. A drink kept by the
+ * shot gets two boxes, Bottles and Shots, like the paper bar book.
+ */
+function StockAmountField({
+  id,
+  label,
+  item,
+  value,
+  onChange,
+  ...rest
+}: {
+  id: string;
+  label: string;
+  item: StockItem | null;
+  value: string;
+  onChange: (value: string) => void;
+  tone: Tone;
+  autoFocus?: boolean;
+  inputRef?: React.Ref<HTMLInputElement>;
+}) {
+  const per = bottleSize(item);
+  const start = value.trim() === "" ? null : inBottles(Number(value), per);
+  const [bottles, setBottles] = useState(start ? String(start.bottles) : "");
+  const [loose, setLoose] = useState(start ? String(start.loose) : "");
+  if (!per || !item) return <AmountField id={id} label={label} value={value} onChange={onChange} {...rest} />;
+
+  function change(b: string, l: string) {
+    setBottles(b);
+    setLoose(l);
+    if (b.trim() === "" && l.trim() === "") return onChange("");
+    const full = b.trim() === "" ? 0 : wholeNumber(b);
+    const extra = l.trim() === "" ? 0 : wholeNumber(l);
+    // A wrong number in a box is passed on as wrong, so Save says so.
+    onChange(full === null || extra === null ? "wrong" : String(full * per + extra));
+  }
+  const { tone, autoFocus, inputRef } = rest;
+  return (
+    <fieldset className="space-y-4">
+      <legend className="sr-only">{label}</legend>
+      <AmountField
+        id={id}
+        label={t("Bottles")}
+        value={bottles}
+        onChange={(b) => change(b, loose)}
+        tone={tone}
+        autoFocus={autoFocus}
+        inputRef={inputRef}
+      />
+      <AmountField
+        id={`${id}-loose`}
+        label={item.base_unit === "shot" ? t("Shots") : item.base_unit}
+        value={loose}
+        onChange={(l) => change(bottles, l)}
+        tone={tone}
+      />
+    </fieldset>
+  );
+}
+
+/** "Low stock alert", with the unit for drinks kept by the shot. */
+const alertLabel = (item: StockItem | null) =>
+  bottleSize(item) && item?.base_unit === "shot" ? t("Low stock alert (shots)") : t("Low stock alert");
 
 // ── New item: name, unit, how many, low stock alert ─────────────────────
 
@@ -114,7 +233,7 @@ export function NewItemDialog({
       toast.success(
         res.created
           ? `${cleanName} added to ${place.name}`
-          : `Added ${howMany} ${shownUnit} of ${known?.name ?? cleanName}`,
+          : `Added ${known ? amountText(howMany, known) : `${howMany} ${shownUnit}`} of ${known?.name ?? cleanName}`,
       );
       onOpenChange(false);
       await onSaved();
@@ -130,9 +249,6 @@ export function NewItemDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>New item</DialogTitle>
-          <DialogDescription>
-            Into <span className={cn("font-semibold", tone.ink)}>{place.name}</span>
-          </DialogDescription>
         </DialogHeader>
 
         <form
@@ -151,6 +267,7 @@ export function NewItemDialog({
                   autoFocus
                   autoComplete="off"
                   placeholder="Type a name or pick one"
+                  className="h-12 text-base"
                   value={name}
                   onChange={(e) => {
                     changeName(e.target.value);
@@ -167,6 +284,7 @@ export function NewItemDialog({
                 <Button
                   type="button"
                   variant="outline"
+                  className="h-12"
                   aria-label="Show this store's items"
                   aria-expanded={listOpen}
                   onMouseDown={(e) => e.preventDefault()}
@@ -191,7 +309,7 @@ export function NewItemDialog({
                           aria-selected={chosen}
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => pick(item)}
-                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted">
+                          className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-base outline-none hover:bg-muted focus-visible:bg-muted">
                           <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg text-xs font-semibold text-white uppercase", t.bold)}>
                             {item.name.trim().charAt(0) || "?"}
                           </span>
@@ -205,12 +323,8 @@ export function NewItemDialog({
                 </ul>
               )}
             </div>
-            {known ? (
-              <p className={cn("text-xs font-medium", tone.ink)}>
-                Known item. What you enter is added to it.
-              </p>
-            ) : (
-              name.trim() !== "" && <p className="text-xs text-muted-foreground">A new item.</p>
+            {known && (
+              <p className={cn("text-sm font-medium", tone.ink)}>Known item. What you enter is added to it.</p>
             )}
           </div>
 
@@ -218,51 +332,47 @@ export function NewItemDialog({
           <div className="space-y-2">
             <Label>Unit</Label>
             {known ? (
-              <div className={cn("flex h-10 items-center rounded-field px-3.5 text-sm font-semibold", tone.tile, tone.ink)}>
+              <div className={cn("flex h-12 items-center rounded-field px-3.5 text-base font-semibold", tone.tile, tone.ink)}>
                 {shownUnit}
               </div>
             ) : (
-              <UnitSelect value={unit} onChange={setUnit} />
+              <UnitSelect value={unit} onChange={setUnit} className="h-12 text-base" />
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            {/* 3 · How many */}
-            <div className="space-y-2">
-              <Label htmlFor="new-item-qty">How many</Label>
-              <Input
-                id="new-item-qty"
-                ref={qtyRef}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                placeholder="0"
-                value={qty}
-                onChange={(e) => setQty(e.target.value)}
-              />
-            </div>
-            {/* 4 · Low stock alert */}
-            <div className="space-y-2">
-              <Label htmlFor="new-item-min">Low stock alert</Label>
-              <Input
-                id="new-item-min"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                placeholder="Warn below…"
-                value={min}
-                onChange={(e) => setMin(e.target.value)}
-              />
-            </div>
+          {/* 3 · How many */}
+          <StockAmountField
+            key={known?.id ?? "new"}
+            id="new-item-qty"
+            label="How many"
+            item={known}
+            value={qty}
+            onChange={setQty}
+            tone={tone}
+            inputRef={qtyRef}
+          />
+
+          {/* 4 · Low stock alert */}
+          <div className="space-y-2">
+            <Label htmlFor="new-item-min">{alertLabel(known)}</Label>
+            <Input
+              id="new-item-min"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              placeholder="Warn below…"
+              className="h-12 text-base"
+              value={min}
+              onChange={(e) => setMin(e.target.value)}
+            />
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+            <Button type="button" variant="outline" className="h-12 text-base" onClick={() => onOpenChange(false)} disabled={saving}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} className={cn("text-white", tone.bold)}>
+            <Button type="submit" disabled={saving} className={cn("h-12 px-8 text-base text-white", tone.bold)}>
               {saving ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
               Add
             </Button>
@@ -304,7 +414,7 @@ export function AddMoreDialog({
     setSaving(true);
     try {
       await Inventory.storeAdd({ location_id: place.id, item_id: item.id, name: item.name, unit, quantity: n });
-      toast.success(`Added ${n} ${unit} of ${item.name}`);
+      toast.success(`Added ${amountText(n, item)} of ${item.name}`);
       onClose();
       await onSaved();
     } catch (e) {
@@ -318,10 +428,7 @@ export function AddMoreDialog({
     <Dialog open={item !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Add {item?.name}</DialogTitle>
-          <DialogDescription>
-            {place.name} has {qtyText(current)} {unit} now.
-          </DialogDescription>
+          <DialogTitle>{t("Add {name}", { name: item?.name ?? "" })}</DialogTitle>
         </DialogHeader>
         <form
           className="space-y-5"
@@ -329,31 +436,25 @@ export function AddMoreDialog({
             e.preventDefault();
             save();
           }}>
-          <div className="space-y-2">
-            <Label htmlFor="add-more-qty">How many to add ({unit})</Label>
-            <Input
-              id="add-more-qty"
-              autoFocus
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              placeholder="0"
-              className="h-14 text-center text-2xl font-semibold"
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-            />
-            {!!n && (
-              <p className={cn("rounded-2xl px-4 py-2 text-center text-sm font-medium", tone.tile, tone.ink)}>
-                New amount: {qtyText(current + n)} {unit}
-              </p>
-            )}
-          </div>
+          <StockAmountField
+            id="add-more-qty"
+            label="How many to add"
+            item={item}
+            value={qty}
+            onChange={setQty}
+            tone={tone}
+            autoFocus
+          />
+          {/* What is there now, and what it becomes. */}
+          <p className={cn("rounded-2xl px-4 py-3 text-center text-xl font-semibold tabular-nums", tone.tile, tone.ink)}>
+            {item && amountText(current, item)}
+            {item && !!n && ` → ${amountText(current + n, item)}`}
+          </p>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+            <Button type="button" variant="outline" className="h-12 text-base" onClick={onClose} disabled={saving}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} className={cn("text-white", tone.bold)}>
+            <Button type="submit" disabled={saving} className={cn("h-12 px-8 text-base text-white", tone.bold)}>
               {saving ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
               Add
             </Button>
@@ -366,18 +467,30 @@ export function AddMoreDialog({
 
 // ── Edit an item (managers only) ─────────────────────────────────────────
 
+/** Everything a manager changes about an item, in one form. */
 export function EditItemDialog({
   item,
+  place,
+  tone,
+  current,
   onClose,
   onSaved,
+  onDelete,
 }: {
   item: StockItem | null;
+  place: StockPlace;
+  tone: Tone;
+  /** Amount in this store now. */
+  current: number;
   onClose: () => void;
   onSaved: () => Promise<void> | void;
+  onDelete?: () => void;
 }) {
   // The page gives this dialog a new key for each item, so it starts filled in.
   const [name, setName] = useState(item?.name ?? "");
   const [unit, setUnit] = useState(item ? item.base_unit || item.unit : "");
+  const [startQty] = useState(String(current));
+  const [qty, setQty] = useState(startQty);
   const [min, setMin] = useState(item && Number(item.min_quantity) > 0 ? String(item.min_quantity) : "");
   const [saving, setSaving] = useState(false);
 
@@ -385,6 +498,10 @@ export function EditItemDialog({
     if (!item) return;
     if (!name.trim()) return toast.error("Enter the item name.");
     if (!unit.trim()) return toast.error("Pick a unit.");
+    // The amount is sent only when it was changed here, so fixing a name
+    // never undoes a sale that happened while this form was open.
+    const amount = qty === startQty ? undefined : wholeNumber(qty);
+    if (amount === null) return toast.error("Enter how many, as a whole number.");
     const warn = min.trim() === "" ? 0 : wholeNumber(min);
     if (warn === null) return toast.error("Low stock alert must be a whole number.");
     // A simple item has one unit; a pack item (box of 12 pieces) keeps its big unit.
@@ -397,6 +514,7 @@ export function EditItemDialog({
         ...(simple ? { unit: unit.trim() } : {}),
         min_quantity: warn,
       });
+      if (amount !== undefined) await Inventory.setQuantity(item.id, { location_id: place.id, quantity: amount });
       toast.success("Item saved");
       onClose();
       await onSaved();
@@ -421,14 +539,20 @@ export function EditItemDialog({
           }}>
           <div className="space-y-2">
             <Label htmlFor="edit-item-name">Name</Label>
-            <Input id="edit-item-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+            <Input
+              id="edit-item-name"
+              className="h-12 text-base"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </div>
           <div className="space-y-2">
             <Label>Unit</Label>
-            {item && <UnitSelect key={item.id} value={unit} onChange={setUnit} />}
+            {item && <UnitSelect key={item.id} value={unit} onChange={setUnit} className="h-12 text-base" />}
           </div>
+          <StockAmountField id="edit-item-qty" label="How many now" item={item} value={qty} onChange={setQty} tone={tone} />
           <div className="space-y-2">
-            <Label htmlFor="edit-item-min">Low stock alert</Label>
+            <Label htmlFor="edit-item-min">{alertLabel(item)}</Label>
             <Input
               id="edit-item-min"
               type="number"
@@ -436,15 +560,27 @@ export function EditItemDialog({
               min={0}
               step={1}
               placeholder="Warn below…"
+              className="h-12 text-base"
               value={min}
               onChange={(e) => setMin(e.target.value)}
             />
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+            {onDelete && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-12 text-base text-destructive hover:bg-destructive/10 sm:mr-auto"
+                onClick={onDelete}
+                disabled={saving}>
+                <Trash2Icon />
+                Delete
+              </Button>
+            )}
+            <Button type="button" variant="outline" className="h-12 text-base" onClick={onClose} disabled={saving}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving} className={cn("h-12 px-8 text-base text-white", tone.bold)}>
               Save
             </Button>
           </DialogFooter>

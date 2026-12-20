@@ -1,6 +1,7 @@
+import { t } from "@/i18n";
 import { useCallback, useEffect, useState } from 'react';
 import { BellRing, Check, Printer, QrCode, ReceiptText } from "@/components/icons";
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { api as httpApi } from '@/infrastructure/api/http-client';
@@ -117,13 +118,10 @@ export function QrAssistAlerts() {
           >
             <Icon className="size-5 shrink-0" aria-hidden />
             <p className="min-w-0 flex-1 text-sm">
-              <span className="font-semibold">
-                Table {r.table_number}
-                {r.table_label ? ` (${r.table_label})` : ''}
-              </span>{' '}
+              <span className="font-semibold">{t("Table {table_number}{value}", { table_number: r.table_number, value: r.table_label ? ` (${r.table_label})` : '' })}</span>{' '}
               {bill ? 'is asking for the bill' : 'is calling a waiter'}
-              {r.order_numbers.length ? ` · order ${r.order_numbers.map((n) => `#${n}`).join(', ')}` : ''}
-              {` · ${r.waiter_name ? `${r.waiter_name}'s table` : 'no waiter'}`}
+              {r.order_numbers.length ? ` · ${t('order {list}', { list: r.order_numbers.map((n) => `#${n}`).join(', ') })}` : ''}
+              {` · ${r.waiter_name ? t("{name}'s table", { name: r.waiter_name }) : t('no waiter')}`}
             </p>
             <Button size="sm" variant="outline" onClick={() => void dismiss(r.id)}>
               <Check /> On it

@@ -4,6 +4,7 @@
 
 import { apiFetch, tokenRole } from "./api";
 import { roleLabel } from "./auth";
+import { hasFixedPages, ownFirstPage, roleMayOpen } from "./role-pages";
 
 // Read the signed-in user's role straight from storage to avoid a circular
 // import with lib/auth.ts (which calls fetchMyPermissions here on login).
@@ -65,10 +66,10 @@ export const RESOURCES: { id: ResourceId; label: string; routes: string[] }[] = 
   { id: "items_sold", label: "Items sold", routes: ["/dashboard/payments/items"] },
   { id: "payments", label: "Payments", routes: ["/dashboard/payments"] },
   { id: "tables", label: "Tables", routes: ["/dashboard/tables"] },
-  { id: "menu", label: "Menu", routes: ["/dashboard/menu"] },
+  { id: "menu", label: "Menu", routes: ["/dashboard/menu", "/dashboard/fb"] },
   { id: "stock_locations", label: "Store locations", routes: ["/dashboard/inventory/locations"] },
   { id: "transfers", label: "Move items", routes: ["/dashboard/inventory/transfers"] },
-  { id: "inventory", label: "Inventory", routes: ["/dashboard/inventory", "/dashboard/store/locations"] },
+  { id: "inventory", label: "Inventory", routes: ["/dashboard/inventory", "/dashboard/store/locations", "/dashboard/store/sold"] },
   { id: "staff", label: "Staff", routes: ["/dashboard/staff"] },
   // Capability-only permission (no page of its own): controls who may log
   // disciplinary penalties from the Staff → Penalties tab. Empty routes so it
@@ -108,6 +109,7 @@ const CONFIGURABLE_ROLE_VALUES = [
   "housekeeping",
   "buyer",
   "purchaser",
+  "control_person",
 ];
 
 export const CONFIGURABLE_ROLES: { value: string; readonly label: string }[] =
@@ -163,6 +165,38 @@ const STORAGE_KEY = "pa_permissions";
 // In-memory cache so `can()` is synchronous for nav/guard renders.
 let cached: PermissionMatrix | null = null;
 
+// Counts up whenever the permissions (or who is signed in) change, so the side
+// menu and the page guard draw again with the new answer.
+let version = 0;
+const listeners = new Set<() => void>();
+
+function changed() {
+  version++;
+  listeners.forEach((l) => l());
+}
+
+export const permissionsVersion = () => version;
+
+export function onPermissionsChange(listener: () => void): () => void {
+  listeners.add(listener);
+  // Someone signed in or out in another tab of this browser.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key !== null && e.key !== STORAGE_KEY && e.key !== "pa_user") return;
+    cached = null;
+    changed();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+/** Are this person's real permissions here yet? */
+export function permissionsLoaded(): boolean {
+  return typeof window !== "undefined" && localStorage.getItem(STORAGE_KEY) !== null;
+}
+
 function readCache(): PermissionMatrix {
   if (cached) return cached;
   if (typeof window === "undefined") return allAllowedMatrix();
@@ -180,11 +214,13 @@ export function setPermissions(matrix: PermissionMatrix) {
   if (typeof window !== "undefined") {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(matrix));
   }
+  changed();
 }
 
 export function clearPermissions() {
   cached = null;
   if (typeof window !== "undefined") localStorage.removeItem(STORAGE_KEY);
+  changed();
 }
 
 // Fetch the signed-in user's effective matrix and cache it. Called after login
@@ -200,11 +236,8 @@ export async function fetchMyPermissions(): Promise<PermissionMatrix> {
   } catch {
     // On failure keep what was loaded before. With nothing loaded, owners
     // still see everything, but staff never do: a failed load must not open
-    // the owner's pages to them.
-    if (typeof window !== "undefined" && localStorage.getItem(STORAGE_KEY)) return readCache();
-    const m = fallbackMatrix();
-    setPermissions(m);
-    return m;
+    // the owner's pages to them. It isn't saved, so the next try still counts.
+    return permissionsLoaded() ? readCache() : fallbackMatrix();
   }
 }
 
@@ -227,42 +260,35 @@ export function resourceForPath(pathname: string): ResourceId | null {
   return best?.id ?? null;
 }
 
-// The dashboard route a role should land on after sign-in: its own dashboard
-// where possible, else the first page it's allowed to read.
 /**
- * Storekeepers see only their stores, their requests and their profile;
- * purchasers only what they must buy. Any other page sends them home.
+ * May this role open this page? "wait" = their permissions aren't here yet, so
+ * show nothing of the page until they are.
  */
-export const STOREKEEPER_PAGES = ["/dashboard/store", "/dashboard/requests", "/dashboard/profile"];
-export const PURCHASER_PAGES = ["/dashboard/purchases", "/dashboard/requests/history", "/dashboard/profile"];
-
-const under = (pages: string[], pathname: string) =>
-  pages.some((p) => pathname === p || pathname.startsWith(p + "/"));
-
-export function storekeeperMayOpen(pathname: string): boolean {
-  return under(STOREKEEPER_PAGES, pathname);
+export function pageAccess(role: string | null | undefined, pathname: string): "yes" | "no" | "denied" | "wait" {
+  if (!roleMayOpen(role, pathname)) return "no";
+  if (isAllAccessRole(role) || hasFixedPages(role)) return "yes";
+  const resource = resourceForPath(pathname);
+  if (!resource) return "yes";
+  if (!permissionsLoaded()) return "wait";
+  return can(resource, "read") ? "yes" : "denied";
 }
 
-/** For roles with a fixed short list of pages: may they open this one? (true for other roles) */
-export function fixedRoleMayOpen(role: string | null | undefined, pathname: string): boolean {
-  if (role === "storekeeper") return under(STOREKEEPER_PAGES, pathname);
-  if (role === "purchaser") return under(PURCHASER_PAGES, pathname);
-  return true;
-}
-
+// The dashboard route a role should land on after sign-in: its own page where
+// it has one, else the first page it's allowed to read.
 export function landingRoute(role?: string | null): string {
-  if (role === "super_admin") return "/dashboard/overview";
-  if (role === "owner" || role === "business_admin") return "/dashboard/home";
-  if (role === "fb_manager" && can("menu")) return "/dashboard/fb";
-  // Cleaning staff go straight to their list.
-  if (role === "housekeeping" && can("housekeeping")) return "/dashboard/housekeeping";
-  // Storekeepers start on their own stores; buyers on Buying.
-  if (role === "storekeeper") return "/dashboard/store/locations";
-  if (role === "purchaser") return "/dashboard/purchases";
-  if (role === "buyer" && can("procurement")) return "/dashboard/buying";
+  const own = ownFirstPage(role);
+  if (own) {
+    // Owners, storekeepers and purchasers always have theirs. The others'
+    // page can be switched off for their role.
+    const needs: ResourceId | null = role === "fb_manager" ? "menu" : isAllAccessRole(role) || hasFixedPages(role) ? null : resourceForPath(own);
+    if (!needs || !permissionsLoaded() || can(needs)) return own;
+  }
+  // Not loaded (bad internet): the page guard loads them and decides there.
+  if (!permissionsLoaded()) return "/dashboard/orders";
   for (const r of RESOURCES) {
     // Skip capability-only resources (no route of their own, e.g. cancel-orders).
     if (r.routes[0] && can(r.id, "read")) return r.routes[0];
   }
-  return "/dashboard/home";
+  // Nothing switched on for this role: their own profile is always theirs.
+  return "/dashboard/profile";
 }

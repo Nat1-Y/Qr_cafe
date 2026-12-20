@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageSwitch } from "@/components/language-switch";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -44,7 +45,8 @@ export function SiteHeader() {
       </Button>
       <BackHome />
       <BranchSwitcher />
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        <LanguageSwitch />
         {isClient ? <NotificationBell bearer={getToken()} /> : null}
       </div>
     </header>

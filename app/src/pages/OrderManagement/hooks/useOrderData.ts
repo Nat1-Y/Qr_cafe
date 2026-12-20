@@ -1,6 +1,7 @@
+import { isSectionPayment } from '@/lib/sections';
 import { useState, useEffect } from 'react';
 import api from '@/application';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { getLocalDb, localDbTables } from '@/db/localDb';
 import { useHistoryLookbackDays } from '@/shared/hooks/useHistoryLookbackDays';
 import { humanize } from '@/lib/format';
@@ -122,7 +123,7 @@ export const useOrderData = (showCreateModal: boolean, user: any) => {
         if (cancelled) return;
         const paymentsList = resp?.data?.data?.payments ?? resp?.data?.payments ?? [];
         const paid = (Array.isArray(paymentsList) ? paymentsList : [])
-          .filter((p) => String(p?.status || '').trim().toLowerCase() === 'paid')
+          .filter((p) => String(p?.status || '').trim().toLowerCase() === 'paid' && !isSectionPayment(p))
           .map((p) => (p?.order_id != null ? String(p.order_id) : null))
           .filter(Boolean) as string[];
         setPaidOrderIdSet(new Set(paid));

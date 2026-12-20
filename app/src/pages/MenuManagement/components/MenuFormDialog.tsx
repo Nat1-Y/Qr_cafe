@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Check, Plus, X } from '@/components/icons';
 import { Label } from '@/components/ui/label';
@@ -282,7 +283,7 @@ export const MenuFormDialog: React.FC<MenuFormDialogProps> = ({
                       type="button"
                       onClick={() => set({ predefined_notes: notes.filter((n) => n !== note) })}
                       className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                      aria-label={`Remove ${note}`}
+                      aria-label={t("Remove {note}", { note })}
                     >
                       <X className="size-3.5" />
                     </button>

@@ -6,9 +6,10 @@ import { users } from "../../db/tables/users.table";
 import { businesses } from "../../db/tables/businesses.table";
 import { isAllAccessRole } from "../../common/permissions/permissions.constants";
 import { normalizeRole } from "../../common/permissions/roles";
+import { WebPushService } from "../web-push/web-push.service";
 import { NotificationsGateway } from "./notifications.gateway";
 
-export type NotificationKind = "buying" | "housekeeping" | "transfer" | "profit" | "debts" | "fine";
+export type NotificationKind = "buying" | "housekeeping" | "transfer" | "profit" | "debts" | "fine" | "expense";
 
 export interface NewNotification {
   businessId: string | null;
@@ -19,6 +20,8 @@ export interface NewNotification {
   link?: string | null;
   /** The same key never reaches the same person twice. */
   key: string;
+  /** How long a phone with no internet can still get it (default 3 days). */
+  keepMinutes?: number;
 }
 
 /** A person at a branch, for choosing who gets an alert. */
@@ -62,7 +65,10 @@ export function personName(u: { first_name?: string | null; last_name?: string |
 /** Saves in-app alerts (one row per person) and pushes them to open screens. */
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly gateway: NotificationsGateway) {}
+  constructor(
+    private readonly gateway: NotificationsGateway,
+    private readonly phones: WebPushService,
+  ) {}
 
   /** Give one alert to these people. Returns how many got it for the first time. */
   async push(userIds: Iterable<string | null | undefined>, n: NewNotification): Promise<number> {
@@ -85,6 +91,13 @@ export class NotificationsService {
       .onConflictDoNothing()
       .returning();
     for (const r of rows) this.gateway.toUser(r.user_id, toDto(r));
+    // Their phones too, for when the web app is closed.
+    if (rows.length) {
+      this.phones.send(
+        rows.map((r) => r.user_id),
+        { kind: n.kind, title: rows[0].title, body: rows[0].body, link: rows[0].link, tag: n.key, keepMinutes: n.keepMinutes },
+      );
+    }
     return rows.length;
   }
 

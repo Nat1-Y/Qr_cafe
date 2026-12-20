@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const baseURL = process.env.E2E_BASE_URL || "http://localhost:3000";
+
 // Smoke test of the whole ordering path against a running stack (web + API +
 // a throwaway database seeded with `pnpm db:seed-qr-demo`). CI starts that
 // stack; see .github/workflows/ci.yml. Locally:
@@ -13,7 +15,23 @@ export default defineConfig({
   workers: 1,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: process.env.E2E_BASE_URL || "http://localhost:3000",
+    baseURL,
+    // Screens open in Amharic; the tests read the English words.
+    storageState: {
+      cookies: [
+        {
+          name: "qr_lang",
+          value: "en",
+          domain: new URL(baseURL).hostname,
+          path: "/",
+          expires: -1,
+          httpOnly: false,
+          secure: false,
+          sameSite: "Lax",
+        },
+      ],
+      origins: [],
+    },
     // Staff and guests' phones are in the branch's time zone. Screens ask for
     // "today" in the device's zone, so a UTC browser (CI) near midnight would
     // ask for the wrong day.

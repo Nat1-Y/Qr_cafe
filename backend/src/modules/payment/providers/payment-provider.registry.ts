@@ -4,7 +4,6 @@ import { GatewayConfigService } from "./gateway-config.service";
 import { ChapaProvider } from "./chapa.provider";
 import { EthSwitchProvider } from "./ethswitch.provider";
 import { MockGatewayProvider } from "./mock.provider";
-import { CounterProvider } from "./counter.provider";
 import { TransferProvider } from "./transfer.provider";
 
 export interface ProviderOption {
@@ -29,7 +28,6 @@ export class PaymentProviderRegistry {
       new EthSwitchProvider(config),
       new TransferProvider(),
       new MockGatewayProvider(),
-      new CounterProvider(config),
     ]) {
       this.register(p);
     }
@@ -51,7 +49,6 @@ export class PaymentProviderRegistry {
    * How guests can pay at this branch: every real gateway the platform admin
    * switched on (Chapa first). The test gateway is offered only while none
    * is — and only where it's allowed (never on a live server by default).
-   * "Pay at the counter" (testing only) comes last, when switched on.
    * Empty means guests can't order from their phones.
    */
   async enabledOptions(branchId: string): Promise<ProviderOption[]> {
@@ -62,7 +59,6 @@ export class PaymentProviderRegistry {
     };
     for (const id of REAL_GATEWAYS) await add(id);
     if (out.length === 0) await add("mock");
-    await add("counter");
     return out;
   }
 
@@ -74,7 +70,7 @@ export class PaymentProviderRegistry {
       name: p.displayName,
       available: p.implemented,
       enabled: enabled.has(p.id),
-      test: p.id === "mock" || p.id === "counter",
+      test: p.id === "mock",
     }));
   }
 }

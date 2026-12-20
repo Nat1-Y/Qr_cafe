@@ -14,6 +14,18 @@ import {
 } from "@/infrastructure/database/local-db-query";
 import { getApproximateServerIsoString } from "@/shared/utils/serverTime";
 import { extractPersistedPaymentIds } from "@/infrastructure/adapters/orders.adapter";
+import {
+  localPaymentsFor,
+  mySections,
+  paymentsForMe,
+  sectionFinderFor,
+} from "@/infrastructure/adapters/cashier-sections";
+import {
+  isSectionPayment,
+  paymentSection,
+  sectionDues,
+  sectionPaymentsOf,
+} from "@/lib/sections";
 
 const readPayments = async () => {
   return readRows(localDbTables.payments);
@@ -94,6 +106,107 @@ const pushCreatedPayment = async (
   }
 };
 
+const okResponse = (data: any) =>
+  ({
+    data: { status: "success", data },
+    status: 200,
+    statusText: "OK",
+    headers: {},
+    config: {} as any,
+  }) as any;
+
+/** Background push for section payments. The order row is left alone: the
+ * server closes the order itself once every section is paid. */
+const pushSectionPayments = async (rows: any[], processedBy: any) => {
+  try {
+    const resp = await api.post("/orders/sync", {
+      orders: [],
+      payments: rows.map((p) => ({
+        id: p.id,
+        order_id: p.order_id,
+        amount: p.amount,
+        payment_method: p.payment_method,
+        status: p.status,
+        processed_by: processedBy,
+        description: p.description || undefined,
+        paid_at: p.actual_paid_at,
+        meta: p.meta,
+      })),
+    });
+    const persisted = extractPersistedPaymentIds(resp);
+    for (const p of rows) {
+      if (persisted && !persisted.has(String(p.id))) continue;
+      const current = await findPayment(p.id);
+      if (current?.id) await upsertPayment({ ...current, synced: 1 });
+    }
+  } catch (err) {
+    console.warn("[Section payment] Background sync failed; queued for retry", err);
+  }
+};
+
+/**
+ * A section cashier takes payment: one payment row for each of their sections
+ * that still has something to pay. The order itself only closes when every
+ * section in it is paid.
+ */
+const createSectionPayments = async (paymentData: any, sections: string[]) => {
+  const order = paymentData.order_id ? await findOrder(paymentData.order_id) : null;
+  if (!order?.id) throw new Error("We couldn't find that order on this till.");
+
+  const local = await localPaymentsFor([order]);
+  const whole = local.find(
+    (p: any) => !isSectionPayment(p) && String(p.status || "").toLowerCase() === "paid",
+  );
+  if (whole) return okResponse({ payment: whole, id: whole.id, ...whole });
+
+  const find = await sectionFinderFor([order]);
+  const before = sectionPaymentsOf(order, local);
+  const dues = sectionDues(Array.isArray(order.items) ? order.items : [], before, find);
+  const open = dues.filter((d) => d.left > 0 && sections.includes(d.department));
+  if (open.length === 0) {
+    // Paid already (a second tap, or another till was first): not an error.
+    const mine =
+      local.find((p: any) => sections.includes(paymentSection(p))) ??
+      before.find((p) => sections.includes(p.department));
+    if (mine) return okResponse({ payment: mine, ...mine });
+    throw new Error("Nothing to pay for your section.");
+  }
+
+  const now = getApproximateServerIsoString();
+  const displayTime = order.created_at ?? now;
+  const rows = open.map((due) => ({
+    id: generateLocalId(),
+    synced: 0,
+    order_id: order.id,
+    amount: due.left,
+    payment_method: paymentData.payment_method,
+    status: "paid",
+    description: paymentData.description || "",
+    // Who took it, for sending later. Not called processed_by: the money cards
+    // would then leave out this till's other payments, which don't have it.
+    taken_by: paymentData.processed_by,
+    paid_at: displayTime,
+    created_at: displayTime,
+    actual_paid_at: now,
+    updated_at: now,
+    meta: { scope: "department", department: due.department },
+  }));
+
+  // All sections paid now: show the order as finished here too. Only for an
+  // order the server already has, and still marked synced, so this till never
+  // sends "paid" ahead of the payments behind it.
+  const paidNow = new Set(open.map((d) => d.department));
+  const finished = dues.every((d) => d.left <= 0 || paidNow.has(d.department));
+  await upsertRowsAtomic([
+    ...rows.map((row) => ({ table: localDbTables.payments, row })),
+    ...(finished && Number(order.synced ?? 0) === 1
+      ? [{ table: localDbTables.orders, row: { ...order, status: "done", payment_status: "paid", synced: 1 } }]
+      : []),
+  ]);
+  void pushSectionPayments(rows, paymentData.processed_by);
+  return okResponse({ payment: rows[0], payments: rows, ...rows[0] });
+};
+
 /** Background push for a payment confirmation — see pushCreatedPayment for
  * the re-read-before-marking-synced rationale. */
 const pushPaymentConfirm = async (id: string, data: any) => {
@@ -145,6 +258,7 @@ const paymentRowChanged = (existing: any, incoming: any): boolean => {
   if (!existing) return true;
   // A local row not yet marked synced must be reconciled to the server copy.
   if (Number(existing.synced ?? 0) !== 1) return true;
+  if (paymentSection(existing) !== paymentSection(incoming)) return true;
   for (const field of PAYMENT_COMPARE_FIELDS) {
     if (String(existing[field] ?? "") !== String(incoming[field] ?? "")) {
       return true;
@@ -168,14 +282,9 @@ const promoteCashPendingToPaid = async (rows: any[]): Promise<boolean> => {
   return updated;
 };
 
-const buildPaymentsResponse = (payments: any[]) =>
-  ({
-    data: { status: "success", data: { payments } },
-    status: 200,
-    statusText: "OK",
-    headers: {},
-    config: {} as any,
-  }) as any;
+// A section cashier gets only the payments taken for their sections.
+const buildPaymentsResponse = async (payments: any[]) =>
+  okResponse({ payments: await paymentsForMe(payments) });
 
 // Read-only local payments response — no network, no reconcile loop beyond the
 // cheap cash/pending promotion. Used for the fast initial render and the
@@ -311,6 +420,7 @@ export const paymentsAdapter = {
               synced: 1,
               created_at: p.created_at,
               updated_at: p.updated_at,
+              meta: p.meta ?? existingById.get(String(p.id))?.meta,
             };
             // Only write rows that are new or actually changed.
             if (!paymentRowChanged(existingById.get(String(p.id)), incoming)) {
@@ -383,7 +493,14 @@ export const paymentsAdapter = {
         config: {} as any,
       }) as any;
 
-    if (isOnline()) {
+    // The server can't tell which cashier is at the till, so a section
+    // cashier's list is made here from the till's own copy, freshly updated.
+    const sections = await mySections();
+    if (sections && isOnline()) {
+      await paymentsAdapter.getAll(params?.date_from ? { date_from: params.date_from } : undefined);
+    }
+
+    if (isOnline() && !sections) {
       try {
         const query: any = { ...(params || {}), page, limit };
         // Falls back to local payments below — fail fast under a degraded
@@ -414,6 +531,7 @@ export const paymentsAdapter = {
               synced: 1,
               created_at: p.created_at,
               updated_at: p.updated_at,
+              meta: p.meta ?? existingById.get(String(p.id))?.meta,
             };
             if (paymentRowChanged(existingById.get(String(p.id)), incoming)) {
               await upsertPayment(incoming);
@@ -437,7 +555,7 @@ export const paymentsAdapter = {
     // Offline / fallback: filter, sort and slice local rows to the same shape.
     const all = await readPayments();
     await promoteCashPendingToPaid(all);
-    const fresh = await readPayments();
+    const fresh = await paymentsForMe(await readPayments());
 
     const status = params?.status;
     const method = params?.payment_method;
@@ -512,19 +630,24 @@ export const paymentsAdapter = {
     const isConfirmed = ["paid", "confirmed"].includes(paymentStatus);
     const isDeleted = paymentStatus === "deleted";
 
+    const sections = await mySections();
+    if (sections) return createSectionPayments(paymentData, sections);
+
     // Idempotency guard against duplicate payments on the same order.
     // The React re-entrancy guards only stop a same-tick double-click; they do
     // NOT stop a second confirm when the order re-appears in the payment queue
     // (a sync race after `getAll` re-pulls it as still-pending, a manual retry,
-    // or another cashier device). The desktop always settles the full order in
-    // one payment, so any existing non-cancelled payment for this order means
-    // the money was already taken — return that row instead of writing a second
-    // one. Cancellation/void records (isConfirmed = false) are not deduped so
-    // the void ledger entry still writes.
+    // or another cashier device). This cashier settles everything that is left
+    // in one payment, so any existing non-cancelled payment for the whole order
+    // means the money was already taken — return that row instead of writing a
+    // second one. Payments for one section don't count: those only make what is
+    // left smaller. Cancellation/void records (isConfirmed = false) are not
+    // deduped so the void ledger entry still writes.
     if (isConfirmed && paymentData.order_id) {
       const existing = (await readPayments()).find(
         (p: any) =>
           String(p.order_id) === String(paymentData.order_id) &&
+          !isSectionPayment(p) &&
           String(p.status || "").toLowerCase() !== "cancelled",
       );
       if (existing?.id) {
@@ -585,6 +708,18 @@ export const paymentsAdapter = {
       : null;
     const actualPaidAt = getApproximateServerIsoString();
     const displayTime = order?.created_at ?? actualPaidAt;
+
+    // Some sections may have been paid since the screen was drawn: take only
+    // what is left, never the same money twice.
+    if (order?.id && isConfirmed) {
+      const taken = sectionPaymentsOf(order, await localPaymentsFor([order]));
+      if (taken.length > 0) {
+        const dues = sectionDues(order.items ?? [], taken, await sectionFinderFor([order]));
+        const left = Math.round(dues.reduce((sum, d) => sum + d.left, 0) * 100) / 100;
+        if (left <= 0) return okResponse({ payment: taken[0], ...taken[0] });
+        paymentData = { ...paymentData, amount: left };
+      }
+    }
 
     // ── Local-first: save and return immediately, push in the background ──────
     // Confirming a payment must never wait on the network, regardless of
@@ -694,6 +829,12 @@ export const paymentsAdapter = {
     if (id) {
       try {
         const localPayment = await findPayment(id);
+
+        // A section payment is saved as paid straight away, and must never
+        // close the whole order: other sections may still be waiting.
+        if (isSectionPayment(localPayment)) {
+          return okResponse({ payment: localPayment });
+        }
 
         if (localPayment && localPayment.id) {
           wasAlreadySynced = Number(localPayment.synced ?? 0) === 1;
@@ -816,7 +957,7 @@ export const paymentsAdapter = {
         }
       }
       const finalPayments = updated ? await readPayments() : localPayments;
-      const pendingLocal = finalPayments.filter((p) => p.status === "pending");
+      const pendingLocal = await paymentsForMe(finalPayments.filter((p) => p.status === "pending"));
       return {
         data: { status: "success", data: { payments: pendingLocal } },
         status: 200,
@@ -826,7 +967,7 @@ export const paymentsAdapter = {
       } as any;
     } catch (err) {
       const localPayments = await readPayments();
-      const pendingLocal = localPayments.filter((p) => p.status === "pending");
+      const pendingLocal = await paymentsForMe(localPayments.filter((p) => p.status === "pending"));
       return {
         data: { status: "success", data: { payments: pendingLocal } },
         status: 200,

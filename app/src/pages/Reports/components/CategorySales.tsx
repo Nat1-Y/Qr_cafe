@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { CategorySalesItem } from '../types';
@@ -28,7 +29,7 @@ export const CategorySales: React.FC<CategorySalesProps> = ({ items }) => {
                 <div className="h-2 flex-1 rounded-full bg-muted">
                   <div className="h-2 rounded-full bg-chart-1" style={{ width: `${(item.revenue / maxRevenue) * 100}%` }} />
                 </div>
-                <span className="w-16 text-right text-xs text-muted-foreground">{item.quantity} sold</span>
+                <span className="w-16 text-right text-xs text-muted-foreground">{t("{quantity} sold", { quantity: item.quantity })}</span>
               </div>
             </div>
           )) : (

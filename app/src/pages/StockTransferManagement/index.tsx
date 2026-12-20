@@ -1,3 +1,4 @@
+import { t as tx } from '@/i18n';
 import React, { useMemo } from 'react';
 import { ArrowLeftRight, ArrowRight, CheckCircle2, Clock, Printer } from '@/components/icons';
 import PageHeader from '@/components/layout/PageHeader';
@@ -78,13 +79,11 @@ function MoveCard({
         </div>
         <div className="space-y-0.5 text-xs text-muted-foreground">
           <p>
-            Sent {when(t.created_at)}
-            {t.created_by_name && ` by ${t.created_by_name}`}
+            {t.created_by_name ? tx("Sent {when} by {name}", { when: when(t.created_at), name: t.created_by_name }) : tx("Sent {when}", { when: when(t.created_at) })}
           </p>
           {t.received_at && (
             <p>
-              Received {when(t.received_at)}
-              {t.received_by_name && ` by ${t.received_by_name}`}
+              {t.received_by_name ? tx("Received {when} by {name}", { when: when(t.received_at), name: t.received_by_name }) : tx("Received {when}", { when: when(t.received_at) })}
             </p>
           )}
         </div>

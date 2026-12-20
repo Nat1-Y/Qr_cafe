@@ -1,11 +1,13 @@
+import { t } from "@/i18n";
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, Package, MapPin, Receipt, MonitorSmartphone, Eraser } from "@/components/icons";
+import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, Package, MapPin, Receipt, MonitorSmartphone, Eraser, Printer } from "@/components/icons";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import PageHeader from '@/components/layout/PageHeader';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import apiService from '@/application';
-import { toast } from 'react-hot-toast';
+import { toast } from "@/i18n/toast";
 import { getLocalDb, localDbTables, clearAllLocalData } from '@/db/localDb';
 import OfflineBanner from '@/components/OfflineBanner';
 import { useSyncOnline } from '@/hooks/useSyncOnline';
@@ -15,6 +17,7 @@ import { clearSessionUser } from '@/shared/utils/sessionUser';
 import { createCleanupRequest, getActiveCleanupRequest, type CleanupRequest } from '@/infrastructure/api/data-cleanup';
 
 const DataManagement = () => {
+    const navigate = useNavigate();
     const [allowLowStock, setAllowLowStock] = useState(false);
     const [savingInventorySettings, setSavingInventorySettings] = useState(false);
     const [forceTableSelection, setForceTableSelection] = useState(false);
@@ -146,7 +149,7 @@ const DataManagement = () => {
         <div className="p-4 md:p-8 space-y-6">
             <PageHeader
                 title="Settings"
-                description="Stock, tables, receipts and this device."
+                description="Printers, stock, tables, receipts and this device."
             />
 
             <div className="max-w-2xl mx-auto">
@@ -154,6 +157,27 @@ const DataManagement = () => {
             </div>
 
             <div className="grid gap-6 max-w-2xl mx-auto">
+                {/* Printers */}
+                <Card>
+                    <CardContent className="flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
+                        <div className="space-y-1.5">
+                            <CardTitle className="flex items-center gap-2">
+                                <Printer className="h-5 w-5 text-primary" />
+                                Printers
+                            </CardTitle>
+                            <CardDescription>
+                                See your printers, print a test page and choose where each section prints.
+                            </CardDescription>
+                        </div>
+                        <Button
+                            onClick={() => navigate('/dashboard/settings/printer-settings')}
+                            className="w-full shrink-0 sm:w-auto"
+                        >
+                            Set printers
+                        </Button>
+                    </CardContent>
+                </Card>
+
                 {/* Inventory Settings */}
                 <Card>
                     <CardHeader className="pb-3 border-b">
@@ -360,9 +384,7 @@ const DataManagement = () => {
                                 <h4 className="font-medium text-sm">
                                     {enrollment?.deviceName || 'Set up'}
                                 </h4>
-                                <p className="text-xs text-muted-foreground font-mono">
-                                    Branch: {enrollment?.branchId || '—'}
-                                </p>
+                                <p className="text-xs text-muted-foreground font-mono">{t("Branch: {value}", { value: enrollment?.branchId || '—' })}</p>
                                 <p className="text-xs text-muted-foreground">
                                     Clearing signs this device out of the branch and goes back to the setup screen, so you can set it up again. All data on this device is cleared.
                                 </p>

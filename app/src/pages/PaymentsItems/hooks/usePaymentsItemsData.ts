@@ -1,6 +1,7 @@
+import { isSectionPayment } from '@/lib/sections';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import api from '@/application';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import {
   getApproximateServerDate,
   getApproximateServerDateString,
@@ -79,7 +80,7 @@ export const usePaymentsItemsData = () => {
     const pay = Array.isArray(payments) ? payments : [];
 
     const paid = pay.filter((p) => normalizeStatus(p?.status) === 'paid');
-    const paidOrderIdSet = new Set(paid.map((p) => String(p?.order_id ?? '')).filter(Boolean));
+    const paidOrderIdSet = new Set(paid.filter((p) => !isSectionPayment(p)).map((p) => String(p?.order_id ?? '')).filter(Boolean));
 
     const isPaidOrder = (o: any) => {
       const id = o?.id != null ? String(o.id) : '';

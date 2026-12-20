@@ -12,7 +12,6 @@ import { EmployeeStatsGrid } from './components/CashierEmployees/EmployeeStatsGr
 import { ActiveInvoicesTable } from './components/CashierEmployees/ActiveInvoicesTable';
 import { CheckoutTimeline } from './components/CashierEmployees/CheckoutTimeline';
 import ConfirmCashPaymentModal from '@/pages/Dashboards/CashierDashboard/modals/ConfirmCashPaymentModal';
-import SettleAllPaymentsModal from '@/pages/Dashboards/CashierDashboard/modals/SettleAllPaymentsModal';
 
 const RANGE_LABELS: Record<string, string> = {
   today: 'Today',
@@ -48,12 +47,6 @@ const CashierEmployees = () => {
     handleProcessPaymentNo,
     handleProcessPaymentYes,
     pendingSettleTotal,
-    showSettleAllModal,
-    settlingAll,
-    settleAllProgress,
-    openSettleAllConfirm,
-    handleSettleAllNo,
-    handleSettleAll,
     formatOrderItemsPreview,
     formatCurrency
   } = useCashierEmployeesData();
@@ -120,8 +113,6 @@ const CashierEmployees = () => {
             openProcessPaymentConfirm={openProcessPaymentConfirm}
             formatCurrency={formatCurrency}
             pendingSettleTotal={pendingSettleTotal}
-            settlingAll={settlingAll}
-            openSettleAllConfirm={openSettleAllConfirm}
           />
 
           {/* Right: Recent Orders timeline tracker */}
@@ -143,24 +134,6 @@ const CashierEmployees = () => {
           paymentMethod={paymentMethod}
           setPaymentMethod={setPaymentMethod}
           onConfirm={handleProcessPaymentYes}
-          formatCurrency={formatCurrency}
-        />
-
-        <SettleAllPaymentsModal
-          open={showSettleAllModal}
-          onOpenChange={(open) => { if (!open) handleSettleAllNo(); }}
-          count={ordersForPaymentSorted.length}
-          total={pendingSettleTotal}
-          employeeName={
-            selectedTable
-              ? `${selectedEmployee?.full_name || 'this waiter'} — Table ${selectedTable}`
-              : selectedEmployee?.full_name
-          }
-          isProcessing={settlingAll}
-          progress={settleAllProgress}
-          paymentMethod={paymentMethod}
-          setPaymentMethod={setPaymentMethod}
-          onConfirm={handleSettleAll}
           formatCurrency={formatCurrency}
         />
       </div>

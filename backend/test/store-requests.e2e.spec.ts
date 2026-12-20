@@ -9,6 +9,7 @@ import type { INestApplication } from "@nestjs/common";
 import { db, pool } from "../src/db/drizzle";
 import { notifications, users } from "../src/db/tables";
 import { resetRateLimits, startApp } from "./helpers/app";
+import { adminSignIn } from "./helpers/admin";
 import { seedBranch, type BranchFixture } from "./helpers/fixtures";
 
 let app: INestApplication;
@@ -81,11 +82,36 @@ afterAll(async () => {
 describe("Item request", () => {
   let id: string;
 
-  it("asking for more than the store has is refused", async () => {
+  it("the asker sees what the other store's items are, but not how many", async () => {
+    const colaIn = async (token: string) => {
+      const res = await as(token)(http().get("/api/store-requests/catalog")).expect(200);
+      const store = res.body.data.stores.find((s: { id: string }) => s.id === bar2);
+      return store.items.find((i: { id: string }) => i.id === colaId);
+    };
+    expect(await colaIn(keeperA.token)).toMatchObject({ quantity: null, unit: "bottle" });
+    // Its own keeper and the owner do see it.
+    expect((await colaIn(keeperB.token)).quantity).toBe(20);
+    expect((await colaIn(owner.token)).quantity).toBe(20);
+  });
+
+  it("asking for too many goes through without saying the amount; the other keeper sees it and sends it back", async () => {
     const res = await as(keeperA.token)(http().post("/api/store-requests"))
       .send({ kind: "item", from_location_id: bar2, to_location_id: bar1, items: [{ inventory_item_id: colaId, quantity: 99 }] })
+      .expect(201);
+    const big = res.body.data.request;
+    expect(big.items[0].in_store).toBeNull();
+
+    const seen = await as(keeperB.token)(http().get(`/api/store-requests/${big.id}`)).expect(200);
+    expect(seen.body.data.request.items[0].in_store).toBe(20);
+    const no = await as(keeperB.token)(http().post(`/api/store-requests/${big.id}/approve`)).expect(400);
+    expect(no.body.message).toContain("only 20");
+    await as(keeperB.token)(http().post(`/api/store-requests/${big.id}/send-back`)).send({ note: "Ask for less" }).expect(201);
+    await as(keeperA.token)(http().post(`/api/store-requests/${big.id}/cancel`)).expect(201);
+
+    // The owner sees the amount while asking, so they are told right away.
+    await as(owner.token)(http().post("/api/store-requests"))
+      .send({ kind: "item", from_location_id: bar2, to_location_id: bar1, items: [{ inventory_item_id: colaId, quantity: 99 }] })
       .expect(400);
-    expect(res.body.message).toContain("only 20");
   });
 
   it("goes first to the other store's keeper", async () => {
@@ -191,6 +217,91 @@ describe("Item request final approver", () => {
   });
 });
 
+describe("Item request: the giving store changes the amounts", () => {
+  let fantaId: string;
+  const ask = async (cola: number, fanta: number) => {
+    const res = await as(keeperA.token)(http().post("/api/store-requests"))
+      .send({
+        kind: "item",
+        from_location_id: bar2,
+        to_location_id: bar1,
+        items: [
+          { inventory_item_id: colaId, quantity: cola },
+          { inventory_item_id: fantaId, quantity: fanta },
+        ],
+      })
+      .expect(201);
+    return res.body.data.request as { id: string; items: { id: string }[]; can: { change_amounts: boolean } };
+  };
+  const approve = (token: string, id: string, items?: unknown) =>
+    as(token)(http().post(`/api/store-requests/${id}/approve`)).send(items === undefined ? {} : { items });
+
+  beforeAll(async () => {
+    const res = await as(owner.token)(http().post("/api/inventory/store-add"))
+      .send({ location_id: bar2, name: `Fanta ${randomUUID().slice(0, 4)}`, unit: "bottle", quantity: 4 })
+      .expect(201);
+    fantaId = res.body.data.item.id;
+  });
+
+  it("gives less of one and none of another; the owner's OK moves just that, at once", async () => {
+    const [cola1, cola2, fanta2] = [await qtyAt(colaId, bar1), await qtyAt(colaId, bar2), await qtyAt(fantaId, bar2)];
+    const r = await ask(10, 30);
+    expect(r.can.change_amounts).toBe(false); // the asker
+    const seen = await as(keeperB.token)(http().get(`/api/store-requests/${r.id}`)).expect(200);
+    expect(seen.body.data.request.can.change_amounts).toBe(true);
+
+    const items = [
+      { id: r.items[0].id, quantity: 6 },
+      { id: r.items[1].id, quantity: 0 },
+    ];
+    await approve(keeperA.token, r.id, items).expect(403);
+    const ok = await approve(keeperB.token, r.id, items).expect(201);
+    expect(ok.body.data.request.status).toBe("waiting_owner");
+    expect(ok.body.data.request.items).toMatchObject([
+      { quantity: 6, asked_quantity: 10 },
+      { quantity: 0, asked_quantity: 30 },
+    ]);
+    expect(await qtyAt(colaId, bar2)).toBe(cola2); // nothing moves before the owner
+    await approve(keeperB.token, r.id, items).expect(403); // and no change after the OK
+    await approve(owner.token, r.id, items).expect(400); // an old screen: look again first
+
+    const done = await approve(owner.token, r.id).expect(201);
+    expect(done.body.data.request.status).toBe("done");
+    expect(await qtyAt(colaId, bar1)).toBe(cola1 + 6);
+    expect(await qtyAt(colaId, bar2)).toBe(cola2 - 6);
+    expect(await qtyAt(fantaId, bar1)).toBe(0);
+    expect(await qtyAt(fantaId, bar2)).toBe(fanta2);
+
+    const [alert] = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.user_id, keeperA.id), like(notifications.body, "%changed some amounts.")));
+    expect(alert).toBeTruthy();
+  });
+
+  it("refuses wrong amounts and leaves the request as it was", async () => {
+    const r = await ask(2, 1);
+    const [cola, fanta] = r.items.map((i) => i.id);
+    for (const items of [
+      [{ id: cola, quantity: 999 }],
+      [{ id: cola, quantity: -1 }],
+      [{ id: cola, quantity: 1.5 }],
+      [{ id: cola, quantity: null }],
+      [{ id: cola, quantity: 0 }, { id: fanta, quantity: 0 }],
+      [{ id: randomUUID(), quantity: 1 }],
+      "all",
+    ]) {
+      await approve(keeperB.token, r.id, items).expect(400);
+    }
+    const same = await as(keeperB.token)(http().get(`/api/store-requests/${r.id}`)).expect(200);
+    expect(same.body.data.request).toMatchObject({
+      status: "waiting_store",
+      items: [{ quantity: 2, asked_quantity: null }, { quantity: 1, asked_quantity: null }],
+    });
+    await as(keeperA.token)(http().post(`/api/store-requests/${r.id}/cancel`)).expect(201);
+  });
+});
+
 describe("Purchase request", () => {
   let id: string;
   const lemon = `Lemon ${randomUUID().slice(0, 4)}`;
@@ -264,7 +375,7 @@ describe("Purchase request", () => {
     await as(keeperB.token)(http().post(`/api/store-requests/${id}/receive`)).expect(403);
     const r = await as(keeperA.token)(http().post(`/api/store-requests/${id}/receive`)).expect(201);
     expect(r.body.data.request.status).toBe("received");
-    expect(await qtyAt(colaId, bar1)).toBe(15);
+    expect(await qtyAt(colaId, bar1)).toBe(21); // 5 + 2 + 6 from Bar 2, 8 bought
 
     const lemonId = r.body.data.request.items[1].inventory_item_id;
     expect(lemonId).toBeTruthy();
@@ -275,6 +386,177 @@ describe("Purchase request", () => {
   it("history shows the storekeeper their requests", async () => {
     const res = await as(keeperA.token)(http().get("/api/store-requests?scope=all")).expect(200);
     const statuses = res.body.data.requests.map((r: { status: string }) => r.status).sort();
-    expect(statuses).toEqual(["cancelled", "done", "done", "received"]);
+    expect(statuses).toEqual(["cancelled", "cancelled", "cancelled", "done", "done", "done", "received"]);
+  });
+});
+
+// "F&B manager checks purchases" (platform admin → Businesses): after the
+// purchaser buys, the F&B manager measures and checks, then the owner gives
+// the final OK and the items go into the store at once.
+describe("Purchase request with the F&B check", () => {
+  let adminToken: string;
+  let fbm: { id: string; token: string };
+  let id: string;
+  let mintName: string;
+  let colaBefore: number;
+
+  const setFbCheck = (on: unknown) =>
+    http()
+      .patch(`/api/platform/businesses/${A.businessId}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ purchase_fb_check: on });
+  const alertsTo = (userId: string, title: string) =>
+    db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.user_id, userId), like(notifications.title, title)));
+
+  beforeAll(async () => {
+    const username = `sr-admin-${randomUUID().slice(0, 8)}`;
+    await db.insert(users).values({
+      name: "Admin",
+      username,
+      password_hash: await hash("admin-pass", 4),
+      role: "super_admin",
+      is_active: true,
+    });
+    adminToken = await adminSignIn(http, username, "admin-pass");
+    fbm = await person("fb_manager");
+    mintName = `Mint ${randomUUID().slice(0, 4)}`;
+  });
+  afterAll(async () => {
+    await setFbCheck(false);
+  });
+
+  it("only the platform admin turns it on, and only with on or off", async () => {
+    await as(owner.token)(http().patch(`/api/platform/businesses/${A.businessId}`))
+      .send({ purchase_fb_check: true })
+      .expect(403);
+    await setFbCheck("yes").expect(400);
+    const res = await setFbCheck(true).expect(200);
+    expect(res.body.meta).toMatchObject({ purchase_fb_check: true });
+
+    const sum = await as(owner.token)(http().get("/api/store-requests/summary")).expect(200);
+    expect(sum.body.data.fb_check).toBe(true);
+  });
+
+  it("after Bought it goes to the F&B manager, not to the storekeeper", async () => {
+    const res = await as(keeperB.token)(http().post("/api/store-requests"))
+      .send({
+        kind: "purchase",
+        to_location_id: bar2,
+        items: [
+          { inventory_item_id: colaId, quantity: 10 },
+          { name: mintName, unit: "bunch", quantity: 4 },
+        ],
+      })
+      .expect(201);
+    id = res.body.data.request.id;
+    expect(res.body.data.request).toMatchObject({ status: "waiting_owner", fb_check: true });
+
+    await as(owner.token)(http().post(`/api/store-requests/${id}/approve`)).expect(201);
+    const b = await as(buyer.token)(http().post(`/api/store-requests/${id}/bought`)).expect(201);
+    expect(b.body.data.request.status).toBe("checking");
+
+    expect(await alertsTo(fbm.id, `Bought: request #${b.body.data.request.number}%`)).toHaveLength(1);
+    expect(await alertsTo(keeperB.id, `Bought: request #${b.body.data.request.number}%`)).toHaveLength(0);
+  });
+
+  it("only the F&B manager can check it: not the owner, the storekeeper or the purchaser", async () => {
+    await as(owner.token)(http().post(`/api/store-requests/${id}/approve`)).expect(403);
+    await as(keeperB.token)(http().post(`/api/store-requests/${id}/receive`)).expect(403);
+    await as(keeperB.token)(http().post(`/api/store-requests/${id}/approve`)).expect(403);
+    await as(buyer.token)(http().post(`/api/store-requests/${id}/approve`)).expect(403);
+
+    const todo = await as(fbm.token)(http().get("/api/store-requests?scope=todo")).expect(200);
+    const mine = todo.body.data.requests.find((r: { id: string }) => r.id === id);
+    expect(mine.can).toMatchObject({ approve: true, change_amounts: true, send_back: true });
+    const sum = await as(fbm.token)(http().get("/api/store-requests/summary")).expect(200);
+    expect(sum.body.data).toMatchObject({ to_check: 1, fb_check: true });
+  });
+
+  it("the F&B manager can send it back to the purchaser, who buys again", async () => {
+    const back = await as(fbm.token)(http().post(`/api/store-requests/${id}/send-back`))
+      .send({ note: "Only 9 cola came" })
+      .expect(201);
+    expect(back.body.data.request).toMatchObject({ status: "approved", back_note: "Only 9 cola came" });
+    expect(await alertsTo(buyer.id, `Request #${back.body.data.request.number} was sent back to you%`)).toHaveLength(1);
+
+    const again = await as(buyer.token)(http().post(`/api/store-requests/${id}/bought`)).expect(201);
+    expect(again.body.data.request).toMatchObject({ status: "checking", back_note: null });
+  });
+
+  it("the F&B manager types what really came; the owner sees both amounts", async () => {
+    const r = (await as(fbm.token)(http().get(`/api/store-requests/${id}`)).expect(200)).body.data.request;
+    const [cola, mint] = r.items;
+    await as(fbm.token)(http().post(`/api/store-requests/${id}/approve`))
+      .send({ items: [{ id: cola.id, quantity: -1 }, { id: mint.id, quantity: 4 }] })
+      .expect(400);
+
+    const res = await as(fbm.token)(http().post(`/api/store-requests/${id}/approve`))
+      .send({ items: [{ id: cola.id, quantity: 9 }, { id: mint.id, quantity: 4 }] })
+      .expect(201);
+    expect(res.body.data.request).toMatchObject({ status: "final_check", checked_by_name: "fb_manager" });
+    expect(res.body.data.request.items.map((l: { quantity: number; asked_quantity: number | null }) => [l.quantity, l.asked_quantity])).toEqual([
+      [9, 10],
+      [4, null],
+    ]);
+    const [alert] = await alertsTo(owner.id, `F&B checked request #${res.body.data.request.number}%`);
+    expect(alert?.body).toBe("F&B changed some amounts.");
+
+    // Checked once: the F&B manager can't do it again, nothing is in the store yet.
+    await as(fbm.token)(http().post(`/api/store-requests/${id}/approve`)).expect(403);
+    colaBefore = await qtyAt(colaId, bar2);
+  });
+
+  it("the owner can send it back to the F&B manager to check again", async () => {
+    const back = await as(owner.token)(http().post(`/api/store-requests/${id}/send-back`))
+      .send({ note: "Count the cola again" })
+      .expect(201);
+    expect(back.body.data.request).toMatchObject({ status: "checking", back_note: "Count the cola again" });
+    expect(await alertsTo(fbm.id, `Request #${back.body.data.request.number} was sent back to you%`)).toHaveLength(1);
+
+    const ok = await as(fbm.token)(http().post(`/api/store-requests/${id}/approve`)).expect(201);
+    expect(ok.body.data.request).toMatchObject({ status: "final_check", back_note: null });
+    expect(ok.body.data.request.items[0]).toMatchObject({ quantity: 9, asked_quantity: 10 });
+  });
+
+  it("the owner's final OK puts what the F&B manager measured into the store at once", async () => {
+    const res = await as(owner.token)(http().post(`/api/store-requests/${id}/approve`)).expect(201);
+    expect(res.body.data.request).toMatchObject({ status: "received", received_by_name: "owner" });
+    expect(await qtyAt(colaId, bar2)).toBe(colaBefore + 9);
+    const mintId = res.body.data.request.items[1].inventory_item_id;
+    expect(mintId).toBeTruthy();
+    expect(await qtyAt(mintId, bar2)).toBe(4);
+    expect(await alertsTo(keeperB.id, `Request #${res.body.data.request.number} is done%`)).toHaveLength(1);
+
+    await as(owner.token)(http().post(`/api/store-requests/${id}/approve`)).expect(403);
+    await as(keeperB.token)(http().post(`/api/store-requests/${id}/receive`)).expect(403);
+  });
+
+  it("the F&B manager's history shows what they checked", async () => {
+    const res = await as(fbm.token)(http().get("/api/store-requests?scope=all")).expect(200);
+    expect(res.body.data.requests.map((r: { id: string }) => r.id)).toEqual([id]);
+  });
+
+  it("turning it off changes new requests only; ones already sent keep the F&B check", async () => {
+    const send = async () =>
+      (
+        await as(keeperB.token)(http().post("/api/store-requests"))
+          .send({ kind: "purchase", to_location_id: bar2, items: [{ inventory_item_id: colaId, quantity: 2 }] })
+          .expect(201)
+      ).body.data.request.id as string;
+    const before = await send();
+    await setFbCheck(false).expect(200);
+    const after = await send();
+
+    for (const rid of [before, after]) await as(owner.token)(http().post(`/api/store-requests/${rid}/approve`)).expect(201);
+    const b1 = await as(buyer.token)(http().post(`/api/store-requests/${before}/bought`)).expect(201);
+    const b2 = await as(buyer.token)(http().post(`/api/store-requests/${after}/bought`)).expect(201);
+    expect(b1.body.data.request).toMatchObject({ status: "checking", fb_check: true });
+    expect(b2.body.data.request).toMatchObject({ status: "bought", fb_check: false });
+
+    const sum = await as(owner.token)(http().get("/api/store-requests/summary")).expect(200);
+    expect(sum.body.data.fb_check).toBe(false);
   });
 });

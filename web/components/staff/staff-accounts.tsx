@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { PencilIcon, PlusIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,11 @@ import { SearchInput } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CashierDepartmentsAction } from "@/components/staff/cashier-departments-action";
 import { StorekeeperStoresAction } from "@/components/staff/store-picker";
+import { SignInQrAction } from "@/components/staff/sign-in-qr";
 import { ManageAccessAction } from "@/components/staff/manage-access-action";
 import { StaffFormDialog, type StaffRow } from "@/components/staff/staff-form-dialog";
 import { Users } from "@/lib/resources";
+import { usesSignInQr } from "@/lib/person";
 import { roleLabel } from "@/lib/auth";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -35,6 +37,7 @@ const GROUP_ORDER = [
   "storekeeper",
   "buyer",
   "purchaser",
+  "control_person",
 ];
 
 /** Several old role names mean the same job: keep them in one group. */
@@ -57,6 +60,7 @@ const PLURAL: Record<string, string> = {
   storekeeper: "Storekeepers",
   buyer: "Buyers",
   purchaser: "Purchasers",
+  control_person: "Control people",
 };
 
 const groupTitle = (job: string) => PLURAL[job] ?? roleLabel(job);
@@ -245,6 +249,9 @@ export function StaffAccounts({
                       <CashierDepartmentsAction userId={p.id} userName={personName(p)} />
                     )}
                     {p.role === "storekeeper" && <StorekeeperStoresAction userId={p.id} userName={personName(p)} />}
+                    {p.is_active && usesSignInQr(p.role) && (
+                      <SignInQrAction userId={p.id} userName={personName(p)} />
+                    )}
                     <ManageAccessAction
                       userId={p.id}
                       userName={personName(p)}

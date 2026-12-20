@@ -1,8 +1,9 @@
 "use client";
 
+import { t as tx, tn } from "@/lib/i18n";
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import {
   BanknoteIcon,
@@ -169,10 +170,10 @@ function ProfitReportView() {
               <h2 className="text-lg font-semibold">Every day</h2>
               {t.days_with_sales > 0 && days.length > 1 && (
                 <p className="text-sm text-muted-foreground">
-                  Average profit {formatETB(t.average_profit)} a day
+                  {tx("Average profit {amount} a day", { amount: formatETB(t.average_profit) })}
                   {t.best_day && (
                     <>
-                      {" · "}Best day {longDay(t.best_day.date)}:{" "}
+                      {" · "}{tx("Best day {day}:", { day: longDay(t.best_day.date) })}{" "}
                       <b className={tones.mint.ink}>{formatETB(t.best_day.profit)}</b>
                     </>
                   )}
@@ -367,7 +368,7 @@ function Breakdown({
           </p>
         </div>
         <p className="pb-1 text-sm text-muted-foreground">
-          {orders} paid {orders === 1 ? "order" : "orders"}
+          {tn(orders, "{n} paid order", "{n} paid orders")}
         </p>
       </div>
 

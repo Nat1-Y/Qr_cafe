@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React, { useEffect, useState } from 'react';
 import {
   Dialog,
@@ -10,7 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { cn, formatOrderNumber, orderPlaceLabel } from '@/lib/utils';
 import api from '@/application';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { toInt, type LineRow, type OrderRow } from '@/types/display.types';
 
 interface PaymentMethodOption {
@@ -191,7 +192,7 @@ export const ChargeOrderPanel: React.FC<ChargeOrderProps & { onCancel: () => voi
         {orderTitle(order)}
       </h2>
       {(order?.waiter_name || order?.employee_name) && (
-        <p className="mt-1 text-meta text-muted-foreground">Waiter: {order.waiter_name || order.employee_name}</p>
+        <p className="mt-1 text-meta text-muted-foreground">{t("Waiter: {value}", { value: order.waiter_name || order.employee_name })}</p>
       )}
 
       <div className="mt-5">
@@ -235,9 +236,7 @@ const ConfirmCashPaymentModal: React.FC<ConfirmCashPaymentModalProps> = ({ open,
             className={cn('sm:min-w-40')}
             disabled={busy || paymentMethods.length === 0}
             onClick={onConfirm}
-          >
-            Charge {formatCurrency(order?.total_amount || 0)}
-          </Button>
+          >{t("Charge {amount}", { amount: formatCurrency(order?.total_amount || 0) })}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

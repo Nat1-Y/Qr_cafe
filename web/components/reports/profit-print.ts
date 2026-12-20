@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 // Print and download for the Profit page. Print opens a plain white page with
 // only the report (no menus), so the paper looks clean.
 import { formatETB } from "@/lib/format";
@@ -30,18 +31,18 @@ export function printProfit(report: ProfitReport, title: string, business: strin
     `<tr class="${cls}"><td>${esc(label)}</td><td class="n">${esc(value)}</td></tr>`;
 
   const summary = [
-    row("Total sales", formatETB(t.sales), "big"),
+    row(tr("Total sales"), formatETB(t.sales), "big"),
     ...t.costs.map((c) => row(`${c.name} ${c.percent}%`, `− ${formatETB(c.amount)}`)),
-    t.written_expenses > 0 ? row("Other money spent (written down)", `− ${formatETB(t.written_expenses)}`) : "",
-    row("Total expenses", `− ${formatETB(t.percent_costs + t.written_expenses)}`),
-    row("Profit", formatETB(t.profit), "big total"),
-    row("Profit margin", `${margin(t.profit, t.sales)}%`, "big"),
+    t.written_expenses > 0 ? row(tr("Other money spent (written down)"), `− ${formatETB(t.written_expenses)}`) : "",
+    row(tr("Total expenses"), `− ${formatETB(t.percent_costs + t.written_expenses)}`),
+    row(tr("Profit"), formatETB(t.profit), "big total"),
+    row(tr("Profit margin"), `${margin(t.profit, t.sales)}%`, "big"),
   ].join("");
 
   const dayRows =
     days.length > 0
-      ? `<h2>Every day</h2>
-        <table class="days"><thead><tr><th>Day</th><th class="n">Orders</th><th class="n">Total sales</th><th class="n">Expenses</th><th class="n">Profit</th><th class="n">Margin</th></tr></thead><tbody>
+      ? `<h2>${tr("Every day")}</h2>
+        <table class="days"><thead><tr><th>${tr("Day")}</th><th class="n">${tr("Orders")}</th><th class="n">${tr("Total sales")}</th><th class="n">${tr("Expenses")}</th><th class="n">${tr("Profit")}</th><th class="n">${tr("Margin")}</th></tr></thead><tbody>
         ${days
           .map(
             (d) =>
@@ -50,13 +51,13 @@ export function printProfit(report: ProfitReport, title: string, business: strin
               )}</td><td class="n"><b>${esc(formatETB(d.profit))}</b></td><td class="n">${margin(d.profit, d.sales)}%</td></tr>`,
           )
           .join("")}
-        <tr class="total"><td>Total</td><td class="n">${t.orders}</td><td class="n">${esc(formatETB(t.sales))}</td><td class="n">${esc(
+        <tr class="total"><td>${tr("Total")}</td><td class="n">${t.orders}</td><td class="n">${esc(formatETB(t.sales))}</td><td class="n">${esc(
           formatETB(t.percent_costs + t.written_expenses),
         )}</td><td class="n">${esc(formatETB(t.profit))}</td><td class="n">${margin(t.profit, t.sales)}%</td></tr>
         </tbody></table>`
       : "";
 
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(`Profit · ${title}`)}</title>
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(tr(`Profit · ${title}`))}</title>
 <style>
   body{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Ethiopic",sans-serif;color:#1d2733;margin:32px;}
   h1{font-size:22px;margin:0} h2{font-size:16px;margin:28px 0 8px}
@@ -69,13 +70,13 @@ export function printProfit(report: ProfitReport, title: string, business: strin
   .total td{font-weight:700;border-top:2px solid #1d2733;border-bottom:none}
   .note{color:#667;font-size:12px;margin-top:18px}
 </style></head><body>
-<h1>Profit</h1>
+<h1>${tr("Profit")}</h1>
 <p class="sub">${esc(business ? `${business} · ` : "")}${esc(title)}</p>
 <table>${summary}</table>
 ${dayRows}
-<p class="note">Total sales = orders paid and not cancelled. Expenses are the percents you set, taken from each day's total sales. Profit margin = profit ÷ total sales.${
-    t.unpaid > 0 ? ` Not paid yet (not counted): ${esc(formatETB(t.unpaid))}.` : ""
-  } Printed ${esc(new Date().toLocaleString("en-GB"))}.</p>
+<p class="note">${tr("Total sales = orders paid and not cancelled. Expenses are the percents you set, taken from each day's total sales. Profit margin = profit ÷ total sales.")}${
+    t.unpaid > 0 ? ` ${esc(tr(`Not paid yet (not counted): ${formatETB(t.unpaid)}.`))}` : ""
+  } ${esc(tr(`Printed ${new Date().toLocaleString("en-GB")}.`))}</p>
 <script>window.onload=function(){window.print();}</script>
 </body></html>`;
 
@@ -100,7 +101,7 @@ export function downloadProfitCsv(report: ProfitReport) {
   };
   const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
-  const header = ["Day", "Orders", "Total sales", ...names, "Written-down expenses", "Total expenses", "Profit", "Profit margin %"];
+  const header = [tr("Day"), tr("Orders"), tr("Total sales"), ...names.map(tr), tr("Written-down expenses"), tr("Total expenses"), tr("Profit"), tr("Profit margin %")];
   const lines = days.map((d) => [
     d.date,
     d.orders,
@@ -113,7 +114,7 @@ export function downloadProfitCsv(report: ProfitReport) {
   ]);
   const t = report.totals;
   lines.push([
-    "Total",
+    tr("Total"),
     t.orders,
     money(t.sales),
     ...names.map((n) => money(days.reduce((s, d) => s + (d.costs.find((c) => c.name === n)?.amount ?? 0), 0))),

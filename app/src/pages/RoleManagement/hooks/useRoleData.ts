@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import api from "@/application";
 import { Role, RoleFormData, DEFAULT_ROLE_FORM } from "../types";
-import toast from "react-hot-toast";
+import toast from "@/i18n/toast";
 
 /** Convert a display-name to a lowercase snake_case key */
 const nameToKey = (display: string) =>

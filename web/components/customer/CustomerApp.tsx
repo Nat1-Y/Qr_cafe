@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { I18nProvider, stageLabelKey, useI18n, type MessageKey } from "@/lib/customer/i18n";
 import { guestApi, GuestApiError } from "@/lib/customer/api";
 import { readJSON, removeKey, storageKeys, writeJSON } from "@/lib/customer/storage";
@@ -464,16 +464,7 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
         provider,
       });
       setPayNotice(null);
-      if (started.order) {
-        // "Pay at the counter" (testing): the order is in already, unpaid.
-        upsert(started.order);
-        setCelebrate({ id: started.order.id, kind: "sent" });
-        setAnnounce(`${t("thanksTitle")} ${t("yourNumber")}: ${started.order.order_number ?? ""}`);
-        removeKey(storageKeys.pending(token));
-        setLines([]);
-        setOrderNote("");
-        go("orders", { replace: true });
-      } else if (started.intent_id) {
+      if (started.intent_id) {
         writeJSON(storageKeys.checkout(token), started.intent_id);
         if (started.checkout_url && started.status !== "succeeded") {
           setPaying({ phase: "opening", intentId: started.intent_id });
@@ -499,7 +490,7 @@ function GuestApp({ token, initialInfo, initialBroken, initialTableId }: GuestAp
       sendLock.current = false;
       setSending(false);
     }
-  }, [landing, session, table, lines, provider, orderNote, token, t, upsert, go, applyChanges, loadMenu, askForTableAgain, errorText, load, confirmCheckout]);
+  }, [landing, session, table, lines, provider, orderNote, token, t, applyChanges, loadMenu, askForTableAgain, errorText, load, confirmCheckout]);
 
   useEffect(() => {
     retrySend.current = () => void send();

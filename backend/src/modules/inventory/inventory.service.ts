@@ -4,7 +4,7 @@ import {
   BadRequestException,
   ForbiddenException,
 } from "@nestjs/common";
-import { and, asc, eq, sql, inArray, or, like, ilike, gte, lte } from "drizzle-orm";
+import { and, asc, eq, sql, inArray, notInArray, or, like, ilike, gte, lte } from "drizzle-orm";
 import { db, type DbTx } from "../../db/drizzle";
 import {
   inventoryItems,
@@ -22,7 +22,7 @@ import {
 } from "../../db/schema";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
 import { getTenant, requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
-import { callerIsStorekeeper, refuseStorekeeper } from "../../common/permissions/storekeeper";
+import { refuseStorekeeper } from "../../common/permissions/storekeeper";
 import { parseDateBoundInZone, resolveBranchTimezone } from "../../common/time/branch-timezone";
 import { SettingsService } from "../settings/settings.service";
 import { RolePermissionsService } from "../role-permissions/role-permissions.service";
@@ -32,6 +32,9 @@ const numberOrZero = (value: any) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? Math.round(parsed) : 0;
 };
+
+/** Orders that were called off: nothing in them was sold. */
+const VOID_ORDER_STATUSES = ["cancelled", "canceled", "void", "voided", "deleted", "refunded"];
 
 @Injectable()
 export class InventoryService {
@@ -1355,6 +1358,69 @@ export class InventoryService {
     };
   }
 
+  /**
+   * How much of each store item was sold, per store, in the chosen days: what
+   * orders took out of the store, less what changed orders gave back.
+   * Cancelled orders don't count. An order counts on the day it was made, so
+   * changing it later doesn't move the sale to another day. Storekeepers get
+   * only the stores given to them.
+   */
+  async soldByStore(filters: { locationId?: string; dateFrom?: string; dateTo?: string }) {
+    const branchId = requireBranchId();
+    const allowed = await this.rolePermissions.getAllowedLocations("inventory");
+    if (filters.locationId) this.assertLocationAllowed(allowed, filters.locationId);
+    const stores = filters.locationId ? [filters.locationId] : allowed;
+    if (stores !== null && stores.length === 0) return [];
+
+    // A plain day (YYYY-MM-DD) is the whole day in the branch's own timezone.
+    const timeZone = await resolveBranchTimezone(branchId);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+    const from = parseDateBoundInZone(filters.dateFrom || today, timeZone, false);
+    const to = parseDateBoundInZone(filters.dateTo || today, timeZone, true);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
+      throw new BadRequestException("Pick a correct date.");
+    }
+
+    const sold = sql<number>`(-sum(${stockMovements.quantity_delta}))::float8`;
+    return db
+      .select({
+        location_id: sql<string>`${stockMovements.location_id}`,
+        inventory_item_id: inventoryItems.id,
+        name: inventoryItems.name,
+        unit: inventoryItems.unit,
+        base_unit: inventoryItems.base_unit,
+        pieces_per_unit: inventoryItems.pieces_per_unit,
+        sold,
+        left: sql<number>`coalesce(max(${inventoryStock.quantity}), 0)::float8`,
+      })
+      .from(stockMovements)
+      .innerJoin(orders, eq(stockMovements.order_id, orders.id))
+      .innerJoin(inventoryItems, eq(stockMovements.inventory_item_id, inventoryItems.id))
+      .innerJoin(stockLocations, eq(stockMovements.location_id, stockLocations.id))
+      .leftJoin(
+        inventoryStock,
+        and(
+          eq(inventoryStock.branch_id, branchId),
+          eq(inventoryStock.inventory_item_id, stockMovements.inventory_item_id),
+          eq(inventoryStock.location_id, stockMovements.location_id),
+        ),
+      )
+      .where(
+        and(
+          eq(stockMovements.branch_id, branchId),
+          eq(orders.branch_id, branchId),
+          inArray(stockMovements.movement_type, ["sale", "sale_reversal"]),
+          notInArray(sql`lower(${orders.status})`, VOID_ORDER_STATUSES),
+          gte(orders.created_at, from),
+          lte(orders.created_at, to),
+          ...(stores !== null ? [inArray(stockMovements.location_id, stores)] : []),
+        ),
+      )
+      .groupBy(stockMovements.location_id, inventoryItems.id)
+      .having(sql`sum(${stockMovements.quantity_delta}) < 0`)
+      .orderBy(sql`sum(${stockMovements.quantity_delta})`, asc(inventoryItems.name));
+  }
+
   async adjustStock(params: {
     inventoryItemId: string;
     locationId: string;
@@ -1479,8 +1545,8 @@ export class InventoryService {
   /**
    * The Store page's "New item": name, unit, how many, warn-below level.
    * A name that already exists in this branch (any case) gets the amount
-   * added to it in this store; a new name makes a new item here. Anyone who
-   * may use the store can do this, storekeepers included (it only adds).
+   * added to it in this store; a new name makes a new item here. Also used
+   * when a storekeeper receives a purchase request.
    */
   async addToStore(payload: any, opts: { movementType?: string; source?: string } = {}) {
     const branchId = requireBranchId();
@@ -1576,6 +1642,7 @@ export class InventoryService {
   }
 
   async updateQuantity(id: string, payload: any) {
+    refuseStorekeeper();
     const branchId = requireBranchId();
     let locationId = payload.location_id || payload.locationId || "";
     if (!locationId) {
@@ -1595,11 +1662,6 @@ export class InventoryService {
       payload.delta !== undefined ? numberOrZero(payload.delta) : null;
     const quantity =
       payload.quantity !== undefined ? numberOrZero(payload.quantity) : null;
-
-    // Storekeepers may only add more, never set or take away.
-    if (callerIsStorekeeper() && (delta === null || delta <= 0)) {
-      throw new ForbiddenException("You can only add items. Ask your manager to change this.");
-    }
 
     if (delta === null && quantity === null) {
       throw new BadRequestException(

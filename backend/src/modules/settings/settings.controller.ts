@@ -374,6 +374,33 @@ export class SettingsController {
     return { status: "success", data };
   }
 
+  @ApiOperation({ summary: "Get whether the waiter's menu is in colour" })
+  @Get("system/waiter-menu-colors")
+  async getWaiterMenuColorsSettings(
+    @Headers("x-app-client") appClient: string,
+  ) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    const data = await this.settingsService.getWaiterMenuColorsSettings();
+    return { status: "success", data };
+  }
+
+  @ApiOperation({ summary: "Turn colours on the waiter's menu on or off (admin)" })
+  @Put("system/waiter-menu-colors")
+  async updateWaiterMenuColorsSettings(
+    @Headers("x-app-client") appClient: string,
+    @Body() body: { waiter_menu_colors: boolean },
+  ) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    const data = await this.settingsService.updateWaiterMenuColorsSettings({
+      waiter_menu_colors: Boolean(body.waiter_menu_colors),
+    });
+    return { status: "success", data };
+  }
+
   @ApiOperation({ summary: "Get inventory item ids exposed to waiters" })
   @Get("system/waiter-visible-inventory")
   async getWaiterVisibleInventorySettings(

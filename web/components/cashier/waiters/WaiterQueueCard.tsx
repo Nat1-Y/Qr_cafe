@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { CheckCircle2, RefreshCw, XCircle } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { SearchInput } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatETB } from "@/lib/format";
-import { canAddItems, itemSubtotal, type QueueItem, type QueueOrder } from "@/lib/cashier/queue";
+import { canAddItems, canCancel, itemSubtotal, type QueueItem, type QueueOrder } from "@/lib/cashier/queue";
 
 function SmallItemLines({ items }: { items: QueueItem[] }) {
   if (items.length === 0) return null;
@@ -31,7 +32,6 @@ export function WaiterQueueCard({
   tableFilter,
   onTableFilterChange,
   processing,
-  payAll,
   onPay,
   onCancel,
   onAddItems,
@@ -41,8 +41,6 @@ export function WaiterQueueCard({
   tableFilter: string;
   onTableFilterChange: (v: string) => void;
   processing: Set<string>;
-  /** Shown when more than one order waits. */
-  payAll: { count: number; total: number; busy: boolean; onClick: () => void };
   onPay: (order: QueueOrder) => void;
   onCancel: (order: QueueOrder) => void;
   onAddItems: (order: QueueOrder) => void;
@@ -66,17 +64,6 @@ export function WaiterQueueCard({
           wrapperClassName="w-full sm:max-w-[12rem]"
         />
 
-        {payAll.count > 1 ? (
-          <Button
-            size="sm"
-            className="w-full h-10 bg-success hover:bg-success/90 text-success-foreground"
-            disabled={payAll.busy}
-            onClick={payAll.onClick}>
-            {payAll.busy ? <RefreshCw className="animate-spin" /> : <CheckCircle2 />}
-            Pay all {payAll.count} • {formatETB(payAll.total)}
-          </Button>
-        ) : null}
-
         {loading && orders.length === 0 ? (
           [...Array(3)].map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-card" />)
         ) : orders.length === 0 ? (
@@ -90,10 +77,10 @@ export function WaiterQueueCard({
                   <p className="text-xs font-semibold text-foreground">
                     #{order.order_number ?? "—"}
                     {order.table_number ? (
-                      <span className="ml-2 font-medium text-muted-foreground">Table {order.table_number}</span>
+                      <span className="ml-2 font-medium text-muted-foreground">{t("Table {table_number}", { table_number: order.table_number })}</span>
                     ) : null}
                   </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{formatETB(order.total_amount)} total</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{t("{amount} total", { amount: formatETB(order.total_amount) })}</p>
                 </div>
 
                 {canAddItems(order) && (
@@ -112,10 +99,12 @@ export function WaiterQueueCard({
                     {busy ? <RefreshCw className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
                     Pay
                   </Button>
-                  <Button size="sm" variant="outline" className="h-9" disabled={busy} onClick={() => onCancel(order)}>
-                    <XCircle />
-                    Cancel
-                  </Button>
+                  {canCancel(order) ? (
+                    <Button size="sm" variant="outline" className="h-9" disabled={busy} onClick={() => onCancel(order)}>
+                      <XCircle />
+                      Cancel
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             );

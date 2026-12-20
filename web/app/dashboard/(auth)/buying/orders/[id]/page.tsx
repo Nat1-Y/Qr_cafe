@@ -1,9 +1,10 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import {
   BanknoteIcon,
@@ -106,12 +107,12 @@ export default function OrderPage() {
       <header className="flex flex-wrap items-start gap-4">
         <Letter text={o.supplier_name ?? "?"} tone={toneOf(o.supplier_id)} className="size-14 text-2xl" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-muted-foreground">Buy order {o.code}</p>
+          <p className="text-sm font-semibold text-muted-foreground">{t("Buy order {code}", { code: o.code })}</p>
           <h1 className="text-[26px] leading-tight font-medium tracking-[-0.02em]">{o.supplier_name}</h1>
           <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-            <span>Made {dayText(o.created_at)}{o.created_by_name ? ` by ${o.created_by_name}` : ""}</span>
-            {o.expected_date && <span>Comes {dayText(o.expected_date)}</span>}
-            {o.location_name && <span>Goes to {o.location_name}</span>}
+            <span>{o.created_by_name ? t("Made {day} by {name}", { day: dayText(o.created_at), name: o.created_by_name }) : t("Made {day}", { day: dayText(o.created_at) })}</span>
+            {o.expected_date && <span>{t("Comes {dayText}", { dayText: dayText(o.expected_date) })}</span>}
+            {o.location_name && <span>{t("Goes to {location_name}", { location_name: o.location_name })}</span>}
             {d.supplier?.phone && (
               <a href={`tel:${d.supplier.phone}`} className="inline-flex items-center gap-1 font-semibold text-primary print:hidden">
                 <PhoneIcon className="size-4" /> {d.supplier.phone}
@@ -238,10 +239,10 @@ export default function OrderPage() {
                       <div className={cn("h-full rounded-full", l.still_to_come > 0 ? tones.ocean.bold : tones.mint.bold)} style={{ width: `${pct}%` }} />
                     </div>
                     <p className="flex flex-wrap gap-x-3 text-xs">
-                      <span className={tones.mint.ink}>Came {qtyText(l.received_qty)}</span>
-                      {l.rejected_qty > 0 && <span className={tones.rose.ink}>Not taken {qtyText(l.rejected_qty)}</span>}
-                      {l.returned_qty > 0 && <span className={tones.peach.ink}>Sent back {qtyText(l.returned_qty)}</span>}
-                      {l.still_to_come > 0 && <span className="text-muted-foreground">Still to come {qtyText(l.still_to_come)}</span>}
+                      <span className={tones.mint.ink}>{t("Came {qtyText}", { qtyText: qtyText(l.received_qty) })}</span>
+                      {l.rejected_qty > 0 && <span className={tones.rose.ink}>{t("Not taken {qtyText}", { qtyText: qtyText(l.rejected_qty) })}</span>}
+                      {l.returned_qty > 0 && <span className={tones.peach.ink}>{t("Sent back {qtyText}", { qtyText: qtyText(l.returned_qty) })}</span>}
+                      {l.still_to_come > 0 && <span className="text-muted-foreground">{t("Still to come {qtyText}", { qtyText: qtyText(l.still_to_come) })}</span>}
                     </p>
                   </div>
                 )}
@@ -283,9 +284,7 @@ export default function OrderPage() {
                     <CheckIcon className={cn("mr-1 inline size-3.5", tones.mint.ink)} />
                     {x.name}: took <b>{qtyText(x.accepted_qty)}</b> {x.unit}
                     {x.rejected_qty > 0 && (
-                      <span className={tones.rose.ink}>
-                        , didn&apos;t take {qtyText(x.rejected_qty)} ({x.reason})
-                      </span>
+                      <span className={tones.rose.ink}>{t(", didn't take {qtyText} ({reason})", { qtyText: qtyText(x.rejected_qty), reason: x.reason })}</span>
                     )}
                   </li>
                 ))}
@@ -311,7 +310,7 @@ export default function OrderPage() {
                   <p className="text-muted-foreground">
                     {dayText(i.invoice_date)}
                     {i.due_date ? ` · pay by ${dayText(i.due_date)}` : ""}
-                    {Math.abs(diff) >= 0.01 && !i.is_void && <span className="font-medium text-destructive"> · {diff > 0 ? `${formatETB(diff)} more` : `${formatETB(-diff)} less`} than the goods</span>}
+                    {Math.abs(diff) >= 0.01 && !i.is_void && <span className="font-medium text-destructive"> · {diff > 0 ? t("{amount} more than the goods", { amount: formatETB(diff) }) : t("{amount} less than the goods", { amount: formatETB(-diff) })}</span>}
                   </p>
                 </div>
                 <p className="font-semibold tabular-nums">{formatETB(i.total)}</p>
@@ -350,7 +349,7 @@ export default function OrderPage() {
           .
         </p>
       )}
-      {o.note && <p className="rounded-card bg-muted/60 p-4 text-sm whitespace-pre-line">Note: {o.note}</p>}
+      {o.note && <p className="rounded-card bg-muted/60 p-4 text-sm whitespace-pre-line">{t("Note: {note}", { note: o.note })}</p>}
 
       <section className="space-y-3 rounded-card bg-card p-5 shadow-soft print:hidden">
         <h2 className="font-semibold">Every step</h2>
@@ -374,8 +373,8 @@ export default function OrderPage() {
       <DecideDialog
         open={deciding !== null}
         startWith={deciding}
-        title={`Decide on ${o.code}`}
-        description={`${o.supplier_name} · ${formatETB(o.total)}`}
+        title={t("Decide on {code}", { code: o.code })}
+        description={t("{supplier_name} · {amount}", { supplier_name: o.supplier_name, amount: formatETB(o.total) })}
         onClose={() => setDeciding(null)}
         onDecide={async (decision, note) => {
           setD(await Buying.decideOrder(o.id, { decision, note: note || undefined }));

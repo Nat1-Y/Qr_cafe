@@ -61,6 +61,27 @@ export function isFloorRole(role: unknown): boolean {
 /** Resources a floor role may read but never change. */
 export const MANAGER_ONLY_RESOURCES = new Set(["staff", "roles", "devices"]);
 
+// Storekeepers and purchasers have a short fixed list of pages (stores and
+// requests). Orders and money are never theirs, whatever the role settings
+// say: every switch starts "on", so without this the server would send a
+// storekeeper the café's sales.
+const NO_MONEY_ROLES = new Set(["storekeeper", "purchaser", "control_person"]);
+
+export function isNoMoneyRole(role: unknown): boolean {
+  return NO_MONEY_ROLES.has(normalizeRole(role));
+}
+
+/** Resources closed to those roles, reading too. */
+export const MONEY_RESOURCES = [
+  "orders",
+  "order_cancellation",
+  "payments",
+  "items_sold",
+  "reports",
+  "expenses",
+  "customers",
+] as const;
+
 /** Is the caller an owner or platform admin (by token scope, not by a header)? */
 export function callerIsOwnerTier(): boolean {
   const t = getTenant();

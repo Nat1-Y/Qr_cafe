@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { useApplication } from '@/presentation/hooks/useApplication';
 import { useStockLocations } from '@/presentation/hooks/useStockLocations';
 import { syncEngine } from '@/infrastructure/sync/sync-engine';

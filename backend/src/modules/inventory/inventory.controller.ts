@@ -11,11 +11,16 @@ import {
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { InventoryService } from "./inventory.service";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { refuseStorekeeper } from "../../common/permissions/storekeeper";
 
 // Transfer routes below override the class-level "inventory" resource with
 // their own "transfers" resource/permission (its own row in the roles editor,
 // including its own stock-location scope), independent of general inventory
 // CRUD access.
+//
+// Storekeepers are stopped here (not in the service) on the routes that add or
+// move stock, because their requests use the same service methods to bring the
+// items in.
 
 @ApiTags("inventory")
 @RequirePermission("inventory")
@@ -86,6 +91,19 @@ export class InventoryController {
     return { status: "success", data: result };
   }
 
+  @ApiOperation({
+    summary: "Items sold from each store in the chosen days (storekeepers: only their own stores)",
+  })
+  @Get("sold")
+  async getSold(
+    @Query("location_id") locationId?: string,
+    @Query("date_from") dateFrom?: string,
+    @Query("date_to") dateTo?: string,
+  ) {
+    const items = await this.inventoryService.soldByStore({ locationId, dateFrom, dateTo });
+    return { status: "success", data: { items } };
+  }
+
   // Item links (one-to-many transfer relations). Declared before ":id" so
   // "links" isn't captured as an item id.
   @ApiOperation({ summary: "List one-to-many transfer links between items" })
@@ -114,6 +132,7 @@ export class InventoryController {
 
   @Post()
   async create(@Body() body: any) {
+    refuseStorekeeper();
     const item = await this.inventoryService.create(body);
     return {
       status: "success",
@@ -127,6 +146,7 @@ export class InventoryController {
   })
   @Post("store-add")
   async addToStore(@Body() body: any) {
+    refuseStorekeeper();
     const { item, created } = await this.inventoryService.addToStore(body);
     return {
       status: "success",
@@ -219,6 +239,7 @@ export class InventoryController {
   @RequirePermission("transfers")
   @Post("transfers")
   async createTransfer(@Body() body: any) {
+    refuseStorekeeper();
     const transfer = await this.inventoryService.createTransfer(body);
     return {
       status: "success",

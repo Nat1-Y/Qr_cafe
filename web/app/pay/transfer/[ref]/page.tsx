@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { use, useEffect, useRef, useState } from "react";
 import {
   ArrowLeftIcon,
@@ -94,8 +95,6 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
   const [loadError, setLoadError] = useState<string | null>(null);
   /** Which bank's receipt this is: from its QR code, or the guest says when typing. */
   const [method, setMethod] = useState<TransferMethod | null>(null);
-  /** "Call a waiter for help": asking a waiter / asked. */
-  const [help, setHelp] = useState<"idle" | "sending" | "sent">("idle");
   /** The account just copied. */
   const [copied, setCopied] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -169,7 +168,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
         setOcrTries(read.from === "ocr" ? read.candidates : []);
         setFromQr(read);
       } else if (read) {
-        setError(`This is a ${METHOD[read.method].name} receipt, but ${details?.merchant ?? "the café"} doesn't take ${METHOD[read.method].name} transfers.`);
+        setError(t("This is a {bank} receipt, but {merchant} doesn't take {bank} transfers.", { bank: METHOD[read.method].name, merchant: details?.merchant ?? t("the café") }));
       }
     } catch (e) {
       setError(e instanceof ImagePrepError ? e.message : errorText(e, "Couldn't attach the photo. Please try again."));
@@ -222,22 +221,6 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
     setError(null);
   };
 
-  /** Can't pay with the café's accounts, or paid the wrong way: a waiter comes over. */
-  const askWaiter = async () => {
-    setHelp("sending");
-    try {
-      await transferPayment.help(ref);
-      setHelp("sent");
-    } catch (e) {
-      // Already asked a moment ago: they're on their way.
-      if (e instanceof GuestApiError && e.status === 429) setHelp("sent");
-      else {
-        setHelp("idle");
-        setError(errorText(e, "Couldn't call a waiter. Please wave to a member of staff."));
-      }
-    }
-  };
-
   const goBack = () => {
     if (details?.return_url) window.location.replace(details.return_url);
     else history.back();
@@ -259,7 +242,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
           <Panel className="p-8 text-center" role="status">
             <CheckCircle2Icon className="mx-auto size-12 text-success" />
             <p className="mt-4 text-lg font-semibold">Payment confirmed</p>
-            <p className="mt-1 text-sm text-muted-foreground">Your order is on its way. Taking you back to {details.merchant}…</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("Your order is on its way. Taking you back to {merchant}…", { merchant: details.merchant })}</p>
           </Panel>
         ) : !details.open ? (
           <Panel className="p-6 text-center">
@@ -279,7 +262,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
             </button>
 
             <Panel className="p-5">
-              <p className="text-sm text-muted-foreground">Pay {details.merchant}</p>
+              <p className="text-sm text-muted-foreground">{t("Pay {merchant}", { merchant: details.merchant })}</p>
               <p className="mt-1 text-[2rem] leading-tight font-semibold tracking-tight">{money(details.amount, details.currency)}</p>
               <p className="mt-2 text-xs text-muted-foreground">Your order goes to the kitchen as soon as the payment is confirmed.</p>
             </Panel>
@@ -288,7 +271,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
             <Panel className="mt-4 p-5">
               <Step n={1} title="Send the money" />
               <p className="mt-2 text-sm text-body">
-                Send <strong className="font-semibold text-foreground">{money(details.amount, details.currency)}</strong>{" "}
+                {t("Send this amount:")} <strong className="font-semibold text-foreground">{money(details.amount, details.currency)}</strong>{" "}
                 {details.methods.length > 1 ? "to one of these accounts:" : "to this account:"}
               </p>
               <div className="mt-3 flex flex-col gap-2.5">
@@ -302,7 +285,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
                       <button
                         type="button"
                         onClick={() => void copyAccount(m)}
-                        aria-label={`Copy the ${METHOD[m.id].accountLabel}`}
+                        aria-label={t("Copy the {label}", { label: t(METHOD[m.id].accountLabel) })}
                         className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-soft hover:text-primary">
                         {copied === m.account ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
                         {copied === m.account ? "Copied" : "Copy"}
@@ -315,9 +298,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
               <p className="mt-3 text-xs text-muted-foreground">
                 Keep the receipt: it must be a telebirr, CBE or Bank of Abyssinia receipt.
               </p>
-              <div className="mt-4 border-t pt-4">
-                <WaiterHelp help={help} onAsk={() => void askWaiter()} prompt="Can't pay with these?" />
-              </div>
+              <p className="mt-2 text-xs text-muted-foreground">If you need help, call a waiter to assist you.</p>
             </Panel>
 
             {/* 2. The receipt photo */}
@@ -348,14 +329,14 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
               <Panel className="mt-4 p-5">
                 <Step n={3} title="Payment details" done />
                 <p className="mt-2 text-sm text-body">
-                  We read the {METHOD[fromQr.method].name} receipt
+                  {t("We read the {bank} receipt", { bank: METHOD[fromQr.method].name })}
                   {fromQr.method === "telebirr" && (
                     <>
                       {" "}
                       <span className="font-mono font-semibold text-foreground">{fromQr.reference}</span>
                     </>
                   )}{" "}
-                  from your photo. Nothing to type.
+                  {t("from your photo. Nothing to type.")}
                 </p>
                 <button
                   type="button"
@@ -375,8 +356,8 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
                 {photoUrl && !fromQr && !typing && (
                   <p className="mt-2 text-sm text-body">
                     {qrBankOnly
-                      ? `This is a ${METHOD[qrBankOnly].name} receipt. Its code doesn't include the number, so please type it.`
-                      : "We couldn't read this receipt, so please type the number."}
+                      ? t("This is a {bank} receipt. Its code doesn't include the number, so please type it.", { bank: METHOD[qrBankOnly].name })
+                      : "We couldn't read the code on this receipt, so please type the number."}
                   </p>
                 )}
                 {receiptsOf(details).length > 1 && (
@@ -428,19 +409,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
             {error && (
               <div role="alert" className="mt-4 rounded-2xl bg-destructive-soft px-4 py-3 text-sm text-destructive">
                 <p>{error}</p>
-                {help === "sent" ? (
-                  <p role="status" className="mt-2 font-medium">
-                    A waiter is on the way to your table to help you pay.
-                  </p>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={help === "sending"}
-                    onClick={() => void askWaiter()}
-                    className="mt-2 font-medium underline underline-offset-2">
-                    Call a waiter for help
-                  </button>
-                )}
+                <p className="mt-2">If you need help, call a waiter to assist you.</p>
               </div>
             )}
 
@@ -449,7 +418,7 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
               disabled={checking || uploading || !hasPhoto || !reference.trim() || !method}
               onClick={() => void check()}>
               {checking ? <Loader2Icon className="animate-spin" /> : <ShieldCheckIcon />}
-              {checking ? `Checking with ${info?.name ?? "the bank"}…` : error && fromQr && !typing ? "Check again" : "Confirm payment"}
+              {checking ? t("Checking with {x}…", { x: info?.name ?? t("the bank") }) : error && fromQr && !typing ? "Check again" : "Confirm payment"}
             </BigButton>
             {!hasPhoto && <p className="mt-2 text-center text-xs text-muted-foreground">Attach your receipt first.</p>}
             {hasPhoto && !method && !fromQr && (
@@ -459,26 +428,6 @@ export default function TransferPaymentPage({ params }: { params: Promise<{ ref:
         )}
       </main>
     </div>
-  );
-}
-
-/** "Call a waiter for help", or the answer once asked. */
-function WaiterHelp({ help, onAsk, prompt }: { help: "idle" | "sending" | "sent"; onAsk: () => void; prompt: string }) {
-  if (help === "sent") {
-    return (
-      <p role="status" className="rounded-2xl bg-success/10 px-4 py-3 text-sm text-success">
-        A waiter is on the way to your table to help you pay.
-      </p>
-    );
-  }
-  return (
-    <>
-      <p className="text-sm text-body">{prompt}</p>
-      <BigButton variant="secondary" size="lg" className="mt-2" disabled={help === "sending"} onClick={onAsk}>
-        {help === "sending" ? <Loader2Icon className="animate-spin" /> : null}
-        Call a waiter for help
-      </BigButton>
-    </>
   );
 }
 

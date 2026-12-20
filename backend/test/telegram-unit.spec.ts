@@ -96,7 +96,7 @@ describe("message text", () => {
       by: null,
       wasPaid: true,
     });
-    expect(html).toContain("ትዕዛዝ ተሰርዟል");
+    expect(html).toContain("ኦርደር ተሰርዟል");
     expect(html).toContain("ጠረጴዛ የለም");
     expect(html).toContain("850 ETB");
   });

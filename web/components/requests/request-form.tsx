@@ -1,10 +1,11 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
-import { CheckIcon, Loader2Icon, MinusIcon, PlusIcon, SearchIcon, SendIcon, XIcon } from "@/components/icons";
+import { CheckIcon, Loader2Icon, PlusIcon, SearchIcon, SendIcon, XIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,52 +17,15 @@ import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { placeTones, toneFor } from "@/components/store/store-theme";
 import type { Tone } from "@/components/layout/sidebar/nav-data";
+import { Stepper } from "./stepper";
 
 type Kind = "item" | "purchase";
 type Line = { inventory_item_id: string | null; name: string; unit: string; quantity: number };
 
 const keyOf = (l: Pick<Line, "inventory_item_id" | "name">) => l.inventory_item_id ?? `new:${l.name.toLowerCase()}`;
 
-/** − [ n ] + */
-function Stepper({ value, max, onChange, tone }: { value: number; max?: number; onChange: (n: number) => void; tone: Tone }) {
-  const set = (n: number) => onChange(Math.max(0, max != null ? Math.min(max, n) : n));
-  return (
-    <div className="flex shrink-0 items-center gap-1">
-      <button
-        type="button"
-        aria-label="Less"
-        disabled={value <= 0}
-        onClick={() => set(value - 1)}
-        className="grid size-9 place-items-center rounded-full bg-muted text-foreground outline-none transition-colors hover:bg-muted/70 focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-40">
-        <MinusIcon className="size-4" />
-      </button>
-      <input
-        type="number"
-        inputMode="numeric"
-        min={0}
-        aria-label="How many"
-        value={value || ""}
-        placeholder="0"
-        onChange={(e) => set(Math.floor(Number(e.target.value) || 0))}
-        className="h-9 w-14 rounded-xl bg-muted/60 text-center text-sm font-semibold text-foreground tabular-nums outline-none focus-visible:ring-4 focus-visible:ring-ring"
-      />
-      <button
-        type="button"
-        aria-label="More"
-        disabled={max != null && value >= max}
-        onClick={() => set(value + 1)}
-        className={cn(
-          "grid size-9 place-items-center rounded-full text-white outline-none transition-[filter] hover:brightness-110 focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-40",
-          tone.bold,
-        )}>
-        <PlusIcon className="size-4" />
-      </button>
-    </div>
-  );
-}
-
 /** One coloured store card to tap. */
-function StorePick({ store, tone, on, onPick, sub }: { store: CatalogStore; tone: Tone; on: boolean; onPick: () => void; sub: string }) {
+function StorePick({ store, tone, on, onPick, sub }: { store: CatalogStore; tone: Tone; on: boolean; onPick: () => void; sub?: string }) {
   return (
     <button
       type="button"
@@ -82,7 +46,7 @@ function StorePick({ store, tone, on, onPick, sub }: { store: CatalogStore; tone
           </span>
         )}
       </span>
-      <span className="relative text-sm text-white/85">{sub}</span>
+      {sub && <span className="relative text-sm text-white/85">{sub}</span>}
     </button>
   );
 }
@@ -246,7 +210,7 @@ export function RequestForm({ kind, editId, backHref }: { kind: Kind; editId?: s
     <div className="space-y-8 pb-24">
       {editing?.back_note && (
         <div className="rounded-card bg-[#fdebef] px-5 py-4 text-[#a3304d]">
-          <p className="font-semibold">Sent back{editing.sent_back_by_name ? ` by ${editing.sent_back_by_name}` : ""}:</p>
+          <p className="font-semibold">{editing.sent_back_by_name ? t("Sent back by {name}:", { name: editing.sent_back_by_name }) : t("Sent back:")}</p>
           <p>{editing.back_note}</p>
         </div>
       )}
@@ -282,7 +246,6 @@ export function RequestForm({ kind, editId, backHref }: { kind: Kind; editId?: s
                   tone={toneOf(s.id)}
                   on={from === s.id}
                   onPick={() => pickFrom(s.id)}
-                  sub={`${s.items.length} ${s.items.length === 1 ? "item" : "items"}`}
                 />
               ))}
             </div>
@@ -317,7 +280,9 @@ export function RequestForm({ kind, editId, backHref }: { kind: Kind; editId?: s
                 {shownItems.map((i) => {
                   const qty = lines[i.id]?.quantity ?? 0;
                   const t = toneFor(i.id);
-                  const empty = kind === "item" && i.quantity <= 0;
+                  // null: another store's amount, which a storekeeper may not see.
+                  const has = i.quantity;
+                  const empty = kind === "item" && has !== null && has <= 0;
                   return (
                     <li key={i.id} className={cn("flex items-center gap-3 px-4 py-3", qty > 0 && listTone.tile, empty && "opacity-50")}>
                       <span className={cn("grid size-10 shrink-0 place-items-center rounded-2xl font-semibold text-white uppercase", t.bold)}>
@@ -325,14 +290,16 @@ export function RequestForm({ kind, editId, backHref }: { kind: Kind; editId?: s
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold text-foreground">{i.name}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {kind === "item" ? (empty ? "Empty" : `Has ${i.quantity} ${i.unit}`) : `${i.quantity} ${i.unit} now`}
-                        </span>
+                        {has !== null && (
+                          <span className="text-xs text-muted-foreground">
+                            {kind === "item" ? (empty ? "Empty" : `Has ${has} ${i.unit}`) : `${has} ${i.unit} now`}
+                          </span>
+                        )}
                       </span>
                       {!empty && (
                         <Stepper
                           value={qty}
-                          max={kind === "item" ? i.quantity : undefined}
+                          max={kind === "item" && has !== null ? has : undefined}
                           onChange={(n) => setQty(i, n)}
                           tone={listTone}
                         />

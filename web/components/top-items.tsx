@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useMemo } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -56,7 +57,7 @@ export function TopItems({ orders, limit = 6 }: { orders: any[]; limit?: number 
                   <div className="h-1.5 flex-1 rounded-full bg-muted">
                     <div className="h-full rounded-full bg-chart-2" style={{ width: `${(it.qty / maxQty) * 100}%` }} />
                   </div>
-                  <span className="w-14 shrink-0 text-right text-meta text-muted-foreground">{it.qty} sold</span>
+                  <span className="w-14 shrink-0 text-right text-meta text-muted-foreground">{t("{qty} sold", { qty: it.qty })}</span>
                 </div>
               </li>
             ))}

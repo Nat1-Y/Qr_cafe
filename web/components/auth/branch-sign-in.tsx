@@ -1,10 +1,11 @@
 "use client";
+import { t } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { EyeIcon, EyeOffIcon, MonitorSmartphoneIcon, QrCodeIcon, XIcon } from "@/components/icons";
 import { Scanner, type IDetectedBarcode } from "@yudiel/react-qr-scanner";
 
@@ -21,6 +22,7 @@ import {
   type DeviceEnrollment,
 } from "@/lib/device";
 import { friendlyError } from "@/lib/errors";
+import { getPhonePerson, personCodeFrom, type PhonePerson } from "@/lib/person";
 
 /**
  * Enrollment QR codes encode the branch's plain enrollment code. Tolerate a
@@ -49,6 +51,8 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
   // Device enrollment must happen before anyone can sign in here — the device
   // token pins this browser to a branch so the backend can resolve the operator.
   const [enrollment, setEnrollment] = useState<DeviceEnrollment | null>(null);
+  // Set when this phone was set up with a person's own QR code.
+  const [person, setPerson] = useState<PhonePerson | null>(null);
   const [code, setCode] = useState("");
   const [deviceName, setDeviceName] = useState("");
   const [enrolling, setEnrolling] = useState(false);
@@ -61,6 +65,7 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
 
   useEffect(() => {
     setEnrollment(getDeviceEnrollment());
+    setPerson(getPhonePerson());
   }, []);
 
   async function enroll(rawCode: string) {
@@ -90,6 +95,12 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
   function onScan(results: IDetectedBarcode[]) {
     const raw = results?.[0]?.rawValue;
     if (!raw) return;
+    // A person's own sign-in QR code: its page sets the phone up and asks the PIN.
+    const personCode = personCodeFrom(raw);
+    if (personCode) {
+      window.location.assign(`/branch/pin#${personCode}`);
+      return;
+    }
     const scanned = extractCode(raw).toUpperCase();
     setScanning(false);
     setCode(scanned);
@@ -99,6 +110,7 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
   function onChangeDevice() {
     clearDeviceEnrollment();
     setEnrollment(null);
+    setPerson(null);
     toast.success("Device removed. Enter a new setup code.");
   }
 
@@ -106,7 +118,9 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
     e.preventDefault();
     setLoading(true);
     try {
-      const user = await operatorLogin(username.trim(), password, business?.slug);
+      // A PIN never has spaces; phone keyboards can add one after it.
+      const secret = /^\s*\d{4}\s*$/.test(password) ? password.trim() : password;
+      const user = await operatorLogin(username.trim(), secret, business?.slug);
       toast.success("Signed in");
       router.push(landingRoute(user.role));
     } catch (err: any) {
@@ -118,7 +132,7 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
 
   return (
     <AuthSplitLayout
-      headline={business ? <>{business.name}, from the back office.</> : "Your branch, from the back office."}
+      headline={business ? <>{t("{name}, from the back office.", { name: business.name })}</> : "Your branch, from the back office."}
       subline="Set this device up once, then sign in to look after orders, menu, staff and reports.">
       {enrollment && business && enrollment.businessId !== business.businessId ? (
         // Set up earlier for a different business: say so plainly.
@@ -126,9 +140,7 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
           <div>
             <p className="eyebrow mb-1">This device</p>
             <h1 className="text-title text-foreground">Set up for another business</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              This device was set up for a different business. To use it for {business.name}, set it up again with {business.name}&apos;s setup code.
-            </p>
+            <p className="mt-2 text-sm text-muted-foreground">{t("This device was set up for a different business. To use it for {name}, set it up again with {name}'s setup code.", { name: business.name })}</p>
           </div>
           <Button type="button" size="lg" className="w-full" onClick={onChangeDevice}>
             <MonitorSmartphoneIcon />
@@ -144,6 +156,12 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
             </p>
           </div>
 
+          {person ? (
+            <Button asChild variant="outline" size="lg" className="mb-6 w-full">
+              <Link href="/branch/pin">Sign in with your PIN</Link>
+            </Button>
+          ) : null}
+
           <form onSubmit={onSubmit} className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="username">Username</Label>
@@ -153,6 +171,10 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="e.g. hana"
                 autoComplete="username"
+                // Phones write a capital first letter or "fix" names by themselves.
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 className="h-11"
                 required
               />

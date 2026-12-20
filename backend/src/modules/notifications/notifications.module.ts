@@ -3,6 +3,7 @@ import { JwtModule } from "@nestjs/jwt";
 import { jwtSecret } from "../../common/config/secrets";
 import { TelegramCoreModule } from "../telegram/telegram-core.module";
 import { ExpenseProfitService } from "../expenses/expense-profit.service";
+import { WebPushModule } from "../web-push/web-push.module";
 import { NotificationsController } from "./notifications.controller";
 import { NotificationsGateway } from "./notifications.gateway";
 import { NotificationsService } from "./notifications.service";
@@ -14,6 +15,7 @@ import { NotificationsWatcher } from "./notifications-watcher.service";
 @Module({
   imports: [
     TelegramCoreModule,
+    WebPushModule,
     JwtModule.registerAsync({ useFactory: () => ({ secret: jwtSecret() }) }),
   ],
   controllers: [NotificationsController],

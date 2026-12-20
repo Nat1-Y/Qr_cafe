@@ -140,7 +140,8 @@ export class TelegramLinksService {
             chat_id: chatId,
             chat_type: chat.type,
             chat_title: title,
-            language: from?.language_code === "am" ? "am" : "en",
+            // Amharic first, like the rest of the system; each chat can switch to English.
+            language: "am",
             linked_by: row.created_by,
           })
           .returning();
@@ -178,6 +179,7 @@ export class TelegramLinksService {
           chat_id: chatId,
           chat_type: chat.type,
           chat_title: title,
+          language: "am",
           linked_by: row.created_by,
         })
         .returning();

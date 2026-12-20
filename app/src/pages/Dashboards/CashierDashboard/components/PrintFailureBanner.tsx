@@ -1,3 +1,5 @@
+import { tn } from "@/i18n";
+import { t } from "@/i18n";
 import React from 'react';
 import { AlertTriangle, Printer, RotateCw } from "@/components/icons";
 import { Button } from '@/components/ui/button';
@@ -27,7 +29,7 @@ export const PrintFailureBanner: React.FC<PrintFailureBannerProps> = ({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm font-semibold text-destructive">
-              {stuckOrders.length} order{stuckOrders.length > 1 ? 's' : ''} didn&apos;t print
+              {tn(stuckOrders.length, "{n} order didn't print", "{n} orders didn't print")}
             </h3>
             <span className="text-xs text-destructive/80">
               We keep trying. Check the printer has paper, power and its cable.
@@ -42,12 +44,10 @@ export const PrintFailureBanner: React.FC<PrintFailureBannerProps> = ({
                 <div className="flex items-center gap-2 min-w-0">
                   <Printer className="w-3.5 h-3.5 text-destructive shrink-0" />
                   <span className="text-xs font-semibold text-foreground truncate">
-                    Order #{o.order_number ?? o.id}
-                    {o.table_number ? ` · Table ${o.table_number}` : ''}
+                    {t("Order #{id}", { id: o.order_number ?? o.id })}
+                    {o.table_number ? ` · ${t("Table {n}", { n: o.table_number })}` : ''}
                   </span>
-                  <span className="text-xs text-muted-foreground shrink-0">
-                    tried {o.attempts} times
-                  </span>
+                  <span className="text-xs text-muted-foreground shrink-0">{t("tried {attempts} times", { attempts: o.attempts })}</span>
                   {o.error ? (
                     <span className="text-xs text-destructive/70 truncate hidden sm:inline">
                       — {o.error}

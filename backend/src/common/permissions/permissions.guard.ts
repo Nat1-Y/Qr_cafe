@@ -8,7 +8,7 @@ import { Reflector } from "@nestjs/core";
 import { getTenant } from "../tenant/tenant-context";
 import { RolePermissionsService } from "../../modules/role-permissions/role-permissions.service";
 import { Action, isAllAccessRole } from "./permissions.constants";
-import { ALLOW_SELF_PARAM, PERMISSION_RESOURCE } from "./require-permission.decorator";
+import { ALLOW_SELF_PARAM, ALSO_READ_WITH, PERMISSION_RESOURCE } from "./require-permission.decorator";
 import { MANAGER_ONLY_RESOURCES, isFloorRole } from "./roles";
 
 function methodToAction(method: string): Action {
@@ -63,7 +63,12 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException("Your role can't do this. Ask your manager.");
     }
     const matrix = await this.service.getEffective(role);
-    const allowed = matrix[resource]?.[action] ?? true;
+    let allowed = matrix[resource]?.[action] ?? true;
+    if (!allowed && action === "read") {
+      // A list another switch also opens (see AlsoReadWith).
+      const also = this.reflector.get<string>(ALSO_READ_WITH, context.getHandler());
+      if (also && matrix[also]?.read === true) allowed = true;
+    }
     if (!allowed) {
       throw new ForbiddenException(
         `Your role can't do this (${action} ${resource}). Ask your manager.`,

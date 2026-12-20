@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { SaveIcon, ShieldCheckIcon, MapPinIcon, ChevronDownIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
@@ -207,7 +208,7 @@ export default function RolesPermissionsPage() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="flex items-center gap-2">
-            <ShieldCheckIcon className="size-4" /> What a {roleLabel} can do
+            <ShieldCheckIcon className="size-4" /> {t("What a {role} can do", { role: roleLabel })}
           </CardTitle>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => setAll(true)} disabled={loading}>
@@ -229,7 +230,7 @@ export default function RolesPermissionsPage() {
                       type="button"
                       className="hover:text-foreground text-muted-foreground text-xs font-medium"
                       onClick={() => setColumn(a, true)}
-                      title={`Allow "${ACTION_LABELS[a]}" for everything`}>
+                      title={t("Allow \"{value}\" for everything", { value: ACTION_LABELS[a] })}>
                       {ACTION_LABELS[a]}
                     </button>
                   </TableHead>

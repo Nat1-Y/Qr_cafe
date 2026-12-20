@@ -6,11 +6,11 @@ import {
   CreditCardIcon,
   ScanLineIcon,
   CoffeeIcon,
+  Coins as CoinsIcon,
   UtensilsCrossedIcon,
   SmartphoneIcon,
   WarehouseIcon,
   StoreIcon,
-  ArrowLeftRightIcon,
   UsersIcon,
   Building2Icon,
   BarChart3Icon,
@@ -31,9 +31,11 @@ import {
   ShoppingCartIcon,
   TruckIcon,
   HistoryIcon,
+  PackageCheckIcon,
   type IconType,
 } from "@/components/icons";
 import { getUser } from "@/lib/auth";
+import { fbCheckOn } from "@/lib/purchase-steps";
 import { can, isAllAccessRole, type ResourceId } from "@/lib/permissions";
 
 // The one list of places in the staff dashboard. The side menu and the home
@@ -92,9 +94,13 @@ export const ownerAreas: NavArea[] = [
     blurb: "Orders, payments and tables",
     icon: ReceiptTextIcon,
     tone: tones.sky,
-    // The home card opens a page with two big cards: Orders and Money in.
+    // Owners open Daily work from its home card: one coloured card per page
+    // below, and a tap opens that page right under the cards. Staff without
+    // Home still get these links in the side menu.
     home: "/dashboard/daily",
+    homeOnly: true,
     items: [
+      { title: "My money", href: "/dashboard/payments/mine", icon: CoinsIcon, ownerOnly: true },
       { title: "Orders", href: "/dashboard/orders", icon: ReceiptTextIcon, resource: "orders" },
       { title: "Payments", href: "/dashboard/payments", icon: CreditCardIcon, resource: "payments" },
       { title: "Customer payments", href: "/dashboard/payments/customer", icon: SmartphoneIcon, resource: "payments" },
@@ -167,8 +173,6 @@ export const ownerAreas: NavArea[] = [
     homeOnly: true,
     items: [
       { title: "Store locations", href: "/dashboard/store/locations", icon: WarehouseIcon, resource: "inventory" },
-      { title: "Move items", href: "/dashboard/inventory/transfers", icon: ArrowLeftRightIcon, resource: "transfers" },
-      { title: "Item history", href: "/dashboard/inventory/ledger", icon: ScrollTextIcon, resource: "inventory" },
     ],
   },
   {
@@ -237,9 +241,18 @@ export const fbOverviewLink: NavLink = {
   icon: GaugeIcon,
 };
 
+// The F&B manager checks bought goods, when the business has "F&B manager
+// checks purchases" on (platform admin → Businesses).
+export const fbCheckLink: NavLink = {
+  title: "Purchases to check",
+  href: "/dashboard/requests/check",
+  icon: PackageCheckIcon,
+};
+
 // Storekeepers and purchasers get a tiny, fixed menu - nothing else.
 export const storekeeperLinks: NavLink[] = [
   { title: "My stores", href: "/dashboard/store/locations", icon: WarehouseIcon },
+  { title: "Items sold", href: "/dashboard/store/sold", icon: CoffeeIcon },
   { title: "Item request", href: "/dashboard/requests/items", icon: TruckIcon },
   { title: "Purchase request", href: "/dashboard/requests/purchase", icon: ShoppingCartIcon },
   { title: "History & report", href: "/dashboard/requests/history", icon: HistoryIcon },
@@ -248,6 +261,12 @@ export const storekeeperLinks: NavLink[] = [
 export const purchaserLinks: NavLink[] = [
   { title: "To buy", href: "/dashboard/purchases", icon: ShoppingCartIcon },
   { title: "History & report", href: "/dashboard/requests/history", icon: HistoryIcon },
+];
+
+// The control person takes the cash at closing time: one page.
+export const controlPersonLinks: NavLink[] = [
+  { title: "Cash in", href: "/dashboard/cash-in", icon: BanknoteIcon },
+  { title: "Expenses", href: "/dashboard/cash-in/expenses", icon: ReceiptTextIcon },
 ];
 
 export type VisibleNav =
@@ -268,9 +287,11 @@ export function visibleNav(): VisibleNav {
 
   if (role === "storekeeper") return { kind: "business", top: storekeeperLinks, areas: [], menuAreas: [] };
   if (role === "purchaser") return { kind: "business", top: purchaserLinks, areas: [], menuAreas: [] };
+  if (role === "control_person") return { kind: "business", top: controlPersonLinks, areas: [], menuAreas: [] };
 
   const top: NavLink[] = [];
   if (role === "fb_manager") top.push(fbOverviewLink);
+  if (role === "fb_manager" && fbCheckOn()) top.push(fbCheckLink);
   if (allowed(homeLink)) top.push(homeLink);
 
   const areas = ownerAreas

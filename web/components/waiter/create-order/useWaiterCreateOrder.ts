@@ -5,7 +5,7 @@ import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { waiterServices as api } from "@/lib/waiter/api";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { ADD_ITEMS_ORDER_SESSION_KEY } from "@/components/waiter/order-history/useWaiterOrderHistory";
 import {
   extractMenuItemsFromResponse,
@@ -15,6 +15,7 @@ import {
 import { buildWaiterOrderLines, waiterCartTotal } from "@/lib/ordering/cart";
 import { formatETB } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
+import { doneAddingItems, readDraft, saveDraft } from "@/lib/waiter/memory";
 
 export const useWaiterCreateOrder = () => {
   const { user, logout } = useWaiterAuth();
@@ -50,12 +51,19 @@ export const useWaiterCreateOrder = () => {
   const [selectedMainCategory, setSelectedMainCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [creatingOrder, setCreatingOrder] = useState(false);
-  const [selectedTable, setSelectedTable] = useState("");
-  const [orderItems, setOrderItems] = useState<any[]>([]);
-  const [notes, setNotes] = useState("");
+  // An order started before going Home (or to My orders) is still here on the way back.
+  const [draft] = useState(() => readDraft<any>(user?.id, orderIdParam));
+  const [selectedTable, setSelectedTable] = useState(draft?.selectedTable ?? "");
+  const [orderItems, setOrderItems] = useState<any[]>(draft?.orderItems ?? []);
+  const [notes, setNotes] = useState(draft?.notes ?? "");
+  useEffect(() => {
+    if (user?.id) saveDraft(user.id, orderIdParam, { orderItems, notes, selectedTable });
+  }, [user?.id, orderIdParam, orderItems, notes, selectedTable]);
   const [allTables, setAllTables] = useState<any[]>([]);
   const [forceTableSelection, setForceTableSelection] = useState(false);
   const [showAvailability, setShowAvailability] = useState(false);
+  // Owner switch: colours on every item tile (on) or only on the section buttons.
+  const [menuColors, setMenuColors] = useState(true);
   const [availabilityByItem, setAvailabilityByItem] = useState<
     Record<string, { status: "out" | "low" | "in_stock"; makeable: number }>
   >({});
@@ -78,11 +86,13 @@ export const useWaiterCreateOrder = () => {
         tablesResult,
         settingsResult,
         menuAvailSettingResult,
+        menuColorsResult,
       ] = await Promise.allSettled([
         api.menu.getCafeMenu(),
         api.tables.getAll(),
         api.settings.getTableSelectionSettings(),
         api.settings.getMenuAvailabilitySettings(),
+        api.settings.getWaiterMenuColorsSettings(),
       ]);
 
       let resolvedMenuItems: any[] = [];
@@ -132,6 +142,11 @@ export const useWaiterCreateOrder = () => {
           Boolean((settingsResult.value as any)?.force_table_selection),
         );
       }
+
+      setMenuColors(
+        menuColorsResult.status !== "fulfilled" ||
+          menuColorsResult.value.waiter_menu_colors !== false,
+      );
 
       // Inventory-derived stock hints are gated by an owner toggle. Only fetch
       // (and only badge) when it's on; otherwise leave the map empty.
@@ -479,6 +494,7 @@ export const useWaiterCreateOrder = () => {
         toast.success("Items added to the order");
         setOrderItems([]);
         setNotes("");
+        doneAddingItems();
         router.push("/waiter/order-history");
         return;
       }
@@ -655,6 +671,7 @@ export const useWaiterCreateOrder = () => {
     formatCurrency,
     forceTableSelection,
     showAvailability,
+    menuColors,
     availabilityByItem,
     stockFilter,
     setStockFilter,

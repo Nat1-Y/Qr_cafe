@@ -16,3 +16,11 @@ export const ALLOW_SELF_PARAM = "permission_allow_self_param";
 // is the signed-in person's own id, the permission grid is not consulted.
 // Anyone else's account still needs the resource permission.
 export const AllowSelf = (param = "id") => SetMetadata(ALLOW_SELF_PARAM, param);
+
+export const ALSO_READ_WITH = "permission_also_read_with";
+
+// Mark a list (GET) as also open to people with another switch on. The Items
+// sold page is built from the orders, payments and menu lists: with only
+// "Items sold" on, those lists must still answer, or the page stays empty.
+// Reading only; adding, changing and removing still need the main switch.
+export const AlsoReadWith = (resource: Resource) => SetMetadata(ALSO_READ_WITH, resource);

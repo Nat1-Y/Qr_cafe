@@ -12,6 +12,7 @@ export const HISTORY_LOOKBACK_SETTING_KEY = "role_history_lookback";
 // Roles that always see the full history regardless of configuration.
 const UNLIMITED_HISTORY_ROLES = new Set([
   "admin",
+  "fb_manager",
   "owner",
   "business_admin",
   "super_admin",

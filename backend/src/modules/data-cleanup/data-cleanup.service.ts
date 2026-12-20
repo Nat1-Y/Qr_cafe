@@ -5,13 +5,12 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, or } from "drizzle-orm";
 import db from "../../db/drizzle";
 import { branches } from "../../db/tables/branches.table";
 import { branchDevices } from "../../db/tables/branch-devices.table";
 import { dataCleanupRequests } from "../../db/tables/data-cleanup-requests.table";
 import { orders } from "../../db/tables/orders.table";
-import { payments } from "../../db/tables/payments.table";
 import {
   getTenant,
   requireBranchId,
@@ -124,6 +123,9 @@ export class DataCleanupService {
    * Device confirms it has wiped: run the branch cleanup (delete this branch's
    * orders + payments) and mark the request completed. Only valid for an
    * approved request belonging to the caller's branch.
+   *
+   * Only orders from before the owner's yes are deleted. A till that was off
+   * for days must not take the new orders made since then with it.
    */
   async completeRequest(id: string, deviceToken: string) {
     const branchId = requireBranchId();
@@ -150,8 +152,16 @@ export class DataCleanupService {
     }
 
     // Scope the wipe to this branch only — never touch other tenants' data.
-    await db.delete(payments).where(eq(payments.branch_id, branchId));
-    await db.delete(orders).where(eq(orders.branch_id, branchId));
+    // Payments go with their order (ON DELETE CASCADE).
+    const cutoff = request.reviewed_at ?? new Date();
+    await db
+      .delete(orders)
+      .where(
+        and(
+          eq(orders.branch_id, branchId),
+          or(lte(orders.created_at, cutoff), isNull(orders.created_at)),
+        ),
+      );
 
     const [updated] = await db
       .update(dataCleanupRequests)
@@ -160,7 +170,7 @@ export class DataCleanupService {
       .returning();
 
     console.log(
-      `[DataCleanupService] Completed cleanup ${request.id}: cleared orders & payments for branch ${branchId}.`,
+      `[DataCleanupService] Completed cleanup ${request.id}: cleared orders & payments up to ${cutoff.toISOString()} for branch ${branchId}.`,
     );
     return updated;
   }

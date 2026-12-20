@@ -3,7 +3,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { ArrowLeft, Eye, EyeOff, Loader2 } from "@/components/icons";
 import { useCashierAuth } from "@/components/cashier/auth-context";
 import { getDeviceEnrollment, isDeviceEnrolled } from "@/lib/cashier/device";

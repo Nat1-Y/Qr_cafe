@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { ArrowLeftRight, ArrowRight, Minus, Plus, ScrollText, TrendingDown, TrendingUp } from '@/components/icons';
 import PageHeader from '@/components/layout/PageHeader';
 import { SearchInput } from '@/components/ui/input';

@@ -11,8 +11,9 @@ import {
 } from "../../db/schema";
 import { and, eq } from "drizzle-orm";
 import { hash, compare } from "bcryptjs";
-import { requireBranchId, requireBusinessId, tenantInsert } from "../../common/tenant/tenant-context";
+import { getTenant, requireBranchId, requireBusinessId, tenantInsert } from "../../common/tenant/tenant-context";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
+import { queueTillWipes } from "../data-cleanup/till-wipe";
 import {
   CONFIGURABLE_HISTORY_ROLES,
   DEFAULT_HISTORY_LOOKBACK_DAYS,
@@ -56,6 +57,10 @@ export class SettingsService {
       const oResult = await tx
         .delete(orders)
         .where(eq(orders.branch_id, branchId));
+
+      // Tills keep their own copy and never remove an order by themselves, so
+      // tell each one to clear it. They do it the next time they are online.
+      await queueTillWipes(tx, branchId, getTenant()?.userId);
 
       console.log(`[SettingsService] Data cleanup: Removed payments and orders for branch ${branchId}.`);
 
@@ -391,6 +396,19 @@ export class SettingsService {
   async updateMenuAvailabilitySettings(data: { show_menu_inventory_availability: boolean }): Promise<{ show_menu_inventory_availability: boolean }> {
     await this.setSystemSetting("show_menu_inventory_availability", data.show_menu_inventory_availability ? "true" : "false");
     return { show_menu_inventory_availability: data.show_menu_inventory_availability };
+  }
+
+  // Colours on the waiter's menu. On (the default): every item tile wears its
+  // section's colour and the screen takes the picked section's colour. Off:
+  // only the section buttons at the top keep their colours; the rest is plain.
+  async getWaiterMenuColorsSettings(): Promise<{ waiter_menu_colors: boolean }> {
+    const raw = await this.getSystemSetting("waiter_menu_colors");
+    return { waiter_menu_colors: raw !== "false" };
+  }
+
+  async updateWaiterMenuColorsSettings(data: { waiter_menu_colors: boolean }): Promise<{ waiter_menu_colors: boolean }> {
+    await this.setSystemSetting("waiter_menu_colors", data.waiter_menu_colors ? "true" : "false");
+    return { waiter_menu_colors: data.waiter_menu_colors };
   }
 
   // Per-branch list of inventory item ids the owner has chosen to expose to

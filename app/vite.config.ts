@@ -7,7 +7,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   
   return {
-    plugins: [react()],
+    // English text is swapped for Amharic as React draws it: src/i18n/jsx.
+    plugins: [react({ jsxImportSource: "@/i18n/jsx" })],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

@@ -1,9 +1,10 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 
 import { CalendarIcon, CheckCircle2Icon, PencilIcon, SendIcon, ShoppingCartIcon, Undo2Icon, XCircleIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -63,15 +64,15 @@ export default function RequestPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-muted-foreground">{r.code}</p>
-          <h1 className="text-[26px] leading-tight font-medium tracking-[-0.02em]">Request from {r.requested_by_name ?? "staff"}</h1>
+          <h1 className="text-[26px] leading-tight font-medium tracking-[-0.02em]">{t("Request from {value}", { value: r.requested_by_name ?? "staff" })}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            {r.sent_at && <span>Sent {dayText(r.sent_at)}</span>}
+            {r.sent_at && <span>{t("Sent {dayText}", { dayText: dayText(r.sent_at) })}</span>}
             {r.needed_by && (
               <span className="inline-flex items-center gap-1">
                 <CalendarIcon className="size-4" /> Needed by {dayText(r.needed_by)}
               </span>
             )}
-            {r.rounds > 1 && <span>Sent {r.rounds} times</span>}
+            {r.rounds > 1 && <span>{t("Sent {rounds} times", { rounds: r.rounds })}</span>}
           </p>
         </div>
         <StatusPill look={REQUEST_STATUS[r.status]} className="h-8 text-sm" />
@@ -137,7 +138,7 @@ export default function RequestPage() {
             </li>
           ))}
         </ul>
-        {r.reason && <p className="rounded-card bg-muted/60 p-4 text-sm whitespace-pre-line">Why: {r.reason}</p>}
+        {r.reason && <p className="rounded-card bg-muted/60 p-4 text-sm whitespace-pre-line">{t("Why: {reason}", { reason: r.reason })}</p>}
       </section>
 
       <section className="space-y-3 rounded-card bg-card p-5 shadow-soft">
@@ -154,8 +155,8 @@ export default function RequestPage() {
       <DecideDialog
         open={deciding !== null}
         startWith={deciding}
-        title={`Decide on ${r.code}`}
-        description={`From ${r.requested_by_name ?? "staff"}`}
+        title={t("Decide on {code}", { code: r.code })}
+        description={t("From {value}", { value: r.requested_by_name ?? "staff" })}
         onClose={() => setDeciding(null)}
         onDecide={async (decision, note) => {
           setD(await Buying.decideRequest(r.id, { decision, note: note || undefined }));
@@ -165,7 +166,7 @@ export default function RequestPage() {
       />
       <ConfirmDialog
         open={cancelling}
-        title={`Cancel ${r.code}?`}
+        title={t("Cancel {code}?", { code: r.code })}
         text="It stays in the history."
         confirm="Cancel request"
         danger

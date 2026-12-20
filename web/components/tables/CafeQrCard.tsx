@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { AlertTriangleIcon, DownloadIcon, ExternalLinkIcon, PrinterIcon, QrCodeIcon, RefreshCwIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -129,7 +130,7 @@ export function CafeQrCard({
                 marginSize={1}
                 bgColor="var(--paper)"
                 fgColor="var(--paper-foreground)"
-                title={`QR code for ${cafeName}`}
+                title={t("QR code for {cafeName}", { cafeName })}
               />
             ) : (
               <Skeleton className="size-[200px]" />

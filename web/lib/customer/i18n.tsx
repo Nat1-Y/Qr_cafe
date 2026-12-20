@@ -4,7 +4,7 @@
 // codes, no jargon ("cart", "session"), nothing a first-time phone user would
 // have to guess at. Add a key to `en` and TypeScript requires it in `am`.
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
-import { readJSON, storageKeys, writeJSON } from "./storage";
+import { i18n as appI18n, saveLang } from "@/lib/i18n";
 
 export type Lang = "en" | "am";
 
@@ -75,10 +75,8 @@ const en = {
   orderNote: "Message for the kitchen",
   orderNotePlaceholder: "For example: please bring everything together",
   total: "Total",
-  sendOrder: "Send my order",
   sending: "Sending…",
   payNow: "Pay {amount}",
-  payLater: "You pay at the counter. Your order goes to the kitchen now.",
   payAtCounter: "Pay at the counter when you're ready. Show your order number.",
   payFirstNote: "Pay first and your order goes straight to the kitchen.",
   securedOnline: "Safe online payment",
@@ -164,25 +162,25 @@ const am: Record<MessageKey, string> = {
   changeTable: "ጠረጴዛ ቀይር",
   change: "ቀይር",
   tableAgain: "እባክዎ ጠረጴዛዎን እንደገና ይምረጡ።",
-  closedTitle: "አሁን በስልክ ትዕዛዝ አንቀበልም",
-  closed_not_available: "እባክዎ በአስተናጋጅ በኩል ይዘዙ።",
-  closed_closed_now: "እባክዎ በአስተናጋጅ በኩል ይዘዙ።",
-  closed_no_payment: "አሁን ከስልክዎ መክፈል አይቻልም። እባክዎ በአስተናጋጅ በኩል ይዘዙ።",
+  closedTitle: "አሁን በስልክ ኦርደር አንቀበልም",
+  closed_not_available: "እባክዎ በዌይተር በኩል ይዘዙ።",
+  closed_closed_now: "እባክዎ በዌይተር በኩል ይዘዙ።",
+  closed_no_payment: "አሁን ከስልክዎ መክፈል አይቻልም። እባክዎ በዌይተር በኩል ይዘዙ።",
   closedHours: "በስልክ የምንቀበልበት ሰዓት፦ {open} – {close}",
   callCafe: "ካፌውን ይደውሉ",
-  seeMenu: "ምናሌውን ይመልከቱ",
-  viewOnly: "ምናሌውን ማየት ይችላሉ። ለማዘዝ እባክዎ አስተናጋጅ ይጠይቁ።",
+  seeMenu: "ሜኑውን ይመልከቱ",
+  viewOnly: "ሜኑውን ማየት ይችላሉ። ለማዘዝ እባክዎ ዌይተር ይጠይቁ።",
   qrBrokenTitle: "ይህ QR ኮድ አይሰራም",
-  qrBrokenBody: "እባክዎ አስተናጋጅ ይጠይቁ።",
+  qrBrokenBody: "እባክዎ ዌይተር ይጠይቁ።",
   steps: "የማዘዣ ደረጃዎች",
   stepTable: "ጠረጴዛ",
   stepChoose: "ይምረጡ",
   stepSend: "ይላኩ",
   menuTitle: "ምን ይፈልጋሉ?",
-  search: "ምናሌ ውስጥ ይፈልጉ",
+  search: "ሜኑ ውስጥ ይፈልጉ",
   clearSearch: "ፍለጋውን አጽዳ",
   noResults: "ከ“{q}” ጋር የሚመሳሰል የለም።",
-  categories: "የምናሌ ክፍሎች",
+  categories: "የሜኑ ክፍሎች",
   allSections: "ሁሉም",
   popular: "ተወዳጅ",
   recommended: "የሚመከር",
@@ -191,7 +189,7 @@ const am: Record<MessageKey, string> = {
   fewLeft: "ጥቂት ብቻ ቀርቷል",
   add: "ጨምር",
   addItem: "{name} ጨምር",
-  inOrder: "በትዕዛዝዎ ውስጥ",
+  inOrder: "በኦርደርዎ ውስጥ",
   moreAbout: "ስለ {name} ተጨማሪ",
   quantity: "ስንት?",
   decrease: "አንድ ቀንስ",
@@ -207,23 +205,21 @@ const am: Record<MessageKey, string> = {
   itemCount: "{n} ዕቃ",
   itemCountOne: "1 ዕቃ",
   seeOrder: "ትዕዛዜን እይ",
-  addedLive: "{name} ተጨምሯል። በትዕዛዝዎ ውስጥ {count}።",
-  reviewTitle: "ትዕዛዝዎን ያረጋግጡ",
+  addedLive: "{name} ተጨምሯል። በኦርደርዎ ውስጥ {count}።",
+  reviewTitle: "ኦርደርዎን ያረጋግጡ",
   back: "ተመለስ",
-  backToMenu: "ወደ ምናሌው ተመለስ",
+  backToMenu: "ወደ ሜኑው ተመለስ",
   bringTo: "የምናመጣው ወደ",
   addMoreFood: "ሌላ ምግብ ወይም መጠጥ ጨምር",
   emptyOrder: "እስካሁን ምንም የለም።",
-  addOrderNote: "ለማብሰያ ቤቱ መልዕክት ጨምር",
-  orderNote: "ለማብሰያ ቤቱ መልዕክት",
+  addOrderNote: "ለኩሽና መልዕክት ጨምር",
+  orderNote: "ለኩሽና መልዕክት",
   orderNotePlaceholder: "ለምሳሌ፦ ሁሉንም አንድ ላይ አምጡልን",
   total: "ጠቅላላ",
-  sendOrder: "ትዕዛዜን ላክ",
   sending: "እየተላከ ነው…",
   payNow: "{amount} ይክፈሉ",
-  payLater: "ክፍያ ካውንተር ላይ ነው። ትዕዛዝዎ አሁን ወደ ማብሰያ ቤቱ ይሄዳል።",
-  payAtCounter: "ሲጨርሱ ካውንተር ላይ ይክፈሉ። የትዕዛዝ ቁጥርዎን ያሳዩ።",
-  payFirstNote: "መጀመሪያ ይክፈሉ፤ ትዕዛዝዎ ወዲያው ወደ ማብሰያ ቤቱ ይሄዳል።",
+  payAtCounter: "ሲጨርሱ ካውንተር ላይ ይክፈሉ። የኦርደር ቁጥርዎን ያሳዩ።",
+  payFirstNote: "መጀመሪያ ይክፈሉ፤ ኦርደርዎ ወዲያው ወደ ኩሽና ይሄዳል።",
   securedOnline: "ደህንነቱ የተጠበቀ የኦንላይን ክፍያ",
   openingPayment: "የክፍያ ገጹን በመክፈት ላይ…",
   confirmingPayment: "ክፍያዎን በማረጋገጥ ላይ…",
@@ -235,60 +231,60 @@ const am: Record<MessageKey, string> = {
   paymentCancelled: "ክፍያው ተሰርዟል። ምንም አልታዘዘም። የመረጧቸው ምግቦች እዚሁ አሉ።",
   paymentFailed: "ክፍያው አልተሳካም፤ ምንም አልታዘዘም። እባክዎ እንደገና ይሞክሩ።",
   paymentExpired: "የክፍያው ጊዜ አልፏል፤ ምንም አልታዘዘም። እባክዎ እንደገና ይሞክሩ።",
-  paidSentBody: "ክፍያዎ ደርሷል። ትዕዛዝዎ ወደ ማብሰያ ቤቱ እየሄደ ነው።",
+  paidSentBody: "ክፍያዎ ደርሷል። ኦርደርዎ ወደ ኩሽና እየሄደ ነው።",
   paidNeedsHelpTitle: "ክፍያዎ ደርሶናል",
-  paidNeedsHelp: "ነገር ግን ትዕዛዝዎን መላክ አልቻልንም። እባክዎ ይህን ገጽ ለአስተናጋጅ ያሳዩ፤ ያስተካክሉታል ወይም ገንዘብዎን ይመልሳሉ።",
+  paidNeedsHelp: "ነገር ግን ኦርደርዎን መላክ አልቻልንም። እባክዎ ይህን ገጽ ለዌይተር ያሳዩ፤ ያስተካክሉታል ወይም ገንዘብዎን ይመልሳሉ።",
   paymentRef: "የክፍያ መለያ",
   pricesHidden: "ዋጋዎቹ ካውንተር ላይ ይታያሉ።",
-  changedTitle: "ትዕዛዝዎን አስተካክለናል",
-  changedBody: "እየመረጡ ሳሉ ጥቂት ነገሮች ተቀይረዋል። ትዕዛዝዎን አይተው እንደገና ይላኩ።",
+  changedTitle: "ኦርደርዎን አስተካክለናል",
+  changedBody: "እየመረጡ ሳሉ ጥቂት ነገሮች ተቀይረዋል። ኦርደርዎን አይተው እንደገና ይላኩ።",
   changed_sold_out: "{name} አሁን አልቋል። አውጥተነዋል።",
   changed_unavailable: "{name} አሁን የለም። አውጥተነዋል።",
   changed_price_changed: "{name} አሁን {price} ነው።",
   reviewOrder: "ትዕዛዜን ልይ",
   someItem: "አንድ ዕቃ",
   thanksTitle: "እናመሰግናለን!",
-  sentBody: "ትዕዛዝዎ ወደ ማብሰያ ቤቱ ተልኳል።",
-  addedTitle: "ወደ ትዕዛዝዎ ተጨምሯል",
-  addedBody: "አዲሶቹ ዕቃዎች ማብሰያ ቤት ደርሰዋል።",
-  yourNumber: "የትዕዛዝ ቁጥርዎ",
-  orderNumber: "ትዕዛዝ {n}",
-  stepReceived: "ትዕዛዝዎ ደርሶናል",
+  sentBody: "ኦርደርዎ ወደ ኩሽና ተልኳል።",
+  addedTitle: "ወደ ኦርደርዎ ተጨምሯል",
+  addedBody: "አዲሶቹ ዕቃዎች ኩሽና ደርሰዋል።",
+  yourNumber: "የኦርደር ቁጥርዎ",
+  orderNumber: "ኦርደር {n}",
+  stepReceived: "ኦርደርዎ ደርሶናል",
   stepPreparing: "እየተዘጋጀ ነው",
   stepServed: "ጠረጴዛዎ ላይ ቀርቧል",
   stepNow: "አሁን",
   paid: "ተከፍሏል",
   notPaid: "ገና አልተከፈለም",
-  waitingStaff: "አስተናጋጅ በቅርቡ ትዕዛዝዎን ያረጋግጣል።",
-  cancelled: "ይህ ትዕዛዝ ተሰርዟል። እባክዎ አስተናጋጅ ይጠይቁ።",
-  yourOrders: "ትዕዛዞችዎ",
-  ordersCountOne: "1 ትዕዛዝ",
-  ordersCount: "{n} ትዕዛዞች",
+  waitingStaff: "ዌይተር በቅርቡ ኦርደርዎን ያረጋግጣል።",
+  cancelled: "ይህ ኦርደር ተሰርዟል። እባክዎ ዌይተር ይጠይቁ።",
+  yourOrders: "ኦርደሮችዎ",
+  ordersCountOne: "1 ኦርደር",
+  ordersCount: "{n} ኦርደሮች",
   seeMyOrders: "እይ",
   billTitle: "ሂሳብዎ",
   billPaid: "የተከፈለ",
   billToPay: "የሚቀር ክፍያ",
-  earlierOrders: "ቀደም ያሉ ትዕዛዞች",
+  earlierOrders: "ቀደም ያሉ ኦርደሮች",
   orderMore: "ተጨማሪ እዘዝ",
-  callWaiter: "አስተናጋጅ ጥራ",
+  callWaiter: "ዌይተር ጥራ",
   askBill: "ሂሳብ አምጡ",
-  waiterComing: "አስተናጋጅ ወደ {table} እየመጣ ነው።",
+  waiterComing: "ዌይተር ወደ {table} እየመጣ ነው።",
   billComing: "ሂሳቡን ወደ {table} እናመጣለን።",
   howToPay: "እንዴት መክፈል ይፈልጋሉ?",
-  liveStatus: "ትዕዛዝ {n}፦ {stage}",
-  offline: "ኢንተርኔት የለም። እስኪመለስ ትዕዛዝዎ እዚሁ ይቆያል።",
+  liveStatus: "ኦርደር {n}፦ {stage}",
+  offline: "ኢንተርኔት የለም። እስኪመለስ ኦርደርዎ እዚሁ ይቆያል።",
   tryAgain: "እንደገና ሞክር",
   errNetwork: "ካፌውን ማግኘት አልቻልንም። ኢንተርኔትዎን አረጋግጠው እንደገና ይሞክሩ።",
-  errSlowDown: "በአጭር ጊዜ ብዙ ትዕዛዝ ተልኳል። ጥቂት ደቂቃ ይጠብቁ ወይም አስተናጋጅ ይጠይቁ።",
+  errSlowDown: "በአጭር ጊዜ ብዙ ኦርደር ተልኳል። ጥቂት ደቂቃ ይጠብቁ ወይም ዌይተር ይጠይቁ።",
   errSession: "ጊዜው አልፏል። የካፌውን QR ኮድ እንደገና ይቃኙ።",
-  errInput: "እባክዎ ትዕዛዝዎን አረጋግጠው እንደገና ይሞክሩ።",
-  errClosed: "አሁን በስልክ ትዕዛዝ አንቀበልም። እባክዎ በአስተናጋጅ በኩል ይዘዙ።",
+  errInput: "እባክዎ ኦርደርዎን አረጋግጠው እንደገና ይሞክሩ።",
+  errClosed: "አሁን በስልክ ኦርደር አንቀበልም። እባክዎ በዌይተር በኩል ይዘዙ።",
   errGeneric: "የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
-  menuLoadError: "ምናሌውን መጫን አልቻልንም።",
+  menuLoadError: "ሜኑውን መጫን አልቻልንም።",
   imageOf: "የ{name} ፎቶ",
   poweredBy: "በ{company} የተሰራ",
   nytTitle: "ካፌ ወይም ምግብ ቤት አለዎት?",
-  nytBody: "እንደዚህ ያለ የQR ምናሌ፣ የሽያጭ መመዝገቢያ እና የዕለት ሪፖርት ከ{company} ያግኙ።",
+  nytBody: "እንደዚህ ያለ የQR ሜኑ፣ የሽያጭ መመዝገቢያ እና የዕለት ሪፖርት ከ{company} ያግኙ።",
   nytCta: "{site} ይጎብኙ",
 };
 
@@ -315,17 +311,13 @@ interface I18n {
 
 const I18nContext = createContext<I18n | null>(null);
 
-// The chosen language lives in localStorage; React reads it as an external
-// store so the server render ('en') and the client's remembered choice never
-// fight during hydration.
+// One language for the whole site: the `qr_lang` cookie (Amharic first),
+// shared with the staff screens. The server reads the same cookie, so the
+// first paint and the phone agree.
 const langListeners = new Set<() => void>();
-let langCache: Lang | null = null;
 
 function readLang(): Lang {
-  if (langCache) return langCache;
-  const saved = readJSON<Lang | null>(storageKeys.lang, null);
-  langCache = saved === "am" ? "am" : "en";
-  return langCache;
+  return appI18n.getLang();
 }
 
 function subscribeLang(cb: () => void) {
@@ -334,15 +326,15 @@ function subscribeLang(cb: () => void) {
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const lang = useSyncExternalStore(subscribeLang, readLang, () => "en" as Lang);
+  const lang = useSyncExternalStore(subscribeLang, readLang, readLang);
 
   useEffect(() => {
     document.documentElement.lang = lang === "am" ? "am" : "en";
   }, [lang]);
 
   const setLang = useCallback((next: Lang) => {
-    langCache = next;
-    writeJSON(storageKeys.lang, next);
+    appI18n.setLang(next);
+    saveLang(next);
     langListeners.forEach((cb) => cb());
   }, []);
 

@@ -17,6 +17,7 @@ import {
   upsertRow,
 } from "@/infrastructure/database/local-db-query";
 import { inArray } from "drizzle-orm";
+import { isSectionPayment } from "@/lib/sections";
 import type { SyncTask } from "./types";
 
 const BATCH_SIZE = 50;
@@ -148,7 +149,7 @@ const normalizePaymentPayload = (payment: any) => {
     amount: payment.amount,
     payment_method: payment.payment_method,
     status: payment.status,
-    processed_by: payment.processed_by || undefined,
+    processed_by: payment.processed_by || payment.taken_by || undefined,
     // The local `paid_at`/`created_at` are display fields overridden to the
     // order's created_at (see payments.adapter.ts) so the cashier dashboard's
     // date buckets match the Orders page. The backend derives BOTH its own
@@ -159,6 +160,9 @@ const normalizePaymentPayload = (payment: any) => {
     paid_at: payment.actual_paid_at ?? payment.paid_at,
     created_at: payment.actual_paid_at ?? payment.created_at ?? undefined,
     description: payment.description || undefined,
+    // Says which section the money is for. Without it the server would take a
+    // section payment as payment for the whole order.
+    meta: isSectionPayment(payment) ? payment.meta : undefined,
   };
 };
 

@@ -20,12 +20,13 @@ import { QrAssistAlerts } from '@/components/qr/QrOrderBits';
 import { OrdersForPaymentPanel } from './components/OrdersForPaymentPanel';
 import { useEffect } from 'react';
 import { ModalSection } from './components/ModalSection';
-import SettleAllPaymentsModal from './modals/SettleAllPaymentsModal';
 import { ChargeOrderPanel } from './modals/ConfirmCashPaymentModal';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMySections } from '@/hooks/useMySections';
 
 const CashierDashboard = () => {
   const { user } = useAuth() as any;
+  const sections = useMySections(user?.id);
 
   // Printing system — the auto-print engine itself lives in
   // CashierPrintingProvider (mounted in DashboardLayout) so it keeps receiving
@@ -64,16 +65,12 @@ const CashierDashboard = () => {
     orderDetailsById,
     orderIndex,
     handleManualSync,
+    manualSyncing,
     refreshDashboardData,
     openProcessPaymentConfirm,
     toggleRecentPaymentDetails,
     updateProfile,
     confirmCashPayment,
-    settlingBatch,
-    batchProgress,
-    showSettleTableModal,
-    setShowSettleTableModal,
-    handleSettleOrders,
   } = useCashierData({
     user,
     printOrderImmediately,
@@ -203,14 +200,6 @@ const CashierDashboard = () => {
     0,
   );
 
-  const openSettleTableConfirm = () => {
-    if (visibleOrders.length === 0 || settlingBatch) return;
-    setShowSettleTableModal(true);
-  };
-
-  const confirmSettleTable = () => handleSettleOrders(visibleOrders, paymentMethod);
-
-
   const HIDDEN_STATS_PLACEHOLDER = '••••••';
 
   // Wide screens dock the charge panel beside the queue instead of a dialog.
@@ -244,9 +233,11 @@ const CashierDashboard = () => {
 
       <HeaderBanner
         userName={user?.full_name || user?.name || user?.username}
+        sections={sections}
         qzStatus={qzStatus}
         syncStatus={syncStatus}
         onManualSync={handleManualSync}
+        manualSyncing={manualSyncing}
         toPay={showStatsValues ? formatCurrency(pendingOrdersTotalBirr || 0) : HIDDEN_STATS_PLACEHOLDER}
         moneyIn={showStatsValues ? formatCurrency(todayStats.totalRevenue) : HIDDEN_STATS_PLACEHOLDER}
         showNumbers={showStatsValues}
@@ -277,8 +268,6 @@ const CashierDashboard = () => {
           setTableNumberFilter={setTableNumberFilter}
           tableSummaries={tableSummaries}
           visibleOrdersTotal={visibleOrdersTotal}
-          onOpenSettleTable={openSettleTableConfirm}
-          settlingBatch={settlingBatch}
           formatCurrency={formatCurrency}
           getOrderSubtotalForUnitAndMenuItem={getOrderSubtotalForUnitAndMenuItem}
           getOrderUnitBreakdown={getOrderUnitBreakdown}
@@ -344,20 +333,6 @@ const CashierDashboard = () => {
         formatCurrency={formatCurrency}
         getOrderUnitBreakdown={getOrderUnitBreakdown}
         getItemSubtotalBirr={getItemSubtotalBirr}
-      />
-
-      <SettleAllPaymentsModal
-        open={showSettleTableModal}
-        onOpenChange={(open) => { if (!open && !settlingBatch) setShowSettleTableModal(false); }}
-        count={visibleOrders.length}
-        total={visibleOrdersTotal}
-        employeeName={tableNumberFilter ? `Table ${tableNumberFilter}` : undefined}
-        isProcessing={settlingBatch}
-        progress={batchProgress}
-        paymentMethod={paymentMethod}
-        setPaymentMethod={setPaymentMethod}
-        onConfirm={confirmSettleTable}
-        formatCurrency={formatCurrency}
       />
     </div>
   );

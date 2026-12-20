@@ -1,3 +1,4 @@
+import { tn } from '@/i18n';
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -85,7 +86,7 @@ const AdminDashboard = () => {
           className="flex w-full items-center justify-between gap-3 rounded-card bg-[#fdf5d9] px-5 py-4 text-left text-[#9a6c00] transition-colors hover:bg-[#fbefc4]"
         >
           <span className="font-semibold">
-            {lowCount} {lowCount === 1 ? 'item is' : 'items are'} running low
+            {tn(lowCount, '{n} item is running low', '{n} items are running low')}
           </span>
           <span className="text-sm font-semibold">Open Store</span>
         </button>

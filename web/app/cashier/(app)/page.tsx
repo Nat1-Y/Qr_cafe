@@ -1,10 +1,12 @@
 "use client";
+import { getLang, switchLang } from "@/lib/i18n";
+import { tn } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/i18n/toast";
 import { Building2, EllipsisVerticalIcon, Eye, EyeOff, LogOut, QrCode, UserCog, Users, X } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,17 +39,17 @@ import {
   buildSettleTasks,
   localDay,
   prettyDept,
+  sectionKey,
   settleKey,
   settleTotal,
   type QueueOrder,
   type SettleTask,
 } from "@/lib/cashier/queue";
-import { cancelOrder, paymentsResultMessage, takePayment, takePayments } from "@/lib/cashier/settle";
+import { cancelOrder, takePayment } from "@/lib/cashier/settle";
 import { useCancelPinRequired, useDeptLabels } from "@/components/cashier/queue/hooks";
 import { QueueOrderRow } from "@/components/cashier/queue/QueueOrderRow";
 import { ChargeBody } from "@/components/cashier/queue/ChargeBody";
 import { CancelOrderDialog } from "@/components/cashier/queue/CancelOrderDialog";
-import { SettleManyDialog } from "@/components/cashier/queue/SettleManyDialog";
 import { NotificationBell } from "@/components/notify/notification-bell";
 import { getCashierToken } from "@/lib/cashier/auth";
 
@@ -55,7 +57,7 @@ const POLL_MS = 7000;
 
 export default function CashierQueuePage() {
   const router = useRouter();
-  const { user, logout } = useCashierAuth();
+  const { user, logout, setSections } = useCashierAuth();
 
   const departments = user?.departments ?? [];
   const isAttached = departments.length > 0;
@@ -101,10 +103,6 @@ export default function CashierQueuePage() {
 
   // ── Table selector ─────────────────────────────────────────────────────────
   const [selectedTable, setSelectedTable] = useState<number | null>(null);
-  const [settleTableOpen, setSettleTableOpen] = useState(false);
-  const [settlingTable, setSettlingTable] = useState(false);
-  const [settleProgress, setSettleProgress] = useState<{ done: number; total: number } | null>(null);
-
   const markBusy = (key: string, busy: boolean) =>
     setProcessing((prev) => {
       const next = new Set(prev);
@@ -123,13 +121,16 @@ export default function CashierQueuePage() {
         const payload = res?.data ?? res;
         const list = payload?.data?.orders ?? payload?.orders ?? [];
         setOrders(Array.isArray(list) ? list : []);
+        // The owner may have changed this cashier's sections since they signed in.
+        const mine = payload?.data?.my_sections ?? payload?.my_sections;
+        if (Array.isArray(mine)) setSections(mine);
       } catch (err: any) {
         if (showSpinner) toast.error(friendlyError(err, "Couldn't load orders. Please try again."));
       } finally {
         setLoading(false);
       }
     },
-    [departmentsKey],
+    [departmentsKey, setSections],
   );
 
   const loadRef = useRef(loadQueue);
@@ -171,7 +172,7 @@ export default function CashierQueuePage() {
       const list = payload?.data?.payments ?? payload?.payments ?? [];
       const filtered = (Array.isArray(list) ? list : []).filter((p: any) => {
         if (!isAttached) return true;
-        const dept = String(p?.meta?.department || "").trim().toLowerCase();
+        const dept = sectionKey(p?.meta?.department);
         return p?.meta?.scope === "department" && departments.includes(dept);
       });
       setPayments(filtered);
@@ -225,30 +226,12 @@ export default function CashierQueuePage() {
     [orders, selectedTable],
   );
 
-  // Every outstanding payment for the selected table.
-  const tableSettleTasks = useMemo(
-    () => (selectedTable == null ? [] : buildSettleTasks(filteredOrders, isAttached)),
-    [filteredOrders, isAttached, selectedTable],
+  // What the selected table still has to pay, to tell the guest. Each order is
+  // paid on its own; there is no "pay all".
+  const tableTotal = useMemo(
+    () => settleTotal(buildSettleTasks(filteredOrders, isAttached)),
+    [filteredOrders, isAttached],
   );
-  const tableSettleTotal = useMemo(() => settleTotal(tableSettleTasks), [tableSettleTasks]);
-
-  const doSettleTable = useCallback(async () => {
-    const tasks = tableSettleTasks;
-    const table = selectedTable;
-    if (tasks.length === 0 || settlingTable) return;
-    setSettlingTable(true);
-    setSettleProgress({ done: 0, total: tasks.length });
-    const result = await takePayments(tasks, confirmMethod, user?.id, (done, total) =>
-      setSettleProgress({ done, total }),
-    );
-    setSettlingTable(false);
-    setSettleTableOpen(false);
-    setSettleProgress(null);
-    const msg = paymentsResultMessage(result, ` for Table ${table}`);
-    toast[msg.kind](msg.text);
-    loadQueue(false);
-    loadPayments();
-  }, [tableSettleTasks, settlingTable, confirmMethod, user?.id, selectedTable, loadQueue, loadPayments]);
 
   // ── Actions ────────────────────────────────────────────────────────────────
   const openConfirm = useCallback((target: SettleTask) => {
@@ -375,7 +358,7 @@ export default function CashierQueuePage() {
             title={showNumbers ? "Hide numbers" : "Show numbers"}>
             {showNumbers ? <EyeOff /> : <Eye />}
           </Button>
-          <NotificationBell bearer={getCashierToken()} canOpenLinks={false} />
+          <NotificationBell bearer={getCashierToken()} app="cashier" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline">
@@ -396,17 +379,23 @@ export default function CashierQueuePage() {
                   Customer orders
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="/cashier/organizations">
-                  <Building2 />
-                  Company accounts
-                </Link>
-              </DropdownMenuItem>
+              {/* Company orders are whole orders, so not for a section cashier. */}
+              {isAttached ? null : (
+                <DropdownMenuItem asChild>
+                  <Link href="/cashier/organizations">
+                    <Building2 />
+                    Company accounts
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem asChild>
                 <Link href="/cashier/profile">
                   <UserCog />
                   My profile
                 </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem data-no-translate onSelect={() => switchLang(getLang() === "am" ? "en" : "am")}>
+                {getLang() === "am" ? "English" : "አማርኛ"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={onLogout}>
@@ -453,29 +442,22 @@ export default function CashierQueuePage() {
               <div>
                 <p className="text-lg font-semibold">Table {selectedTable}</p>
                 <p className="text-meta opacity-85">
-                  {filteredOrders.length} {filteredOrders.length === 1 ? "order" : "orders"} ·{" "}
-                  {formatETB(tableSettleTotal)} to pay{isAttached ? " for your section" : ""}
+                  {tn(
+                    filteredOrders.length,
+                    isAttached ? "{n} order · {amount} to pay for your section" : "{n} order · {amount} to pay",
+                    isAttached ? "{n} orders · {amount} to pay for your section" : "{n} orders · {amount} to pay",
+                    { amount: formatETB(tableTotal) },
+                  )}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-primary-foreground hover:bg-white/15"
-                  onClick={() => setSelectedTable(null)}
-                  aria-label="Show all tables">
-                  <X />
-                </Button>
-                <Button
-                  className="bg-white text-primary shadow-none hover:bg-white/90"
-                  disabled={tableSettleTasks.length === 0 || settlingTable}
-                  onClick={() => {
-                    setConfirmMethod("cash");
-                    setSettleTableOpen(true);
-                  }}>
-                  Pay all for Table {selectedTable}
-                </Button>
-              </div>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-primary-foreground hover:bg-white/15"
+                onClick={() => setSelectedTable(null)}
+                aria-label="Show all tables">
+                <X />
+              </Button>
             </div>
           ) : null}
 
@@ -559,26 +541,6 @@ export default function CashierQueuePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <SettleManyDialog
-        open={settleTableOpen}
-        onClose={() => setSettleTableOpen(false)}
-        eyebrow="Pay all"
-        title={`Table ${selectedTable}`}
-        description={
-          <>
-            {tableSettleTasks.length} {tableSettleTasks.length === 1 ? "payment" : "payments"}
-            {isAttached ? " for your section" : ""} will be saved. You can&apos;t undo this.
-          </>
-        }
-        count={tableSettleTasks.length}
-        total={tableSettleTotal}
-        method={confirmMethod}
-        onMethodChange={setConfirmMethod}
-        busy={settlingTable}
-        progress={settleProgress}
-        onConfirm={doSettleTable}
-      />
 
       <CancelOrderDialog
         order={cancelTarget}

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/application';
 import { isOnline } from '@/infrastructure/api/http-client';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { ProfileFormData, PasswordFormData, CancelPasswordFormData, SyncFormData, SyncMetaData } from '../types';
 import { INITIAL_PASSWORD_FORM, INITIAL_CANCEL_PASSWORD_FORM, INITIAL_SYNC_FORM, INITIAL_SYNC_META } from '../constants';
 import { isDesktopRuntime } from '../utils';

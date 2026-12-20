@@ -1,6 +1,7 @@
+import { t } from "@/i18n";
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import toast from "@/i18n/toast";
 import { Plus, Upload, Utensils } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { SearchInput } from '@/components/ui/input';
@@ -268,7 +269,7 @@ const MenuManagement = () => {
       <Dialog open={!!toDelete} onOpenChange={(v) => !v && setToDelete(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete {toDelete?.name}?</DialogTitle>
+            <DialogTitle>{t("Delete {name}?", { name: toDelete?.name })}</DialogTitle>
             <DialogDescription>
               It leaves the menu, and its recipe and guest photo go too. Old orders stay as they are.
             </DialogDescription>

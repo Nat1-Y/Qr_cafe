@@ -1,5 +1,6 @@
+import { tn } from "@/i18n";
 import { useEffect, useRef } from "react";
-import { toast } from "react-hot-toast";
+import { toast } from "@/i18n/toast";
 import { syncEngine } from "@/infrastructure/sync/sync-engine";
 import { useSyncOnline } from "@/hooks/useSyncOnline";
 import {
@@ -38,9 +39,7 @@ const CleanupApprovalWatcher = () => {
         const unsynced = await syncEngine.getUnsyncedCount();
         if (unsynced > 0) {
           toast(
-            `The owner said yes. Sending ${unsynced} update${
-              unsynced === 1 ? "" : "s"
-            } first, then clearing this device.`,
+            tn(unsynced, 'The owner said yes. Sending {n} update first, then clearing this device.', 'The owner said yes. Sending {n} updates first, then clearing this device.'),
           );
           return; // retry on the next poll
         }

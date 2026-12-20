@@ -5,11 +5,13 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, lt, ne } from "drizzle-orm";
 import db from "../../db/drizzle";
 import { branchDevices } from "../../db/tables/branch-devices.table";
 import { branches } from "../../db/tables/branches.table";
 import { businesses } from "../../db/tables/businesses.table";
+import { users } from "../../db/tables/users.table";
+import { isPrivilegedRole } from "../../common/permissions/roles";
 import { getTenant } from "../../common/tenant/tenant-context";
 
 export type DeviceKind = "pos" | "web";
@@ -33,6 +35,13 @@ const sha256 = (value: string) =>
 // A device is "online" if it has checked in within this window.
 const DEVICE_ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
+// A person's sign-in QR code works once, for this long.
+const PERSON_CODE_TTL_MS = 15 * 60 * 1000;
+const PERSON_CODE = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.([A-Za-z0-9_-]{32})$/;
+const PERSON_CODE_WRONG = "This QR code is old or was already used. Ask your manager for a new one.";
+// While a code waits to be scanned, its row is named after the person it is for.
+const waitingFor = (userId: string) => `person:${userId}`;
+
 // Persist a device heartbeat at most this often (per device) to keep the write
 // load off the request hot path. Comfortably tighter than the online window so a
 // live device never flickers "offline".
@@ -44,6 +53,9 @@ export class DevicesService {
   // short time. Keyed by the token hash (never the token itself), and each
   // entry knows its device, so removing a device forgets it straight away.
   private readonly tokenCache = new Map<string, { tenant: DeviceTenant; at: number }>();
+
+  // Same idea for "does this person still work here?" (see staffStillOn).
+  private readonly staffCache = new Map<string, { on: boolean; at: number }>();
 
   // Throttles heartbeat writes so we don't UPDATE branch_devices on every single
   // request. Keyed by token hash -> the last version+time we persisted. We write
@@ -91,7 +103,8 @@ export class DevicesService {
         created_at: branchDevices.created_at,
       })
       .from(branchDevices)
-      .where(eq(branchDevices.branch_id, branch.id))
+      // "pending" = a sign-in QR code nobody scanned yet, not a device.
+      .where(and(eq(branchDevices.branch_id, branch.id), ne(branchDevices.status, "pending")))
       .orderBy(desc(branchDevices.last_seen_at));
 
     const now = Date.now();
@@ -192,6 +205,93 @@ export class DevicesService {
   }
 
   /**
+   * A sign-in QR code for one person: scanning it sets their phone up for the
+   * branch and picks their name, so only the PIN is left to type. It works
+   * once, for 15 minutes, and a new code stops the person's earlier one. The
+   * code never signs anyone in by itself.
+   */
+  async createPersonCode(user: { id: string; business_id: string; branch_id: string }) {
+    const secret = randomBytes(24).toString("base64url"); // 32 chars
+    const code = `${user.id}.${secret}`;
+    const expiresAt = new Date(Date.now() + PERSON_CODE_TTL_MS);
+    await db.transaction(async (tx) => {
+      const waiting = and(
+        eq(branchDevices.branch_id, user.branch_id),
+        eq(branchDevices.status, "pending"),
+      );
+      await tx.delete(branchDevices).where(and(waiting, eq(branchDevices.name, waitingFor(user.id))));
+      await tx.delete(branchDevices).where(and(waiting, lt(branchDevices.code_expires_at, new Date())));
+      await tx.insert(branchDevices).values({
+        business_id: user.business_id,
+        branch_id: user.branch_id,
+        name: waitingFor(user.id),
+        code_hash: sha256(code),
+        code_expires_at: expiresAt,
+        status: "pending",
+        kind: "web",
+      });
+    });
+    return { code, expires_at: expiresAt.toISOString() };
+  }
+
+  /** A phone scanned a person's sign-in QR code: set it up and say whose it is. */
+  async redeemPersonCode(raw: unknown) {
+    const code = typeof raw === "string" ? raw.trim() : "";
+    const userId = PERSON_CODE.exec(code)?.[1];
+    if (!userId) throw new BadRequestException(PERSON_CODE_WRONG);
+
+    const [person] = await db
+      .select({
+        id: users.id,
+        name: users.name,
+        first_name: users.first_name,
+        last_name: users.last_name,
+        role: users.role,
+        business_id: users.business_id,
+        branch_id: users.branch_id,
+      })
+      .from(users)
+      .innerJoin(branches, eq(branches.id, users.branch_id))
+      .where(and(eq(users.id, userId), eq(users.is_active, true), eq(branches.is_active, true)))
+      .limit(1);
+    if (!person?.branch_id || !person.business_id || isPrivilegedRole(person.role)) {
+      throw new BadRequestException(PERSON_CODE_WRONG);
+    }
+
+    const fullName = `${person.first_name || ""} ${person.last_name || ""}`.trim() || person.name;
+    const token = randomBytes(32).toString("hex");
+    // One statement, so two phones scanning together can't both get in.
+    const [device] = await db
+      .update(branchDevices)
+      .set({
+        name: fullName.slice(0, 200),
+        token_hash: sha256(token),
+        code_hash: null,
+        code_expires_at: null,
+        status: "active",
+        last_seen_at: new Date(),
+        updated_at: new Date(),
+      })
+      .where(
+        and(
+          eq(branchDevices.code_hash, sha256(code)),
+          eq(branchDevices.status, "pending"),
+          eq(branchDevices.branch_id, person.branch_id),
+          gt(branchDevices.code_expires_at, new Date()),
+        ),
+      )
+      .returning({ id: branchDevices.id });
+    if (!device) throw new BadRequestException(PERSON_CODE_WRONG);
+
+    return {
+      token,
+      business_id: person.business_id,
+      branch_id: person.branch_id,
+      user: { id: person.id, full_name: fullName, role: person.role },
+    };
+  }
+
+  /**
    * Kicks out (deletes) an enrolled device. Owner/platform only, scoped to the
    * branch. The device's token stops resolving immediately: the row is removed
    * and the in-memory token cache is busted, so the next sync/API call from that
@@ -253,6 +353,27 @@ export class DevicesService {
     };
     this.tokenCache.set(key, { tenant, at: now });
     return tenant;
+  }
+
+  /**
+   * Is this person still turned on, with the same role and branch? Asked for
+   * sign-ins that last long, so turning someone off works within a minute.
+   */
+  async staffStillOn(userId: string, role: string | null, branchId: string | null): Promise<boolean> {
+    const key = `${userId}:${role}:${branchId}`;
+    const now = Date.now();
+    const cached = this.staffCache.get(key);
+    // Only a "yes" is remembered: someone turned on again gets in at once.
+    if (cached?.on && now - cached.at < TOKEN_CACHE_TTL_MS) return true;
+    const [row] = await db
+      .select({ is_active: users.is_active, role: users.role, branch_id: users.branch_id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    const on = !!row?.is_active && row.role === role && (row.branch_id ?? null) === branchId;
+    if (on) this.staffCache.set(key, { on, at: now });
+    else this.staffCache.delete(key);
+    return on;
   }
 
   /**

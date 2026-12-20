@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatETB, humanize } from "@/lib/format";
@@ -20,9 +21,7 @@ export function RecentOrdersList({ recentOrders }: { recentOrders: RecentOrder[]
                 className="hover:bg-muted/10 flex items-center justify-between rounded-xl border p-3 font-semibold transition-colors">
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-foreground text-xs font-semibold">
-                      Order {formatOrderNumber(order)}
-                    </span>
+                    <span className="text-foreground text-xs font-semibold">{t("Order {amount}", { amount: formatOrderNumber(order) })}</span>
                     <Badge variant="secondary">
                       {String(order.type || "").trim().toLowerCase() === "bakery"
                         ? "Cafe"
@@ -32,11 +31,8 @@ export function RecentOrdersList({ recentOrders }: { recentOrders: RecentOrder[]
                   <p className="text-muted-foreground text-xs">
                     {new Date(order.created_at).toLocaleString()}
                   </p>
-                  <p className="text-muted-foreground text-xs font-semibold">
-                    Waiter:{" "}
-                    {String(order?.waiter_name || order?.employee_name || "").trim() ||
-                      (order?.employee_id != null ? `#${order.employee_id}` : "—")}
-                  </p>
+                  <p className="text-muted-foreground text-xs font-semibold">{t("Waiter: {value}", { value: String(order?.waiter_name || order?.employee_name || "").trim() ||
+                      (order?.employee_id != null ? `#${order.employee_id}` : "—") })}</p>
                 </div>
                 <div className="space-y-1 text-right">
                   <p className="text-foreground text-xs font-semibold">

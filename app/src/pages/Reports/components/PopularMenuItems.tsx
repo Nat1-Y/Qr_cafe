@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
@@ -55,9 +56,7 @@ export const PopularMenuItems: React.FC<PopularMenuItemsProps> = ({
                   </div>
                 </div>
                 <div className="text-right">
-                  <Badge variant="secondary">
-                    {item.sold} sold
-                  </Badge>
+                  <Badge variant="secondary">{t("{sold} sold", { sold: item.sold })}</Badge>
                 </div>
               </div>
             ))

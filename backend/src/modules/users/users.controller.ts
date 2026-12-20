@@ -23,7 +23,9 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { UsersService } from "./users.service";
+import { DevicesService } from "../devices/devices.service";
 import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
+import { isCashier, sectionsFromMeta } from "../../common/permissions/cashier-sections";
 import {
   AllowSelf,
   RequirePermission,
@@ -42,7 +44,10 @@ function callerIsTill(): boolean {
 @RequirePermission("staff")
 @Controller("users")
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly devicesService: DevicesService,
+  ) {}
 
   // ─── List / Search ───────────────────────────────────────────────────────
 
@@ -77,6 +82,8 @@ export class UsersController {
           last_name: u.last_name,
           phone: u.phone,
           is_active: u.is_active,
+          // The till keeps a cashier to their sections itself, also offline.
+          ...(isCashier(u.role) ? { cashier_departments: sectionsFromMeta(u.meta) } : {}),
           ...(withHashes ? { pin_hash: u.pin_hash, password_hash: u.password_hash } : {}),
           created_at: u.created_at,
           updated_at: u.updated_at,
@@ -181,11 +188,7 @@ export class UsersController {
           last_name: user.last_name,
           phone: user.phone,
           is_active: user.is_active,
-          cashier_departments: Array.isArray(
-            (user.meta as any)?.cashier_departments,
-          )
-            ? (user.meta as any).cashier_departments
-            : [],
+          cashier_departments: sectionsFromMeta(user.meta),
           store_location_ids: storeIdsFromMeta(user.meta),
           created_at: user.created_at,
           updated_at: user.updated_at,
@@ -299,6 +302,18 @@ export class UsersController {
       if (error instanceof HttpException) throw error;
       throw new BadRequestException(error.message || "Couldn't change the sign-in details. Please try again.");
     }
+  }
+
+  // ─── Sign-in QR code ─────────────────────────────────────────────────────
+
+  @ApiOperation({
+    summary: "Make a one-time QR code that sets up a person's phone; they then type only their PIN",
+  })
+  @ApiParam({ name: "id" })
+  @Post(":id/sign-in-code")
+  async signInCode(@Param("id") id: string) {
+    const person = await this.usersService.personForSignInCode(id);
+    return { status: "success", data: await this.devicesService.createPersonCode(person) };
   }
 
   // ─── Change role (owner/admin) ────────────────────────────────────────────
