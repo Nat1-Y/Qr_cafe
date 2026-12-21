@@ -4,6 +4,69 @@ export const PRINT_COPIES_STORAGE_KEY = "cashier_print_copies";
 export const SIMPLE_PRINT_MODE_STORAGE_KEY = "app_simple_print_mode";
 export const TICKET_SHOW_PRICES_STORAGE_KEY = "app_ticket_show_prices";
 export const PAPER_SIZE_STORAGE_KEY = "app_ticket_paper_size";
+export const TABLET_DEPARTMENTS_STORAGE_KEY = "app_tablet_departments";
+
+// Order tablets: the platform admin can switch a business from printed
+// tickets to tablets in the kitchen and bar. Sections on a tablet print no
+// ticket here (the customer's number paper still prints). The list comes with
+// the printer settings from the server and is kept for when there is no internet.
+const tabletKey = (value: unknown) =>
+  String(value ?? "").trim().toLowerCase().replace(/[\s_-]+/g, "-");
+
+export function setTabletDepartments(list: unknown) {
+  try {
+    const clean = Array.isArray(list) ? list.map(tabletKey).filter(Boolean) : [];
+    localStorage.setItem(TABLET_DEPARTMENTS_STORAGE_KEY, JSON.stringify(clean));
+  } catch {
+    /* ignore */
+  }
+}
+
+// With no internet the tablet can't get an order, so the till prints it on
+// paper after all. What was printed is remembered here and sent along when the
+// order syncs, so the tablet does not ask for the same food a second time.
+const PAPER_KEY = "app_tablet_on_paper";
+const PAPER_KEEP = 300;
+export type PaperItem = { menu_item_id: string | null; note: string | null; quantity: number };
+
+const readPaper = (): Array<[string, PaperItem[]]> => {
+  try {
+    const list = JSON.parse(localStorage.getItem(PAPER_KEY) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+};
+
+/** `id`: an order id, or an added-items id. */
+export function rememberOnPaper(id: string, items: any[]) {
+  const clean = items.map((i) => ({
+    menu_item_id: i?.menu_item_id ?? null,
+    note: String(i?.note ?? "").trim() || null,
+    quantity: Number(i?.quantity) || 0,
+  }));
+  try {
+    const rest = readPaper().filter(([k]) => k !== id);
+    localStorage.setItem(PAPER_KEY, JSON.stringify([...rest, [id, clean]].slice(-PAPER_KEEP)));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function paperItems(...ids: Array<string | null | undefined>): PaperItem[] {
+  const want = new Set(ids.filter(Boolean).map(String));
+  return readPaper().flatMap(([k, items]) => (want.has(k) ? items : []));
+}
+
+/** Is this section shown on an order tablet (so no paper ticket)? */
+export function isTabletDepartment(dept: unknown): boolean {
+  try {
+    const list = JSON.parse(localStorage.getItem(TABLET_DEPARTMENTS_STORAGE_KEY) || "[]");
+    return Array.isArray(list) && list.includes(tabletKey(dept) || "other");
+  } catch {
+    return false;
+  }
+}
 
 /**
  * How big tickets print: 1 is the normal size, 0.5 is half the length, 2 is

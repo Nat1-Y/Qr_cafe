@@ -13,6 +13,8 @@ export type SessionUser = {
   username: string;
   role: string;
   full_name?: string;
+  /** Kitchen/bar staff on an order tablet: their home is /kitchen. */
+  screen?: boolean;
 };
 
 // Writes a persistent, cross-tab cookie. Mobile Safari/Chrome are strict about
@@ -32,6 +34,14 @@ const SESSION_MAX_AGE = 7 * 24 * 3600;
 // Platform admins can enter every business, so their session is short. Matches
 // the 2-hour sign-in the backend gives them at /auth/admin/login.
 const ADMIN_SESSION_MAX_AGE = 2 * 3600;
+// An order tablet stays signed in, like a waiter phone (the server ties that
+// sign-in to the tablet).
+const TABLET_SESSION_MAX_AGE = 365 * 24 * 3600;
+const sessionAge = (user?: SessionUser) => (user?.screen ? TABLET_SESSION_MAX_AGE : SESSION_MAX_AGE);
+
+/** Where a person starts after signing in. */
+export const homeOf = (user: SessionUser, fallback: (role: string) => string) =>
+  user.screen ? "/kitchen" : fallback(user.role);
 
 // Owners and branch staff share the /auth/login endpoint and the pa_token
 // session, but live behind separate login pages so each stays focused: owners
@@ -71,7 +81,7 @@ async function authenticate(
     throw new Error(rejectionMessage);
   }
 
-  await startSession(token, data.user, SESSION_MAX_AGE);
+  await startSession(token, data.user, sessionAge(data.user));
   return data.user;
 }
 
@@ -148,7 +158,7 @@ export async function personLogin(userId: string, pin: string): Promise<SessionU
   );
   const token = data?.token?.access_token;
   if (!token || !data.user) throw new Error("We couldn't sign you in. Please try again.");
-  await startSession(token, data.user, SESSION_MAX_AGE);
+  await startSession(token, data.user, sessionAge(data.user));
   // Signing out, or the sign-in running out, comes back to the PIN page.
   rememberSignInPage("branch/pin");
   return data.user;

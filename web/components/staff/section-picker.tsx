@@ -113,7 +113,7 @@ export function SectionPicker({
   );
 }
 
-function Choice({
+export function Choice({
   on,
   icon: Icon,
   tone,

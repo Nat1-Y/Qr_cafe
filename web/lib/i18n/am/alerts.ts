@@ -121,4 +121,15 @@ export const alerts: Record<string, string> = {
   "You will get alerts here, even when the app is closed.": "አፑ ቢዘጋም ማሳወቂያ እዚህ ይደርስዎታል።",
   "Alert settings": "የማሳወቂያ ሴቲንግ",
   "This phone can't get alerts.": "ይህ ስልክ ማሳወቂያ መቀበል አይችልም።",
+
+  // Order tablets (kitchen / bar screens)
+  "New order #{n}": "አዲስ ኦርደር #{n}",
+  "New order": "አዲስ ኦርደር",
+  "More items for order #{n}": "ለኦርደር #{n} ተጨማሪ መጥቷል",
+  "More items for an order": "ለአንድ ኦርደር ተጨማሪ መጥቷል",
+  "Order #{n} is ready": "ኦርደር #{n} ደርሷል",
+  "An order is ready": "አንድ ኦርደር ደርሷል",
+  "Table {n} · {name}": "ጠረጴዛ {n} · {name}",
+  "No table · {name}": "ጠረጴዛ የለም · {name}",
+  "Takeaway · {name}": "ቴክአዌይ · {name}",
 };

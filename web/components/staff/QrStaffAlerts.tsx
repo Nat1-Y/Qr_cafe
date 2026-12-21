@@ -7,7 +7,8 @@ import { BellRingIcon, CheckIcon, PrinterIcon, QrCodeIcon, ReceiptTextIcon } fro
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { playChime, qrOrderInfo, timeAgo, useQrStaffFeed, type AssistRequest, type PushedOrder, type StaffAuth } from "@/lib/staff/qr-live";
+import { playChime, qrOrderInfo, timeAgo, useQrStaffFeed, type AssistRequest, type OrderReady, type PushedOrder, type StaffAuth } from "@/lib/staff/qr-live";
+import { announce } from "@/lib/notify/alert-sound";
 
 /**
  * Guest requests ("Call waiter", "Ask for the bill") as dismissible alerts,
@@ -44,7 +45,22 @@ export function QrStaffAlerts({
     [onNewQrOrder, isMine],
   );
   const alertFor = useCallback((r: AssistRequest) => isMine(r.waiter_id), [isMine]);
-  const { requests: allRequests, dismiss } = useQrStaffFeed(auth, handleOrder, alertFor);
+  // Kitchen/bar tablet: "Ready" rings the order's own waiter.
+  const handleReady = useCallback(
+    (r: OrderReady) => {
+      const waiter = String(r.waiter_id ?? "");
+      // No waiter on the order: the cashiers hear it.
+      if (forWaiterId === undefined ? waiter : !forWaiterId || waiter !== forWaiterId) return;
+      announce("normal");
+      const where = r.table_number != null ? t("Table {n}", { n: r.table_number }) : "";
+      toast.success(
+        r.order_number != null ? t("Order #{n} is ready", { n: r.order_number }) : t("An order is ready"),
+        { description: [where, r.screen_name].filter(Boolean).join(" · "), duration: 10000 },
+      );
+    },
+    [forWaiterId],
+  );
+  const { requests: allRequests, dismiss } = useQrStaffFeed(auth, handleOrder, alertFor, handleReady);
   const requests = allRequests.filter((r) => isMine(r.waiter_id));
 
   if (requests.length === 0) return null;

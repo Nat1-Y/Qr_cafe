@@ -20,6 +20,9 @@ import {
   getTicketShowPrices,
   getPrintCopies,
   isNumberOnly,
+  isTabletDepartment,
+  paperItems,
+  rememberOnPaper,
   getPaperSize,
   getTicketPaperSize,
 } from "@/infrastructure/printing/printer-config";
@@ -820,11 +823,30 @@ export const nextLocalOrderNumber = async (): Promise<number> => {
   return cachedMaxOrderNumber;
 };
 
+/** How long the till waits for a new order to reach the order tablet. */
+const TABLET_WAIT_MS = 8000;
+
+/**
+ * Did this order reach the server, so the order tablet shows it? With no
+ * internet (or a very slow one) the answer is no and the till prints paper.
+ */
+const reachedTablet = async (orderId: string): Promise<boolean> => {
+  const until = Date.now() + TABLET_WAIT_MS;
+  for (;;) {
+    const current = await findById(localDbTables.orders, orderId);
+    if (Number(current?.synced ?? 0) === 1) return true;
+    if (!isOnline() || Date.now() >= until) return false;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+};
+
 export const normalizeOrderPayload = (
   order: any,
   itemAdditions: any[] = [],
 ) => ({
   id: order.id,
+  // Food the kitchen already got on paper (see reachedTablet).
+  on_paper: paperItems(order.id, ...itemAdditions.map((a: any) => a.id)),
   // Serial stamped locally while offline. The backend honors it permanently
   // (renumbering any web order that took it meanwhile), so tickets printed
   // offline keep their number. Absent for orders the backend numbers itself.
@@ -1042,6 +1064,7 @@ const pushAddedItems = async (
       items,
       updated_by: addedBy,
       addition_id: additionId,
+      on_paper: paperItems(additionId).length > 0,
     });
     await markItemAdditionSynced(additionId);
     // Clear the order's synced flag only once the push confirmed, or the
@@ -1090,6 +1113,7 @@ export const pushPendingItemAdditions = async (order: any): Promise<any> => {
         items: entry.items,
         updated_by: entry.added_by,
         addition_id: entry.id,
+        on_paper: paperItems(entry.id).length > 0,
       });
       // Backend confirmed it — self-heal the local audit row too. Best
       // effort: the addition already reached the backend either way, so a
@@ -2200,6 +2224,7 @@ const ordersAdapterImpl = {
     };
 
     const skippedDepartments: string[] = [];
+    const tabletHasIt = departments.some(isTabletDepartment) && (await reachedTablet(order.id));
 
     // Give the order its customer number before any ticket is drawn, so the
     // butcher's and kitchen's tickets can show it too.
@@ -2211,7 +2236,12 @@ const ordersAdapterImpl = {
       const deptItems = itemsByDept[dept];
       // Department routing is primary; simple mode only fills in when a route is
       // missing or points at a printer that isn't on this device.
-      const stations = getDepartmentStations(dept);
+      // A section on an order tablet: no paper, only the customer's number.
+      const onTablet = tabletHasIt && isTabletDepartment(dept);
+      const stations = onTablet
+        ? getDepartmentStations(dept).filter(isNumberOnly)
+        : getDepartmentStations(dept);
+      if (onTablet && stations.length === 0) continue;
 
       if (stations.length > 0) {
         // Advanced routing (e.g. butchery): fan the same items out to each
@@ -2268,6 +2298,8 @@ const ordersAdapterImpl = {
     // Surface it to the caller so the print-failure banner shows, rather than
     // silently reporting success for an order that never printed.
     if (Object.keys(jobsByPrinter).length === 0) {
+      // Everything goes to order tablets: nothing to print, and that is fine.
+      if (skippedDepartments.length === 0 && tabletHasIt && departments.every(isTabletDepartment)) return true;
       throw new Error(
         simplePrintMode
           ? "No printer found. Check the printer is on and plugged in."
@@ -2290,6 +2322,10 @@ const ordersAdapterImpl = {
       print_thermal_printer(job as any),
     );
 
+    if (!tabletHasIt) {
+      const items = departments.filter(isTabletDepartment).flatMap((d) => itemsByDept[d]);
+      if (items.length > 0) rememberOnPaper(String(order.id), items);
+    }
     return true;
   },
 
@@ -2498,10 +2534,16 @@ const ordersAdapterImpl = {
       departments.some((d) => getDepartmentStations(d).some(isNumberOnly)) &&
       takeCustomerNumber(order.id, additionSource).source === additionSource;
     let keptNumber = false;
+    const tabletHasIt = departments.some(isTabletDepartment) && (await reachedTablet(orderId));
 
     for (const dept of departments) {
       const deptItems = itemsByDept[dept];
-      const stations = getDepartmentStations(dept);
+      // A section on an order tablet: no paper, only the customer's number.
+      const onTablet = tabletHasIt && isTabletDepartment(dept);
+      const stations = onTablet
+        ? getDepartmentStations(dept).filter(isNumberOnly)
+        : getDepartmentStations(dept);
+      if (onTablet && stations.length === 0) continue;
 
       if (stations.length > 0) {
         for (const station of stations) {
@@ -2553,6 +2595,15 @@ const ordersAdapterImpl = {
     // Same guarantee as order tickets: no printer at all means the addition
     // stays unprinted and is retried, never silently marked done.
     if (
+      missingSections.length === 0 &&
+      Object.keys(jobsByPrinter).length === 0 &&
+      tabletHasIt &&
+      departments.every(isTabletDepartment)
+    ) {
+      // Everything goes to order tablets: nothing to print.
+      return true;
+    }
+    if (
       missingSections.length > 0 ||
       (Object.keys(jobsByPrinter).length === 0 && !keptNumber)
     ) {
@@ -2565,6 +2616,14 @@ const ordersAdapterImpl = {
       print_thermal_printer(job as any),
     );
 
+    if (!tabletHasIt) {
+      const items = departments.filter(isTabletDepartment).flatMap((d) => itemsByDept[d]);
+      if (items.length > 0) {
+        const additionId = String(opts?.jobKey ?? "").replace(/^addition:/, "");
+        if (additionId) rememberOnPaper(additionId, items);
+        rememberOnPaper(`added:${orderId}`, items); // so a cancel prints too
+      }
+    }
     return true;
   },
 
@@ -2738,9 +2797,14 @@ const ordersAdapterImpl = {
       }
     };
 
+    const wasOnPaper = paperItems(id, `added:${id}`).length > 0;
+
     // Same routing as the original ticket: every station that would have
     // printed this order's items also gets the void notice.
     for (const dept of departments) {
+      // An order tablet drops a cancelled order by itself: no paper needed,
+      // unless the kitchen got this one on paper.
+      if (isTabletDepartment(dept) && !wasOnPaper) continue;
       const deptItems = itemsByDept[dept];
       const stations = getDepartmentStations(dept);
 

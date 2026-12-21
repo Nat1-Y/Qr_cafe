@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   BanknoteIcon,
+  ChefHatIcon,
   ChevronRightIcon,
   DatabaseIcon,
   MonitorSmartphoneIcon,
@@ -43,6 +44,12 @@ const SECTIONS: SettingLink[] = [
     description: "Guests order from their table by scanning a code.",
     href: "/dashboard/settings/qr-ordering",
     icon: QrCodeIcon,
+  },
+  {
+    title: "Order tablets",
+    description: "Kitchen and bar orders on a tablet instead of paper.",
+    href: "/dashboard/settings/tablets",
+    icon: ChefHatIcon,
   },
   {
     title: "Telegram",

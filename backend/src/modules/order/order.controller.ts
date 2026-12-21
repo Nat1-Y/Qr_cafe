@@ -509,6 +509,7 @@ export class OrderController {
       body.items,
       body.updated_by,
       body.addition_id,
+      body.on_paper === true,
     );
     return {
       status: "success",
@@ -536,6 +537,7 @@ export class OrderController {
       body.items,
       body.updated_by,
       body.addition_id,
+      body.on_paper === true,
     );
     return {
       status: "success",

@@ -1,9 +1,11 @@
 import { Injectable } from "@nestjs/common";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { users } from "../../db/tables/users.table";
 import { normalizeRole } from "../../common/permissions/roles";
 import { WebPushService, type PhoneAlert } from "./web-push.service";
+import { activeScreens } from "../screens/screen-store";
+import { isHeld, screensFor } from "../screens/screen-rules";
 
 /** Same shape as order/assist.service.ts (kept here so this module doesn't import it). */
 export interface AssistPush {
@@ -51,6 +53,58 @@ export class StaffPushService {
       tag,
       keepMinutes: 10,
     });
+  }
+
+  /**
+   * Order tablets: the kitchen/bar people of each tablet that has something
+   * to make in this order. Their tablet rings on its own when it is open;
+   * this reaches them when the app is closed or the tablet was off.
+   */
+  toScreens(branchId: string, raw: unknown, addition?: unknown): void {
+    const orderId = (raw as { id?: string } | null)?.id;
+    if (!orderId) return;
+    // Added items: only the tablets that have to make them.
+    const added = addition !== undefined;
+    const dishes = ((addition as { items?: Array<{ menu_item_id?: string | null }> } | null)?.items ?? [])
+      .map((i) => String(i?.menu_item_id ?? ""))
+      .filter(Boolean);
+    this.phones.run(async () => {
+      const res = await db.execute(sql`
+        select o.business_id, o.order_number, o.table_number, o.meta,
+               array(
+                 select coalesce(nullif(btrim(oi.main_category), ''), nullif(btrim(mi.main_category), ''), mi.category, 'other')
+                 from order_items oi left join menu_items mi on mi.id = oi.menu_item_id
+                 where oi.order_id = o.id
+                 ${dishes.length > 0 ? sql`and oi.menu_item_id::text in (${sql.join(dishes.map((d) => sql`${d}`), sql`, `)})` : sql``}
+               ) as sections
+        from orders o where o.id = ${orderId} and o.branch_id = ${branchId}`);
+      const o = ((res as { rows?: any[] }).rows ?? [])[0];
+      if (!o || isHeld(o.meta)) return; // a held QR order rings once it is accepted
+      const screens = screensFor(await activeScreens(o.business_id, branchId), o.sections ?? []);
+      for (const screen of screens) {
+        const title =
+          o.order_number != null
+            ? added
+              ? `More items for order #${o.order_number}`
+              : `New order #${o.order_number}`
+            : added
+              ? "More items for an order"
+              : "New order";
+        const body =
+          o.table_number != null
+            ? `Table ${o.table_number} · ${screen.name}`
+            : o.meta?.no_table === true
+              ? `No table · ${screen.name}`
+              : `Takeaway · ${screen.name}`;
+        this.phones.send(screen.people, { kind: "screen_order", title, body, tag: `screen:${orderId}:${screen.id}`, keepMinutes: 60 });
+      }
+    });
+  }
+
+  /** A kitchen/bar tablet tapped "Ready": the order's waiter, or the cashiers. */
+  orderReady(branchId: string, waiterId: string | null, alert: PhoneAlert): void {
+    if (waiterId) this.phones.send([waiterId], alert);
+    else this.toFloor(branchId, null, alert);
   }
 
   private toFloor(branchId: string, waiterId: string | null | undefined, alert: PhoneAlert) {

@@ -82,16 +82,21 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   useEffect(() => {
     if (!user?.role) return;
     let active = true;
-    api.settings
-      .getPrinterRoutingSettings()
-      .then((map: Record<string, unknown>) => {
-        if (active && map && typeof map === 'object' && Object.keys(map).length > 0) {
-          replaceDepartmentConfigMap(map);
-        }
-      })
-      .catch(() => {});
+    const fetchRouting = () =>
+      api.settings
+        .getPrinterRoutingSettings()
+        .then((map: Record<string, unknown>) => {
+          if (active && map && typeof map === 'object' && Object.keys(map).length > 0) {
+            replaceDepartmentConfigMap(map);
+          }
+        })
+        .catch(() => {});
+    void fetchRouting();
+    // Also brings the order-tablet sections up to date (they print no ticket).
+    const again = window.setInterval(() => void fetchRouting(), 5 * 60_000);
     return () => {
       active = false;
+      window.clearInterval(again);
     };
   }, [user?.role]);
 

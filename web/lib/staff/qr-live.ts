@@ -119,6 +119,15 @@ export function playChime(): void {
 
 const POLL_MS = 15_000;
 
+/** Sent when a kitchen/bar tablet taps "Ready" (backend modules/screens). */
+export interface OrderReady {
+  order_id: string;
+  order_number: number | null;
+  table_number: number | null;
+  waiter_id: string | null;
+  screen_name: string;
+}
+
 /**
  * Live QR feed for staff screens: calls `onQrOrder` for each new QR order and
  * keeps the list of open guest requests current (socket first, poll fallback).
@@ -128,14 +137,18 @@ export function useQrStaffFeed(
   onQrOrder: (order: PushedOrder) => void,
   /** Chime only for requests this screen cares about (e.g. a waiter's own tables). */
   shouldAlert?: (request: AssistRequest) => boolean,
+  /** The kitchen/bar tablet said an order is ready. */
+  onReady?: (ready: OrderReady) => void,
 ) {
   const [requests, setRequests] = useState<AssistRequest[]>([]);
   const onQrOrderRef = useRef(onQrOrder);
   const shouldAlertRef = useRef(shouldAlert);
+  const onReadyRef = useRef(onReady);
   useEffect(() => {
     onQrOrderRef.current = onQrOrder;
     shouldAlertRef.current = shouldAlert;
-  }, [onQrOrder, shouldAlert]);
+    onReadyRef.current = onReady;
+  }, [onQrOrder, shouldAlert, onReady]);
   const connected = useRef(false);
   const { deviceToken, bearer } = auth;
 
@@ -174,6 +187,9 @@ export function useQrStaffFeed(
         if (!shouldAlertRef.current || shouldAlertRef.current(r)) {
           playChime();
         }
+      });
+      socket.on("order_ready", (payload: OrderReady) => {
+        if (payload?.order_id) onReadyRef.current?.(payload);
       });
       socket.on("assist_dismissed", (payload: { id?: string }) => {
         setRequests((prev) => prev.filter((x) => x.id !== payload?.id));

@@ -43,6 +43,7 @@ import { BrandBadge } from "@/components/brand/brand-badge";
 import { BusinessBrandCard } from "@/components/brand/business-brand-card";
 import { BusinessLinkCard } from "@/components/brand/business-link-card";
 import { OwnerPasswordCard } from "@/components/brand/owner-password-card";
+import { OrderScreenCard } from "@/components/brand/order-screen-card";
 import { PurchaseStepsCard } from "@/components/brand/purchase-steps-card";
 import { NO_BRAND, businessLogoSrc, type BrandInfo } from "@/lib/branding";
 
@@ -363,6 +364,8 @@ export default function BusinessDetailPage() {
       <BusinessLinkCard businessId={biz.id} slug={biz.slug} onChange={(slug) => setBiz((b) => (b ? { ...b, slug } : b))} />
 
       <OwnerPasswordCard owner={biz.owner} />
+
+      <OrderScreenCard businessId={biz.id} />
 
       <PurchaseStepsCard
         businessId={biz.id}

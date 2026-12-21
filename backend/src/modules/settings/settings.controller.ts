@@ -19,6 +19,9 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { SettingsService } from "./settings.service";
+import { getTenant } from "../../common/tenant/tenant-context";
+import { activeScreens } from "../screens/screen-store";
+import { tabletSections } from "../screens/screen-rules";
 import { RequirePermission } from "../../common/permissions/require-permission.decorator";
 import {
   PaymentMethodRequestDto,
@@ -507,7 +510,10 @@ export class SettingsController {
       throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getPrinterRoutingSettings();
-    return { status: "success", data };
+    // Sections that go to an order tablet: the till prints no ticket for them.
+    const t = getTenant();
+    const tablet_departments = tabletSections(await activeScreens(t?.businessId, t?.branchId));
+    return { status: "success", data: { ...data, tablet_departments } };
   }
 
   @ApiOperation({

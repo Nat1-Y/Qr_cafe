@@ -50,6 +50,10 @@ not kept in the bell).
 - The server must reach Google, Apple, Mozilla and Microsoft push services on
   port 443. The website must be on https.
 
+Order tablets (docs/ORDER_TABLETS.md): new orders and added items go to the people
+of that tablet (`screen_order`, kept 1 hour). "Ready" goes to the order's waiter, or
+to the cashiers when it has none (`order_ready`, kept 30 minutes).
+
 ## What sends what
 
 | Event | In the app | Telegram alert |

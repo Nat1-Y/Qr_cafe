@@ -12,7 +12,7 @@ import { PinDots, PinKeypad } from "@/components/pin-keypad";
 import { Button } from "@/components/ui/button";
 import { Loader2, QrCodeIcon, XIcon } from "@/components/icons";
 import { getToken } from "@/lib/api";
-import { getUser, personLogin, roleLabel } from "@/lib/auth";
+import { getUser, homeOf, personLogin, roleLabel } from "@/lib/auth";
 import { clearDeviceEnrollment, isDeviceEnrolled } from "@/lib/device";
 import { ERROR_TEXT, friendlyError } from "@/lib/errors";
 import { landingRoute } from "@/lib/permissions";
@@ -95,7 +95,7 @@ export function PinSignIn() {
       const saved = showSaved();
       // Still signed in on this phone: straight to their own page.
       const user = getToken() ? getUser() : null;
-      if (saved && user?.id === saved.id) router.replace(landingRoute(user.role));
+      if (saved && user?.id === saved.id) router.replace(homeOf(user, landingRoute));
     };
     // Reads this phone's storage and the address, which only exist in the browser.
     open();
@@ -113,7 +113,7 @@ export function PinSignIn() {
       setBusy(true);
       try {
         const user = await personLogin(person.id, entered);
-        router.replace(landingRoute(user.role));
+        router.replace(homeOf(user, landingRoute));
       } catch (err) {
         const message = err instanceof Error ? err.message : "";
         if (/set up this device/i.test(message)) {
