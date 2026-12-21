@@ -4,7 +4,10 @@
 // sees them.
 //
 // The owner turns a switch on each night. Only then does the control person
-// see each cashier's cash. He types what he got and taps "I received it". When
+// see the cashiers. For each one he types the bono amount (the day's sales on
+// the paper bonos) and the cash he got, then taps "I received it". Only after
+// that does he see the system's amount (orders in the system), so he counts
+// for himself and can't copy the system's number. When
 // no cashier has cash left to hand over, the switch turns itself off until the
 // owner turns it on again (and after SWITCH_HOURS it is off anyway).
 //
@@ -51,6 +54,8 @@ export interface CashRecord {
   system_cash: number;
   /** What the control person counted and took. */
   received: number;
+  /** The day's sales on the paper bonos, as the control person added them up (null on old handovers). */
+  bono: number | null;
   at: string;
   by_id: string | null;
   by_name: string | null;
@@ -90,6 +95,7 @@ export function parseRecords(raw: string | null | undefined): CashRecord[] {
         cashier_name: typeof r.cashier_name === "string" ? r.cashier_name : null,
         system_cash: round2(Number(r.system_cash) || 0),
         received: round2(Number(r.received) || 0),
+        bono: r.bono == null || !Number.isFinite(Number(r.bono)) ? null : round2(Number(r.bono)),
         at: r.at,
         by_id: typeof r.by_id === "string" ? r.by_id : null,
         by_name: typeof r.by_name === "string" ? r.by_name : null,
@@ -138,16 +144,22 @@ export function cleanCashierId(v: unknown): string {
   throw new CashInInputError("Choose a cashier.");
 }
 
-/** The amount the control person typed, and an optional note. */
-export function cleanReceive(body: any): { amount: number; note: string | null } {
-  const raw = body?.amount;
-  const amount = typeof raw === "number" ? raw : Number(String(raw ?? "").replace(/[\s,]/g, ""));
-  if (raw === undefined || raw === null || raw === "" || !Number.isFinite(amount) || amount < 0) {
-    throw new CashInInputError("Write the money you received.");
-  }
-  if (amount > MAX_AMOUNT) throw new CashInInputError("This amount is too big.");
+/** A money box: a number ≥ 0 (commas and spaces allowed), or null when empty or wrong. */
+function moneyOf(raw: unknown): number | null {
+  if (raw === undefined || raw === null || raw === "") return null;
+  const n = typeof raw === "number" ? raw : Number(String(raw).replace(/[\s,]/g, ""));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** What the control person typed: the bono amount, the money received, an optional note. */
+export function cleanReceive(body: any): { bono: number; amount: number; note: string | null } {
+  const bono = moneyOf(body?.bono);
+  if (bono == null) throw new CashInInputError("Write the bono amount.");
+  const amount = moneyOf(body?.amount);
+  if (amount == null) throw new CashInInputError("Write the money you received.");
+  if (amount > MAX_AMOUNT || bono > MAX_AMOUNT) throw new CashInInputError("This amount is too big.");
   const note = typeof body?.note === "string" ? body.note.trim().slice(0, MAX_NOTE) : "";
-  return { amount: round2(amount), note: note || null };
+  return { bono: round2(bono), amount: round2(amount), note: note || null };
 }
 
 /** A small expense the control person paid (broker, nails, …): what for and how much. */

@@ -104,11 +104,11 @@ describe("Cash in", () => {
     expect(closed.cashiers).toEqual([]);
 
     await as(cashierTok, A)(http().get("/api/cash-in/today")).expect(403);
-    await as(cashierTok, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, amount: 1 }).expect(403);
+    await as(cashierTok, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, bono: 1, amount: 1 }).expect(403);
     await as(control, A)(http().put("/api/cash-in/switch")).send({ on: true }).expect(403);
     await as(control, A)(http().get("/api/cash-in/history")).expect(403);
     // While closed the control person can't take cash either.
-    await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, amount: 300 }).expect(403);
+    await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, bono: 300, amount: 300 }).expect(403);
     // And the money pages stay closed to them.
     await as(control, A)(http().get("/api/orders")).expect(403);
     await as(control, A)(http().get("/api/payments/history")).expect(403);
@@ -120,27 +120,38 @@ describe("Cash in", () => {
 
     const open = await today(control);
     expect(open.switch.on).toBe(true);
-    const cash = Object.fromEntries(open.cashiers.map((c: any) => [c.cashier_id, c.cash]));
-    expect(cash).toEqual({ [c1]: 300, [c2]: 120 });
+    // The control person sees the cashiers but not the system amount until he counts.
+    expect(open.cashiers.map((c: any) => c.cash)).toEqual([null, null]);
     expect(open.cashiers[0].name).toBe("Abebe Cashier");
+    // The owner sees the amounts.
+    const forOwner = await today(owner);
+    const cash = Object.fromEntries(forOwner.cashiers.map((c: any) => [c.cashier_id, c.cash]));
+    expect(cash).toEqual({ [c1]: 300, [c2]: 120 });
 
-    await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, amount: "" }).expect(400);
+    await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, bono: 300, amount: "" }).expect(400);
+    // The bono amount must be written too.
+    const noBono = await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, amount: 290 }).expect(400);
+    expect(noBono.body.message).toBe("Write the bono amount.");
     const got = await as(control, A)(http().post("/api/cash-in/receive"))
-      .send({ cashier_id: c1, amount: "290" })
+      .send({ cashier_id: c1, bono: "310", amount: "290" })
       .expect(201);
+    // Now he sees the system amount: cash 10 short, bono 10 more than the system.
+    expect(got.body.data.record.system_cash).toBe(300);
+    expect(got.body.data.record.bono).toBe(310);
     expect(got.body.data.record.difference).toBe(-10);
+    expect(got.body.data.record.bono_difference).toBe(10);
     expect(got.body.data.all_done).toBe(false);
-    await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, amount: 5 }).expect(400);
+    await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, bono: 5, amount: 5 }).expect(400);
 
     // Cash taken after the handover shows up on its own.
     await paid(A, c1, 40);
     const after = await today(control);
-    expect(Object.fromEntries(after.cashiers.map((c: any) => [c.cashier_id, c.cash]))).toEqual({ [c1]: 40, [c2]: 120 });
+    expect(Object.fromEntries((await today(owner)).cashiers.map((c: any) => [c.cashier_id, c.cash]))).toEqual({ [c1]: 40, [c2]: 120 });
     expect(after.received).toHaveLength(1);
 
-    await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c2, amount: 120 }).expect(201);
+    await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c2, bono: 120, amount: 120 }).expect(201);
     const last = await as(control, A)(http().post("/api/cash-in/receive"))
-      .send({ cashier_id: c1, amount: 40 })
+      .send({ cashier_id: c1, bono: 40, amount: 40 })
       .expect(201);
     expect(last.body.data.all_done).toBe(true);
 

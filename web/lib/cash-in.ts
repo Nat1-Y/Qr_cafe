@@ -9,7 +9,8 @@ export type CashSwitch = { on: boolean; on_at: string | null; start_at: string |
 export type CashierCash = {
   cashier_id: string;
   name: string | null;
-  cash: number;
+  /** null for the control person: he sees the system's cash only after he types his own count. */
+  cash: number | null;
   payments: number;
   last_handover: string | null;
 };
@@ -20,7 +21,12 @@ export type CashRecord = {
   cashier_name: string | null;
   system_cash: number;
   received: number;
+  /** The day's sales on the paper bonos (null on handovers from before the bono box). */
+  bono: number | null;
+  /** received − system (minus = money short). */
   difference: number;
+  /** bono − system, or null. */
+  bono_difference: number | null;
   at: string;
   by_name: string | null;
   note: string | null;
@@ -39,7 +45,12 @@ const qs = (p: Record<string, string | undefined>) => {
 
 export const CashIn = {
   today: (): Promise<CashToday> => apiFetch("/cash-in/today").then((d) => d.data),
-  receive: (body: { cashier_id: string; amount: number; note?: string }): Promise<{ all_done: boolean }> =>
+  receive: (body: {
+    cashier_id: string;
+    bono: number;
+    amount: number;
+    note?: string;
+  }): Promise<{ record: CashRecord; all_done: boolean }> =>
     apiFetch("/cash-in/receive", { method: "POST", body: JSON.stringify(body) }).then((d) => d.data),
   setSwitch: (on: boolean): Promise<CashSwitch> =>
     apiFetch("/cash-in/switch", { method: "PUT", body: JSON.stringify({ on }) }).then((d) => d.data),

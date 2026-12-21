@@ -107,7 +107,7 @@ export default function CashInSettingsPage() {
               {waiting.map((c) => (
                 <li key={c.cashier_id} className="flex items-baseline justify-between gap-3 rounded-card bg-muted/50 p-4">
                   <span className="min-w-0 truncate font-semibold">{cashierName(c.cashier_id, c.name)}</span>
-                  <span className="font-semibold tabular-nums">{formatETB(c.cash)}</span>
+                  <span className="font-semibold tabular-nums">{formatETB(c.cash ?? 0)}</span>
                 </li>
               ))}
             </ul>

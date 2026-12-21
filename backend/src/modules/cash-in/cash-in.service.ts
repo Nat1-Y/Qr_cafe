@@ -154,7 +154,10 @@ export class CashInService {
 
   /**
    * The control person's page (and the owner's view of it). While the switch
-   * is off the control person gets no amounts at all.
+   * is off the control person gets no amounts at all. While it is on he sees
+   * the cashiers but NOT the system's cash (cash = null): he types the bono
+   * amount and what he counted first, and sees the system's amount only in the
+   * answer to "I received it". The owner always sees the amounts.
    */
   async today() {
     this.assertReceiver();
@@ -167,9 +170,10 @@ export class CashInService {
     if (!open && !this.isOwner()) {
       return { switch: this.publicSwitch(sw), cashiers: [], received: recent.map(withDiff) };
     }
+    const list = await this.cashiers(db, branchId, sw, records);
     return {
       switch: this.publicSwitch(sw),
-      cashiers: await this.cashiers(db, branchId, sw, records),
+      cashiers: this.isOwner() ? list : list.map((c) => ({ ...c, cash: null })),
       received: recent.map(withDiff),
     };
   }
@@ -179,7 +183,7 @@ export class CashInService {
     this.assertReceiver();
     const branchId = requireBranchId();
     let cashierId: string;
-    let clean: { amount: number; note: string | null };
+    let clean: { bono: number; amount: number; note: string | null };
     try {
       cashierId = cleanCashierId(body?.cashier_id);
       clean = cleanReceive(body);
@@ -217,6 +221,7 @@ export class CashInService {
         cashier_name: row.name,
         system_cash: row.cash,
         received: clean.amount,
+        bono: clean.bono,
         at: new Date().toISOString(),
         by_id: t?.userId ?? null,
         by_name: byName ?? t?.username ?? null,
@@ -374,7 +379,14 @@ function expenseDto(r: typeof expenses.$inferSelect) {
   };
 }
 
-/** A handover with its difference (received − system; minus = money short). */
+/**
+ * A handover with its differences against the system (minus = less than the
+ * system): difference = received − system, bono_difference = bono − system.
+ */
 function withDiff(r: CashRecord) {
-  return { ...r, difference: round2(r.received - r.system_cash) };
+  return {
+    ...r,
+    difference: round2(r.received - r.system_cash),
+    bono_difference: r.bono == null ? null : round2(r.bono - r.system_cash),
+  };
 }
