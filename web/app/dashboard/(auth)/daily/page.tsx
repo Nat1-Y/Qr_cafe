@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
@@ -117,6 +117,7 @@ function DailyWork() {
   const panel = useRef<HTMLElement>(null);
   const [orders, setOrders] = useState<number | null>(null);
   const [money, setMoney] = useState<number | null>(null);
+  const [phoneMoney, setPhoneMoney] = useState<number | null>(null);
 
   // Only the pages this person may open (same list as the side menu).
   const cards = useMemo(() => {
@@ -141,6 +142,10 @@ function DailyWork() {
       Payments.page({ ...when, channel: "staff" })
         .then((r) => live && setMoney(Number(r.stats?.collected ?? 0)))
         .catch(() => live && setMoney(null));
+    if (can("payments", "read"))
+      Payments.customer({ page: 1, limit: 1, date_from: today, date_to: today })
+        .then((r) => live && setPhoneMoney(Number(r?.total ?? 0)))
+        .catch(() => live && setPhoneMoney(null));
     return () => {
       live = false;
     };
@@ -171,8 +176,8 @@ function DailyWork() {
               const isOpen = c.key === open?.key;
               const value = today(c.key);
               return (
+                <Fragment key={c.key}>
                 <button
-                  key={c.key}
                   type="button"
                   aria-expanded={isOpen}
                   aria-controls="daily-open"
@@ -208,6 +213,23 @@ function DailyWork() {
                     )}
                   </div>
                 </button>
+                {/* All money that came in today, added together, right under Money in. */}
+                {c.key === "money" && money != null && (
+                  <div className="col-span-full flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-card bg-card px-5 py-4 shadow-soft">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Total money in today</p>
+                      <p className="text-3xl font-bold text-success tabular-nums sm:text-4xl">
+                        {formatETB(money + (phoneMoney ?? 0))}
+                      </p>
+                    </div>
+                    {phoneMoney != null && phoneMoney > 0 && (
+                      <p className="text-sm text-muted-foreground tabular-nums">
+                        <span>Staff</span> {formatETB(money)} + <span>Phone</span> {formatETB(phoneMoney)}
+                      </p>
+                    )}
+                  </div>
+                )}
+                </Fragment>
               );
             })}
         {cards?.length === 0 && (

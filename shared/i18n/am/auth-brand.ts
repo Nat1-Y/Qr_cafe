@@ -70,6 +70,7 @@ export const authBrand: Record<string, string> = {
   "Every order": "ሁሉም ኦርደሮች",
   "Money your staff took": "ሰራተኞችዎ የተቀበሉት ብር",
   "Paid by phone": "በስልክ የተከፈለ",
+  "Total money in today": "ዛሬ የገባ ብር በጠቅላላ",
   "What sold and how many": "የተሸጠውና ብዛቱ",
   "What each waiter sold": "እያንዳንዱ ዌይተር የሸጠው",
   "Tables and their QR codes": "ጠረጴዛዎችና QR ኮዳቸው",
