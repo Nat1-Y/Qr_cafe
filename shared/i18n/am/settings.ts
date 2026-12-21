@@ -15,6 +15,7 @@ export const settings: Record<string, string> = {
   "to confirm.": "ብለው ይጻፉ።",
   "Type here": "እዚህ ይጻፉ",
   "Yes, delete everything": "አዎ፣ ሁሉንም አጥፋ",
+  "Are you sure?": "እርግጠኛ ነዎት?",
   "Approved. The device will clear its data after it sends its updates.": "ጸድቋል። መሳሪያው ያለውን ከላከ በኋላ መረጃውን ያጠፋል።",
   "Request turned down.": "ጥያቄው ተቀባይነት አላገኘም።",
 
