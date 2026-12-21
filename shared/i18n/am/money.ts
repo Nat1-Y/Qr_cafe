@@ -358,4 +358,13 @@ export const money: Record<string, string> = {
   "Staff sales": "የሰራተኞች ሽያጭ",
   "Sales by category": "ሽያጭ በምድብ",
   "Cancelled orders": "የተሰረዙ ኦርደሮች",
+  // Sales report download (Excel / Print)
+  "Sales report": "የሽያጭ ሪፖርት",
+  "Dates": "ቀኖች",
+  "All days": "ሁሉም ቀኖች",
+  "Made on": "የተዘጋጀበት",
+  "How it was paid": "በምን ተከፈለ",
+  "QR guests": "QR እንግዶች",
+  "Way of paying": "የክፍያ አይነት",
+  "Birr = paid orders only. Cancelled orders are not added in.": "ብር = የተከፈሉ ኦርደሮች ብቻ። የተሰረዙ ኦርደሮች አልተደመሩም።",
 };
