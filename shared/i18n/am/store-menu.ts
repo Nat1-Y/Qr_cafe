@@ -350,4 +350,11 @@ export const storeMenu: Record<string, string> = {
   "Other unit": "ሌላ መለኪያ",
   "List": "ዝርዝር",
   "Other…": "ሌላ…",
+  // Items sold: what came into the store in the chosen days.
+  "Came in": "የገባ",
+  "Menu item:": "የሜኑ አይነት፦",
+  "For each item: what was in the store, what came in, how many sold, and what is left.":
+    "ለእያንዳንዱ አይነት፦ ስቶር ውስጥ የነበረው፣ የገባው፣ የተሸጠውና የቀረው።",
+  "Was in store + Came in − Sold = Left. Came in = items brought into the store in these days (item requests, transfers and bought items). Paid = the order has been paid. Unpaid = the order is still open. Cancelled orders and orders charged to an organisation account are not counted. The store numbers come from the item's recipe, or the store item with the same name (each card says which). \"No recipe or store item\" means the item is not linked to the store yet: add a recipe to it in Menu, or give the store item the same name.":
+    "የነበረ + የገባ − የተሸጠ = ቀሪ። የገባ = በእነዚህ ቀኖች ስቶር ውስጥ የገቡ እቃዎች (በእቃ ጥያቄ፣ በትራንስፈርና የተገዙ)። ተከፍሏል = ኦርደሩ ተከፍሏል። ያልተከፈለ = ኦርደሩ ገና ክፍት ነው። የተሰረዙና በድርጅት አካውንት የገቡ ኦርደሮች አይቆጠሩም። የስቶር ቁጥሮቹ ከአይነቱ ሬሲፒ፣ ወይም በተመሳሳይ ስም ካለው የስቶር እቃ ይመጣሉ (እያንዳንዱ ካርድ የትኛው እንደሆነ ይናገራል)። \"ሬሲፒ ወይም የስቶር እቃ የለውም\" ማለት አይነቱ ገና ከስቶር ጋር አልተገናኘም፦ በሜኑ ውስጥ ሬሲፒ ይጨምሩለት፣ ወይም የስቶር እቃውን በተመሳሳይ ስም ይሰይሙት።",
 };

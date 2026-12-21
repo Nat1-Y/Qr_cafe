@@ -47,6 +47,19 @@ export type SoldItem = {
   sold: number;
   /** In the store now. */
   left: number;
+  /** Brought into this store in the chosen days (item requests, transfers, bought). */
+  came_in: number;
+};
+
+/** What came into one store for one item: item requests / transfers in, or bought. */
+export type CameInRow = {
+  inventory_item_id: string;
+  location_id: string;
+  movement_type: "transfer_in" | "purchase";
+  /** Inside the chosen days. */
+  came_in: number;
+  /** After the chosen days, up to now. */
+  came_in_after: number;
 };
 
 export const Inventory = {
@@ -76,7 +89,7 @@ export const Inventory = {
     })),
   // How many of each menu item can still be made from store stock (only items
   // with a recipe; the same number waiters see).
-  menuAvailability: (): Promise<{ menu_item_id: string; makeable: number; status: string }[]> =>
+  menuAvailability: (): Promise<{ menu_item_id: string; makeable: number; status: string; location_id?: string }[]> =>
     apiFetch("/inventory/menu-availability").then((d) => d.data.items ?? []),
   create: (b: any) => apiFetch("/inventory", j(b)),
   update: (id: string, b: any) => apiFetch(`/inventory/${id}`, put(b)),
@@ -126,6 +139,9 @@ export const Inventory = {
   // their own stores (the server checks).
   sold: (params: { date_from?: string; date_to?: string; location_id?: string }): Promise<SoldItem[]> =>
     apiFetch(`/inventory/sold${qs(params)}`).then((d) => d.data.items ?? []),
+  // How much came into each store in the chosen days (and after them).
+  cameIn: (params: { date_from?: string; date_to?: string }): Promise<CameInRow[]> =>
+    apiFetch(`/inventory/came-in${qs(params)}`).then((d) => d.data.items ?? []),
   // One-to-many transfer links: a source item is received as its target item
   // (quantity × conversion_factor) when transferred. Create upserts by source.
   links: () => apiFetch("/inventory/links").then((d) => d.data.links ?? []),
@@ -664,6 +680,8 @@ export const Permissions = {
   // resources like "inventory"/"transfers".
   save: (role: string, permissions: Record<string, Record<string, boolean | string[] | undefined>>) =>
     apiFetch(`/role-permissions/${encodeURIComponent(role)}`, put({ permissions })),
+  // Forget the owner's choices: the role goes back to its starting set.
+  reset: (role: string) => apiFetch(`/role-permissions/${encodeURIComponent(role)}`, del),
 };
 
 export const Account = {

@@ -15,14 +15,24 @@ import { amountParts, placeTones, qtyText, unitWord } from "@/components/store/s
 import { PlaceIcon, type PlaceWithNote } from "@/components/store/store-cards";
 import { useIsStorekeeper } from "@/components/store/store-shell";
 
+/** One number of a row: what it is, then the amount. */
+function Cell({ label, qty, item, cls, big }: { label: string; qty: number; item: SoldItem; cls: string; big?: boolean }) {
+  return (
+    <div className={cn("min-w-0 rounded-xl px-3 py-2", cls)}>
+      <p className="text-sm font-bold">{label}</p>
+      <Amount qty={qty} item={item} big={big} />
+    </div>
+  );
+}
+
 /** "5 bottles + 27 shots", with big numbers and small units. */
 function Amount({ qty, item, big }: { qty: number; item: SoldItem; big?: boolean }) {
   return (
-    <span className="inline-flex flex-wrap items-baseline justify-end gap-x-1.5 font-bold text-foreground">
+    <span className="inline-flex flex-wrap items-baseline gap-x-1.5 text-base font-bold">
       {amountParts(qty, item).map(([n, unit], i) => (
         <span key={unit} className="whitespace-nowrap">
           {i > 0 && <span className="mr-1.5">+</span>}
-          <span className={cn("tabular-nums", big && "text-2xl leading-none")}>
+          <span className={cn("text-xl tabular-nums", big && "text-2xl leading-none")}>
             {qtyText(n)}
           </span>{" "}
           <span>{unitWord(n, unit)}</span>
@@ -32,8 +42,10 @@ function Amount({ qty, item, big }: { qty: number; item: SoldItem; big?: boolean
   );
 }
 
-// What was sold from each store, most sold first. Storekeepers see only the
-// stores given to them (the server sends nothing else). Amounts only, no money.
+// What was sold from each store, most sold first, with what came into the
+// store in the same days (item requests, transfers, bought) and what is left
+// now. Storekeepers see only the stores given to them (the server sends
+// nothing else). Amounts only, no money.
 export default function StoreSoldPage() {
   const storekeeper = useIsStorekeeper();
   const [range, setRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
@@ -122,23 +134,17 @@ export default function StoreSoldPage() {
                     <p className="text-muted-foreground">Nothing sold in these dates.</p>
                   </div>
                 ) : (
-                  <ul className="p-2">
+                  <ul className="space-y-1 p-2">
                     {items.map((item) => (
-                      <li
-                        key={item.inventory_item_id}
-                        className="flex items-center justify-between gap-4 rounded-2xl px-3 py-3.5 even:bg-muted/40">
-                        <div className="min-w-0">
-                          <p data-no-translate className="text-base leading-snug font-bold break-words text-foreground">
-                            {item.name}
-                          </p>
-                          <p className="flex flex-wrap items-baseline gap-x-1.5 text-base text-muted-foreground">
-                            <span>Left now</span>
-                            <Amount qty={item.left} item={item} />
-                          </p>
-                        </div>
-                        <p className="shrink-0 text-right text-base">
-                          <Amount qty={item.sold} item={item} big />
+                      <li key={item.inventory_item_id} className="rounded-2xl px-3 py-4 even:bg-muted/40">
+                        <p data-no-translate className="text-lg leading-snug font-bold break-words text-foreground">
+                          {item.name}
                         </p>
+                        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <Cell label="Came in" qty={Number(item.came_in) || 0} item={item} cls="bg-[#e0f4f6] text-[#0b7d86]" />
+                          <Cell label="Sold" qty={item.sold} item={item} cls="bg-primary/10 text-primary" big />
+                          <Cell label="Left now" qty={item.left} item={item} cls="bg-muted text-foreground" />
+                        </div>
                       </li>
                     ))}
                   </ul>
