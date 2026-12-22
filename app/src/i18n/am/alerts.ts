@@ -143,4 +143,11 @@ export const alerts: Record<string, string> = {
   "Table {n} · {name}": "ጠረጴዛ {n} · {name}",
   "No table · {name}": "ጠረጴዛ የለም · {name}",
   "Takeaway · {name}": "ቴክአዌይ · {name}",
+
+  // Workflow A
+  "The owner approved request #{number}. Buy the items for {amount} birr.": "ባለቤቱ ጥያቄ #{number}ን አጽድቋል። እቃዎቹን በ{amount} ብር ይግዙ።",
+  "For {store}": "ለ{store}",
+  "Bought: request #{number}. Spent {spent} of {total} birr. Please check it.":
+    "ተገዝቷል፦ ጥያቄ #{number}። ከ{total} ብር ውስጥ {spent} ብር ወጥቷል። እባክዎ ይዩት።",
+  "{amount} birr is still with the purchaser.": "{amount} ብር ገዢው ጋር ቀርቷል።",
 };

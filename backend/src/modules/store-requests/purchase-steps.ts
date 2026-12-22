@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { businesses } from "../../db/schema";
 
@@ -22,4 +22,38 @@ export function fbCheckFromMeta(meta: unknown): boolean {
 export async function purchaseFbCheckOn(businessId: string): Promise<boolean> {
   const [b] = await db.select({ meta: businesses.meta }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
   return fbCheckFromMeta(b?.meta);
+}
+
+// "Workflow A": a switch per business that the OWNER changes (Settings →
+// Purchase steps). Also on businesses.meta.
+//
+//   storekeeper asks → owner types a price for each item (the system works
+//   out price × how many and the total) → purchaser ticks each item as bought
+//   (the system adds up what was spent and what money is still with them) →
+//   owner checks the buying → F&B manager measures → owner's final OK → the
+//   items go into the store at once.
+//
+// Workflow A always has the F&B step, even when "F&B manager checks
+// purchases" is off.
+export const PURCHASE_WORKFLOW_A = "purchase_workflow_a";
+
+export function workflowAFromMeta(meta: unknown): boolean {
+  return (meta as Record<string, unknown> | null)?.[PURCHASE_WORKFLOW_A] === true;
+}
+
+/** Both switches of a business at once. */
+export async function purchaseSteps(businessId: string): Promise<{ fbCheck: boolean; workflowA: boolean }> {
+  const [b] = await db.select({ meta: businesses.meta }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
+  return { fbCheck: fbCheckFromMeta(b?.meta), workflowA: workflowAFromMeta(b?.meta) };
+}
+
+/** The owner turns Workflow A on or off. Only this key of meta changes. */
+export async function setWorkflowA(businessId: string, on: boolean): Promise<void> {
+  await db
+    .update(businesses)
+    .set({
+      meta: sql`coalesce(${businesses.meta}, '{}'::jsonb) || ${JSON.stringify({ [PURCHASE_WORKFLOW_A]: on })}::jsonb`,
+      updated_at: new Date(),
+    })
+    .where(eq(businesses.id, businessId));
 }

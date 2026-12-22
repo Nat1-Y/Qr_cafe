@@ -11,6 +11,7 @@ import {
   Loader2Icon,
   PackageCheckIcon,
   PencilIcon,
+  SendIcon,
   ShoppingCartIcon,
   TruckIcon,
   Undo2Icon,
@@ -25,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
 import { toneFor } from "@/components/store/store-theme";
 import { Stepper } from "./stepper";
+import { BuyList, BuySummary, FlowSteps, PriceTable, readyPrices, type PriceDraft } from "./workflow-a";
 
 // ── words and colours ────────────────────────────────────────────────────
 
@@ -53,9 +55,12 @@ export function statusInfo(r: StoreRequest): { label: string; pill: string } {
     case "approved":
       // The F&B manager sent it back to the purchaser.
       if (r.back_note) return { label: "Sent back · buy again", pill: pill.back };
+      if (r.flow_a) return { label: "Approved · being bought", pill: pill.info };
       return { label: "Approved · to buy", pill: pill.info };
     case "bought":
       return { label: "Bought · to receive", pill: pill.info };
+    case "buy_check":
+      return { label: "Bought · waiting for the owner", pill: pill.wait };
     case "checking":
       return { label: "Waiting for the F&B check", pill: pill.wait };
     case "final_check":
@@ -116,7 +121,9 @@ export function useRequestActions(reload: () => Promise<void> | void) {
         () => StoreRequests.approve(r.id, items),
         r.status === "waiting_owner" && r.kind === "item"
           ? "Approved. The items moved."
-          : r.status === "checking"
+          : r.status === "buy_check"
+            ? "OK. Sent to the F&B manager."
+            : r.status === "checking"
             ? "Checked. Sent to the owner."
             : r.status === "final_check"
               ? "Done. The items are in the store."
@@ -134,6 +141,11 @@ export function useRequestActions(reload: () => Promise<void> | void) {
       setAsk({ id: r.id, kind: "bought", title: `Bought #${r.number}` });
     },
     receive: (r: StoreRequest) => run(r.id, () => StoreRequests.receive(r.id), "Received. The items are in the store."),
+    /** Workflow A: the owner's prices, then on to the purchaser. */
+    approvePrices: (r: StoreRequest, prices: { id: string; unit_price: number }[]) =>
+      run(r.id, () => StoreRequests.approvePrices(r.id, prices), "Approved. Sent to the purchaser."),
+    /** Workflow A: the purchaser is done ticking. */
+    sendToOwner: (r: StoreRequest) => run(r.id, () => StoreRequests.bought(r.id), "Sent to the owner."),
   };
 
   async function submitNote() {
@@ -204,12 +216,27 @@ export function RequestCard({
   const changing = !!actions && can.change_amounts;
   const fbChecking = r.status === "checking";
   const [typed, setTyped] = useState<Record<string, number>>({});
+
+  // Workflow A: the owner types prices; the purchaser ticks; then a money summary.
+  const [prices, setPrices] = useState<PriceDraft>({});
+  const pricing = !!actions && r.flow_a && can.set_prices;
+  const ticking = !!actions && r.flow_a && can.tick;
+  const summary = r.flow_a && !!r.money && ["buy_check", "checking", "final_check", "received"].includes(r.status);
+  // After the buying, only what was bought is measured and goes in.
+  const lines =
+    r.flow_a && r.status !== "approved" && r.items.some((l) => l.bought != null) ? r.items.filter((l) => l.bought !== false) : r.items;
+  const showLines = !pricing && !ticking && (!summary || r.status === "final_check");
   const amountOf = (l: StoreRequest["items"][number]) =>
     (l.id ? typed[l.id] : undefined) ?? Math.max(0, Math.min(l.quantity, l.in_store ?? l.quantity));
 
   function approve() {
+    if (pricing) {
+      const ready = readyPrices(r, prices);
+      if (ready) actions?.approvePrices(r, ready);
+      return;
+    }
     if (!changing) return actions?.approve(r);
-    const items = r.items.map((l) => ({ id: l.id!, quantity: amountOf(l) }));
+    const items = lines.map((l) => ({ id: l.id!, quantity: amountOf(l) }));
     if (!items.some((i) => i.quantity > 0)) return toast.error("Give at least one item, or send the request back.");
     actions?.approve(r, items);
   }
@@ -218,6 +245,7 @@ export function RequestCard({
     r.store_ok_by_name && `OK from ${r.from?.name ?? "store"}: ${r.store_ok_by_name}`,
     r.owner_ok_by_name && `Owner OK: ${r.owner_ok_by_name}`,
     r.bought_by_name && `Bought by ${r.bought_by_name}${r.bought_at ? `, ${dayTime(r.bought_at)}` : ""}`,
+    r.buy_ok_by_name && t("Owner checked the buying: {name}", { name: r.buy_ok_by_name }),
     r.checked_by_name && `Checked by F&B: ${r.checked_by_name}${r.checked_at ? `, ${dayTime(r.checked_at)}` : ""}`,
     r.received_by_name && r.fb_check && `Final OK: ${r.received_by_name}${r.received_at ? `, ${dayTime(r.received_at)}` : ""}`,
     r.received_by_name && !r.fb_check && `Received by ${r.received_by_name}${r.received_at ? `, ${dayTime(r.received_at)}` : ""}`,
@@ -255,16 +283,24 @@ export function RequestCard({
           {r.to && <StoreChip place={r.to} tone={placeTone?.[r.to.id]} />}
         </div>
 
+        {r.flow_a && <FlowSteps r={r} />}
+
+        {pricing && <PriceTable r={r} draft={prices} onChange={setPrices} />}
+        {ticking && <BuyList r={r} />}
+        {summary && <BuySummary r={r} />}
+        {summary && r.status === "final_check" && <p className="text-sm font-semibold text-foreground">What F&B measured</p>}
+
         {/* items */}
-        {changing && (
+        {showLines && changing && (
           <p className="text-sm text-muted-foreground">
             {fbChecking
               ? "Measure what came. If an amount is different, change it, then tap Checked."
               : "You can change the amounts, then approve."}
           </p>
         )}
+        {showLines && (
         <ul className="divide-y divide-border/60 rounded-2xl bg-muted/40">
-          {r.items.map((l, i) => {
+          {lines.map((l, i) => {
             // Asked 20, gives 15: show both.
             const first = fbChecking ? (l.asked_quantity ?? l.quantity) : l.quantity;
             const asked = changing ? (amountOf(l) !== first ? first : null) : (l.asked_quantity ?? null);
@@ -310,6 +346,7 @@ export function RequestCard({
             );
           })}
         </ul>
+        )}
 
         {r.note && <p className="text-sm text-muted-foreground">“{r.note}”</p>}
 
@@ -328,7 +365,15 @@ export function RequestCard({
           {can.approve && (
             <Button size="sm" className="bg-[#13875c] text-white hover:bg-[#13875c]/90" disabled={busy} onClick={approve}>
               {busy ? <Loader2Icon className="animate-spin" /> : <CheckIcon />}
-              {r.status === "checking" ? "Checked" : r.status === "final_check" ? "Final OK" : "Approve"}
+              {pricing
+                ? "Approve · send to purchaser"
+                : r.status === "buy_check"
+                  ? "OK · send to F&B"
+                  : r.status === "checking"
+                    ? "Checked"
+                    : r.status === "final_check"
+                      ? "Final OK"
+                      : "Approve"}
             </Button>
           )}
           {can.send_back && (
@@ -337,7 +382,13 @@ export function RequestCard({
               Send back
             </Button>
           )}
-          {can.bought && (
+          {can.bought && r.flow_a && (
+            <Button size="sm" className="bg-[#6a4fc9] text-white hover:bg-[#6a4fc9]/90" disabled={busy} onClick={() => actions.sendToOwner(r)}>
+              {busy ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+              Send to owner
+            </Button>
+          )}
+          {can.bought && !r.flow_a && (
             <Button size="sm" className="bg-[#6a4fc9] text-white hover:bg-[#6a4fc9]/90" disabled={busy} onClick={() => actions.bought(r)}>
               {busy ? <Loader2Icon className="animate-spin" /> : <ShoppingCartIcon />}
               Bought

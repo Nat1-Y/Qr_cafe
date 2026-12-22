@@ -9,6 +9,7 @@ import {
   MonitorSmartphoneIcon,
   QrCodeIcon,
   SendIcon,
+  ShoppingCartIcon,
   ShieldIcon,
   SlidersHorizontalIcon,
   UserIcon,
@@ -62,6 +63,12 @@ const SECTIONS: SettingLink[] = [
     description: "Let the control person see and take the cash after closing.",
     href: "/dashboard/settings/cash-in",
     icon: BanknoteIcon,
+  },
+  {
+    title: "Purchase steps",
+    description: "Workflow A: you price each item, the purchaser ticks what was bought.",
+    href: "/dashboard/settings/purchase-steps",
+    icon: ShoppingCartIcon,
   },
   {
     title: "Payment types",

@@ -16,7 +16,7 @@ import { refuseIfPageOff, storeIdsFromMeta } from "../../common/permissions/stor
 import { storekeeperPagesFromMeta } from "../../common/permissions/role-rules";
 import { InventoryService } from "../inventory/inventory.service";
 import { NotificationsService, personName } from "../notifications/notifications.service";
-import { FB_MANAGER_ROLE, purchaseFbCheckOn } from "./purchase-steps";
+import { FB_MANAGER_ROLE, purchaseSteps, setWorkflowA } from "./purchase-steps";
 
 // Storekeeper requests (see store-requests.table.ts for the steps).
 //
@@ -31,6 +31,14 @@ import { FB_MANAGER_ROLE, purchaseFbCheckOn } from "./purchase-steps";
 //                       confirm or send it back to the purchaser. Then the
 //                       owner gives the final OK and the items go in.
 //                       (Only the F&B manager does that step, not the owner.)
+//
+// Workflow A (owner's switch in Settings → Purchase steps), for purchases:
+//   owner               types a price for each item, then approves
+//   purchaser           ticks each item as bought, then sends it to the owner
+//   owner               checks what was spent and what money is still with the
+//                       purchaser, then sends it to the F&B manager
+//   F&B manager, owner  as above (measure, then the final OK)
+// Only the owner and the purchaser see the money.
 
 export type Kind = "item" | "purchase";
 const KINDS = new Set<Kind>(["item", "purchase"]);
@@ -51,6 +59,14 @@ type Caller = {
 type LineIn = { inventory_item_id?: unknown; name?: unknown; unit?: unknown; quantity?: unknown };
 
 const MAX_LINES = 60;
+/** Highest price for one, in birr. */
+const MAX_PRICE = 10_000_000;
+
+/** Birr as a number, rounded to cents (numeric columns come back as text). */
+const birr = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
+/** "1,250.50" for alerts. */
+const money = (n: number) =>
+  n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const LINK = {
   owner: "/dashboard/store/requests",
   item: "/dashboard/requests/items",
@@ -118,7 +134,7 @@ export class StoreRequestsService {
       where.push(eq(storeRequests.requested_by, c.userId));
     } else if (scope === "todo") {
       const parts = [];
-      if (c.boss) parts.push(inArray(storeRequests.status, ["waiting_owner", "final_check"]));
+      if (c.boss) parts.push(inArray(storeRequests.status, ["waiting_owner", "buy_check", "final_check"]));
       if (c.fbm) parts.push(and(eq(storeRequests.kind, "purchase"), eq(storeRequests.status, "checking")));
       if (c.keeper && c.stores.length) {
         parts.push(
@@ -135,7 +151,7 @@ export class StoreRequestsService {
         where.push(
           and(
             eq(storeRequests.kind, "purchase"),
-            inArray(storeRequests.status, ["approved", "bought", "checking", "final_check", "received"]),
+            inArray(storeRequests.status, ["approved", "bought", "buy_check", "checking", "final_check", "received"]),
           )!,
         );
       } else if (c.fbm) {
@@ -215,7 +231,7 @@ export class StoreRequestsService {
   async summary() {
     const { requests } = await this.list("todo");
     const c = await this.caller();
-    const fbCheck = await purchaseFbCheckOn(requireBusinessId());
+    const { fbCheck, workflowA } = await purchaseSteps(requireBusinessId());
     const [back] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(storeRequests)
@@ -228,14 +244,40 @@ export class StoreRequestsService {
       );
     return {
       todo: requests.length,
-      to_approve: requests.filter((r) => ["waiting_owner", "waiting_store", "final_check"].includes(r.status)).length,
+      to_approve: requests.filter((r) => ["waiting_owner", "waiting_store", "buy_check", "final_check"].includes(r.status)).length,
       to_check: requests.filter((r) => r.status === "checking").length,
       to_buy: requests.filter((r) => r.status === "approved").length,
       to_receive: requests.filter((r) => r.status === "bought").length,
       sent_back: Number(back?.n ?? 0),
       /** "F&B manager checks purchases" is on for this business. */
-      fb_check: fbCheck,
+      fb_check: fbCheck || workflowA,
+      /** Workflow A (prices and one-by-one buying) is on. */
+      workflow_a: workflowA,
     };
+  }
+
+  // ── the owner's switch ────────────────────────────────────────────────
+
+  /** Settings → Purchase steps: is Workflow A on, and is there an F&B manager to check? */
+  async steps() {
+    const c = await this.caller();
+    if (!c.boss) throw new ForbiddenException("Only the owner can change this.");
+    const businessId = requireBusinessId();
+    const { workflowA } = await purchaseSteps(businessId);
+    const staff = await this.notifications.staffOf(businessId, requireBranchId());
+    return {
+      workflow_a: workflowA,
+      has_fb_manager: staff.some((s) => s.role === FB_MANAGER_ROLE),
+      has_purchaser: staff.some((s) => s.role === "purchaser"),
+    };
+  }
+
+  async setSteps(body: { workflow_a?: unknown }) {
+    const c = await this.caller();
+    if (!c.boss) throw new ForbiddenException("Only the owner can change this.");
+    if (typeof body?.workflow_a !== "boolean") throw new BadRequestException("Turn Workflow A on or off.");
+    await setWorkflowA(requireBusinessId(), body.workflow_a);
+    return this.steps();
   }
 
   private async find(id: string) {
@@ -265,7 +307,16 @@ export class StoreRequestsService {
     const userIds = [
       ...new Set(
         rows
-          .flatMap((r) => [r.requested_by, r.store_ok_by, r.owner_ok_by, r.bought_by, r.checked_by, r.received_by, r.sent_back_by])
+          .flatMap((r) => [
+            r.requested_by,
+            r.store_ok_by,
+            r.owner_ok_by,
+            r.bought_by,
+            r.buy_ok_by,
+            r.checked_by,
+            r.received_by,
+            r.sent_back_by,
+          ])
           .filter(Boolean),
       ),
     ] as string[];
@@ -294,6 +345,17 @@ export class StoreRequestsService {
     const inStore = (r: (typeof rows)[number], itemId: string | null) =>
       stock && itemId && deciding.includes(r) ? (stock.get(`${r.from_location_id}:${itemId}`) ?? 0) : null;
 
+    // Workflow A money: only the owner and the purchaser see it.
+    const seesMoney = c.boss || c.purchaser;
+    const moneyOf = (r: (typeof rows)[number]) => {
+      if (!r.flow_a || !seesMoney) return null;
+      const mine = lines.filter((l) => l.request_id === r.id);
+      if (!mine.some((l) => l.line_total != null)) return null;
+      const total = birr(mine.reduce((s, l) => s + birr(l.line_total), 0));
+      const spent = birr(mine.filter((l) => l.bought === true).reduce((s, l) => s + birr(l.line_total), 0));
+      return { total, spent, left: birr(total - spent) };
+    };
+
     return rows.map((r) => ({
       id: r.id,
       number: r.number,
@@ -316,6 +378,12 @@ export class StoreRequestsService {
       fb_check: r.fb_check,
       checked_by_name: who(r.checked_by),
       checked_at: at(r.checked_at),
+      /** Workflow A (fixed when it was sent). */
+      flow_a: r.flow_a,
+      buy_ok_by_name: who(r.buy_ok_by),
+      buy_ok_at: at(r.buy_ok_at),
+      /** Workflow A birr: given (total), spent, still with the purchaser (left). Null for people who don't see money. */
+      money: moneyOf(r),
       received_by_name: who(r.received_by),
       received_at: at(r.received_at),
       sent_back_by_name: who(r.sent_back_by),
@@ -331,6 +399,9 @@ export class StoreRequestsService {
           quantity: l.quantity,
           asked_quantity: l.asked_quantity,
           in_store: inStore(r, l.inventory_item_id),
+          unit_price: seesMoney && l.unit_price != null ? birr(l.unit_price) : null,
+          line_total: seesMoney && l.line_total != null ? birr(l.line_total) : null,
+          bought: l.bought,
         })),
       can: this.actions(r, c),
     }));
@@ -365,18 +436,29 @@ export class StoreRequestsService {
     // F&B steps: only the F&B manager checks, then only the owner gives the final OK.
     const fbStep = r.kind === "purchase" && r.status === "checking" && c.fbm;
     const finalStep = r.kind === "purchase" && r.status === "final_check" && c.boss;
+    // Workflow A: the owner checks what the purchaser bought.
+    const buyStep = r.kind === "purchase" && r.status === "buy_check" && c.boss;
     const decide =
       (r.status === "waiting_owner" && c.boss) ||
       (r.status === "waiting_store" && (keeperOfFrom || c.boss)) ||
       fbStep ||
+      buyStep ||
       finalStep;
+    const buying = r.kind === "purchase" && r.status === "approved" && (c.purchaser || c.boss);
     return {
       approve: decide,
+      /** Workflow A: the owner types a price for each item before approving. */
+      set_prices: r.flow_a && r.kind === "purchase" && r.status === "waiting_owner" && c.boss,
+      /** Workflow A: the purchaser ticks items one by one. */
+      tick: r.flow_a && buying,
       change_amounts: (decide && r.status === "waiting_store") || fbStep,
       send_back: decide,
       edit: r.status === "sent_back" && mine,
-      cancel: ["waiting_store", "waiting_owner", "sent_back", "approved"].includes(r.status) && (mine || c.boss),
-      bought: r.kind === "purchase" && r.status === "approved" && (c.purchaser || c.boss),
+      // Workflow A: once the owner gave money to buy, only the owner can cancel.
+      cancel:
+        ["waiting_store", "waiting_owner", "sent_back", "approved"].includes(r.status) &&
+        (c.boss || (mine && !(r.flow_a && r.status === "approved"))),
+      bought: buying,
       receive: r.kind === "purchase" && r.status === "bought" && (keeperOfTo || c.boss),
     };
   }
@@ -464,7 +546,10 @@ export class StoreRequestsService {
     if (c.keeper) await refuseIfPageOff(v.kind === "purchase" ? "purchase" : "items");
     const status = await this.firstStep(v.kind, v.from, c.userId);
     const branchId = requireBranchId();
-    const fbCheck = v.kind === "purchase" && (await purchaseFbCheckOn(requireBusinessId()));
+    const steps = v.kind === "purchase" ? await purchaseSteps(requireBusinessId()) : null;
+    // Workflow A always has the F&B step.
+    const flowA = !!steps?.workflowA;
+    const fbCheck = !!steps && (steps.fbCheck || flowA);
 
     const row = await db.transaction(async (tx) => {
       // One number after another per branch (lock so two at once don't clash).
@@ -485,6 +570,7 @@ export class StoreRequestsService {
           note: v.note,
           requested_by: c.userId,
           fb_check: fbCheck,
+          flow_a: flowA,
         })
         .returning();
       await tx.insert(storeRequestItems).values(v.lines.map((l) => ({ ...l, request_id: created.id })));
@@ -501,7 +587,9 @@ export class StoreRequestsService {
     if (!this.actions(row, c).edit) throw new ForbiddenException("You can only fix a request that was sent back to you.");
     const v = await this.clean(c, { ...body, kind: row.kind });
     const status = await this.firstStep(v.kind, v.from, row.requested_by ?? c.userId);
-    const fbCheck = row.kind === "purchase" && (await purchaseFbCheckOn(requireBusinessId()));
+    const steps = row.kind === "purchase" ? await purchaseSteps(requireBusinessId()) : null;
+    const flowA = !!steps?.workflowA;
+    const fbCheck = !!steps && (steps.fbCheck || flowA);
     const [updated] = await db.transaction(async (tx) => {
       await tx.delete(storeRequestItems).where(eq(storeRequestItems.request_id, id));
       await tx.insert(storeRequestItems).values(v.lines.map((l) => ({ ...l, request_id: id })));
@@ -516,6 +604,7 @@ export class StoreRequestsService {
           store_ok_by: null,
           store_ok_at: null,
           fb_check: fbCheck,
+          flow_a: flowA,
           updated_at: new Date(),
         })
         .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "sent_back")))
@@ -552,10 +641,17 @@ export class StoreRequestsService {
    * The giving store's keeper says OK (and may change the amounts), then the
    * owner gives the last OK and the items move at once.
    */
-  async approve(id: string, items?: unknown) {
+  async approve(id: string, items?: unknown, prices?: unknown) {
     const c = await this.caller();
     const row = await this.find(id);
     if (!this.actions(row, c).approve) throw new ForbiddenException("This is not yours to approve.");
+
+    // Workflow A steps.
+    if (row.flow_a && row.kind === "purchase" && row.status === "waiting_owner") return this.priceOk(row, c, prices);
+    if (row.status === "buy_check") {
+      if (items != null) throw new BadRequestException("This request changed. Please look again.");
+      return this.buyOk(row, c);
+    }
 
     if (row.status === "checking") return this.fbChecked(row, c, items);
     if (row.status === "final_check") {
@@ -641,7 +737,13 @@ export class StoreRequestsService {
     if (!this.actions(row, c).send_back) throw new ForbiddenException("This is not yours to send back.");
     // F&B steps: the F&B manager sends it back to the purchaser (to buy
     // again), the owner sends it back to the F&B manager (to check again).
-    const status = row.status === "checking" ? "approved" : row.status === "final_check" ? "checking" : "sent_back";
+    // Workflow A: the owner sends the buying back to the purchaser.
+    const status =
+      row.status === "checking" || row.status === "buy_check"
+        ? "approved"
+        : row.status === "final_check"
+          ? "checking"
+          : "sent_back";
     const [u] = await db
       .update(storeRequests)
       .set({ status, back_note: text.slice(0, 1000), sent_back_by: c.userId, updated_at: new Date() })
@@ -671,11 +773,18 @@ export class StoreRequestsService {
     const c = await this.caller();
     const row = await this.find(id);
     if (!this.actions(row, c).bought) throw new ForbiddenException("Only the purchaser can mark this as bought.");
+    if (row.flow_a) {
+      const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+      if (!lines.some((l) => l.bought === true)) {
+        throw new BadRequestException("Tick the items you bought first.");
+      }
+    }
     const [u] = await db
       .update(storeRequests)
       .set({
-        // With the F&B steps the F&B manager checks it; else the storekeeper receives it.
-        status: row.fb_check ? "checking" : "bought",
+        // Workflow A: the owner checks the buying first. With the F&B steps the
+        // F&B manager checks it; else the storekeeper receives it.
+        status: row.flow_a ? "buy_check" : row.fb_check ? "checking" : "bought",
         back_note: null,
         bought_by: c.userId,
         bought_at: new Date(),
@@ -705,12 +814,95 @@ export class StoreRequestsService {
     return this.get(id);
   }
 
+  // ── Workflow A ────────────────────────────────────────────────────────
+
+  /**
+   * The owner typed a price for one of each item. The system works out price ×
+   * how many for each line and the total, then the purchaser gets the list.
+   */
+  private async priceOk(row: typeof storeRequests.$inferSelect, c: Caller, prices: unknown) {
+    const id = row.id;
+    const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+    if (!Array.isArray(prices)) throw new BadRequestException("Type a price for each item.");
+    const typed = new Map<string, number>();
+    for (const p of prices as { id?: unknown; unit_price?: unknown }[]) {
+      const lineId = String(p?.id ?? "");
+      if (!lines.some((l) => l.id === lineId)) throw new BadRequestException("This request changed. Please look again.");
+      const n = Number(p?.unit_price);
+      if (!Number.isFinite(n) || n <= 0) throw new BadRequestException("Type a price for each item.");
+      if (n > MAX_PRICE) throw new BadRequestException("A price is too big. Please check it.");
+      typed.set(lineId, birr(n));
+    }
+    const missing = lines.find((l) => !typed.has(l.id));
+    if (missing) throw new BadRequestException(`Type a price for ${missing.name}.`);
+
+    const u = await db.transaction(async (tx) => {
+      const [claimed] = await tx
+        .update(storeRequests)
+        .set({ status: "approved", owner_ok_by: c.userId, owner_ok_at: new Date(), back_note: null, updated_at: new Date() })
+        // Same round: not fixed and sent again since we read the items.
+        .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "waiting_owner"), eq(storeRequests.rounds, row.rounds)))
+        .returning();
+      if (!claimed) throw new BadRequestException("This request changed. Please look again.");
+      for (const l of lines) {
+        const price = typed.get(l.id)!;
+        await tx
+          .update(storeRequestItems)
+          .set({ unit_price: price.toFixed(2), line_total: birr(price * l.quantity).toFixed(2), bought: null })
+          .where(eq(storeRequestItems.id, l.id));
+      }
+      return claimed;
+    });
+    await this.tell(u, "approved");
+    return this.get(id);
+  }
+
+  /** The purchaser ticks (or unticks) one item as bought. Saved at once. */
+  async tick(id: string, lineId: unknown, bought: unknown) {
+    const c = await this.caller();
+    const row = await this.find(id);
+    if (!this.actions(row, c).tick) throw new ForbiddenException("Only the purchaser can tick items.");
+    if (typeof bought !== "boolean") throw new BadRequestException("Tick the item or take the tick off.");
+    await db.transaction(async (tx) => {
+      // Lock the request: the tick only counts while it is still being bought.
+      const [still] = await tx
+        .select({ status: storeRequests.status })
+        .from(storeRequests)
+        .where(eq(storeRequests.id, id))
+        .for("update");
+      if (still?.status !== "approved") throw new BadRequestException("This request changed. Please look again.");
+      const [line] = await tx
+        .update(storeRequestItems)
+        .set({ bought })
+        .where(and(eq(storeRequestItems.id, String(lineId ?? "")), eq(storeRequestItems.request_id, id)))
+        .returning({ id: storeRequestItems.id });
+      if (!line) throw new BadRequestException("This request changed. Please look again.");
+      await tx.update(storeRequests).set({ updated_at: new Date() }).where(eq(storeRequests.id, id));
+    });
+    return this.get(id);
+  }
+
+  /** The owner looked at what was bought and spent: on to the F&B manager. */
+  private async buyOk(row: typeof storeRequests.$inferSelect, c: Caller) {
+    const [u] = await db
+      .update(storeRequests)
+      .set({ status: "checking", buy_ok_by: c.userId, buy_ok_at: new Date(), back_note: null, updated_at: new Date() })
+      .where(and(eq(storeRequests.id, row.id), eq(storeRequests.status, "buy_check")))
+      .returning();
+    if (!u) throw new BadRequestException("This request changed. Please look again.");
+    await this.tell(u, "buy_ok");
+    return this.get(row.id);
+  }
+
   // ── F&B steps ─────────────────────────────────────────────────────────
 
   /** The F&B manager measured the goods (and may have changed the amounts): on to the owner. */
   private async fbChecked(row: typeof storeRequests.$inferSelect, c: Caller, items: unknown) {
     const id = row.id;
-    const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+    // Workflow A: only what the purchaser bought is measured.
+    const lines = (await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id))).filter(
+      (l) => l.bought !== false,
+    );
     const amounts = this.newAmounts(lines, items);
     const changed = lines.filter((l) => amounts.get(l.id) !== l.quantity);
     const u = await db.transaction(async (tx) => {
@@ -754,9 +946,9 @@ export class StoreRequestsService {
    */
   private async putInStore(row: typeof storeRequests.$inferSelect, before: "bought" | "final_check") {
     const id = row.id;
-    // Lines measured at 0 (not bought) add nothing.
+    // Lines measured at 0, or not bought (Workflow A), add nothing.
     const lines = (await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id))).filter(
-      (l) => l.quantity > 0,
+      (l) => l.quantity > 0 && l.bought !== false,
     );
     const done: string[] = [];
     try {
@@ -786,6 +978,14 @@ export class StoreRequestsService {
       }
       throw e;
     }
+  }
+
+  /** Workflow A birr of one request, for the alerts. */
+  private async moneyOf(id: string) {
+    const lines = await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id));
+    const total = birr(lines.reduce((s, l) => s + birr(l.line_total), 0));
+    const spent = birr(lines.filter((l) => l.bought === true).reduce((s, l) => s + birr(l.line_total), 0));
+    return { total, spent, left: birr(total - spent) };
   }
 
   // ── telling people ────────────────────────────────────────────────────
@@ -821,7 +1021,9 @@ export class StoreRequestsService {
       | "checked"
       | "stored"
       | "back_to_buyer"
-      | "back_to_fb",
+      | "back_to_fb"
+      // Workflow A
+      | "buy_ok",
     /** The giving store changed some amounts. */
     changed = false,
   ) {
@@ -843,7 +1045,9 @@ export class StoreRequestsService {
       const kind = r.kind === "item" ? "transfer" : "buying";
       const changedText = changed ? `${fromPlace?.name ?? "The other store"} changed some amounts.` : undefined;
       const mineLink = r.kind === "item" ? LINK.item : LINK.purchase;
-      const key = `store-request:${r.id}:${event}:${r.rounds}`;
+      // Each step changes updated_at, so a step done again (sent back, bought
+      // again) gets a new alert; a double tap on the same step does not.
+      const key = `store-request:${r.id}:${event}:${r.rounds}:${r.updated_at.getTime()}`;
       const base = { businessId, branchId, kind, key } as const;
       const send = (to: (string | null)[], title: string, link: string, body?: string) =>
         this.notifications.push(to, { ...base, kind, title, body: body ?? null, link });
@@ -861,6 +1065,16 @@ export class StoreRequestsService {
           break;
         case "approved":
           await send([r.requested_by], `${what} #${r.number} was approved`, mineLink);
+          if (r.flow_a) {
+            const m = await this.moneyOf(r.id);
+            await send(
+              purchasers,
+              `The owner approved request #${r.number}. Buy the items for ${money(m.total)} birr.`,
+              LINK.purchaser,
+              `For ${store}`,
+            );
+            break;
+          }
           await send(purchasers, `New to buy: request #${r.number} for ${store}`, LINK.purchaser);
           break;
         case "moved":
@@ -870,6 +1084,16 @@ export class StoreRequestsService {
           await send([r.requested_by], `${what} #${r.number} was sent back to you`, mineLink, r.back_note ?? undefined);
           break;
         case "bought": {
+          if (r.status === "buy_check") {
+            const m = await this.moneyOf(r.id);
+            await send(
+              bosses,
+              `Bought: request #${r.number}. Spent ${money(m.spent)} of ${money(m.total)} birr. Please check it.`,
+              LINK.owner,
+              m.left > 0 ? `${money(m.left)} birr is still with the purchaser.` : undefined,
+            );
+            break;
+          }
           if (r.status === "checking") {
             await send(fbManagers, `Bought: request #${r.number} for ${store}. Please check it.`, LINK.check, r.bought_note ?? undefined);
             break;
@@ -901,6 +1125,9 @@ export class StoreRequestsService {
             LINK.purchaser,
             r.back_note ?? undefined,
           );
+          break;
+        case "buy_ok":
+          await send(fbManagers, `Bought: request #${r.number} for ${store}. Please check it.`, LINK.check, r.bought_note ?? undefined);
           break;
         case "back_to_fb":
           await send(

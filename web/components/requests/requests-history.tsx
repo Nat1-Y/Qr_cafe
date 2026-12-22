@@ -83,6 +83,18 @@ function stepsOf(r: StoreRequest): Step[] {
             at: r.bought_at,
             ok: all || (!!r.bought_by_name && !(r.status === "approved" && r.back_note)),
           },
+          // Workflow A: the owner checks what was spent before the F&B step.
+          ...(r.flow_a
+            ? [
+                {
+                  done: t("Owner checked the buying"),
+                  wait: t("Waiting for the owner"),
+                  who: r.buy_ok_by_name,
+                  at: r.buy_ok_at,
+                  ok: all || r.status === "checking" || r.status === "final_check",
+                },
+              ]
+            : []),
           ...(r.fb_check
             ? [
                 {

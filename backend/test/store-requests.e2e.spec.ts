@@ -485,3 +485,167 @@ describe("Purchase request with the F&B check", () => {
     expect(sum.body.data.fb_check).toBe(false);
   });
 });
+
+describe("Purchase request with Workflow A (prices, one-by-one buying)", () => {
+  let fbm: { id: string; token: string };
+  let id: string;
+  let number: number;
+  let cola: string; // line ids
+  let sugar: string;
+  let mint: string;
+  let colaBefore: number;
+
+  const setA = (token: string, on: unknown) => as(token)(http().put("/api/store-requests/steps")).send({ workflow_a: on });
+  const alertsTo = (userId: string, title: string) =>
+    db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.user_id, userId), like(notifications.title, title)));
+  const tick = (lineId: string, bought: boolean, token = buyer.token) =>
+    as(token)(http().post(`/api/store-requests/${id}/tick`)).send({ line_id: lineId, bought });
+
+  beforeAll(async () => {
+    fbm = await person("fb_manager");
+  });
+  afterAll(async () => {
+    await setA(owner.token, false);
+  });
+
+  it("only the owner turns it on, and only with on or off", async () => {
+    await setA(keeperB.token, true).expect(403);
+    await setA(buyer.token, true).expect(403);
+    await setA(owner.token, "yes").expect(400);
+    const res = await setA(owner.token, true).expect(200);
+    expect(res.body.data).toMatchObject({ workflow_a: true, has_fb_manager: true, has_purchaser: true });
+    const sum = await as(keeperB.token)(http().get("/api/store-requests/summary")).expect(200);
+    expect(sum.body.data).toMatchObject({ workflow_a: true, fb_check: true });
+  });
+
+  it("the owner must type a price for every item; the system works out each line and the total", async () => {
+    const res = await as(keeperB.token)(http().post("/api/store-requests"))
+      .send({
+        kind: "purchase",
+        to_location_id: bar2,
+        items: [
+          { inventory_item_id: colaId, quantity: 10 },
+          { name: `Sugar ${randomUUID().slice(0, 4)}`, unit: "kg", quantity: 5 },
+          { name: `Mint ${randomUUID().slice(0, 4)}`, unit: "bunch", quantity: 4 },
+        ],
+      })
+      .expect(201);
+    const r = res.body.data.request;
+    id = r.id;
+    number = r.number;
+    expect(r).toMatchObject({ status: "waiting_owner", flow_a: true, fb_check: true, money: null });
+    [cola, sugar, mint] = r.items.map((l: { id: string }) => l.id);
+
+    const ownerView = (await as(owner.token)(http().get(`/api/store-requests/${id}`)).expect(200)).body.data.request;
+    expect(ownerView.can).toMatchObject({ approve: true, set_prices: true });
+
+    // No prices, a missing price, or a wrong price: nothing changes.
+    await as(owner.token)(http().post(`/api/store-requests/${id}/approve`)).expect(400);
+    await as(owner.token)(http().post(`/api/store-requests/${id}/approve`))
+      .send({ prices: [{ id: cola, unit_price: 50 }, { id: sugar, unit_price: 120 }] })
+      .expect(400);
+    await as(owner.token)(http().post(`/api/store-requests/${id}/approve`))
+      .send({ prices: [{ id: cola, unit_price: 50 }, { id: sugar, unit_price: -1 }, { id: mint, unit_price: 25 }] })
+      .expect(400);
+
+    const ok = await as(owner.token)(http().post(`/api/store-requests/${id}/approve`))
+      .send({ prices: [{ id: cola, unit_price: 50 }, { id: sugar, unit_price: 120.5 }, { id: mint, unit_price: 25 }] })
+      .expect(201);
+    const a = ok.body.data.request;
+    expect(a.status).toBe("approved");
+    expect(a.items.map((l: { unit_price: number; line_total: number }) => [l.unit_price, l.line_total])).toEqual([
+      [50, 500],
+      [120.5, 602.5],
+      [25, 100],
+    ]);
+    expect(a.money).toEqual({ total: 1202.5, spent: 0, left: 1202.5 });
+    expect(await alertsTo(buyer.id, `The owner approved request #${number}. Buy the items for 1,202.50 birr.`)).toHaveLength(1);
+  });
+
+  it("the storekeeper and the F&B manager never see the money", async () => {
+    for (const p of [keeperB, fbm]) {
+      const r = (await as(p.token)(http().get(`/api/store-requests/${id}`)).expect(200)).body.data.request;
+      expect(r.money).toBeNull();
+      expect(r.items.every((l: { unit_price: unknown; line_total: unknown }) => l.unit_price === null && l.line_total === null)).toBe(true);
+    }
+    // Money is out: the storekeeper can't cancel it any more.
+    await as(keeperB.token)(http().post(`/api/store-requests/${id}/cancel`)).expect(403);
+  });
+
+  it("the purchaser ticks items one by one; the system adds up spent and left", async () => {
+    await as(buyer.token)(http().post(`/api/store-requests/${id}/bought`)).expect(400); // nothing ticked yet
+    await tick(cola, true, keeperB.token).expect(403);
+    await tick(randomUUID(), true).expect(400);
+
+    await tick(cola, true).expect(201);
+    await tick(mint, true).expect(201);
+    await tick(sugar, true).expect(201);
+    const r = (await tick(sugar, false).expect(201)).body.data.request;
+    expect(r.items.map((l: { bought: boolean | null }) => l.bought)).toEqual([true, false, true]);
+    expect(r.money).toEqual({ total: 1202.5, spent: 600, left: 602.5 });
+  });
+
+  it("Send to owner: the owner sees what was spent and what is still with the purchaser", async () => {
+    const b = await as(buyer.token)(http().post(`/api/store-requests/${id}/bought`)).expect(201);
+    expect(b.body.data.request.status).toBe("buy_check");
+    const [alert] = await alertsTo(owner.id, `Bought: request #${number}. Spent 600 of 1,202.50 birr.%`);
+    expect(alert?.body).toBe("602.50 birr is still with the purchaser.");
+    // Not to the F&B manager yet, and no more ticks.
+    expect(await alertsTo(fbm.id, `Bought: request #${number}%`)).toHaveLength(0);
+    await tick(sugar, true).expect(403);
+    await as(fbm.token)(http().post(`/api/store-requests/${id}/approve`)).expect(403);
+
+    const todo = await as(owner.token)(http().get("/api/store-requests?scope=todo")).expect(200);
+    const mine = todo.body.data.requests.find((r: { id: string }) => r.id === id);
+    expect(mine.can).toMatchObject({ approve: true, send_back: true, set_prices: false });
+  });
+
+  it("the owner can send the buying back; the purchaser buys again", async () => {
+    const back = await as(owner.token)(http().post(`/api/store-requests/${id}/send-back`))
+      .send({ note: "Buy the sugar too" })
+      .expect(201);
+    expect(back.body.data.request).toMatchObject({ status: "approved", back_note: "Buy the sugar too" });
+    expect(await alertsTo(buyer.id, `Request #${number} was sent back to you%`)).toHaveLength(1);
+    await tick(sugar, true).expect(201);
+    await tick(sugar, false).expect(201); // still could not find sugar
+    await as(buyer.token)(http().post(`/api/store-requests/${id}/bought`)).expect(201);
+  });
+
+  it("owner OK → F&B measures only what was bought → owner's final OK puts it in the store", async () => {
+    const ok = await as(owner.token)(http().post(`/api/store-requests/${id}/approve`)).expect(201);
+    expect(ok.body.data.request).toMatchObject({ status: "checking", buy_ok_by_name: "owner" });
+    expect(await alertsTo(fbm.id, `Bought: request #${number} for %. Please check it.`)).toHaveLength(1);
+
+    const f = (await as(fbm.token)(http().get(`/api/store-requests/${id}`)).expect(200)).body.data.request;
+    expect(f.can).toMatchObject({ approve: true, change_amounts: true });
+    // The F&B manager sends only the bought lines; one cola is missing.
+    const checked = await as(fbm.token)(http().post(`/api/store-requests/${id}/approve`))
+      .send({ items: [{ id: cola, quantity: 9 }, { id: mint, quantity: 4 }] })
+      .expect(201);
+    expect(checked.body.data.request.status).toBe("final_check");
+    colaBefore = await qtyAt(colaId, bar2);
+
+    // The money stays what the owner and purchaser agreed, even after F&B.
+    const final = await as(owner.token)(http().post(`/api/store-requests/${id}/approve`)).expect(201);
+    const r = final.body.data.request;
+    expect(r.status).toBe("received");
+    expect(r.money).toEqual({ total: 1202.5, spent: 600, left: 602.5 });
+    expect(await qtyAt(colaId, bar2)).toBe(colaBefore + 9);
+    const [, sugarLine, mintLine] = r.items;
+    expect(sugarLine.inventory_item_id).toBeNull(); // not bought: nothing added
+    expect(await qtyAt(mintLine.inventory_item_id, bar2)).toBe(4);
+  });
+
+  it("turning it off changes new requests only", async () => {
+    await setA(owner.token, false).expect(200);
+    const res = await as(keeperB.token)(http().post("/api/store-requests"))
+      .send({ kind: "purchase", to_location_id: bar2, items: [{ inventory_item_id: colaId, quantity: 2 }] })
+      .expect(201);
+    expect(res.body.data.request).toMatchObject({ flow_a: false, fb_check: false });
+    const ok = await as(owner.token)(http().post(`/api/store-requests/${res.body.data.request.id}/approve`)).expect(201);
+    expect(ok.body.data.request.status).toBe("approved");
+  });
+});
