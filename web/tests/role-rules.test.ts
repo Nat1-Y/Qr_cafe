@@ -124,4 +124,17 @@ describe("role rules", () => {
     expect(lockOf("cafe_waiter", "orders", "add")).toBe("on");
     expect(lockOf("admin", "payments", "see")).toBe(null);
   });
+
+  it("every starting setting is a plain No, Only look or Yes (the Roles page has only those)", () => {
+    for (const role of CONFIGURABLE_ROLES) {
+      const m = startingMatrix(role);
+      for (const r of RESOURCES) {
+        const on = SWITCHES[r].map((d) => d.actions.every((a) => m[r][a]));
+        const yes = on.every(Boolean);
+        const no = on.every((x) => !x);
+        const look = SWITCHES[r][0].key === "see" && on[0] && on.slice(1).every((x) => !x);
+        expect(yes || no || look, `${role} ${r}`).toBe(true);
+      }
+    }
+  });
 });

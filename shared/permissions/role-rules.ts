@@ -9,6 +9,8 @@
 //               them. (A waiter always takes orders.)
 //   3. START  – what a role has until the owner changes it on the Roles page.
 //               Everything not listed starts OFF.
+// On the Roles page each area is one plain choice: No, Only look (just
+// "see") or Yes (every switch). Starting sets use only those three.
 // The owner's saved choices sit between 3 and 1/2: they replace START, and
 // NEVER and NEEDED are put on top of them every time.
 
@@ -270,17 +272,17 @@ export const ROLE_RULES: Record<ConfigurableRole, RoleRule> = {
     },
   },
   kitchen_staff: {
-    start: join({ orders: ["see", "change"], menu: ["see"], housekeeping: ["see", "tick"] }, ASK_TO_BUY),
+    start: join({ orders: ["see", "add", "change"], menu: ["see"], housekeeping: ["see", "tick"] }, ASK_TO_BUY),
     needed: { orders: ["see", "change"], menu: ["see"] },
     never: FLOOR_NEVER,
   },
   barista: {
-    start: join({ orders: ["see", "change"], menu: ["see"], housekeeping: ["see", "tick"] }, ASK_TO_BUY),
+    start: join({ orders: ["see", "add", "change"], menu: ["see"], housekeeping: ["see", "tick"] }, ASK_TO_BUY),
     needed: { orders: ["see", "change"], menu: ["see"] },
     never: FLOOR_NEVER,
   },
   host: {
-    start: join({ orders: ["see", "add"], tables: ["see"], menu: ["see"], housekeeping: ["see", "tick"] }, ASK_TO_BUY),
+    start: join({ orders: ["see", "add", "change"], tables: ["see"], menu: ["see"], housekeeping: ["see", "tick"] }, ASK_TO_BUY),
     needed: { tables: ["see"] },
     never: FLOOR_NEVER,
   },
@@ -335,7 +337,7 @@ export const ROLE_RULES: Record<ConfigurableRole, RoleRule> = {
       payments: ["see"],
       items_sold: ["see"],
       reports: ["see"],
-      expenses: ["see", "add"],
+      expenses: ["see"],
       customers: ["see"],
       procurement: ["see"],
     },
