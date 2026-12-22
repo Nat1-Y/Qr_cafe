@@ -9,7 +9,7 @@ import { normalizeRole } from "../../common/permissions/roles";
 import { WebPushService } from "../web-push/web-push.service";
 import { NotificationsGateway } from "./notifications.gateway";
 
-export type NotificationKind = "buying" | "housekeeping" | "transfer" | "profit" | "debts" | "fine" | "expense";
+export type NotificationKind = "buying" | "housekeeping" | "transfer" | "profit" | "debts" | "fine" | "expense" | "cash_in";
 
 export interface NewNotification {
   businessId: string | null;

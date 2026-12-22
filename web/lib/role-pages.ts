@@ -28,6 +28,8 @@ export const PURCHASER_PAGES = ["/dashboard/purchases", "/dashboard/requests/his
 export const CONTROL_PERSON_PAGES = ["/dashboard/cash-in", "/dashboard/profile"];
 /** Pages only the control person (and owners) open. */
 const CONTROL_ONLY_PAGES = ["/dashboard/cash-in"];
+/** What the control person wrote: only owners and the food & drinks manager. */
+export const CONTROL_REPORT_PAGES = ["/dashboard/control-report"];
 
 const under = (pages: string[], pathname: string) =>
   pages.some((p) => pathname === p || pathname.startsWith(p + "/"));
@@ -43,6 +45,7 @@ export function roleMayOpen(role: string | null | undefined, pathname: string): 
   if (role === "storekeeper") return under(STOREKEEPER_PAGES, pathname);
   if (role === "purchaser") return under(PURCHASER_PAGES, pathname);
   if (role === "control_person") return under(CONTROL_PERSON_PAGES, pathname);
+  if (under(CONTROL_REPORT_PAGES, pathname)) return role === "fb_manager";
   return !under(OWNER_PAGES, pathname) && !under(CONTROL_ONLY_PAGES, pathname);
 }
 

@@ -17,6 +17,7 @@ import {
   WalletCardsIcon,
   WalletIcon,
   ShieldIcon,
+  ShieldCheckIcon,
   MonitorSmartphoneIcon,
   ArmchairIcon,
   ScrollTextIcon,
@@ -137,6 +138,7 @@ export const ownerAreas: NavArea[] = [
       { title: "Profit", href: "/dashboard/expenses/profit", icon: TrendingUpIcon, ownerOnly: true },
       { title: "Expense percents", href: "/dashboard/expenses/percents", icon: CalculatorIcon, ownerOnly: true },
       { title: "Expenses", href: "/dashboard/expenses", icon: BanknoteIcon, resource: "expenses" },
+      { title: "Control person", href: "/dashboard/control-report", icon: ShieldCheckIcon, ownerOnly: true },
     ],
   },
   {
@@ -237,6 +239,14 @@ export const fbOverviewLink: NavLink = {
   icon: GaugeIcon,
 };
 
+// The F&B manager also sees everything the control person writes (cash
+// taken, bono, expenses), like the owner.
+export const fbControlLink: NavLink = {
+  title: "Control person",
+  href: "/dashboard/control-report",
+  icon: ShieldCheckIcon,
+};
+
 // The F&B manager checks bought goods, when the business has "F&B manager
 // checks purchases" on (platform admin → Businesses).
 export const fbCheckLink: NavLink = {
@@ -288,6 +298,7 @@ export function visibleNav(): VisibleNav {
   const top: NavLink[] = [];
   if (role === "fb_manager") top.push(fbOverviewLink);
   if (role === "fb_manager" && fbCheckOn()) top.push(fbCheckLink);
+  if (role === "fb_manager") top.push(fbControlLink);
   if (allowed(homeLink)) top.push(homeLink);
 
   const areas = ownerAreas

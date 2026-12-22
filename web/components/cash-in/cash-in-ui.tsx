@@ -17,7 +17,14 @@ import {
 } from "@/components/ui/dialog";
 import { Avatar } from "@/components/debts/debts-ui";
 import { moneyText, paidWhen } from "@/components/waiter-wallet/wallet-ui";
-import { CashIn, cashierName, type CashRecord, type CashierCash } from "@/lib/cash-in";
+import {
+  CashIn,
+  cashierName,
+  type CashRecord,
+  type CashierCash,
+  type ControlExpense,
+  type ExpenseEdit,
+} from "@/lib/cash-in";
 import { formatETB } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -270,6 +277,82 @@ export function ReceivedList({ rows, empty, showDay }: { rows: CashRecord[]; emp
           {r.bono_difference != null && r.bono_difference !== 0 && (
             <p className="mt-1 text-sm font-medium text-warning">{bonoDiffText(r.bono_difference)}</p>
           )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The two expense boxes: what for, how much. */
+export function ExpenseBoxes({
+  idPrefix,
+  what,
+  amount,
+  onWhat,
+  onAmount,
+}: {
+  idPrefix: string;
+  what: string;
+  amount: string;
+  onWhat: (v: string) => void;
+  onAmount: (v: string) => void;
+}) {
+  return (
+    <>
+      <div className="space-y-1.5">
+        <label htmlFor={`${idPrefix}-what`} className="text-sm font-medium">
+          What for?
+        </label>
+        <Input
+          id={`${idPrefix}-what`}
+          value={what}
+          maxLength={200}
+          autoComplete="off"
+          placeholder="Example: broker, nails"
+          onChange={(e) => onWhat(e.target.value)}
+          className="h-12 text-lg"
+        />
+      </div>
+      <MoneyBox id={`${idPrefix}-amount`} label="How much?" value={amount} onChange={onAmount} />
+    </>
+  );
+}
+
+/** "Changed · was: Nails 50 ETB" — what an expense was before its first change. */
+export function WasLine({ edits }: { edits: ExpenseEdit[] }) {
+  if (!edits.length) return null;
+  const first = edits[0];
+  return (
+    <span className="mt-1 block text-sm font-medium text-warning">
+      {t("Changed · was: {what} {amount}", { what: first.old_what, amount: formatETB(first.old_amount) })}
+    </span>
+  );
+}
+
+/** Owner and F&B manager: the control person's expenses, with any changes. */
+export function ControlExpenseList({ rows, empty }: { rows: ControlExpense[]; empty: string }) {
+  if (!rows.length) return <p className="rounded-card bg-muted/60 p-4 text-sm text-muted-foreground">{empty}</p>;
+  return (
+    <ul className="space-y-2">
+      {rows.map((x) => (
+        <li key={x.id} className="rounded-card bg-muted/50 p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="min-w-0 truncate font-semibold">{x.what}</p>
+            <p className="font-semibold tabular-nums">{formatETB(x.amount)}</p>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {paidWhen(x.at)}
+            {x.by_name ? ` · ${x.by_name}` : ""}
+          </p>
+          {x.edits.map((e, i) => (
+            <p key={i} className="mt-1 text-sm font-medium text-warning">
+              {t("Changed {time} · was: {what} {amount}", {
+                time: paidWhen(e.at),
+                what: e.old_what,
+                amount: formatETB(e.old_amount),
+              })}
+            </p>
+          ))}
         </li>
       ))}
     </ul>

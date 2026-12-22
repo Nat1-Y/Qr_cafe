@@ -21,6 +21,8 @@
 
 export const SWITCH_KEY = "cash_in_switch";
 export const RECORDS_KEY = "cash_in_records";
+/** Changes the control person made to his expenses (what each was before). */
+export const EDITS_KEY = "cash_in_expense_edits";
 
 /** The owner's switch goes off by itself this long after it was turned on. */
 export const SWITCH_HOURS = 12;
@@ -107,6 +109,37 @@ export function parseRecords(raw: string | null | undefined): CashRecord[] {
 }
 
 export function serializeRecords(list: CashRecord[]): string {
+  return JSON.stringify(list.slice(-MAX_RECORDS));
+}
+
+/** What an expense was before the control person changed it (one row per change). */
+export type ExpenseEdit = {
+  expense_id: string;
+  at: string;
+  by_name: string | null;
+  old_what: string;
+  old_amount: number;
+};
+
+export function parseEdits(raw: string | null | undefined): ExpenseEdit[] {
+  try {
+    const list = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((e) => e && typeof e.expense_id === "string" && isTime(e.at))
+      .map((e) => ({
+        expense_id: e.expense_id,
+        at: e.at,
+        by_name: typeof e.by_name === "string" ? e.by_name : null,
+        old_what: typeof e.old_what === "string" ? e.old_what : "",
+        old_amount: round2(Number(e.old_amount) || 0),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function serializeEdits(list: ExpenseEdit[]): string {
   return JSON.stringify(list.slice(-MAX_RECORDS));
 }
 

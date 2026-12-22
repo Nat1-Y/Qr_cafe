@@ -6,7 +6,7 @@ import { randomUUID } from "crypto";
 import { hash } from "bcryptjs";
 import type { INestApplication } from "@nestjs/common";
 import { db, pool } from "../src/db/drizzle";
-import { notifications, orders, payments, users } from "../src/db/tables";
+import { expenses, notifications, orders, payments, users } from "../src/db/tables";
 import { eq } from "drizzle-orm";
 import { resetRateLimits, startApp } from "./helpers/app";
 import { seedBranch, type BranchFixture } from "./helpers/fixtures";
@@ -19,6 +19,8 @@ let ownerId: string;
 let controlId: string;
 let ownerB: string;
 let control: string;
+let fb: string;
+let fbId: string;
 let cashierTok: string;
 let c1: string;
 let c2: string;
@@ -86,6 +88,16 @@ beforeAll(async () => {
   ({ token: control, id: controlId } = await person(A, "control_person", "Kebede Control"));
   ({ token: cashierTok, id: c1 } = await person(A, "cashier", "Abebe Cashier"));
   c2 = (await person(A, "cashier", "Sara Cashier")).id;
+  ({ token: fb, id: fbId } = await person(A, "fb_manager", "Tigist FB"));
+  // A business admin: sees the pages, but the money alerts are the owner's.
+  await db.insert(users).values({
+    business_id: A.businessId,
+    name: "Admin A",
+    username: `ci-badmin-${randomUUID().slice(0, 8)}`,
+    password_hash: "x",
+    role: "business_admin",
+    is_active: true,
+  });
 });
 afterAll(async () => {
   await app.close();
@@ -155,25 +167,39 @@ describe("Cash in", () => {
       .expect(201);
     expect(last.body.data.all_done).toBe(true);
 
+    // The owner and the F&B manager hear about each handover, with the bono.
+    const rings = await db.select().from(notifications).where(eq(notifications.kind, "cash_in"));
+    expect(new Set(rings.map((n) => n.user_id))).toEqual(new Set([ownerId, fbId]));
+    const first = rings.find((n) => n.user_id === ownerId && n.title.includes("Abebe") && n.title.includes("290"));
+    expect(first?.title).toBe("Kebede Control took 290 ETB cash from Abebe Cashier");
+    expect(first?.body).toBe("Bono 310 ETB · System 300 ETB · Cash 10 ETB short");
+    expect(first?.link).toBe("/dashboard/control-report");
+
     // All taken: the switch is off again until the owner opens it.
     const done = await today(control);
     expect(done.switch.on).toBe(false);
     expect(done.cashiers).toEqual([]);
   });
 
-  it("the owner sees every handover and the money short", async () => {
+  it("the owner and the F&B manager see every handover and the money short", async () => {
     const h = await as(owner, A)(http().get("/api/cash-in/history")).expect(200);
     expect(h.body.data.records).toHaveLength(3);
     expect(h.body.data.system_cash).toBe(460);
     expect(h.body.data.received).toBe(450);
     expect(h.body.data.difference).toBe(-10);
+    const forFb = await as(fb, A)(http().get("/api/cash-in/history")).expect(200);
+    expect(forFb.body.data.received).toBe(450);
+    // Other staff still can't.
+    await as(cashierTok, A)(http().get("/api/cash-in/history")).expect(403);
+    await as(cashierTok, A)(http().get("/api/cash-in/control-expenses")).expect(403);
+    await as(control, A)(http().get("/api/cash-in/control-expenses")).expect(403);
 
     // Another business sees none of it.
     const other = await as(ownerB, B)(http().get("/api/cash-in/history")).expect(200);
     expect(other.body.data.records).toEqual([]);
   });
 
-  it("the control person writes small expenses; only the owner gets the alert", async () => {
+  it("the control person writes small expenses; the owner and the F&B manager get the alert", async () => {
     await as(control, A)(http().post("/api/cash-in/expenses")).send({ what: "", amount: 50 }).expect(400);
     await as(control, A)(http().post("/api/cash-in/expenses")).send({ what: "Nails", amount: 0 }).expect(400);
     await as(cashierTok, A)(http().post("/api/cash-in/expenses")).send({ what: "Nails", amount: 50 }).expect(403);
@@ -192,7 +218,71 @@ describe("Cash in", () => {
     const list = await as(owner, A)(http().get("/api/expenses")).expect(200);
     expect(list.body.data.expenses.filter((e: any) => e.recorded_by === controlId)).toHaveLength(2);
     const bell = await db.select().from(notifications).where(eq(notifications.kind, "expense"));
-    expect(bell.map((n) => n.user_id).every((id) => id === ownerId)).toBe(true);
-    expect(bell.map((n) => n.title).sort()).toEqual(["Kebede Control paid 1,500 ETB", "Kebede Control paid 45.50 ETB"].sort());
+    // Not the business admin: only the owner and the F&B manager.
+    expect(new Set(bell.map((n) => n.user_id))).toEqual(new Set([ownerId, fbId]));
+    expect(bell.filter((n) => n.user_id === fbId).map((n) => n.title).sort()).toEqual(
+      ["Kebede Control paid 1,500 ETB", "Kebede Control paid 45.50 ETB"].sort(),
+    );
+  });
+
+  it("the control person fixes an expense he wrote wrong; the owner and F&B see what it was", async () => {
+    const mine = await as(control, A)(http().get("/api/cash-in/expenses")).expect(200);
+    const nails = mine.body.data.expenses.find((e: any) => e.what === "Nails");
+
+    // Others can't change it, and bad input is refused.
+    await as(cashierTok, A)(http().put(`/api/cash-in/expenses/${nails.id}`)).send({ what: "x", amount: 1 }).expect(403);
+    await as(fb, A)(http().put(`/api/cash-in/expenses/${nails.id}`)).send({ what: "x", amount: 1 }).expect(403);
+    await as(control, A)(http().put(`/api/cash-in/expenses/${nails.id}`)).send({ what: "Nails", amount: 0 }).expect(400);
+    await as(control, A)(http().put(`/api/cash-in/expenses/${randomUUID()}`)).send({ what: "x", amount: 1 }).expect(404);
+    // Another business can't reach it.
+    await as(ownerB, B)(http().put(`/api/cash-in/expenses/${nails.id}`)).send({ what: "x", amount: 1 }).expect(404);
+
+    const fixed = await as(control, A)(http().put(`/api/cash-in/expenses/${nails.id}`))
+      .send({ what: "Nails and glue", amount: "54.50" })
+      .expect(200);
+    expect(fixed.body.data.amount).toBe(54.5);
+    expect(fixed.body.data.what).toBe("Nails and glue");
+    expect(fixed.body.data.edits).toEqual([
+      expect.objectContaining({ old_what: "Nails", old_amount: 45.5, by_name: "Kebede Control" }),
+    ]);
+    // Saving the same again changes nothing and rings nobody.
+    await as(control, A)(http().put(`/api/cash-in/expenses/${nails.id}`)).send({ what: "Nails and glue", amount: 54.5 }).expect(200);
+
+    const after = await as(control, A)(http().get("/api/cash-in/expenses")).expect(200);
+    expect(after.body.data.total).toBe(1554.5);
+
+    const rings = (await db.select().from(notifications).where(eq(notifications.kind, "expense"))).filter((n) =>
+      n.title.includes("changed"),
+    );
+    expect(new Set(rings.map((n) => n.user_id))).toEqual(new Set([ownerId, fbId]));
+    expect(rings).toHaveLength(2);
+    expect(rings[0].title).toBe("Kebede Control changed an expense");
+    expect(rings[0].body).toBe("Was: Nails 45.50 ETB. Now: Nails and glue 54.50 ETB");
+
+    // The owner's Expenses has the new amount (so Profit counts it right).
+    const list = await as(owner, A)(http().get("/api/expenses")).expect(200);
+    const row = list.body.data.expenses.find((e: any) => e.id === nails.id);
+    expect(Number(row.amount) + Number(row.amount_cents ?? 0) / 100).toBeCloseTo(54.5);
+
+    // The owner and the F&B manager see all his expenses with the change.
+    for (const tok of [owner, fb]) {
+      const seen = await as(tok, A)(http().get("/api/cash-in/control-expenses")).expect(200);
+      expect(seen.body.data.total).toBe(1554.5);
+      const x = seen.body.data.expenses.find((e: any) => e.id === nails.id);
+      expect(x.by_name).toBe("Kebede Control");
+      expect(x.edits[0]).toEqual(expect.objectContaining({ old_what: "Nails", old_amount: 45.5 }));
+    }
+    const other = await as(ownerB, B)(http().get("/api/cash-in/control-expenses")).expect(200);
+    expect(other.body.data.expenses).toEqual([]);
+  });
+
+  it("only today's expenses can be changed by the control person", async () => {
+    const mine = await as(control, A)(http().get("/api/cash-in/expenses")).expect(200);
+    const broker = mine.body.data.expenses.find((e: any) => e.what === "Broker");
+    await db.update(expenses).set({ created_at: new Date(Date.now() - 3 * 86_400_000) }).where(eq(expenses.id, broker.id));
+    const late = await as(control, A)(http().put(`/api/cash-in/expenses/${broker.id}`)).send({ what: "Broker", amount: 1 }).expect(403);
+    expect(late.body.message).toBe("You can change only today's expenses.");
+    // The owner still can.
+    await as(owner, A)(http().put(`/api/cash-in/expenses/${broker.id}`)).send({ what: "Broker", amount: 1400 }).expect(200);
   });
 });

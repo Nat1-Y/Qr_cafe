@@ -1,30 +1,27 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/i18n/toast";
-import { Loader2 } from "@/components/icons";
+import { ChevronRightIcon, Loader2 } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DateFilterBar, type DateRange } from "@/components/date-filter-bar";
-import { ReceivedList, clock } from "@/components/cash-in/cash-in-ui";
-import { CashIn, cashierName, type CashHistory, type CashToday } from "@/lib/cash-in";
+import { clock } from "@/components/cash-in/cash-in-ui";
+import { CashIn, cashierName, type CashToday } from "@/lib/cash-in";
 import { formatETB } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 
 // Owner: Settings → Cash in. Turn the switch on after closing so the control
 // person can see each cashier's cash and take it. It turns off by itself when
-// all cash is taken (or after 12 hours). Below: every handover and any money short.
+// all cash is taken (or after 12 hours). Every handover, money short and
+// expense he wrote is on the Control person page (also for the F&B manager).
 export default function CashInSettingsPage() {
   const [today, setToday] = useState<CashToday | null>(null);
   const [saving, setSaving] = useState(false);
-  const [range, setRange] = useState<DateRange | null>(null);
-  // The list with the days it is for, so old days never show under new ones.
-  const [history, setHistory] = useState<{ key: string; data: CashHistory } | null>(null);
-  const rangeKey = range ? `${range.from ?? ""}|${range.to ?? ""}` : "";
 
   const loadToday = useCallback(async () => {
     try {
@@ -42,18 +39,6 @@ export default function CashInSettingsPage() {
       clearInterval(id);
     };
   }, [loadToday]);
-
-  useEffect(() => {
-    if (!range) return;
-    let live = true;
-    const key = `${range.from ?? ""}|${range.to ?? ""}`;
-    CashIn.history(range.from, range.to)
-      .then((data) => live && setHistory({ key, data }))
-      .catch((e) => live && toast.error(friendlyError(e)));
-    return () => {
-      live = false;
-    };
-  }, [range, today?.received.length]);
 
   async function flip(on: boolean) {
     setSaving(true);
@@ -117,39 +102,15 @@ export default function CashInSettingsPage() {
         </section>
       )}
 
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold">Cash taken</h2>
-        <DateFilterBar inline onChange={setRange} />
-        {!history || history.key !== rangeKey ? (
-          <Skeleton className="h-40 rounded-card" />
-        ) : (
-          <>
-            <div className="grid grid-cols-3 gap-2">
-              <Total label="System" amount={history.data.system_cash} />
-              <Total label="Received" amount={history.data.received} />
-              <Total
-                label={history.data.difference < 0 ? "Short" : "Difference"}
-                amount={Math.abs(history.data.difference)}
-                tone={history.data.difference < 0 ? "bad" : history.data.difference > 0 ? "good" : undefined}
-              />
-            </div>
-            <ReceivedList rows={history.data.records} empty="No cash taken on these days." showDay />
-          </>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function Total({ label, amount, tone }: { label: string; amount: number; tone?: "good" | "bad" }) {
-  return (
-    <div
-      className={cn(
-        "rounded-card p-3",
-        tone === "bad" ? "bg-destructive/10 text-destructive" : tone === "good" ? "bg-success/10 text-success" : "bg-muted/50",
-      )}>
-      <p className="text-xs font-medium opacity-80">{label}</p>
-      <p className="font-semibold tabular-nums">{formatETB(amount)}</p>
+      <Link
+        href="/dashboard/control-report"
+        className="flex items-center gap-4 rounded-card bg-card p-5 shadow-sm transition-colors hover:bg-muted/50">
+        <span className="min-w-0 flex-1 space-y-1">
+          <span className="block text-lg font-semibold">Everything the control person wrote</span>
+          <span className="block text-sm text-muted-foreground">Cash taken, bono, money short and expenses.</span>
+        </span>
+        <ChevronRightIcon className="size-5 text-muted-foreground" />
+      </Link>
     </div>
   );
 }

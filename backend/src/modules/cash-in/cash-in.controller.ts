@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Put, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Put, Query } from "@nestjs/common";
 import { ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { CashInService } from "./cash-in.service";
 
@@ -33,13 +33,27 @@ export class CashInController {
     return { status: "success", data: await this.cash.myExpenses() };
   }
 
+  @ApiOperation({ summary: "Fix an expense I wrote today; owner and F&B manager get an alert (control person or owner)" })
+  @Put("expenses/:id")
+  async updateExpense(@Param("id") id: string, @Body() body: any) {
+    return { status: "success", message: "Expense changed", data: await this.cash.updateExpense(id, body) };
+  }
+
+  @ApiOperation({ summary: "Every expense the control person wrote in a time window (owner or F&B manager)" })
+  @ApiQuery({ name: "from", required: false, description: "YYYY-MM-DD" })
+  @ApiQuery({ name: "to", required: false, description: "YYYY-MM-DD" })
+  @Get("control-expenses")
+  async controlExpenses(@Query("from") from?: string, @Query("to") to?: string) {
+    return { status: "success", data: await this.cash.controlExpenses(from, to) };
+  }
+
   @ApiOperation({ summary: "Let the control person see the cash now, or stop it (owner)" })
   @Put("switch")
   async setSwitch(@Body() body: any) {
     return { status: "success", data: await this.cash.setSwitch(body?.on === true) };
   }
 
-  @ApiOperation({ summary: "Every handover in a time window (owner)" })
+  @ApiOperation({ summary: "Every handover in a time window (owner or F&B manager)" })
   @ApiQuery({ name: "from", required: false, description: "YYYY-MM-DD" })
   @ApiQuery({ name: "to", required: false, description: "YYYY-MM-DD" })
   @Get("history")

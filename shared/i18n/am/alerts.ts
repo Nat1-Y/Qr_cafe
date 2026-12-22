@@ -19,6 +19,17 @@ export const alerts: Record<string, string> = {
   "{name} paid {amount}": "{name} {amount} ከፍሏል",
   "Control person paid {amount}": "ኮንትሮሉ {amount} ከፍሏል",
   "For: {what}": "ለ፦ {what}",
+  "{name} changed an expense": "{name} ወጪ ቀይሯል",
+  "Control person changed an expense": "ኮንትሮሉ ወጪ ቀይሯል",
+  "Was: {what} {amount}. Now: {what2} {amount2}": "በፊት፦ {what} {amount}። አሁን፦ {what2} {amount2}",
+
+  // Cash the control person took from a cashier
+  "{name} took {amount} cash from {cashier}": "{name} ከ{cashier} {amount} ካሽ ተቀብሏል",
+  "Control person took {amount} cash from {cashier}": "ኮንትሮሉ ከ{cashier} {amount} ካሽ ተቀብሏል",
+  "{name} took {amount} cash from a cashier": "{name} ከአንድ ካሸር {amount} ካሽ ተቀብሏል",
+  "Bono {bono} · System {system} · Cash {amount} short": "ቦኖ {bono} · ሲስተም {system} · ካሽ {amount} ጎድሏል",
+  "Bono {bono} · System {system} · Cash {amount} over": "ቦኖ {bono} · ሲስተም {system} · ካሽ {amount} በልጧል",
+  "Bono {bono} · System {system} · All match.": "ቦኖ {bono} · ሲስተም {system} · ሁሉም እኩል ነው።",
 
   // Buying
   "Buying request {code} waits for your OK": "የግዢ ጥያቄ {code} የእርስዎን ፈቃድ ይጠብቃል",

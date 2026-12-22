@@ -3,7 +3,9 @@ import {
   cleanReceive,
   firstStart,
   owedByCashier,
+  parseEdits,
   parseRecords,
+  serializeEdits,
   parseSwitch,
   switchIsOn,
   type CashRecord,
@@ -15,6 +17,7 @@ const rec = (cashier_id: string, system_cash: number, received = system_cash): C
   cashier_name: null,
   system_cash,
   received,
+  bono: null,
   at: new Date().toISOString(),
   by_id: null,
   by_name: null,
@@ -38,14 +41,26 @@ describe("cash in rules", () => {
     expect(owed.get("a")).toBe(-50);
   });
 
-  it("reads the typed amount", () => {
-    expect(cleanReceive({ amount: "300,000" }).amount).toBe(300000);
-    expect(cleanReceive({ amount: 0 }).amount).toBe(0);
-    expect(() => cleanReceive({ amount: "" })).toThrow();
-    expect(() => cleanReceive({ amount: -1 })).toThrow();
-    expect(() => cleanReceive({ amount: "abc" })).toThrow();
+  it("reads the typed bono and amount", () => {
+    expect(cleanReceive({ bono: "310", amount: "300,000" })).toEqual({ bono: 310, amount: 300000, note: null });
+    expect(cleanReceive({ bono: 0, amount: 0 }).amount).toBe(0);
+    expect(() => cleanReceive({ amount: 300 })).toThrow("Write the bono amount.");
+    expect(() => cleanReceive({ bono: 1, amount: "" })).toThrow();
+    expect(() => cleanReceive({ bono: 1, amount: -1 })).toThrow();
+    expect(() => cleanReceive({ bono: 1, amount: "abc" })).toThrow();
     expect(() => cleanCashierId("x")).toThrow();
     expect(cleanCashierId("none")).toBe("none");
+  });
+
+  it("keeps what each expense was before a change, and skips broken rows", () => {
+    const raw = serializeEdits([
+      { expense_id: "e1", at: "2026-12-22T10:00:00.000Z", by_name: "Kebede", old_what: "Nails", old_amount: 45.5 },
+    ]);
+    expect(parseEdits(raw)).toEqual([
+      { expense_id: "e1", at: "2026-12-22T10:00:00.000Z", by_name: "Kebede", old_what: "Nails", old_amount: 45.5 },
+    ]);
+    expect(parseEdits(JSON.stringify([{ at: "x" }, null]))).toEqual([]);
+    expect(parseEdits("not json")).toEqual([]);
   });
 
   it("the switch goes off by itself after 12 hours", () => {

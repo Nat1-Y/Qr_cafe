@@ -71,6 +71,20 @@ export const cashIn: Record<string, string> = {
   "Nothing written today.": "ዛሬ ምንም አልተጻፈም።",
   "Write what the money was for.": "ብሩ ለምን እንደወጣ ይጻፉ።",
   "Write the money you paid.": "የከፈሉትን ብር ይጻፉ።",
+  "Change": "ቀይር",
+  "Wrote something wrong? Tap it to fix it.": "በስህተት ጽፈዋል? ለማስተካከል ይንኩት።",
+  "Change expense": "ወጪውን ቀይር",
+  "The owner can see what it was before.": "ባለቤቱ በፊት የነበረውን ማየት ይችላል።",
+  "Changed. The owner can see what it was before.": "ተቀይሯል። ባለቤቱ በፊት የነበረውን ማየት ይችላል።",
+  "Changed · was: {what} {amount}": "ተቀይሯል · በፊት፦ {what} {amount}",
+
+  // Owner and F&B manager: Control person page
+  "The cash he took from the cashiers and the money he paid out.": "ከካሸሮቹ የተቀበለው ካሽ እና ያወጣው ብር።",
+  "Expenses he paid": "የከፈላቸው ወጪዎች",
+  "No expenses on these days.": "በእነዚህ ቀኖች ወጪ የለም።",
+  "Changed {time} · was: {what} {amount}": "{time} ተቀይሯል · በፊት፦ {what} {amount}",
+  "Everything the control person wrote": "ኮንትሮሉ የጻፈው ሁሉ",
+  "Cash taken, bono, money short and expenses.": "የተቀበለው ካሽ፣ ቦኖ፣ የጎደለ ብር እና ወጪዎች።",
 
   // Server messages
   "Only the control person can take the cash.": "ካሹን መቀበል የሚችለው ኮንትሮሉ ብቻ ነው።",
@@ -80,4 +94,9 @@ export const cashIn: Record<string, string> = {
   "This amount is too big.": "ይህ መጠን በጣም ትልቅ ነው።",
   "Choose a cashier.": "ካሸር ይምረጡ።",
   "Only the owner can do this.": "ይህን ማድረግ የሚችለው ባለቤቱ ብቻ ነው።",
+  "Only the owner or the food & drinks manager can see this.": "ይህን ማየት የሚችሉት ባለቤቱ ወይም የምግብና መጠጥ ኃላፊው ብቻ ናቸው።",
+  "This expense was not found.": "ይህ ወጪ አልተገኘም።",
+  "You can change only the expenses you wrote.": "መቀየር የሚችሉት እርስዎ የጻፉትን ወጪ ብቻ ነው።",
+  "You can change only today's expenses.": "መቀየር የሚችሉት የዛሬውን ወጪ ብቻ ነው።",
+  "Expense changed": "ወጪው ተቀይሯል",
 };

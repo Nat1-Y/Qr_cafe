@@ -1,16 +1,24 @@
-import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { randomUUID } from "crypto";
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { systemSettings } from "../../db/tables/system-settings.table";
 import { expenses } from "../../db/tables/expenses.table";
+import { users } from "../../db/tables/users.table";
 import { formatETB } from "../../common/format/labels";
-import { NotificationsService } from "../notifications/notifications.service";
+import { NotificationsService, type NotificationKind } from "../notifications/notifications.service";
 import { getTenant, requireBranchId, requireBusinessId, tenantInsert } from "../../common/tenant/tenant-context";
 import { isAllAccessRole } from "../../common/permissions/permissions.constants";
 import { resolveBranchTimezone, zonedDayBoundaryToUtc } from "../../common/time/branch-timezone";
 import {
   CashInInputError,
+  EDITS_KEY,
   NO_CASHIER,
   RECORDS_KEY,
   SWITCH_KEY,
@@ -20,10 +28,13 @@ import {
   firstStart,
   lastHandover,
   owedByCashier,
+  parseEdits,
   parseRecords,
   parseSwitch,
   round2,
+  serializeEdits,
   serializeRecords,
+  type ExpenseEdit,
   switchIsOn,
   type CashRecord,
   type CashSwitch,
@@ -31,6 +42,8 @@ import {
 
 /** The role that takes the cash at closing time. */
 export const CONTROL_ROLE = "control_person";
+/** The food & drinks manager: sees everything the control person writes, like the owner. */
+export const FB_ROLE = "fb_manager";
 
 const rowsOf = <T>(res: unknown): T[] => ((res as { rows?: T[] })?.rows ?? []) as T[];
 
@@ -59,6 +72,32 @@ export class CashInService {
 
   private assertOwner() {
     if (!this.isOwner()) throw new ForbiddenException("Only the owner can do this.");
+  }
+
+  /** The owner or the F&B manager: they see everything the control person writes. */
+  private assertWatcher() {
+    if (!this.isOwner() && this.role() !== FB_ROLE) {
+      throw new ForbiddenException("Only the owner or the food & drinks manager can see this.");
+    }
+  }
+
+  /**
+   * Alert the owner and the F&B manager about something the control person
+   * wrote. Business admins don't get these (they are the owner's own money news).
+   */
+  private async tellWatchers(alert: { kind: NotificationKind; title: string; body: string; key: string }) {
+    const businessId = requireBusinessId();
+    const branchId = requireBranchId();
+    const me = getTenant()?.userId;
+    const people = (await this.notes.staffOf(businessId, branchId)).filter(
+      (p) =>
+        p.id !== me &&
+        ((p.isOwner && p.role !== "business_admin" && p.role !== "super_admin") || p.role === FB_ROLE),
+    );
+    await this.notes.push(
+      people.map((p) => p.id),
+      { businessId, branchId, link: "/dashboard/control-report", ...alert },
+    );
   }
 
   /** The control person or the owner. */
@@ -198,7 +237,7 @@ export class CashInService {
         )[0]?.name
       : null;
 
-    return db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       // Lock both keys so two taps can't take the same cash twice.
       for (const key of [SWITCH_KEY, RECORDS_KEY]) {
         await tx
@@ -236,6 +275,22 @@ export class CashInService {
       }
       return { record: withDiff(record), all_done: left === 0 };
     });
+
+    // The owner and the F&B manager hear about every handover at once.
+    const r = result.record;
+    const tail =
+      r.difference < 0
+        ? `Cash ${formatETB(-r.difference)} short`
+        : r.difference > 0
+          ? `Cash ${formatETB(r.difference)} over`
+          : "All match.";
+    await this.tellWatchers({
+      kind: "cash_in",
+      title: `${r.by_name ?? "Control person"} took ${formatETB(r.received)} cash from ${r.cashier_name || "a cashier"}`,
+      body: `Bono ${formatETB(r.bono ?? 0)} · System ${formatETB(r.system_cash)} · ${tail}`,
+      key: `n:cash_in:${r.id}`,
+    });
+    return result;
   }
 
   /** Owner: let the control person see the cash now (on), or stop it (off). */
@@ -274,11 +329,12 @@ export class CashInService {
 
   /**
    * The control person paid a small expense (broker, nails, …). It goes into
-   * the owner's Expenses (so Profit counts it) and only the owner gets an alert.
+   * the owner's Expenses (so Profit counts it); the owner and the F&B manager
+   * get an alert.
    */
   async addExpense(body: any) {
     this.assertReceiver();
-    const branchId = requireBranchId();
+    requireBranchId();
     let clean: { what: string; birr: number; cents: number };
     try {
       clean = cleanExpense(body);
@@ -303,24 +359,125 @@ export class CashInService {
       })
       .returning();
 
-    const amount = clean.birr + clean.cents / 100;
-    const businessId = requireBusinessId();
-    const owners = (await this.notes.staffOf(businessId, branchId)).filter(
-      (p) => p.isOwner && p.role !== "business_admin" && p.role !== "super_admin",
-    );
-    await this.notes.push(
-      owners.map((p) => p.id),
-      {
-        businessId,
-        branchId,
-        kind: "expense",
-        title: `${byName ?? "Control person"} paid ${formatETB(amount)}`,
-        body: `For: ${clean.what}`,
-        link: "/dashboard/expenses",
-        key: `n:expense:${row.id}`,
-      },
-    );
-    return expenseDto(row);
+    await this.tellWatchers({
+      kind: "expense",
+      title: `${byName ?? "Control person"} paid ${formatETB(clean.birr + clean.cents / 100)}`,
+      body: `For: ${clean.what}`,
+      key: `n:expense:${row.id}`,
+    });
+    return { ...expenseDto(row), edits: [] };
+  }
+
+  /** Where today's work started (a café open past midnight is still on yesterday). */
+  private async workDayStart(branchId: string) {
+    const tz = await resolveBranchTimezone(branchId);
+    return new Date(firstStart(new Date(), dayIn(tz), (day) => zonedDayBoundaryToUtc(day, tz, false)));
+  }
+
+  /**
+   * The control person fixes an expense he wrote wrong: only his own, only
+   * today's. What it was before is kept, and the owner and the F&B manager get
+   * an alert with the old and the new.
+   */
+  async updateExpense(id: string, body: any) {
+    this.assertReceiver();
+    const branchId = requireBranchId();
+    let clean: { what: string; birr: number; cents: number };
+    try {
+      clean = cleanExpense(body);
+    } catch (e) {
+      if (e instanceof CashInInputError) throw new BadRequestException(e.message);
+      throw e;
+    }
+    if (!/^[0-9a-f-]{36}$/i.test(String(id ?? ""))) throw new NotFoundException("This expense was not found.");
+    const t = getTenant();
+    const [old] = await db
+      .select()
+      .from(expenses)
+      .where(and(eq(expenses.id, id), eq(expenses.branch_id, branchId), isNull(expenses.deleted_at)))
+      .limit(1);
+    if (!old) throw new NotFoundException("This expense was not found.");
+    if (!this.isOwner()) {
+      if (old.recorded_by !== t?.userId) throw new ForbiddenException("You can change only the expenses you wrote.");
+      if ((old.created_at ?? old.expense_date) < (await this.workDayStart(branchId))) {
+        throw new ForbiddenException("You can change only today's expenses.");
+      }
+    }
+    const before = expenseDto(old);
+    const after = round2(clean.birr + clean.cents / 100);
+    if (before.what === clean.what && before.amount === after) {
+      return { ...before, edits: editsOf(parseEdits(await this.readKey(db, branchId, EDITS_KEY)), old.id) };
+    }
+
+    const byName = await this.myName();
+    const edit: ExpenseEdit = {
+      expense_id: old.id,
+      at: new Date().toISOString(),
+      by_name: byName,
+      old_what: before.what,
+      old_amount: before.amount,
+    };
+    const { row, edits } = await db.transaction(async (tx) => {
+      const [saved] = await tx
+        .update(expenses)
+        .set({
+          description: clean.what,
+          amount: clean.birr,
+          amount_cents: clean.cents,
+          version: sql`${expenses.version} + 1`,
+          updated_at: new Date(),
+        })
+        .where(eq(expenses.id, old.id))
+        .returning();
+      await tx
+        .insert(systemSettings)
+        .values({ ...tenantInsert(), key: EDITS_KEY, value: "[]" })
+        .onConflictDoNothing();
+      const all = [...parseEdits(await this.readKey(tx, branchId, EDITS_KEY, true)), edit];
+      await this.writeKey(tx as unknown as typeof db, branchId, EDITS_KEY, serializeEdits(all));
+      return { row: saved, edits: all };
+    });
+
+    await this.tellWatchers({
+      kind: "expense",
+      title: `${byName ?? "Control person"} changed an expense`,
+      body: `Was: ${before.what} ${formatETB(before.amount)}. Now: ${clean.what} ${formatETB(after)}`,
+      key: `n:expense-edit:${old.id}:${edit.at}`,
+    });
+    return { ...expenseDto(row), edits: editsOf(edits, row.id) };
+  }
+
+  /**
+   * Owner and F&B manager: every expense the control person wrote in a time
+   * window (newest first), with what each one was before any change.
+   */
+  async controlExpenses(from?: string, to?: string) {
+    this.assertWatcher();
+    const branchId = requireBranchId();
+    const { start, end } = await this.window(branchId, from, to);
+    const where = [eq(expenses.branch_id, branchId), isNull(expenses.deleted_at), eq(users.role, CONTROL_ROLE)];
+    if (start) where.push(gte(expenses.created_at, start));
+    if (end) where.push(lte(expenses.created_at, end));
+    const rows = await db
+      .select({ e: expenses })
+      .from(expenses)
+      .innerJoin(users, eq(users.id, expenses.recorded_by))
+      .where(and(...where))
+      .orderBy(desc(expenses.created_at))
+      .limit(500);
+    const edits = parseEdits(await this.readKey(db, branchId, EDITS_KEY));
+    const list = rows.map(({ e }) => ({ ...expenseDto(e), by_name: e.recorded_by_name, edits: editsOf(edits, e.id) }));
+    return { expenses: list, total: round2(list.reduce((s, x) => s + x.amount, 0)) };
+  }
+
+  /** A YYYY-MM-DD from/to window in the branch's own days (a missing end = open). */
+  private async window(branchId: string, from?: string, to?: string) {
+    const tz = await resolveBranchTimezone(branchId);
+    const DAY = /^\d{4}-\d{2}-\d{2}$/;
+    return {
+      start: from && DAY.test(from) ? zonedDayBoundaryToUtc(from, tz, false) : null,
+      end: to && DAY.test(to) ? zonedDayBoundaryToUtc(to, tz, true) : null,
+    };
   }
 
   /** The expenses I wrote today (this working day), newest first, with the total. */
@@ -328,8 +485,7 @@ export class CashInService {
     this.assertReceiver();
     const branchId = requireBranchId();
     const t = getTenant();
-    const tz = await resolveBranchTimezone(branchId);
-    const since = new Date(firstStart(new Date(), dayIn(tz), (day) => zonedDayBoundaryToUtc(day, tz, false)));
+    const since = await this.workDayStart(branchId);
     const rows = await db
       .select()
       .from(expenses)
@@ -343,18 +499,18 @@ export class CashInService {
       )
       .orderBy(desc(expenses.created_at))
       .limit(200);
-    const list = rows.map(expenseDto);
+    const edits = parseEdits(await this.readKey(db, branchId, EDITS_KEY));
+    const list = rows.map((r) => ({ ...expenseDto(r), edits: editsOf(edits, r.id) }));
     return { expenses: list, total: round2(list.reduce((s, e) => s + e.amount, 0)) };
   }
 
-  /** Owner: every handover in a time window (newest first) with totals. */
+  /** Owner and F&B manager: every handover in a time window (newest first) with totals. */
   async history(from?: string, to?: string) {
-    this.assertOwner();
+    this.assertWatcher();
     const branchId = requireBranchId();
-    const tz = await resolveBranchTimezone(branchId);
-    const DAY = /^\d{4}-\d{2}-\d{2}$/;
-    const start = from && DAY.test(from) ? zonedDayBoundaryToUtc(from, tz, false).getTime() : 0;
-    const end = to && DAY.test(to) ? zonedDayBoundaryToUtc(to, tz, true).getTime() : Infinity;
+    const w = await this.window(branchId, from, to);
+    const start = w.start?.getTime() ?? 0;
+    const end = w.end?.getTime() ?? Infinity;
     const records = parseRecords(await this.readKey(db, branchId, RECORDS_KEY))
       .filter((r) => {
         const at = Date.parse(r.at);
@@ -377,6 +533,13 @@ function expenseDto(r: typeof expenses.$inferSelect) {
     amount: round2((r.amount ?? 0) + (r.amount_cents ?? 0) / 100),
     at: (r.created_at ?? r.expense_date).toISOString(),
   };
+}
+
+/** What one expense was before each change, oldest first. */
+function editsOf(all: ExpenseEdit[], id: string) {
+  return all
+    .filter((e) => e.expense_id === id)
+    .map((e) => ({ at: e.at, by_name: e.by_name, old_what: e.old_what, old_amount: e.old_amount }));
 }
 
 /**

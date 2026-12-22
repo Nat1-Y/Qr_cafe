@@ -32,8 +32,13 @@ export type CashRecord = {
   note: string | null;
 };
 
-export type MyExpense = { id: string; what: string; amount: number; at: string };
+/** What an expense was before one change. */
+export type ExpenseEdit = { at: string; by_name: string | null; old_what: string; old_amount: number };
+export type MyExpense = { id: string; what: string; amount: number; at: string; edits: ExpenseEdit[] };
 export type MyExpenses = { expenses: MyExpense[]; total: number };
+/** An expense the control person wrote, for the owner and the F&B manager. */
+export type ControlExpense = MyExpense & { by_name: string | null };
+export type ControlExpenses = { expenses: ControlExpense[]; total: number };
 
 export type CashToday = { switch: CashSwitch; cashiers: CashierCash[]; received: CashRecord[] };
 export type CashHistory = { records: CashRecord[]; system_cash: number; received: number; difference: number };
@@ -57,6 +62,12 @@ export const CashIn = {
   addExpense: (body: { what: string; amount: number }): Promise<MyExpense> =>
     apiFetch("/cash-in/expenses", { method: "POST", body: JSON.stringify(body) }).then((d) => d.data),
   myExpenses: (): Promise<MyExpenses> => apiFetch("/cash-in/expenses").then((d) => d.data),
+  updateExpense: (id: string, body: { what: string; amount: number }): Promise<MyExpense> =>
+    apiFetch(`/cash-in/expenses/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(body) }).then(
+      (d) => d.data,
+    ),
+  controlExpenses: (from?: string, to?: string): Promise<ControlExpenses> =>
+    apiFetch(`/cash-in/control-expenses${qs({ from, to })}`).then((d) => d.data),
   history: (from?: string, to?: string): Promise<CashHistory> =>
     apiFetch(`/cash-in/history${qs({ from, to })}`).then((d) => d.data),
 };
