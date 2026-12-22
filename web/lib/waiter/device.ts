@@ -89,7 +89,77 @@ function refreshInstallLink(): void {
 
 export function clearDeviceEnrollment(): void {
   localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(MY_WAITER_KEY);
   document.cookie = `${STORAGE_KEY}=; path=/; max-age=0`;
+}
+
+// ─── A waiter's own phone (set up with their personal sign-in QR) ──────────
+
+/** The waiter whose phone this is: the sign-in page opens on their PIN. */
+export type MyWaiter = { id: string; name: string };
+const MY_WAITER_KEY = "wp_me";
+
+export function getMyWaiter(): MyWaiter | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const w = JSON.parse(localStorage.getItem(MY_WAITER_KEY) || "null");
+    return w?.id && w?.name ? w : null;
+  } catch {
+    return null;
+  }
+}
+
+export function forgetMyWaiter(): void {
+  try {
+    localStorage.removeItem(MY_WAITER_KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
+
+/** The code inside a personal sign-in QR (a link ending in #<code>), or null. */
+export function waiterCodeFrom(text: string): string | null {
+  const m = /#([0-9a-f-]{36}\.[A-Za-z0-9_-]{32})$/.exec(text.trim());
+  return m ? m[1] : null;
+}
+
+/**
+ * A waiter scanned their own sign-in QR: set this phone up for their branch
+ * and remember whose phone it is. The code works once; it never signs anyone
+ * in by itself, the PIN is still needed.
+ */
+export async function setUpMyPhone(code: string): Promise<MyWaiter> {
+  const res = await fetch(`${API_BASE}/devices/person-code`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-App-Client": "tauri-pos-app" },
+    body: JSON.stringify({ code }),
+  });
+  let body: {
+    token?: string;
+    business_id: string;
+    branch_id: string;
+    user?: { id: string; full_name: string };
+    message?: string | string[];
+  } | null = null;
+  try {
+    body = await res.json();
+  } catch {
+    /* non-JSON body */
+  }
+  if (!res.ok || !body?.token || !body?.user?.id) {
+    const message = body?.message || "This QR code is old or was already used. Ask your manager for a new one.";
+    throw new Error(Array.isArray(message) ? message.join(", ") : message);
+  }
+  const me: MyWaiter = { id: body.user.id, name: body.user.full_name };
+  setDeviceEnrollment({
+    token: body.token,
+    businessId: body.business_id,
+    branchId: body.branch_id,
+    deviceName: me.name,
+    enrolledAt: new Date().toISOString(),
+  });
+  localStorage.setItem(MY_WAITER_KEY, JSON.stringify(me));
+  return me;
 }
 
 interface EnrollResponse {

@@ -359,7 +359,7 @@ export const server: Record<string, string> = {
 
   // Sign-in QR code
   "This QR code is old or was already used. Ask your manager for a new one.": "ይህ QR ኮድ ጊዜው አልፏል ወይም ጥቅም ላይ ውሏል። ማናጀርዎን አዲስ ይጠይቁ።",
-  "Waiters and cashiers sign in on their own page. They don't need this QR code.": "ዌይተሮችና ካሸሮች በራሳቸው ገጽ ይገባሉ። ይህ QR ኮድ አያስፈልጋቸውም።",
+  "Cashiers sign in on their own page. They don't need this QR code.": "ካሸሮች በራሳቸው ገጽ ይገባሉ። ይህ QR ኮድ አያስፈልጋቸውም።",
   "This account is turned off. Turn it on first.": "ይህ አካውንት ጠፍቷል። መጀመሪያ ያብሩት።",
   "Give this person a 4-number PIN first.": "መጀመሪያ ለዚህ ሰው ባለ 4 ቁጥር ፒን ይስጡ።",
 };

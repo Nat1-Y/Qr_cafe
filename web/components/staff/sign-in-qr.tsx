@@ -47,7 +47,7 @@ export function SignInQrDialog({
       const res = await Users.signInCode(userId);
       const until = new Date(res.expires_at).getTime();
       setMinutes(Math.ceil((until - Date.now()) / 60_000));
-      setLink({ url: signInQrUrl(res.code), until });
+      setLink({ url: signInQrUrl(res.code, res.app), until });
     } catch (e) {
       setProblem(friendlyError(e));
     } finally {

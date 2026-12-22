@@ -12,12 +12,14 @@ import {
   X,
 } from "@/components/icons";
 import { Scanner, type IDetectedBarcode } from "@yudiel/react-qr-scanner";
-import { enrollDevice, isDeviceEnrolled } from "@/lib/waiter/device";
+import { enrollDevice, isDeviceEnrolled, setUpMyPhone, waiterCodeFrom } from "@/lib/waiter/device";
 import { AuthSplitLayout } from "@/components/auth-split-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { friendlyError } from "@/lib/errors";
+import { useWaiterAuth } from "@/components/waiter/auth-context";
+import { getWaiterUser } from "@/lib/waiter/auth";
 
 /**
  * Enrollment QR codes encode the branch's plain enrollment code. Tolerate a
@@ -42,11 +44,14 @@ function extractCode(raw: string): string {
  */
 export default function EnrollPage() {
   const router = useRouter();
+  const { logout } = useWaiterAuth();
   const [code, setCode] = useState("");
   const [deviceName, setDeviceName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  // Setting the phone up from a waiter's own sign-in QR.
+  const [settingUp, setSettingUp] = useState(false);
 
   const [isOnline, setIsOnline] = useState(true);
   const [checkingConn, setCheckingConn] = useState(false);
@@ -57,9 +62,35 @@ export default function EnrollPage() {
     setCheckingConn(false);
   }, []);
 
+  // A waiter's own sign-in QR: set the phone up for them, then only the PIN.
+  const setUpFromCode = useCallback(
+    async (personal: string) => {
+      setSettingUp(true);
+      setError(null);
+      try {
+        const me = await setUpMyPhone(personal);
+        // Someone else was signed in on this phone: it is this waiter's now.
+        const signedIn = getWaiterUser();
+        if (signedIn && signedIn.id !== me.id) logout();
+        router.replace("/waiter/login");
+      } catch (err: any) {
+        setError(friendlyError(err, "This QR code is old or was already used. Ask your manager for a new one."));
+        setSettingUp(false);
+      }
+    },
+    [router, logout],
+  );
+
   useEffect(() => {
-    // Already enrolled? Skip straight to login.
-    if (isDeviceEnrolled()) {
+    // Opened from a waiter's own sign-in QR (the code is after the #). This
+    // wins even on a phone that is already set up: it becomes their phone.
+    const personal = waiterCodeFrom(window.location.href);
+    if (personal) {
+      // Not left in the address: the code works once anyway.
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      void setUpFromCode(personal);
+    } else if (isDeviceEnrolled()) {
+      // Already enrolled? Skip straight to login.
       router.replace("/waiter/login");
       return;
     }
@@ -72,7 +103,7 @@ export default function EnrollPage() {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [checkConnection, router]);
+  }, [checkConnection, router, setUpFromCode]);
 
   const submitCode = useCallback(
     async (rawCode: string) => {
@@ -108,13 +139,30 @@ export default function EnrollPage() {
     (results: IDetectedBarcode[]) => {
       const raw = results?.[0]?.rawValue;
       if (!raw) return;
-      const scanned = extractCode(raw).toUpperCase();
       setScanning(false);
+      // A waiter's own sign-in QR, scanned here instead of with the camera app.
+      const personal = waiterCodeFrom(raw);
+      if (personal) {
+        void setUpFromCode(personal);
+        return;
+      }
+      const scanned = extractCode(raw).toUpperCase();
       setCode(scanned);
       submitCode(scanned);
     },
-    [submitCode],
+    [submitCode, setUpFromCode],
   );
+
+  if (settingUp) {
+    return (
+      <AuthSplitLayout headline="Setting up your phone…" subline="Then type your PIN. That's all.">
+        <div role="status" className="flex flex-col items-center gap-4 py-16 text-center text-muted-foreground">
+          <Loader2 className="size-8 animate-spin text-primary" />
+          <p className="text-base">Setting up your phone…</p>
+        </div>
+      </AuthSplitLayout>
+    );
+  }
 
   return (
     <AuthSplitLayout

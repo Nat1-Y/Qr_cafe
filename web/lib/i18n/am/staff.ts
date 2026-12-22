@@ -302,7 +302,16 @@ export const staff: Record<string, string> = {
   "Who are you?": "ማን ነዎት?",
   "Someone new? Scan QR code": "አዲስ ሰው? QR ኮድ ስካን ያድርጉ",
   "This tablet is not set up for you yet. Scan your QR code.": "ይህ ታብሌት ለእርስዎ ገና አልተዘጋጀም። QR ኮድዎን ስካን ያድርጉ።",
-  "Put your own icon on the Home screen: browser menu ⋮, then “Install app” or “Add to Home screen”.":
-    "የራስዎን አዶ በመነሻ ገጹ ላይ ያድርጉ፦ የብራውዘሩ ሜኑ ⋮፣ ከዚያ “Install app” ወይም “Add to Home screen”።",
   "Sign in with your PIN": "በፒንዎ ይግቡ",
+
+  // Installing the app (Install app button) and a waiter's own sign-in QR
+  "Install app": "አፑን ጫን",
+  "Then it opens from your Home screen, like any app.": "ከዚያ እንደማንኛውም አፕ ከስልክዎ መነሻ ገጽ ይከፈታል።",
+  "Done. Open the app from your Home screen.": "ተጠናቋል። አፑን ከስልክዎ መነሻ ገጽ ይክፈቱት።",
+  "Put the app on your Home screen: tap Share, then “Add to Home Screen”.":
+    "አፑን በስልክዎ መነሻ ገጽ ላይ ያድርጉ፦ Share ይጫኑ፣ ከዚያ “Add to Home Screen” ይምረጡ።",
+  "Put the app on your Home screen: browser menu ⋮, then “Install app” or “Add to Home screen”.":
+    "አፑን በስልክዎ መነሻ ገጽ ላይ ያድርጉ፦ የብራውዘሩ ሜኑ ⋮፣ ከዚያ “Install app” ወይም “Add to Home screen”።",
+  "Setting up your phone…": "ስልክዎን እያዘጋጀ ነው…",
+  "Then type your PIN. That's all.": "ከዚያ ፒንዎን ይጻፉ። በቃ።",
 };

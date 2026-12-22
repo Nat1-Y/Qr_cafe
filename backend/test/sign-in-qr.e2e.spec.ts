@@ -132,8 +132,22 @@ describe("a person's sign-in QR code", () => {
     await makeCode(elsewhere.id).expect(404);
   });
 
-  it("is not for waiters, people with no PIN, or accounts turned off", async () => {
-    expect((await makeCode(A.waiterId).expect(400)).body.message).toMatch(/own page/);
+  it("a waiter's code opens the waiter app: scan once, then only the PIN there", async () => {
+    const name = `QR Waiter ${randomUUID().slice(0, 6)}`;
+    const w = await person(A, "cafe_waiter", { name });
+    const made = (await makeCode(w.id).expect(201)).body.data;
+    expect(made.app).toBe("waiter");
+    const set = (await scan(made.code).expect(201)).body;
+    expect(set).toMatchObject({ branch_id: A.branchId, user: { id: w.id, full_name: name, role: "cafe_waiter" } });
+    // The waiter app signs in by name and PIN, with this phone's key.
+    const res = await http().post("/api/auth/pin-login").set("X-Device-Token", set.token).send({ name, pin: "4821" }).expect(201);
+    expect(res.body.user).toMatchObject({ id: w.id });
+    // Everyone else's code still opens the staff PIN page.
+    expect((await makeCode((await person(A, "storekeeper")).id).expect(201)).body.data.app).toBe("person");
+  });
+
+  it("is not for cashiers, people with no PIN, or accounts turned off", async () => {
+    expect((await makeCode(A.cashierId).expect(400)).body.message).toMatch(/own page/);
     const noPin = await person(A, "finance", { pin_hash: null });
     expect((await makeCode(noPin.id).expect(400)).body.message).toMatch(/PIN first/);
     const off = await person(A, "buyer", { is_active: false });

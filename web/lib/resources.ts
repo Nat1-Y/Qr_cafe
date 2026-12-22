@@ -321,7 +321,8 @@ export const Users = {
   changeRole: (id: string, role: string) =>
     apiFetch(`/users/${id}/role`, patch({ role })),
   // A one-time code (shown as a QR) that sets up this person's own phone.
-  signInCode: (id: string): Promise<{ code: string; expires_at: string }> =>
+  // app: which page the QR opens ("waiter" = the waiter app).
+  signInCode: (id: string): Promise<{ code: string; expires_at: string; app?: "waiter" | "person" }> =>
     apiFetch(`/users/${id}/sign-in-code`, j({})).then((d) => d.data),
   // The menu sections a cashier takes payment for (main_category slugs).
   // They see and confirm only these; an empty list means all sections.

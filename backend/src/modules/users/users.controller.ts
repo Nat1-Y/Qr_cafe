@@ -314,8 +314,8 @@ export class UsersController {
   @ApiParam({ name: "id" })
   @Post(":id/sign-in-code")
   async signInCode(@Param("id") id: string) {
-    const person = await this.usersService.personForSignInCode(id);
-    return { status: "success", data: await this.devicesService.createPersonCode(person) };
+    const { app, ...person } = await this.usersService.personForSignInCode(id);
+    return { status: "success", data: { ...(await this.devicesService.createPersonCode(person)), app } };
   }
 
   // ─── Change role (owner/admin) ────────────────────────────────────────────

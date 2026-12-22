@@ -10,6 +10,7 @@ import Logo from "@/components/layout/logo";
 import { PoweredByNyt } from "@/components/brand/nyt-promo";
 import { PinDots, PinKeypad } from "@/components/pin-keypad";
 import { Button } from "@/components/ui/button";
+import { InstallApp } from "@/components/install-app";
 import { Loader2, QrCodeIcon, XIcon } from "@/components/icons";
 import { getToken } from "@/lib/api";
 import { getUser, homeOf, logout, personLogin, roleLabel } from "@/lib/auth";
@@ -60,8 +61,6 @@ export function PinSignIn() {
 
   // A tablet shared by several people, opened without saying whose app it is.
   const [choices, setChoices] = useState<PhonePerson[]>([]);
-  // Opened from a browser tab, not from an installed app icon.
-  const [inBrowser, setInBrowser] = useState(false);
 
   /**
    * Opens this person's PIN keypad. If someone else is signed in on this
@@ -124,7 +123,6 @@ export function PinSignIn() {
 
   useEffect(() => {
     const open = () => {
-      setInBrowser(!window.matchMedia("(display-mode: standalone)").matches);
       const code = personCodeFrom(window.location.hash);
       if (code) {
         void redeem(code);
@@ -216,6 +214,11 @@ export function PinSignIn() {
   function onScan(results: IDetectedBarcode[]) {
     const raw = results?.[0]?.rawValue;
     if (!raw) return;
+    // A waiter's own QR, scanned here: it belongs to the waiter app.
+    if (/\/waiter\/enroll#/.test(raw) && personCodeFrom(raw)) {
+      window.location.replace(`/waiter/enroll#${personCodeFrom(raw)}`);
+      return;
+    }
     const code = personCodeFrom(raw);
     if (code) {
       void redeem(code);
@@ -263,12 +266,8 @@ export function PinSignIn() {
             <div className="mt-3 sm:mt-6">
               <PinKeypad onDigit={press} onBackspace={backspace} disabled={busy} />
             </div>
-            {inBrowser ? (
-              // Each person installs their own icon, so a shared tablet has one per person.
-              <p className="mt-4 max-w-xs text-center text-xs text-muted-foreground">
-                Put your own icon on the Home screen: browser menu ⋮, then “Install app” or “Add to Home screen”.
-              </p>
-            ) : null}
+            {/* Each person installs their own icon, so a shared tablet has one per person. */}
+            <InstallApp className="mt-4" />
             <button
               type="button"
               onClick={() => {

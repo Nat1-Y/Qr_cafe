@@ -15,9 +15,10 @@ import {
 } from "../../common/tenant/tenant-context";
 import { assertCanManageAccount, branchStaffRole, normalizeRole } from "../../common/permissions/roles";
 
-// These have sign-in pages of their own (/waiter, /cashier, the till), not the
-// staff page the sign-in QR code opens.
-const OWN_APP_ROLES = new Set(["cafe_waiter", "waiter", "cashier", "cafe_cashier"]);
+// Cashiers have sign-in pages of their own (/cashier, the till), not a sign-in
+// QR code. Waiters get one too, but theirs opens the waiter app (/waiter).
+const CASHIER_ROLES = new Set(["cashier", "cafe_cashier"]);
+const WAITER_ROLES = new Set(["cafe_waiter", "waiter"]);
 
 @Injectable()
 export class UsersService {
@@ -425,12 +426,19 @@ export class UsersService {
       throw new NotFoundException("We couldn't find that person.");
     }
     assertCanManageAccount(user);
-    if (OWN_APP_ROLES.has(normalizeRole(user.role))) {
-      throw new BadRequestException("Waiters and cashiers sign in on their own page. They don't need this QR code.");
+    const role = normalizeRole(user.role);
+    if (CASHIER_ROLES.has(role)) {
+      throw new BadRequestException("Cashiers sign in on their own page. They don't need this QR code.");
     }
     if (!user.is_active) throw new BadRequestException("This account is turned off. Turn it on first.");
     if (!user.pin_hash) throw new BadRequestException("Give this person a 4-number PIN first.");
-    return { id: user.id, business_id: user.business_id, branch_id: user.branch_id };
+    return {
+      id: user.id,
+      business_id: user.business_id,
+      branch_id: user.branch_id,
+      // Which app the QR code opens: the waiter app, or the staff PIN page.
+      app: WAITER_ROLES.has(role) ? ("waiter" as const) : ("person" as const),
+    };
   }
 
   async toggleStatus(id: string) {

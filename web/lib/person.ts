@@ -22,12 +22,16 @@ type SavedPerson = { person: PhonePerson; enrollment: DeviceEnrollment };
  */
 const WINDOW_KEY = "pa_window_person";
 
-/** Waiters and cashiers have their own sign-in pages, so no QR code for them. */
-const OWN_APP_ROLES = new Set(["cafe_waiter", "waiter", "cashier", "cafe_cashier"]);
-export const usesSignInQr = (role?: string | null) => !!role && !OWN_APP_ROLES.has(role);
+/** Cashiers have their own sign-in pages, so no QR code for them. */
+const CASHIER_ROLES = new Set(["cashier", "cafe_cashier"]);
+export const usesSignInQr = (role?: string | null) => !!role && !CASHIER_ROLES.has(role);
 
-/** What the QR code holds. After the # so the code never reaches server logs. */
-export const signInQrUrl = (code: string) => `${webBaseUrl()}/branch/pin#${code}`;
+/**
+ * What the QR code holds. After the # so the code never reaches server logs.
+ * A waiter's code opens the waiter app; everyone else's the staff PIN page.
+ */
+export const signInQrUrl = (code: string, app?: "waiter" | "person") =>
+  `${webBaseUrl()}${app === "waiter" ? "/waiter/enroll" : "/branch/pin"}#${code}`;
 
 /** The code inside a scanned sign-in QR (or this page's own #part), or null. */
 export function personCodeFrom(text: string): string | null {
