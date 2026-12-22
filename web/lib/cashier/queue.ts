@@ -1,13 +1,6 @@
 // Pure helpers for the cashier's payment screens (Till and Waiters).
 // No React and no fetching, so they can be unit-tested (tests/cashier-queue.test.ts).
 
-export const PAYMENT_METHODS = [
-  { value: "cash", label: "Cash" },
-  { value: "card", label: "Card" },
-  { value: "transfer", label: "Bank transfer" },
-  { value: "mobile", label: "Mobile money" },
-] as const;
-
 /** One section's share of an order ("department due"). */
 export type Due = { department: string; subtotal: number; settled: boolean };
 
