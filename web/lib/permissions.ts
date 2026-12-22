@@ -18,16 +18,22 @@ function currentRole(): string | undefined {
   }
 }
 
-export const ACTIONS = ["read", "write", "update", "delete"] as const;
-export type Action = (typeof ACTIONS)[number];
+// The lists themselves (what each role starts with, what is locked) are in
+// lib/shared/role-rules.ts, the same file the server uses.
+import {
+  ACTIONS,
+  ALL_ACCESS_ROLES,
+  CONFIGURABLE_ROLES as CONFIGURABLE_ROLE_VALUES,
+  allAllowedMatrix,
+  isAllAccessRole,
+  noneAllowedMatrix,
+  type Action,
+  type PermissionMatrix,
+  type ResourcePermissions,
+} from "./shared/role-rules";
 
-export type ResourcePermissions = Record<Action, boolean> & {
-  // Stock-location ids this permission is restricted to. Only meaningful for
-  // LOCATION_SCOPED_RESOURCES below. An empty/missing list means NO
-  // locations — unlike the CRUD flags, which default open when unset.
-  locations?: string[];
-};
-export type PermissionMatrix = Record<string, ResourcePermissions>;
+export { ACTIONS, ALL_ACCESS_ROLES, isAllAccessRole };
+export type { Action, PermissionMatrix, ResourcePermissions };
 
 // Resources whose permission also carries a stock-location allow-list.
 export const LOCATION_SCOPED_RESOURCES: ResourceId[] = ["inventory", "transfers"];
@@ -95,23 +101,6 @@ export const RESOURCE_IDS = RESOURCES.map((r) => r.id);
 // Roles the owner can configure. super_admin / owner / business_admin are
 // always full-access and never appear here. Labels come from roleLabel() in
 // lib/auth.ts, read lazily because the two modules import each other.
-const CONFIGURABLE_ROLE_VALUES = [
-  "admin",
-  "fb_manager",
-  "finance",
-  "cashier",
-  "cafe_waiter",
-  "kitchen_staff",
-  "barista",
-  "host",
-  "storekeeper",
-  "accountant",
-  "housekeeping",
-  "buyer",
-  "purchaser",
-  "control_person",
-];
-
 export const CONFIGURABLE_ROLES: { value: string; readonly label: string }[] =
   CONFIGURABLE_ROLE_VALUES.map((value) => ({
     value,
@@ -120,44 +109,9 @@ export const CONFIGURABLE_ROLES: { value: string; readonly label: string }[] =
     },
   }));
 
-export const ALL_ACCESS_ROLES = ["super_admin", "owner", "business_admin"];
-
-export function isAllAccessRole(role?: string | null): boolean {
-  return !!role && ALL_ACCESS_ROLES.includes(role);
-}
-
-// Nothing allowed: what staff get when their permissions can't be loaded.
-function noneAllowedMatrix(): PermissionMatrix {
-  const m: PermissionMatrix = {};
-  for (const r of RESOURCE_IDS) {
-    m[r] = {
-      read: false,
-      write: false,
-      update: false,
-      delete: false,
-      ...(LOCATION_SCOPED_RESOURCES.includes(r) ? { locations: [] } : {}),
-    };
-  }
-  return m;
-}
-
 // Owners see everything; staff see nothing until their real permissions load.
 function fallbackMatrix(): PermissionMatrix {
   return isAllAccessRole(currentRole()) ? allAllowedMatrix() : noneAllowedMatrix();
-}
-
-function allAllowedMatrix(): PermissionMatrix {
-  const m: PermissionMatrix = {};
-  for (const r of RESOURCE_IDS) {
-    m[r] = {
-      read: true,
-      write: true,
-      update: true,
-      delete: true,
-      ...(LOCATION_SCOPED_RESOURCES.includes(r) ? { locations: [] } : {}),
-    };
-  }
-  return m;
 }
 
 const STORAGE_KEY = "pa_permissions";
@@ -244,7 +198,8 @@ export async function fetchMyPermissions(): Promise<PermissionMatrix> {
 export function can(resource: ResourceId, action: Action = "read"): boolean {
   if (isAllAccessRole(currentRole())) return true;
   const m = readCache();
-  return m[resource]?.[action] ?? true;
+  // Anything not in the list is closed: the server sends every switch.
+  return m[resource]?.[action] ?? false;
 }
 
 // Resolve a pathname to the resource that guards it (longest prefix wins).

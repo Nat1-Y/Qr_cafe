@@ -122,8 +122,9 @@ describe("Orders and money are not a storekeeper's", () => {
   });
 
   it("stays closed when the owner's role settings say open; managers still get in", async () => {
+    // A storekeeper has fixed pages: the Roles page can't open anything for them.
     const me = await as(owner)(http().get("/api/role-permissions/me")).expect(200);
-    await as(owner)(http().put("/api/role-permissions/storekeeper")).send({ permissions: me.body.data.permissions }).expect(200);
+    await as(owner)(http().put("/api/role-permissions/storekeeper")).send({ permissions: me.body.data.permissions }).expect(400);
     await as(keeper)(http().get("/api/orders?page=1&limit=25")).expect(403);
     const manager = (await person("admin")).token;
     await as(manager)(http().get("/api/orders?page=1&limit=25")).expect(200);

@@ -22,7 +22,7 @@ import { SettingsService } from "./settings.service";
 import { getTenant } from "../../common/tenant/tenant-context";
 import { activeScreens } from "../screens/screen-store";
 import { tabletSections } from "../screens/screen-rules";
-import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { RequirePermission, ForAnyStaff } from "../../common/permissions/require-permission.decorator";
 import {
   PaymentMethodRequestDto,
   PaymentMethodResponseDto,
@@ -340,6 +340,7 @@ export class SettingsController {
   }
 
   @ApiOperation({ summary: "Get menu-availability system settings" })
+  @ForAnyStaff()
   @Get("system/menu-availability")
   async getMenuAvailabilitySettings(
     @Headers("x-app-client") appClient: string,
@@ -369,6 +370,7 @@ export class SettingsController {
   }
 
   @ApiOperation({ summary: "Get whether the waiter's menu is in colour" })
+  @ForAnyStaff()
   @Get("system/waiter-menu-colors")
   async getWaiterMenuColorsSettings(
     @Headers("x-app-client") appClient: string,
@@ -396,6 +398,7 @@ export class SettingsController {
   }
 
   @ApiOperation({ summary: "Get inventory item ids exposed to waiters" })
+  @ForAnyStaff()
   @Get("system/waiter-visible-inventory")
   async getWaiterVisibleInventorySettings(
     @Headers("x-app-client") appClient: string,
@@ -452,6 +455,7 @@ export class SettingsController {
   }
 
   @ApiOperation({ summary: "Get table-selection system settings" })
+  @ForAnyStaff()
   @Get("system/table-selection")
   async getTableSelectionSettings(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
@@ -592,6 +596,7 @@ export class SettingsController {
   @ApiOperation({
     summary: "Get whether a branch cancel-order password is set",
   })
+  @ForAnyStaff()
   @Get("system/cancel-password")
   async getCancelPasswordStatus(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
@@ -603,6 +608,7 @@ export class SettingsController {
 
   @ApiOperation({ summary: "Verify a typed branch cancel-order password" })
   @ApiBody({ type: CancelPasswordRequestDto })
+  @ForAnyStaff()
   @Post("system/cancel-password/verify")
   async verifySystemCancelPassword(
     @Headers("x-app-client") appClient: string,
@@ -640,6 +646,7 @@ export class SettingsController {
   @ApiOperation({
     summary: "Get whether a branch printer-settings password is set",
   })
+  @ForAnyStaff()
   @Get("system/printer-password")
   async getPrinterPasswordStatus(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
@@ -651,6 +658,7 @@ export class SettingsController {
 
   @ApiOperation({ summary: "Verify a typed branch printer-settings password" })
   @ApiBody({ type: PrinterPasswordRequestDto })
+  @ForAnyStaff()
   @Post("system/printer-password/verify")
   async verifySystemPrinterPassword(
     @Headers("x-app-client") appClient: string,

@@ -8,7 +8,7 @@ import { Reflector } from "@nestjs/core";
 import { getTenant } from "../tenant/tenant-context";
 import { RolePermissionsService } from "../../modules/role-permissions/role-permissions.service";
 import { Action, isAllAccessRole } from "./permissions.constants";
-import { ALLOW_SELF_PARAM, ALSO_READ_WITH, PERMISSION_RESOURCE } from "./require-permission.decorator";
+import { ALLOW_SELF_PARAM, ALSO_READ_WITH, FOR_ANY_STAFF, PERMISSION_RESOURCE } from "./require-permission.decorator";
 import { MANAGER_ONLY_RESOURCES, isFloorRole } from "./roles";
 
 function methodToAction(method: string): Action {
@@ -53,6 +53,9 @@ export class PermissionsGuard implements CanActivate {
     if (t?.scope === "platform" || t?.scope === "owner" || isAllAccessRole(role)) {
       return true;
     }
+
+    // Everyday reads every staff member needs (see ForAnyStaff).
+    if (this.reflector.get<boolean>(FOR_ANY_STAFF, context.getHandler())) return true;
 
     const req = context.switchToHttp().getRequest();
     const selfParam = this.reflector.get<string>(ALLOW_SELF_PARAM, context.getHandler());

@@ -45,12 +45,22 @@ export function PermissionGate({ children }: { children: React.ReactNode }) {
     void fetchMyPermissions().then(() => setFailed(!permissionsLoaded()));
   }, []);
 
-  // Keep the permissions fresh, once per visit and person (owner changes then
-  // work the next time a page opens). Owners don't have any to load.
+  // Keep the permissions fresh: on every page change and whenever the person
+  // comes back to this tab, so the owner's changes on the Roles page work
+  // without signing out. Owners don't have any to load.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (signedIn && !isAllAccessRole(role)) load();
-  }, [signedIn, role, load]);
+  }, [signedIn, role, load, pathname]);
+
+  useEffect(() => {
+    if (!signedIn || isAllAccessRole(role)) return;
+    const again = () => {
+      if (document.visibilityState === "visible") void fetchMyPermissions();
+    };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  }, [signedIn, role]);
 
   useEffect(() => {
     if (!isClient) return;

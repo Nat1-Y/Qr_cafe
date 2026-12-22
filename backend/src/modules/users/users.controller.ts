@@ -29,6 +29,7 @@ import { isCashier, sectionsFromMeta } from "../../common/permissions/cashier-se
 import {
   AllowSelf,
   RequirePermission,
+  ForAnyStaff,
 } from "../../common/permissions/require-permission.decorator";
 import { getTenant } from "../../common/tenant/tenant-context";
 
@@ -95,6 +96,7 @@ export class UsersController {
   @ApiOperation({ summary: "Get all users without sensitive auth data (Public)" })
   @ApiQuery({ name: "role", required: false })
   @ApiQuery({ name: "is_active", required: false })
+  @ForAnyStaff()
   @Get("public")
   async getPublicUsers(
     @Query("role") role?: string,

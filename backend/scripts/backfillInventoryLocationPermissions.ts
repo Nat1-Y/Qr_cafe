@@ -74,7 +74,7 @@ async function backfill() {
       if (!CONFIGURABLE.has(role)) continue;
       const existing = rowByRole.get(role);
       const rawStored = (existing?.permissions as PermissionMatrix) ?? null;
-      const next = withDefaults(rawStored);
+      const next = withDefaults(role, rawStored);
 
       let changed = false;
       for (const resource of LOCATION_SCOPED_RESOURCES) {
