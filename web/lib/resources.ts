@@ -331,6 +331,9 @@ export const Users = {
   // The stores (Store locations) a storekeeper works in.
   setStores: (id: string, store_location_ids: string[]) =>
     apiFetch(`/users/${id}/stores`, put({ store_location_ids })),
+  // Which of the five pages a storekeeper gets (stores, sold, items, purchase, history).
+  setStorekeeperPages: (id: string, pages: string[]) =>
+    apiFetch(`/users/${id}/storekeeper-pages`, put({ pages })),
 };
 
 /** Where a recipe's stock comes from (the same place orders use it up). */

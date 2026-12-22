@@ -5,6 +5,7 @@ import db from "../../db/drizzle";
 import { users } from "../../db/tables/users.table";
 import { stockLocations } from "../../db/tables/stock-locations.table";
 import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
+import { cleanStorekeeperPages, storekeeperPagesFromMeta } from "../../common/permissions/role-rules";
 import { cleanSections, isCashier } from "../../common/permissions/cashier-sections";
 import { hash, compare } from "bcryptjs";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
@@ -413,6 +414,33 @@ export class UsersService {
     return { id: userId, store_location_ids: storeIdsFromMeta(meta) };
   }
 
+  /**
+   * Set which of the five pages a storekeeper has (My stores, Items sold,
+   * Item request, Purchase request, History & report). Saved on
+   * `meta.storekeeper_pages`; at least one.
+   */
+  async setStorekeeperPages(userId: string, pages: unknown) {
+    const branchId = requireBranchId();
+    const clean = cleanStorekeeperPages(pages);
+    if (clean.length === 0) throw new BadRequestException("Pick at least one page.");
+
+    const [existing] = await db
+      .select({ meta: users.meta })
+      .from(users)
+      .where(and(eq(users.id, userId), eq(users.branch_id, branchId)))
+      .limit(1);
+    if (!existing) return null;
+
+    const meta = { ...((existing.meta as any) ?? {}), storekeeper_pages: clean };
+    const [updated] = await db
+      .update(users)
+      .set({ meta, updated_at: new Date() })
+      .where(and(eq(users.id, userId), eq(users.branch_id, branchId)))
+      .returning();
+    if (updated) await emitUpdated(db, "user", "USER_UPDATED", updated as any);
+    return { id: userId, storekeeper_pages: storekeeperPagesFromMeta(meta) };
+  }
+
   async verifyPin(user: any, pin: string) {
     if (!user || typeof pin !== "string" || !pin) return false;
     const pinHash = user.pin_hash || user.password_hash;
@@ -723,6 +751,10 @@ export class UsersService {
         // cashier can never be left with more than they were given.
         ...(isCashier(role) && cleanSections(payload.cashier_departments).length > 0
           ? { meta: { cashier_departments: cleanSections(payload.cashier_departments) } }
+          : {}),
+        // A storekeeper's pages, picked when adding them (all five when none sent).
+        ...(role === "storekeeper" && cleanStorekeeperPages(payload.storekeeper_pages).length > 0
+          ? { meta: { storekeeper_pages: cleanStorekeeperPages(payload.storekeeper_pages) } }
           : {}),
       })
       .returning({

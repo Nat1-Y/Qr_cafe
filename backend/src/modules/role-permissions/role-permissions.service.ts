@@ -17,7 +17,7 @@ import {
   isFixedRole,
   startingMatrix,
 } from "../../common/permissions/role-rules";
-import { myStoreIds } from "../../common/permissions/storekeeper";
+import { myStoreIds, myStorekeeperPages } from "../../common/permissions/storekeeper";
 
 @Injectable()
 export class RolePermissionsService {
@@ -48,14 +48,16 @@ export class RolePermissionsService {
   }
 
   /** Effective matrix for the signed-in user (drives the web nav/guard). */
-  async getMine(): Promise<{ role: string | null; permissions: PermissionMatrix }> {
+  async getMine(): Promise<{ role: string | null; permissions: PermissionMatrix; storekeeper_pages?: string[] }> {
     const t = getTenant();
     const role = t?.role ?? null;
     // Platform/owner scopes are always full-access regardless of role string.
     if (t?.scope === "platform" || t?.scope === "owner" || isAllAccessRole(role)) {
       return { role, permissions: allAllowedMatrix() };
     }
-    return { role, permissions: await this.getEffective(role) };
+    // A storekeeper's own pages (the owner picks them per person).
+    const pages = await myStorekeeperPages();
+    return { role, permissions: await this.getEffective(role), ...(pages ? { storekeeper_pages: pages } : {}) };
   }
 
   /**

@@ -25,6 +25,7 @@ import {
 import { UsersService } from "./users.service";
 import { DevicesService } from "../devices/devices.service";
 import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
+import { storekeeperPagesFromMeta } from "../../common/permissions/role-rules";
 import { isCashier, sectionsFromMeta } from "../../common/permissions/cashier-sections";
 import {
   AllowSelf,
@@ -192,6 +193,7 @@ export class UsersController {
           is_active: user.is_active,
           cashier_departments: sectionsFromMeta(user.meta),
           store_location_ids: storeIdsFromMeta(user.meta),
+          storekeeper_pages: storekeeperPagesFromMeta(user.meta),
           created_at: user.created_at,
           updated_at: user.updated_at,
         },
@@ -373,6 +375,15 @@ export class UsersController {
     const result = await this.usersService.setStoreLocations(id, ids);
     if (!result) throw new NotFoundException("We couldn't find that person.");
     return { status: "success", message: "Stores saved", data: result };
+  }
+
+  @ApiOperation({ summary: "Set which pages a storekeeper has" })
+  @ApiParam({ name: "id" })
+  @Put(":id/storekeeper-pages")
+  async setStorekeeperPages(@Param("id") id: string, @Body() body: any) {
+    const result = await this.usersService.setStorekeeperPages(id, body?.pages);
+    if (!result) throw new NotFoundException("We couldn't find that person.");
+    return { status: "success", message: "Pages saved", data: result };
   }
 
   // ─── Cashier department assignment ────────────────────────────────────────

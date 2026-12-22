@@ -362,4 +362,5 @@ export const server: Record<string, string> = {
   "Cashiers sign in on their own page. They don't need this QR code.": "ካሸሮች በራሳቸው ገጽ ይገባሉ። ይህ QR ኮድ አያስፈልጋቸውም።",
   "This account is turned off. Turn it on first.": "ይህ አካውንት ጠፍቷል። መጀመሪያ ያብሩት።",
   "Give this person a 4-number PIN first.": "መጀመሪያ ለዚህ ሰው ባለ 4 ቁጥር ፒን ይስጡ።",
+  "This page is not open for you. Ask the owner.": "ይህ ገጽ ለእርስዎ አልተከፈተም። ባለቤቱን ይጠይቁ።",
 };

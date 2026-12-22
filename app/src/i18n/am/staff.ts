@@ -314,4 +314,13 @@ export const staff: Record<string, string> = {
     "አፑን በስልክዎ መነሻ ገጽ ላይ ያድርጉ፦ የብራውዘሩ ሜኑ ⋮፣ ከዚያ “Install app” ወይም “Add to Home screen”።",
   "Setting up your phone…": "ስልክዎን እያዘጋጀ ነው…",
   "Then type your PIN. That's all.": "ከዚያ ፒንዎን ይጻፉ። በቃ።",
+
+  // A storekeeper's pages (the owner picks which of the five they get)
+  "Pages": "ገጾች",
+  "Tap the pages they need. They will see only these.": "የሚያስፈልጋቸውን ገጾች ይንኩ። የሚያዩት እነዚህን ብቻ ነው።",
+  "Tap the pages this storekeeper gets. They see only these.": "ይህ ስቶር ኪፐር የሚያገኛቸውን ገጾች ይንኩ። የሚያዩት እነዚህን ብቻ ነው።",
+  "Pages — {userName}": "ገጾች — {userName}",
+  "Pick at least one page.": "ቢያንስ አንድ ገጽ ይምረጡ።",
+  "Pages saved": "ገጾቹ ተቀምጠዋል",
+  "Couldn't save the pages. Please try again.": "ገጾቹን ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
 };

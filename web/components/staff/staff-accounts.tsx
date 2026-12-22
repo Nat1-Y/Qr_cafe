@@ -11,6 +11,7 @@ import { SearchInput } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CashierDepartmentsAction } from "@/components/staff/cashier-departments-action";
 import { StorekeeperStoresAction } from "@/components/staff/store-picker";
+import { StorekeeperPagesAction } from "@/components/staff/storekeeper-pages";
 import { SignInQrAction } from "@/components/staff/sign-in-qr";
 import { ManageAccessAction } from "@/components/staff/manage-access-action";
 import { StaffFormDialog, type StaffRow } from "@/components/staff/staff-form-dialog";
@@ -249,6 +250,7 @@ export function StaffAccounts({
                       <CashierDepartmentsAction userId={p.id} userName={personName(p)} />
                     )}
                     {p.role === "storekeeper" && <StorekeeperStoresAction userId={p.id} userName={personName(p)} />}
+                    {p.role === "storekeeper" && <StorekeeperPagesAction userId={p.id} userName={personName(p)} />}
                     {p.is_active && usesSignInQr(p.role) && (
                       <SignInQrAction userId={p.id} userName={personName(p)} />
                     )}

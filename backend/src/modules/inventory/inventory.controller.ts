@@ -11,7 +11,7 @@ import {
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { InventoryService } from "./inventory.service";
 import { RequirePermission, ForAnyStaff } from "../../common/permissions/require-permission.decorator";
-import { refuseStorekeeper } from "../../common/permissions/storekeeper";
+import { refuseIfPageOff, refuseStorekeeper } from "../../common/permissions/storekeeper";
 
 // Transfer routes below override the class-level "inventory" resource with
 // their own "transfers" resource/permission (its own row in the roles editor,
@@ -100,6 +100,7 @@ export class InventoryController {
     @Query("date_from") dateFrom?: string,
     @Query("date_to") dateTo?: string,
   ) {
+    await refuseIfPageOff("sold");
     const items = await this.inventoryService.soldByStore({ locationId, dateFrom, dateTo });
     return { status: "success", data: { items } };
   }

@@ -507,3 +507,46 @@ export function lockOf(role: string, resource: Resource, key: SwitchKey): "on" |
 export function resourceUsable(role: string, resource: Resource): boolean {
   return SWITCHES[resource].some((def) => lockOf(role, resource, def.key) !== "off");
 }
+
+// ── A storekeeper's pages ───────────────────────────────────────────────────
+// A storekeeper has up to five pages. The owner picks which ones for each
+// person (when adding them, or later on their page). Saved on the person as
+// meta.storekeeper_pages. Someone with no list saved has all five.
+
+export const STOREKEEPER_PAGE_KEYS = ["stores", "sold", "items", "purchase", "history"] as const;
+export type StorekeeperPage = (typeof STOREKEEPER_PAGE_KEYS)[number];
+
+/** Where each page lives (the first part of its address). */
+export const STOREKEEPER_PAGE_PATHS: Record<StorekeeperPage, string> = {
+  stores: "/dashboard/store",
+  sold: "/dashboard/store/sold",
+  items: "/dashboard/requests/items",
+  purchase: "/dashboard/requests/purchase",
+  history: "/dashboard/requests/history",
+};
+
+export function isStorekeeperPage(x: unknown): x is StorekeeperPage {
+  return typeof x === "string" && (STOREKEEPER_PAGE_KEYS as readonly string[]).includes(x);
+}
+
+/** Only real page names, each once, in the usual order. */
+export function cleanStorekeeperPages(list: unknown): StorekeeperPage[] {
+  const given = Array.isArray(list) ? list.filter(isStorekeeperPage) : [];
+  return STOREKEEPER_PAGE_KEYS.filter((k) => given.includes(k));
+}
+
+/** The pages saved on a person; all five when nothing is saved. */
+export function storekeeperPagesFromMeta(meta: unknown): StorekeeperPage[] {
+  const raw = (meta as { storekeeper_pages?: unknown } | null)?.storekeeper_pages;
+  return Array.isArray(raw) ? cleanStorekeeperPages(raw) : [...STOREKEEPER_PAGE_KEYS];
+}
+
+/** Which of the five pages this address belongs to (the longest match wins). */
+export function storekeeperPageOf(pathname: string): StorekeeperPage | null {
+  let best: StorekeeperPage | null = null;
+  for (const k of STOREKEEPER_PAGE_KEYS) {
+    const p = STOREKEEPER_PAGE_PATHS[k];
+    if ((pathname === p || pathname.startsWith(p + "/")) && (!best || p.length > STOREKEEPER_PAGE_PATHS[best].length)) best = k;
+  }
+  return best;
+}

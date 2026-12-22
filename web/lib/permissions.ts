@@ -27,6 +27,11 @@ import {
   allAllowedMatrix,
   isAllAccessRole,
   noneAllowedMatrix,
+  STOREKEEPER_PAGE_KEYS,
+  STOREKEEPER_PAGE_PATHS,
+  cleanStorekeeperPages,
+  storekeeperPageOf,
+  type StorekeeperPage,
   type Action,
   type PermissionMatrix,
   type ResourcePermissions,
@@ -171,9 +176,30 @@ export function setPermissions(matrix: PermissionMatrix) {
   changed();
 }
 
+// A storekeeper's own pages (the owner picks them per person). Loaded with
+// the permissions; until then (or for an old saved copy) all five.
+const PAGES_KEY = "pa_storekeeper_pages";
+
+export function myStorekeeperPages(): StorekeeperPage[] {
+  if (typeof window === "undefined") return [...STOREKEEPER_PAGE_KEYS];
+  try {
+    const raw = localStorage.getItem(PAGES_KEY);
+    return raw ? cleanStorekeeperPages(JSON.parse(raw)) : [...STOREKEEPER_PAGE_KEYS];
+  } catch {
+    return [...STOREKEEPER_PAGE_KEYS];
+  }
+}
+
+function setStorekeeperPages(pages: unknown) {
+  if (typeof window === "undefined") return;
+  if (Array.isArray(pages)) localStorage.setItem(PAGES_KEY, JSON.stringify(cleanStorekeeperPages(pages)));
+  else localStorage.removeItem(PAGES_KEY);
+}
+
 export function clearPermissions() {
   cached = null;
   if (typeof window !== "undefined") localStorage.removeItem(STORAGE_KEY);
+  setStorekeeperPages(null);
   changed();
 }
 
@@ -181,10 +207,11 @@ export function clearPermissions() {
 // and on dashboard mount so nav/guard reflect the latest config.
 export async function fetchMyPermissions(): Promise<PermissionMatrix> {
   try {
-    const res = await apiFetch<{ data: { permissions: PermissionMatrix } }>(
+    const res = await apiFetch<{ data: { permissions: PermissionMatrix; storekeeper_pages?: string[] } }>(
       "/role-permissions/me",
     );
     const matrix = res?.data?.permissions ?? fallbackMatrix();
+    setStorekeeperPages(res?.data?.storekeeper_pages);
     setPermissions(matrix);
     return matrix;
   } catch {
@@ -221,6 +248,14 @@ export function resourceForPath(pathname: string): ResourceId | null {
  */
 export function pageAccess(role: string | null | undefined, pathname: string): "yes" | "no" | "denied" | "wait" {
   if (!roleMayOpen(role, pathname)) return "no";
+  if (role === "storekeeper") {
+    // Only the pages the owner gave this storekeeper; the others quietly
+    // send them to their first page.
+    const page = storekeeperPageOf(pathname);
+    if (!page) return "yes";
+    if (!permissionsLoaded()) return "wait";
+    return myStorekeeperPages().includes(page) ? "yes" : "no";
+  }
   if (isAllAccessRole(role) || hasFixedPages(role)) return "yes";
   const resource = resourceForPath(pathname);
   if (!resource) return "yes";
@@ -231,6 +266,11 @@ export function pageAccess(role: string | null | undefined, pathname: string): "
 // The dashboard route a role should land on after sign-in: its own page where
 // it has one, else the first page it's allowed to read.
 export function landingRoute(role?: string | null): string {
+  if (role === "storekeeper") {
+    const first = myStorekeeperPages()[0];
+    if (!first) return "/dashboard/profile";
+    return first === "stores" ? "/dashboard/store/locations" : STOREKEEPER_PAGE_PATHS[first];
+  }
   const own = ownFirstPage(role);
   if (own) {
     // Owners, storekeepers and purchasers always have theirs. The others'

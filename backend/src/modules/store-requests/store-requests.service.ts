@@ -12,7 +12,8 @@ import {
 import { getTenant, requireBranchId, requireBusinessId, tenantInsert } from "../../common/tenant/tenant-context";
 import { isAllAccessRole } from "../../common/permissions/permissions.constants";
 import { normalizeRole } from "../../common/permissions/roles";
-import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
+import { refuseIfPageOff, storeIdsFromMeta } from "../../common/permissions/storekeeper";
+import { storekeeperPagesFromMeta } from "../../common/permissions/role-rules";
 import { InventoryService } from "../inventory/inventory.service";
 import { NotificationsService, personName } from "../notifications/notifications.service";
 import { FB_MANAGER_ROLE, purchaseFbCheckOn } from "./purchase-steps";
@@ -460,6 +461,7 @@ export class StoreRequestsService {
     const c = await this.caller();
     if (!this.canAsk(c)) throw new ForbiddenException("Only a storekeeper or a manager can ask. Ask your manager.");
     const v = await this.clean(c, body);
+    if (c.keeper) await refuseIfPageOff(v.kind === "purchase" ? "purchase" : "items");
     const status = await this.firstStep(v.kind, v.from, c.userId);
     const branchId = requireBranchId();
     const fbCheck = v.kind === "purchase" && (await purchaseFbCheckOn(requireBusinessId()));
@@ -794,7 +796,15 @@ export class StoreRequestsService {
       .select({ id: users.id, meta: users.meta, is_active: users.is_active })
       .from(users)
       .where(and(eq(users.branch_id, requireBranchId()), eq(users.role, "storekeeper")));
-    return rows.filter((u) => u.is_active !== false && storeIdsFromMeta(u.meta).includes(locationId)).map((u) => u.id);
+    // Only keepers who have the Item request page are asked (the others never see it).
+    return rows
+      .filter(
+        (u) =>
+          u.is_active !== false &&
+          storeIdsFromMeta(u.meta).includes(locationId) &&
+          storekeeperPagesFromMeta(u.meta).includes("items"),
+      )
+      .map((u) => u.id);
   }
 
   private async tell(

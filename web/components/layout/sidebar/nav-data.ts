@@ -35,7 +35,8 @@ import {
 } from "@/components/icons";
 import { getUser } from "@/lib/auth";
 import { fbCheckOn } from "@/lib/purchase-steps";
-import { can, isAllAccessRole, type ResourceId } from "@/lib/permissions";
+import { can, isAllAccessRole, myStorekeeperPages, type ResourceId } from "@/lib/permissions";
+import { storekeeperPageOf } from "@/lib/shared/role-rules";
 
 // The one list of places in the staff dashboard. The side menu and the home
 // page tiles are both drawn from it, so they always agree.
@@ -299,7 +300,15 @@ export function visibleNav(): VisibleNav {
   const allowed = (l: NavLink) =>
     all || (!l.ownerOnly && (!l.resource || can(l.resource, "read")));
 
-  if (role === "storekeeper") return { kind: "business", top: storekeeperLinks, areas: [], menuAreas: [] };
+  if (role === "storekeeper") {
+    // Only the pages the owner gave this storekeeper.
+    const mine = myStorekeeperPages();
+    const top = storekeeperLinks.filter((l) => {
+      const page = storekeeperPageOf(l.href);
+      return !page || mine.includes(page);
+    });
+    return { kind: "business", top, areas: [], menuAreas: [] };
+  }
   if (role === "purchaser") return { kind: "business", top: purchaserLinks, areas: [], menuAreas: [] };
   if (role === "control_person") return { kind: "business", top: controlPersonLinks, areas: [], menuAreas: [] };
 
