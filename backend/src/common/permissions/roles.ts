@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import { getTenant } from "../tenant/tenant-context";
 import { ALL_ACCESS_ROLES } from "./permissions.constants";
+import { ROLE_ALIASES } from "./role-rules";
 
 // Who may hold which role, and who may manage whom. Kept apart from the
 // owner's permission grid on purpose: the grid is a setting, these are rules
@@ -27,8 +28,11 @@ const ROLE_SHAPE = /^[a-z][a-z0-9_]{0,31}$/;
  * only (PlatformService), whatever the caller sent.
  */
 export function branchStaffRole(role: unknown, fallback = "employee"): string {
-  const raw = String(role ?? "").trim();
-  if (!raw) return fallback;
+  // "Waiter", "waiter" or "cafe waiter" (from a JSON or CSV file) all become
+  // the one real role name: the waiter app and the till look for that name.
+  const clean = normalizeRole(role);
+  if (!clean) return fallback;
+  const raw = ROLE_ALIASES[clean] ?? clean;
   if (isPrivilegedRole(raw)) {
     throw new ForbiddenException("Only the platform admin can add owners.");
   }
@@ -36,6 +40,13 @@ export function branchStaffRole(role: unknown, fallback = "employee"): string {
     throw new BadRequestException("Choose a role from the list.");
   }
   return raw;
+}
+
+/** Every stored role name that means this role, old names too. */
+export function sameRoleNames(role: string): string[] {
+  const clean = normalizeRole(role);
+  const main = ROLE_ALIASES[clean] ?? clean;
+  return [main, ...Object.keys(ROLE_ALIASES).filter((k) => ROLE_ALIASES[k] === main)];
 }
 
 // Staff who work the floor. They sign in on shared phones and tills with a

@@ -267,6 +267,13 @@
       "when": 1797896317950,
       "tag": "0037_roles_start_off",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797896377950,
+      "tag": "0038_waiter_role_name",
+      "breakpoints": true
     }
   ]
 }

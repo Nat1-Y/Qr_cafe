@@ -92,6 +92,33 @@ export const JSON_TEMPLATE = JSON.stringify(
   2,
 );
 
+// Names people write in a file for a role, and the real role they mean.
+// The waiter app and the till look for "cafe_waiter" only, so a waiter saved
+// as "waiter" or "Waiter" would never show up on the phones.
+const ROLE_WORDS: Record<string, (typeof STAFF_ROLES)[number]> = {
+  waiter: "cafe_waiter",
+  waitress: "cafe_waiter",
+  server: "cafe_waiter",
+  "አስተናጋጅ": "cafe_waiter",
+  cafe_cashier: "cashier",
+  "ገንዘብ_ተቀባይ": "cashier",
+  kitchen: "kitchen_staff",
+  cook: "kitchen_staff",
+  chef: "kitchen_staff",
+  "ወጥ_ቤት": "kitchen_staff",
+  manager: "admin",
+  store_keeper: "storekeeper",
+  "ስቶር": "storekeeper",
+  "ባሪስታ": "barista",
+};
+
+/** The real role for what the file says ("Waiter" → "cafe_waiter"). */
+export const staffRoleFromFile = (value: unknown): string => {
+  const word = str(value).toLowerCase().replace(/[\s-]+/g, "_");
+  if (!word) return "cashier";
+  return ROLE_WORDS[word] ?? word;
+};
+
 export interface StaffValidationContext {
   /** Lowercased usernames that already exist, to flag duplicates/updates. */
   existingUsernames: Set<string>;
@@ -118,7 +145,7 @@ const normalizeRow = (
   const username = str(raw.username);
   if (!username) errors.push("Enter a username");
 
-  const role = str(raw.role).toLowerCase() || "cashier";
+  const role = staffRoleFromFile(raw.role);
   if (!STAFF_ROLES.includes(role as (typeof STAFF_ROLES)[number])) {
     warnings.push(`Role "${role}" is not one we know. It will be saved as it is.`);
   }

@@ -13,7 +13,7 @@ import {
   requireBranchId,
   requireBusinessId,
 } from "../../common/tenant/tenant-context";
-import { assertCanManageAccount, branchStaffRole, normalizeRole } from "../../common/permissions/roles";
+import { assertCanManageAccount, branchStaffRole, normalizeRole, sameRoleNames } from "../../common/permissions/roles";
 
 // Cashiers have sign-in pages of their own (/cashier, the till), not a sign-in
 // QR code. Waiters get one too, but theirs opens the waiter app (/waiter).
@@ -143,7 +143,8 @@ export class UsersService {
       eq(users.branch_id, requireBranchId()),
     ];
     if (params?.role) {
-      conditions.push(eq(users.role, params.role));
+      // "cafe_waiter" also finds accounts saved with the old name "waiter".
+      conditions.push(inArray(users.role, sameRoleNames(params.role)));
     }
     if (params?.is_active !== undefined) {
       conditions.push(eq(users.is_active, params.is_active));
