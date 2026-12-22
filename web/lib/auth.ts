@@ -7,6 +7,7 @@ import {
 } from "./permissions";
 import { announceBrandChange, clearCachedBrand } from "./tenant-brand";
 import { rememberSignInPage } from "./business-link";
+import { setWindowPerson } from "./person";
 
 export type SessionUser = {
   id: string;
@@ -86,6 +87,9 @@ async function authenticate(
 }
 
 async function startSession(token: string, user: SessionUser, maxAge: number) {
+  // A new sign-in in this window: it is no longer tied to a person's own app
+  // (personLogin ties it again right after).
+  setWindowPerson(null);
   setCookie("pa_token", token, maxAge);
   localStorage.setItem("pa_user", JSON.stringify(user));
   // Load this user's effective permissions so the nav and route guard are ready
@@ -159,6 +163,8 @@ export async function personLogin(userId: string, pin: string): Promise<SessionU
   const token = data?.token?.access_token;
   if (!token || !data.user) throw new Error("We couldn't sign you in. Please try again.");
   await startSession(token, data.user, sessionAge(data.user));
+  // This window is this person's own app (several people can share a tablet).
+  setWindowPerson(data.user.id);
   // Signing out, or the sign-in running out, comes back to the PIN page.
   rememberSignInPage("branch/pin");
   return data.user;

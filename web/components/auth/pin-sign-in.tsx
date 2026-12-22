@@ -12,12 +12,22 @@ import { PinDots, PinKeypad } from "@/components/pin-keypad";
 import { Button } from "@/components/ui/button";
 import { Loader2, QrCodeIcon, XIcon } from "@/components/icons";
 import { getToken } from "@/lib/api";
-import { getUser, homeOf, personLogin, roleLabel } from "@/lib/auth";
-import { clearDeviceEnrollment, isDeviceEnrolled } from "@/lib/device";
+import { getUser, homeOf, logout, personLogin, roleLabel } from "@/lib/auth";
 import { ERROR_TEXT, friendlyError } from "@/lib/errors";
 import { landingRoute } from "@/lib/permissions";
 import { announceBrandChange } from "@/lib/tenant-brand";
-import { getPhonePerson, personCodeFrom, redeemPersonCode, type PhonePerson } from "@/lib/person";
+import {
+  choosePhonePerson,
+  forgetPhonePerson,
+  isPersonId,
+  personAppPath,
+  personCodeFrom,
+  phonePeople,
+  redeemPersonCode,
+  setWindowPerson,
+  windowPerson,
+  type PhonePerson,
+} from "@/lib/person";
 import { cn } from "@/lib/utils";
 
 const PIN_LENGTH = 4;
@@ -48,11 +58,30 @@ export function PinSignIn() {
   // The code works once: never send the same one twice.
   const sentCode = useRef<string | null>(null);
 
-  const showSaved = useCallback(() => {
-    const saved = isDeviceEnrolled() ? getPhonePerson() : null;
-    setPerson(saved);
-    return saved;
-  }, []);
+  // A tablet shared by several people, opened without saying whose app it is.
+  const [choices, setChoices] = useState<PhonePerson[]>([]);
+  // Opened from a browser tab, not from an installed app icon.
+  const [inBrowser, setInBrowser] = useState(false);
+
+  /**
+   * Opens this person's PIN keypad. If someone else is signed in on this
+   * tablet they are signed out first, so nobody works under another's name.
+   */
+  const openPerson = useCallback(
+    (id: string): PhonePerson | null => {
+      const chosen = choosePhonePerson(id);
+      setChoices([]);
+      setPerson(chosen);
+      if (!chosen) return null;
+      setWindowPerson(chosen.id);
+      const user = getToken() ? getUser() : null;
+      // Still signed in: straight to their own page.
+      if (user?.id === chosen.id) router.replace(homeOf(user, landingRoute));
+      else if (user) logout();
+      return chosen;
+    },
+    [router],
+  );
 
   const redeem = useCallback(
     async (code: string) => {
@@ -63,39 +92,61 @@ export function PinSignIn() {
       setPin("");
       setError("");
       setPerson(undefined);
+      const id = code.split(".")[0];
+      let done: PhonePerson | null = null;
       try {
-        setPerson(await redeemPersonCode(code));
+        done = await redeemPersonCode(code);
         announceBrandChange();
       } catch (err) {
-        const saved = showSaved();
-        // Scanned again on a phone that is already theirs: just ask the PIN.
-        if (saved?.id !== code.split(".")[0]) {
+        // Scanned again on a tablet that already has them: just ask the PIN.
+        done = phonePeople().find((p) => p.id === id) ?? null;
+        if (!done) {
           setPerson(null);
           setProblem(friendlyError(err));
         }
         // No internet: the same code may be tried again.
-        if (!(err as { status?: number })?.status) {
+        if (!done && !(err as { status?: number })?.status) {
           sentCode.current = null;
           return;
         }
       }
-      // Take the used code out of the address.
+      if (done) {
+        // Reload on this person's own address (used code taken out), so
+        // "Install app" makes an icon that is only theirs.
+        setWindowPerson(done.id);
+        window.location.replace(personAppPath(done));
+        return;
+      }
       window.history.replaceState(window.history.state, "", window.location.pathname);
     },
-    [showSaved],
+    [],
   );
 
   useEffect(() => {
     const open = () => {
+      setInBrowser(!window.matchMedia("(display-mode: standalone)").matches);
       const code = personCodeFrom(window.location.hash);
       if (code) {
         void redeem(code);
         return;
       }
-      const saved = showSaved();
-      // Still signed in on this phone: straight to their own page.
-      const user = getToken() ? getUser() : null;
-      if (saved && user?.id === saved.id) router.replace(homeOf(user, landingRoute));
+      // Whose app this is: the icon's own address, else this window, else the
+      // only person set up here. Several and none chosen: show their names.
+      const asked = new URLSearchParams(window.location.search).get("p");
+      const id = (isPersonId(asked) ? asked : null) ?? windowPerson();
+      if (id) {
+        if (!openPerson(id)) {
+          setWindowPerson(null);
+          setProblem("This tablet is not set up for you yet. Scan your QR code.");
+        }
+        return;
+      }
+      const people = phonePeople();
+      if (people.length === 1) openPerson(people[0].id);
+      else if (people.length > 1) {
+        setPerson(null);
+        setChoices(people);
+      } else setPerson(null);
     };
     // Reads this phone's storage and the address, which only exist in the browser.
     open();
@@ -104,7 +155,7 @@ export function PinSignIn() {
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
-  }, [redeem, router, showSaved]);
+  }, [redeem, openPerson]);
 
   const submit = useCallback(
     async (entered: string) => {
@@ -118,7 +169,8 @@ export function PinSignIn() {
         const message = err instanceof Error ? err.message : "";
         if (/set up this device/i.test(message)) {
           // The owner removed this phone from the Devices page.
-          clearDeviceEnrollment();
+          forgetPhonePerson(person.id);
+          setWindowPerson(null);
           setPerson(null);
           setProblem("This phone was removed. Ask your manager for a new QR code.");
         } else {
@@ -211,6 +263,62 @@ export function PinSignIn() {
             <div className="mt-3 sm:mt-6">
               <PinKeypad onDigit={press} onBackspace={backspace} disabled={busy} />
             </div>
+            {inBrowser ? (
+              // Each person installs their own icon, so a shared tablet has one per person.
+              <p className="mt-4 max-w-xs text-center text-xs text-muted-foreground">
+                Put your own icon on the Home screen: browser menu ⋮, then “Install app” or “Add to Home screen”.
+              </p>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                setWindowPerson(null);
+                setPin("");
+                setError("");
+                setPerson(null);
+                setChoices(phonePeople().filter((p) => p.id !== person.id));
+              }}
+              className="mt-3 rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+              Not you?
+            </button>
+          </div>
+        ) : choices.length && !scanning ? (
+          <div className="w-full animate-rise text-center motion-reduce:animate-none">
+            <h1 className="text-title text-foreground">Who are you?</h1>
+            <ul className="mt-6 space-y-3">
+              {choices.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => openPerson(p.id)}
+                    className="flex w-full items-center gap-3 rounded-card bg-card px-4 py-3 text-left shadow-sm transition-colors hover:bg-accent">
+                    <span
+                      aria-hidden
+                      data-no-translate
+                      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-highlight font-semibold text-highlight-foreground">
+                      {initials(p.name)}
+                    </span>
+                    <span className="min-w-0">
+                      <span data-no-translate className="block truncate text-base font-medium text-foreground">
+                        {p.name}
+                      </span>
+                      <span className="block text-sm text-muted-foreground">{roleLabel(p.role)}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-5 w-full"
+              onClick={() => {
+                setProblem("");
+                setScanning(true);
+              }}>
+              <QrCodeIcon />
+              Someone new? Scan QR code
+            </Button>
           </div>
         ) : (
           <div className="w-full animate-rise text-center motion-reduce:animate-none">

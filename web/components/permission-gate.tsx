@@ -10,6 +10,7 @@ import { useIsClient } from "@/hooks/use-is-client";
 import { getToken, tokenRole } from "@/lib/api";
 import { getUser } from "@/lib/auth";
 import { signInPath } from "@/lib/business-link";
+import { windowPerson } from "@/lib/person";
 import {
   fetchMyPermissions,
   isAllAccessRole,
@@ -35,8 +36,15 @@ export function PermissionGate({ children }: { children: React.ReactNode }) {
   useSyncExternalStore(onPermissionsChange, permissionsVersion, () => 0);
   const [failed, setFailed] = useState(false);
 
+  // Draw again when this window comes back to the front (see otherPerson).
+  const [, setSeen] = useState(0);
+  // A tablet shared by several people: this window is one person's own app,
+  // but someone else has signed in since (in their own app). Never show their
+  // pages here; this person types their PIN again.
+  const mine = isClient ? windowPerson() : null;
+  const otherPerson = !!mine && isClient && !!getToken() && getUser()?.id !== mine;
   // The role lives in the sign-in cookie, which only the browser reads.
-  const signedIn = isClient && !!getToken();
+  const signedIn = isClient && !!getToken() && !otherPerson;
   const role = signedIn ? (tokenRole() ?? getUser()?.role) : undefined;
   const access = signedIn ? pageAccess(role, pathname) : "wait";
 
@@ -63,7 +71,23 @@ export function PermissionGate({ children }: { children: React.ReactNode }) {
   }, [signedIn, role]);
 
   useEffect(() => {
+    const back = () => {
+      if (document.visibilityState === "visible") setSeen((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isClient) return;
+    if (otherPerson && mine) {
+      router.replace(`/branch/pin?p=${mine}`);
+      return;
+    }
     if (!signedIn) {
       router.replace(signInPath());
       return;
@@ -71,7 +95,7 @@ export function PermissionGate({ children }: { children: React.ReactNode }) {
     if (access !== "no" && access !== "denied") return;
     if (access === "denied") toast.error("You can't open that page. Ask your manager.");
     router.replace(landingRoute(role));
-  }, [isClient, signedIn, access, role, pathname, router]);
+  }, [isClient, otherPerson, mine, signedIn, access, role, pathname, router]);
 
   if (access === "yes") return <>{children}</>;
 

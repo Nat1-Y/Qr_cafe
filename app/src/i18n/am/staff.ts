@@ -298,5 +298,11 @@ export const staff: Record<string, string> = {
   "That is not a sign-in QR code. Ask your manager to open yours on the Staff page.": "ይህ የመግቢያ QR ኮድ አይደለም። ማናጀርዎ የእርስዎን ከሰራተኞች ገጽ እንዲያሳዩዎት ይጠይቁ።",
   "This phone was removed. Ask your manager for a new QR code.": "ይህ ስልክ ተወግዷል። ማናጀርዎን አዲስ QR ኮድ ይጠይቁ።",
   "Sign in with a username": "በመግቢያ ስም ግባ",
+  "Not you?": "እርስዎ አይደሉም?",
+  "Who are you?": "ማን ነዎት?",
+  "Someone new? Scan QR code": "አዲስ ሰው? QR ኮድ ስካን ያድርጉ",
+  "This tablet is not set up for you yet. Scan your QR code.": "ይህ ታብሌት ለእርስዎ ገና አልተዘጋጀም። QR ኮድዎን ስካን ያድርጉ።",
+  "Put your own icon on the Home screen: browser menu ⋮, then “Install app” or “Add to Home screen”.":
+    "የራስዎን አዶ በመነሻ ገጹ ላይ ያድርጉ፦ የብራውዘሩ ሜኑ ⋮፣ ከዚያ “Install app” ወይም “Add to Home screen”።",
   "Sign in with your PIN": "በፒንዎ ይግቡ",
 };
