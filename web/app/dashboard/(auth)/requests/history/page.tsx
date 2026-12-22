@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/page-header";
-import { RequestsHistory } from "@/components/requests/requests-list";
+import { RequestsHistory } from "@/components/requests/requests-history";
 
 export default function RequestsHistoryPage() {
   return (

@@ -247,4 +247,18 @@ export const buyingForms: Record<string, string> = {
   "Purchase requests": "የግዢ ጥያቄዎች",
   "Still waiting": "ገና እየጠበቀ",
   "No requests in this time.": "በዚህ ጊዜ ጥያቄ የለም።",
+  // History & report: the steps of one request
+  "Asked": "ተጠየቀ",
+  "{store} said OK": "{store} ፈቀደ",
+  "Waiting for {store}": "{store}ን እየጠበቀ",
+  "Owner said OK": "ባለቤቱ ፈቀደ",
+  "Owner said OK · items moved": "ባለቤቱ ፈቀደ · እቃዎቹ ተዛውረዋል",
+  "Waiting to be bought": "እስኪገዛ እየጠበቀ",
+  "F&B manager checked": "የምግብና መጠጥ ኃላፊ አረጋገጠ",
+  "Owner's final OK · in the store": "ባለቤቱ መጨረሻ ፈቀደ · ስቶር ገብቷል",
+  "Received · in the store": "ተቀብሏል · ስቶር ገብቷል",
+  "Waiting to be received": "እስኪቀበሉት እየጠበቀ",
+  "Asked for {n} {unit}": "የተጠየቀው {n} {unit}",
+  "+{n} more": "+{n} ተጨማሪ",
+  "Kind": "ዓይነት",
 };

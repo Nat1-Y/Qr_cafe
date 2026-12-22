@@ -1,15 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/lib/i18n/toast";
 
-import { CheckCircle2Icon, ClockIcon, ShoppingCartIcon, TruckIcon } from "@/components/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StoreRequests, StockLocations, type StoreRequest } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
-import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
-import { StoreStat } from "@/components/store/store-cards";
+import { type Tone } from "@/components/layout/sidebar/nav-data";
 import { placeTones } from "@/components/store/store-theme";
 import { EmptyBox, RequestCard, useRequestActions } from "./request-card";
 
@@ -108,68 +106,5 @@ export function CardGrid({
       )}
       {dialog}
     </>
-  );
-}
-
-// ── History & report ─────────────────────────────────────────────────────
-
-type Period = "week" | "month" | "all";
-type KindTab = "all" | "item" | "purchase";
-
-const since = (p: Period) => {
-  if (p === "all") return 0;
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  if (p === "week") d.setDate(d.getDate() - 6);
-  else d.setDate(1);
-  return d.getTime();
-};
-
-export function RequestsHistory() {
-  const { rows, reload } = useRequestList("all");
-  const placeTone = usePlaceTones();
-  const [period, setPeriod] = useState<Period>("month");
-  const [kind, setKind] = useState<KindTab>("all");
-
-  const inPeriod = useMemo(
-    () => (rows ?? []).filter((r) => new Date(r.created_at).getTime() >= since(period)),
-    [rows, period],
-  );
-  const shown = inPeriod.filter((r) => kind === "all" || r.kind === kind);
-  const n = {
-    item: inPeriod.filter((r) => r.kind === "item").length,
-    purchase: inPeriod.filter((r) => r.kind === "purchase").length,
-    finished: inPeriod.filter((r) => r.status === "done" || r.status === "received").length,
-    open: inPeriod.filter((r) => !["done", "received", "cancelled"].includes(r.status)).length,
-  };
-
-  return (
-    <div className="space-y-6">
-      <PillTabs<Period>
-        value={period}
-        onChange={setPeriod}
-        tabs={[
-          { key: "week", label: "This week" },
-          { key: "month", label: "This month" },
-          { key: "all", label: "All time" },
-        ]}
-      />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StoreStat label="Item requests" value={rows ? n.item : "…"} icon={TruckIcon} tone={tones.sky} />
-        <StoreStat label="Purchase requests" value={rows ? n.purchase : "…"} icon={ShoppingCartIcon} tone={tones.lilac} />
-        <StoreStat label="Finished" value={rows ? n.finished : "…"} icon={CheckCircle2Icon} tone={tones.mint} />
-        <StoreStat label="Still waiting" value={rows ? n.open : "…"} icon={ClockIcon} tone={tones.sun} />
-      </div>
-      <PillTabs<KindTab>
-        value={kind}
-        onChange={setKind}
-        tabs={[
-          { key: "all", label: "All" },
-          { key: "item", label: "Item requests" },
-          { key: "purchase", label: "Purchase requests" },
-        ]}
-      />
-      <CardGrid rows={rows === null ? null : shown} reload={reload} placeTone={placeTone} empty="No requests in this time." />
-    </div>
   );
 }
