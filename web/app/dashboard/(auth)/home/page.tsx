@@ -59,35 +59,35 @@ function linkHref(area: NavArea, item: NavLink) {
 function AreaRow({ area }: { area: NavArea }) {
   const single = area.items.length === 1;
   return (
-    <div className="flex gap-3">
+    <div className="flex items-stretch gap-3">
+      {/* Left: this area's pages, small and quiet. */}
+      <ul className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-1">
+        {area.items.map((item) => (
+          <li key={item.href}>
+            <Link
+              href={linkHref(area, item)}
+              className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] leading-snug text-foreground/75 outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-white/70">
+              <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", area.tone.dot)} />
+              <span className="min-w-0 flex-1 truncate">{single ? area.blurb : item.title}</span>
+              <ChevronRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/70" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {/* Right: the bold card, as big and bright as before. */}
       <Link
         href={area.home ?? area.items[0].href}
         className={cn(
-          "flex w-[7.5rem] shrink-0 flex-col justify-between gap-3 rounded-card p-3.5 text-white shadow-soft outline-none",
-          "focus-visible:ring-4 focus-visible:ring-ring active:brightness-110",
+          "relative flex aspect-[4/3] w-[48%] shrink-0 flex-col justify-between self-center overflow-hidden rounded-card p-4 text-white outline-none",
+          "shadow-soft transition-[filter] duration-300 active:brightness-110 focus-visible:ring-4 focus-visible:ring-ring",
           area.tone.bold,
         )}>
-        <span className="grid size-10 place-items-center rounded-2xl bg-white/20">
-          <area.icon className="size-5" />
+        <span aria-hidden className="pointer-events-none absolute -top-8 -right-8 size-24 rounded-full bg-white/10" />
+        <span className="grid size-11 place-items-center rounded-2xl bg-white/20">
+          <area.icon className="size-6" />
         </span>
-        <span className="text-[15px] leading-tight font-semibold">{area.title}</span>
+        <span className="text-base leading-tight font-semibold">{area.title}</span>
       </Link>
-      <ul className="flex min-w-0 flex-1 flex-col justify-center divide-y divide-border/60 rounded-card bg-card px-1 shadow-soft">
-        {area.items.map((item) => {
-          const Icon = item.icon ?? area.icon;
-          return (
-            <li key={item.href}>
-              <Link
-                href={linkHref(area, item)}
-                className="flex min-h-12 items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted">
-                <Icon className={cn("size-[18px] shrink-0", area.tone.ink)} />
-                <span className="min-w-0 flex-1 truncate">{single ? area.blurb : item.title}</span>
-                <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
     </div>
   );
 }
@@ -113,7 +113,7 @@ export default function HomePage() {
       </h1>
 
       {/* Phone: cards with their pages listed beside them. */}
-      <nav aria-label="Places" className="space-y-3 md:hidden">
+      <nav aria-label="Places" className="space-y-4 md:hidden">
         {areas === null
           ? [...Array(5)].map((_, i) => <Skeleton key={i} className="h-28 rounded-card" />)
           : areas.map((a) => <AreaRow key={a.title} area={a} />)}
