@@ -285,6 +285,8 @@ export const money: Record<string, string> = {
   "Make report": "ሪፖርት አውጣ",
   "End of day report": "የቀን መዝጊያ ሪፖርት",
   "End of day report ·": "የቀን መዝጊያ ሪፖርት ·",
+  "Z report": "ዜድ ሪፖርት",
+  "Each day's sales, ready to print.": "የየቀኑ ሽያጭ፣ ለማተም ዝግጁ።",
   "What sold": "የተሸጠው",
   "Sales by type": "ሽያጭ በአይነት",
   "Busy times": "የተጨናነቀ ሰዓት",

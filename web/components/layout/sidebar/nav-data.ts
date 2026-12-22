@@ -247,6 +247,14 @@ export const fbControlLink: NavLink = {
   icon: ShieldCheckIcon,
 };
 
+// The F&B manager's Z report: each day's sales, ready to print.
+export const fbZReportLink: NavLink = {
+  title: "Z report",
+  href: "/dashboard/reports/z-report",
+  icon: ReceiptTextIcon,
+  resource: "reports",
+};
+
 // The F&B manager checks bought goods, when the business has "F&B manager
 // checks purchases" on (platform admin → Businesses).
 export const fbCheckLink: NavLink = {
@@ -299,6 +307,7 @@ export function visibleNav(): VisibleNav {
   if (role === "fb_manager") top.push(fbOverviewLink);
   if (role === "fb_manager" && fbCheckOn()) top.push(fbCheckLink);
   if (role === "fb_manager") top.push(fbControlLink);
+  if (role === "fb_manager" && allowed(fbZReportLink)) top.push(fbZReportLink);
   if (allowed(homeLink)) top.push(homeLink);
 
   const areas = ownerAreas

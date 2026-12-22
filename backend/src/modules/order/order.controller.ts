@@ -621,6 +621,8 @@ export class OrderController {
   @ApiOperation({ summary: "Generate Z-report for a date range" })
   @ApiQuery({ name: "start_date", required: false, description: "ISO date string (YYYY-MM-DD)" })
   @ApiQuery({ name: "end_date", required: false, description: "ISO date string (YYYY-MM-DD)" })
+  // The Z report page lives under Reports: "Reports" on is enough to read it.
+  @AlsoReadWith("reports")
   @Get("z-report")
   async getZReport(@Query() query: any) {
     await refuseSectionCashier();
