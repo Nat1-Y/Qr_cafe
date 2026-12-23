@@ -39,9 +39,13 @@ import { guest } from "./helpers/guest";
 interface Call {
   method: string;
   body: Record<string, any>;
+  /** Telegram refused it (failOnce): not a message the chat got. */
+  failed?: boolean;
 }
 const calls: Call[] = [];
 const blocked = new Set<string>();
+/** Chats whose next sendMessage fails once (Telegram having a bad moment). */
+const failOnce = new Set<string>();
 const groupAdmins = new Set<number>();
 let nextMessageId = 1;
 let tg: Server;
@@ -58,6 +62,11 @@ async function startFakeTelegram(): Promise<string> {
         res.writeHead(status, { "Content-Type": "application/json" });
         res.end(JSON.stringify(payload));
       };
+      if (method === "sendMessage" && failOnce.has(String(body.chat_id))) {
+        failOnce.delete(String(body.chat_id));
+        calls[calls.length - 1].failed = true;
+        return send(500, { ok: false, error_code: 500, description: "Internal Server Error" });
+      }
       if (method === "sendMessage" && blocked.has(String(body.chat_id))) {
         return send(403, { ok: false, error_code: 403, description: "Forbidden: bot was blocked by the user" });
       }
@@ -76,7 +85,7 @@ async function startFakeTelegram(): Promise<string> {
 }
 
 const sentTo = (chatId: string | number) =>
-  calls.filter((c) => c.method === "sendMessage" && String(c.body.chat_id) === String(chatId)).map((c) => c.body as { text: string; reply_markup?: any });
+  calls.filter((c) => c.method === "sendMessage" && !c.failed && String(c.body.chat_id) === String(chatId)).map((c) => c.body as { text: string; reply_markup?: any });
 const lastTo = (chatId: string | number) => sentTo(chatId).at(-1);
 const clearCalls = () => (calls.length = 0);
 
@@ -331,8 +340,10 @@ describe("live alerts", () => {
     expect(kitchen).toContain("No onion");
     expect(kitchen).not.toContain("Macchiato");
 
-    // People don't get QR orders unless they switch it on.
-    expect(sentTo(OWNER_CHAT)).toHaveLength(0);
+    // People don't get the "New QR order" alert unless they switch it on (the
+    // owner's order record is a different message; see "owner's order record").
+    expect(sentTo(OWNER_CHAT).some((m) => m.text.includes("New QR order"))).toBe(false);
+    expect(sentTo(MANAGER_CHAT)).toHaveLength(0);
 
     // The same order pushed again (a retry, a second server) is not sent twice.
     clearCalls();
@@ -363,6 +374,150 @@ describe("live alerts", () => {
   });
 });
 
+// ── the owner's order record ────────────────────────────────────────────────
+
+describe("owner's order record", () => {
+  const record = (text: string) => sentTo(OWNER_CHAT).filter((m) => m.text.includes(text));
+
+  const waiterOrder = async (f: BranchFixture, table: number, quantity = 1) => {
+    const res = await http()
+      .post("/api/orders/cafe")
+      .set("X-Device-Token", f.deviceToken)
+      .send({
+        employee_id: f.waiterId,
+        waiter_id: f.waiterId,
+        created_by_id: f.waiterId,
+        type: "cafe",
+        table_number: table,
+        items: [{ menu_item_id: f.items.macchiato, menu_item_name: "Macchiato", quantity, unit_price: 60, subtotal: 60 * quantity, main_category: "barista", item_type: "beverage" }],
+        total_amount: 60 * quantity,
+      })
+      .expect(201);
+    return res.body.data.order as { id: string; order_number: number };
+  };
+
+  const tillSync = (f: BranchFixture, list: Array<{ id: string; status: string; table: number }>) =>
+    http()
+      .post("/api/orders/sync")
+      .set("X-Device-Token", f.deviceToken)
+      .set("X-App-Client", "tauri-pos-app")
+      .send({
+        orders: list.map((o) => ({
+          id: o.id, employee_id: f.waiterId, waiter_id: f.waiterId, type: "cafe", status: o.status, table_number: o.table,
+          created_at: new Date().toISOString(), total_amount: 150,
+          items: [{ id: randomUUID(), menu_item_id: f.items.firfir, quantity: 1, unit_price: 150, subtotal: 150 }],
+        })),
+        payments: [],
+      })
+      .expect(201);
+
+  it("a waiter's order reaches the owner at once: table, items with prices, total", async () => {
+    const o = await waiterOrder(A, 2, 2);
+    await settle();
+    const [msg] = record(`Order #${o.order_number}`);
+    expect(msg.text).toContain(`New Order #${o.order_number}`);
+    expect(msg.text).toContain("Telegram Café");
+    expect(msg.text).toContain("Table 2");
+    expect(msg.text).toContain("2 × Macchiato — 120 ETB");
+    expect(msg.text).toContain("Total: <b>120 ETB</b>");
+    // Owner only: managers and groups never get it.
+    expect(sentTo(MANAGER_CHAT).some((m) => m.text.includes(`#${o.order_number}`))).toBe(false);
+    expect(sentTo(STAFF_GROUP).some((m) => m.text.includes(`#${o.order_number}`))).toBe(false);
+
+    // Never twice: a repeated push and the scheduler both find it sent.
+    clearCalls();
+    app.get(TelegramNotifier).orderCreated(o);
+    await settle();
+    await tick();
+    expect(record(`#${o.order_number}`)).toHaveLength(0);
+  });
+
+  it("items added later get their own message, with who added them and the new total", async () => {
+    const o = await waiterOrder(A, 3);
+    await settle();
+    clearCalls();
+    await http()
+      .post(`/api/orders/${o.id}/items`)
+      .set("X-Device-Token", A.deviceToken)
+      .send({
+        updated_by: A.waiterId,
+        addition_id: randomUUID(),
+        items: [{ menu_item_id: A.items.firfir, menu_item_name: "Firfir", quantity: 1, unit_price: 150, subtotal: 150, main_category: "kitchen", item_type: "food" }],
+      })
+      .expect(201);
+    await settle();
+    const [msg] = record(`Added to Order #${o.order_number}`);
+    expect(msg.text).toContain("1 × Firfir — 150 ETB");
+    expect(msg.text).toContain("Order total now: <b>210 ETB</b>");
+  });
+
+  it("orders a till syncs later are recorded too, cancelled ones included", async () => {
+    const open = randomUUID();
+    const cancelled = randomUUID();
+    await tillSync(A, [
+      { id: open, status: "pending", table: 8 },
+      { id: cancelled, status: "cancelled", table: 9 },
+    ]);
+    await settle();
+    const texts = sentTo(OWNER_CHAT).map((m) => m.text);
+    expect(texts.some((x) => x.includes("Table 8") && x.includes("1 × Firfir — 150 ETB"))).toBe(true);
+    expect(texts.some((x) => x.includes("Table 9") && x.includes("This order is cancelled."))).toBe(true);
+
+    // The same sync again (a till retrying) sends nothing new.
+    clearCalls();
+    await tillSync(A, [{ id: open, status: "pending", table: 8 }]);
+    await settle();
+    await tick();
+    expect(sentTo(OWNER_CHAT).some((m) => m.text.includes("Table 8"))).toBe(false);
+  });
+
+  it("deleting the order in the app leaves the Telegram message alone", async () => {
+    const o = await waiterOrder(A, 4);
+    await settle();
+    expect(record(`New Order #${o.order_number}`)).toHaveLength(1);
+    await db.delete(orders).where(eq(orders.id, o.id));
+    await tick();
+    expect(calls.some((c) => c.method === "deleteMessage" || c.method === "editMessageText")).toBe(false);
+  });
+
+  it("a send Telegram refused is tried again on the next tick, once", async () => {
+    failOnce.add(String(OWNER_CHAT));
+    const o = await waiterOrder(A, 5);
+    await settle();
+    expect(record(`New Order #${o.order_number}`)).toHaveLength(0);
+    await tick();
+    expect(record(`New Order #${o.order_number}`)).toHaveLength(1);
+    await tick();
+    expect(record(`New Order #${o.order_number}`)).toHaveLength(1);
+  });
+
+  it("the owner can switch it off; another business's orders never reach this owner", async () => {
+    const other = await seedBranch({ name: "Someone Else's Café" });
+    await waiterOrder(other, 6);
+    await settle();
+    await tick();
+    expect(sentTo(OWNER_CHAT).some((m) => m.text.includes("Someone Else"))).toBe(false);
+
+    const owner = await linkFor(OWNER_CHAT);
+    await asOwner(http().patch(`/api/telegram/links/${owner.id}`)).send({ alerts: { order_log: false } }).expect(200);
+    clearCalls();
+    const o = await waiterOrder(A, 6);
+    await settle();
+    await tick();
+    expect(record(`#${o.order_number}`)).toHaveLength(0);
+    await asOwner(http().patch(`/api/telegram/links/${owner.id}`)).send({ alerts: { order_log: true } }).expect(200);
+  });
+
+  it("a manager can't switch the owner-only record on for themselves", async () => {
+    const res = await asManager(http().get("/api/telegram")).expect(200);
+    const mine = (res.body.data.links as Array<{ chat_id: string; alerts: Record<string, boolean> }>).find((l) => String(l.chat_id) === String(MANAGER_CHAT));
+    if (mine) expect(mine.alerts.order_log ?? false).toBe(false);
+    const o = await waiterOrder(A, 7);
+    await settle();
+    expect(sentTo(MANAGER_CHAT).some((m) => m.text.includes(`#${o.order_number}`))).toBe(false);
+  });
+});
+
 // ── the scheduler ───────────────────────────────────────────────────────────
 
 describe("scheduled checks", () => {
@@ -377,7 +532,8 @@ describe("scheduled checks", () => {
     await tick();
     const owner = sentTo(OWNER_CHAT).map((m) => m.text);
     expect(owner.some((x) => x.includes("Order cancelled") && x.includes("#501") && x.includes("900 ETB"))).toBe(true);
-    expect(owner.some((x) => x.includes("#502"))).toBe(false);
+    // Under the limit: no cancel alert (it is still in the owner's order record).
+    expect(owner.some((x) => x.includes("Order cancelled") && x.includes("#502"))).toBe(false);
     // The manager (Amharic) gets it too: their role may see reports.
     expect(sentTo(MANAGER_CHAT).some((m) => m.text.includes("ኦርደር ተሰርዟል"))).toBe(true);
 

@@ -53,6 +53,7 @@ kitchen) can't connect a personal chat; they use the groups.
 | New expenses | People | An expense ≥ the limit (default 1,000 ETB). |
 | Till offline / back | People | A till is quiet for 30 minutes during opening hours, and when it is back. |
 | Requests to approve | Owner only | A till asks to clear its data. **Approve / Reject** buttons work from Telegram. |
+| Every order (record) | Owner only (on by default; switch off per chat) | Each order the moment it reaches the server, from the waiter app, the web, a QR guest or a till's sync (cancelled ones too): branch, table, waiter, time, each item with its price, total. Items added later get their own message with who added them. The bot never deletes these, so the record stays after an order is cancelled or deleted in the app (Settings › Data management, a till's "clear data"). A send Telegram refused is tried again on the next check (once a minute). |
 | New QR orders | Staff group (people: off by default) | A guest's paid QR order. |
 | Call waiter / bill | Staff group | With an **"I'm going"** button that also clears the request on the staff screens. |
 | Orders waiting too long | Off by default | Only useful if staff mark orders as served. |
@@ -78,6 +79,12 @@ Ethiopian calendar). The Amharic text is in
 - Tables (migration `0027_telegram`): `telegram_links`, `telegram_link_codes`,
   `telegram_sent` (the "sent once" log, cleared after 45 days).
 - Live alerts come from `OrdersGateway` (new order, items added, call waiter).
+- The owner's order record is `telegram-order-log.service.ts`: sent live from
+  `OrdersGateway` (`notifyNewOrder`, `notifyItemsAdded`, and
+  `notifyOrdersArrived` for a till's sync), and `TelegramWatcher` resends
+  anything from the last 20 minutes that Telegram did not take. Each chat's
+  copy is claimed in `telegram_sent` (`olog:<order>:<chat>`,
+  `oadd:<addition>:<chat>`) only after Telegram accepted it.
   Everything that arrives through till sync or depends on time is checked by
   `TelegramWatcher` once a minute (`TELEGRAM_TICK_MS`, 0 = off).
 - Tests: `backend/test/telegram.e2e.spec.ts` runs against a fake Telegram
