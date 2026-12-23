@@ -154,6 +154,31 @@ export class MenuController {
     };
   }
 
+  @ApiOperation({ summary: "Change a main category's name" })
+  @ApiParam({ name: "id", required: true })
+  @Put("main-categories/:id")
+  async updateMainCategory(@Param("id") id: string, @Body() body: any) {
+    const mainCategory = await this.menuService.updateMainCategory(id, body);
+    return {
+      status: "success",
+      message: "Section saved",
+      data: { mainCategories: [mainCategory], count: 1 },
+    };
+  }
+
+  @ApiOperation({ summary: "Delete a main category; its items move (move_to=<slug>) or go too (items=delete)" })
+  @ApiParam({ name: "id", required: true })
+  @ApiQuery({ name: "move_to", required: false })
+  @ApiQuery({ name: "items", required: false })
+  @Delete("main-categories/:id")
+  async deleteMainCategory(@Param("id") id: string, @Query() query: any) {
+    const data = await this.menuService.deleteMainCategory(id, {
+      items: query.items,
+      move_to: query.move_to,
+    });
+    return { status: "success", message: "Section deleted", data };
+  }
+
   @ApiOperation({ summary: "Get cafe menu items" })
   @ApiOkResponse({ type: MenuItemsResponseDto })
   @Get("cafe")

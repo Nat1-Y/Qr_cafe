@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@/lib/i18n/toast";
-import { ArrowLeftIcon, PlusIcon, SmartphoneIcon, UploadIcon, UtensilsIcon } from "@/components/icons";
+import { ArrowLeftIcon, PencilIcon, PlusIcon, SmartphoneIcon, Trash2Icon, UploadIcon, UtensilsIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/input";
@@ -35,6 +35,7 @@ import { MenuItemCard } from "@/components/menu/menu-item-card";
 import { ItemDialog } from "@/components/menu/item-dialog";
 import { RecipeDialog } from "@/components/menu/recipe-dialog";
 import { SectionDialog } from "@/components/menu/section-dialog";
+import { DeleteSectionDialog, RenameSectionDialog } from "@/components/menu/section-edit-dialogs";
 import { SectionPicture, SectionTile, TileShine } from "@/components/menu/section-tile";
 import type { MenuItem, RecipeInfo } from "@/components/menu/menu-theme";
 
@@ -74,6 +75,10 @@ function MenuSections() {
   const [recipeItem, setRecipeItem] = useState<{ id: string; name: string } | null>(null);
   const [toDelete, setToDelete] = useState<MenuItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [renaming, setRenaming] = useState<MenuSection | null>(null);
+  const [deletingSection, setDeletingSection] = useState<MenuSection | null>(null);
+  // A new key each time a section form opens, so it starts fresh.
+  const [sectionFormKey, setSectionFormKey] = useState(0);
 
   const loadRecipes = useCallback(
     () =>
@@ -195,6 +200,7 @@ function MenuSections() {
   );
 
   const openItems = open ? (itemsBySection[open] ?? []) : [];
+  const openSection = open ? allSections.find((s) => s.slug === open) : undefined;
 
   return (
     <div className="space-y-6">
@@ -253,6 +259,30 @@ function MenuSections() {
             </div>
             <SectionPicture name={nameOf(open)} className="hidden size-10 shrink-0 sm:block" />
           </div>
+          {openSection?.id && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                className="h-12 px-5 text-base [&_svg]:size-5"
+                onClick={() => {
+                  setSectionFormKey((k) => k + 1);
+                  setRenaming(openSection);
+                }}>
+                <PencilIcon />
+                Change name
+              </Button>
+              <Button
+                variant="outline"
+                className="h-12 px-5 text-base text-destructive hover:text-destructive [&_svg]:size-5"
+                onClick={() => {
+                  setSectionFormKey((k) => k + 1);
+                  setDeletingSection(openSection);
+                }}>
+                <Trash2Icon />
+                Delete section
+              </Button>
+            </div>
+          )}
           {openItems.length > 0 ? (
             <div className={ITEM_GRID}>{openItems.map((it) => card(it))}</div>
           ) : (
@@ -342,6 +372,28 @@ function MenuSections() {
         sections={allSections}
         onAdded={(s) => {
           load().then(() => goTo(s.slug));
+        }}
+      />
+
+      <RenameSectionDialog
+        key={`rename-${sectionFormKey}`}
+        section={renaming}
+        sections={allSections}
+        onOpenChange={(v) => !v && setRenaming(null)}
+        onSaved={load}
+      />
+
+      <DeleteSectionDialog
+        key={`delete-${sectionFormKey}`}
+        section={deletingSection}
+        itemCount={deletingSection ? (itemsBySection[deletingSection.slug]?.length ?? 0) : 0}
+        sections={sections}
+        colors={colors}
+        onOpenChange={(v) => !v && setDeletingSection(null)}
+        onDeleted={() => {
+          setDeletingSection(null);
+          goTo(null);
+          load();
         }}
       />
 

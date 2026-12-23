@@ -34,6 +34,11 @@ export const Menu = {
   remove: (id: string) => apiFetch(`/menu/${id}`, del),
   toggle: (id: string) => apiFetch(`/menu/${id}/toggle-availability`, { method: "POST" }),
   createDepartment: (b: any) => apiFetch("/menu/main-categories", j(b)),
+  // Rename a section (its slug stays, so cashiers and printers keep working).
+  updateDepartment: (id: string, b: { name: string }) => apiFetch(`/menu/main-categories/${id}`, put(b)),
+  // Delete a section; its items move ({ move_to: slug }) or go too ({ items: "delete" }).
+  removeDepartment: (id: string, how: { move_to?: string; items?: "delete" } = {}) =>
+    apiFetch(`/menu/main-categories/${id}?${new URLSearchParams(how as Record<string, string>)}`, del),
 };
 
 /** One item sold from one store. Amounts are in the small unit (base_unit). */

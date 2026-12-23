@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { db, type DbTx } from "../../db/drizzle";
 import { categories } from "../../db/tables/categories.table";
@@ -503,6 +503,117 @@ export class MenuService {
       .returning();
 
     return category;
+  }
+
+  // The menu items of one section. An item may hold the section's slug or its
+  // name ("Hot_drinks" and "hot-drinks" are the same), like the web's sectionKeyOf.
+  private async itemsOfSection(section: { slug: string; name: string }, tx: DbTx | typeof db = db) {
+    const keys = new Set([slugify(section.slug), slugify(section.name)].filter(Boolean));
+    const rows = await tx
+      .select({ id: menuItems.id, main_category: menuItems.main_category })
+      .from(menuItems)
+      .where(
+        and(
+          eq(menuItems.branch_id, requireBranchId()),
+          sql`${menuItems.main_category} is not null and trim(${menuItems.main_category}) <> ''`,
+        ),
+      );
+    return rows.filter((r) => keys.has(slugify(String(r.main_category))));
+  }
+
+  private async findMainCategory(id: string) {
+    const [section] = await db
+      .select()
+      .from(mainCategories)
+      .where(and(eq(mainCategories.id, id), eq(mainCategories.branch_id, requireBranchId())))
+      .limit(1);
+    if (!section) throw new NotFoundException("We couldn't find that section.");
+    return section;
+  }
+
+  // Change a section's name. Its slug stays, so cashiers, printers and tablets
+  // that use this section keep working. Items saved with the old name move to
+  // the slug, so they stay in the section.
+  async updateMainCategory(id: string, payload: any) {
+    const section = await this.findMainCategory(id);
+    const name = payload?.name === undefined ? section.name : String(payload.name).trim();
+    if (!name) throw new BadRequestException("Write the name of the section.");
+    if (name.length > 100) throw new BadRequestException("The section name is too long.");
+
+    const others = await db
+      .select({ id: mainCategories.id, name: mainCategories.name })
+      .from(mainCategories)
+      .where(and(eq(mainCategories.branch_id, requireBranchId()), eq(mainCategories.is_active, true)));
+    if (others.some((s) => s.id !== id && s.name.trim().toLowerCase() === name.toLowerCase())) {
+      throw new BadRequestException("You already have this section.");
+    }
+
+    const moved: string[] = [];
+    const updated = await db.transaction(async (tx) => {
+      for (const item of await this.itemsOfSection(section, tx)) {
+        if (item.main_category === section.slug) continue;
+        await tx
+          .update(menuItems)
+          .set({ main_category: section.slug, updated_at: new Date() })
+          .where(and(eq(menuItems.id, item.id), eq(menuItems.branch_id, requireBranchId())));
+        moved.push(item.id);
+      }
+      const [row] = await tx
+        .update(mainCategories)
+        .set({
+          name,
+          ...(payload?.display_order !== undefined ? { display_order: Number(payload.display_order) || 0 } : {}),
+          updated_at: new Date(),
+        })
+        .where(and(eq(mainCategories.id, id), eq(mainCategories.branch_id, requireBranchId())))
+        .returning();
+      return row;
+    });
+
+    for (const itemId of moved) {
+      const full = await this.findById(itemId);
+      if (full) await emitUpdated(db, "menu_item", "MENU_ITEM_UPDATED", full as any);
+    }
+    return updated;
+  }
+
+  // Delete a section. When it still has items the owner says what happens to
+  // them: move_to = another section's slug, or items = "delete" (same as the
+  // item's own Delete button: old orders stay).
+  async deleteMainCategory(id: string, options: { items?: string; move_to?: string } = {}) {
+    const section = await this.findMainCategory(id);
+    const items = await this.itemsOfSection(section);
+    const moveTo = String(options.move_to ?? "").trim();
+    const deleteItems = options.items === "delete";
+
+    let target: { slug: string } | undefined;
+    if (items.length > 0 && !deleteItems) {
+      if (!moveTo) throw new BadRequestException("This section still has items. Move them or delete them first.");
+      [target] = await db
+        .select({ slug: mainCategories.slug })
+        .from(mainCategories)
+        .where(and(eq(mainCategories.branch_id, requireBranchId()), eq(mainCategories.slug, moveTo)))
+        .limit(1);
+      if (!target || target.slug === section.slug) throw new BadRequestException("Pick another section for the items.");
+    }
+
+    if (deleteItems) {
+      for (const item of items) await this.delete(item.id);
+    } else if (target) {
+      await db
+        .update(menuItems)
+        .set({ main_category: target.slug, updated_at: new Date() })
+        .where(and(eq(menuItems.branch_id, requireBranchId()), inArray(menuItems.id, items.map((i) => i.id))));
+      for (const item of items) {
+        const full = await this.findById(item.id);
+        if (full) await emitUpdated(db, "menu_item", "MENU_ITEM_UPDATED", full as any);
+      }
+    }
+
+    await db
+      .delete(mainCategories)
+      .where(and(eq(mainCategories.id, id), eq(mainCategories.branch_id, requireBranchId())));
+    return { id, items: items.length, moved_to: target?.slug ?? null, items_deleted: deleteItems ? items.length : 0 };
   }
 
   // Insert a main_categories row for this branch when one doesn't exist yet.
