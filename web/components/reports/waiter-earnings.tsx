@@ -1,6 +1,6 @@
 "use client";
 
-import { tn } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "@/lib/i18n/toast";
 import {
@@ -9,6 +9,7 @@ import {
   PhoneIcon,
   ReceiptTextIcon,
   RefreshCw,
+  SendIcon,
   StarIcon,
   UsersIcon,
   Wallet,
@@ -33,6 +34,7 @@ import { getItemSubtotal } from "@/lib/reports";
 import { isAllAccessRole } from "@/lib/permissions";
 import { roleLabel } from "@/lib/auth";
 import { friendlyError } from "@/lib/errors";
+import { apiFetch } from "@/lib/api";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -51,6 +53,11 @@ type WaiterOrder = {
 };
 
 type SoldItem = { name: string; qty: number; money: number };
+
+// Bank receipt money for one waiter (only when the owner turned on
+// "Waiters send bank receipts"): cash to get, verified receipts sent, left.
+type ReceiptMoney = { id: string; name: string; cash: number; sent: number; left: number };
+type AccountTotal = { method: string; account: string; name: string; label: string; amount: number };
 
 type WaiterRow = {
   id: string;
@@ -275,11 +282,12 @@ function Number2({ label, value, tone = "" }: { label: string; value: string; to
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 /**
- * Waiter earnings from their orders: each waiter's orders, sales and money
- * still to pay. Shown when the owner hasn't turned on "Waiters send bank
- * receipts" (Settings › Order rules); see app/dashboard/(auth)/reports/waiters.
+ * Waiter earnings: each waiter's orders, sales and money still to pay, and
+ * every order they took (open now, then before). When the owner turned on
+ * "Waiters send bank receipts" (Settings › Order rules), each waiter also
+ * shows the money to get, receipts sent and amount left.
  */
-export function WaiterEarningsByOrders() {
+export function WaiterEarnings({ receipts = false }: { receipts?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [orders, setOrders] = useState<any[]>([]);
@@ -287,8 +295,30 @@ export function WaiterEarningsByOrders() {
   const [dateRange, setDateRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
   const [viewingLabel, setViewingLabel] = useState("Today");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [receiptMoney, setReceiptMoney] = useState<Map<string, ReceiptMoney>>(() => new Map());
+  const [receiptTotal, setReceiptTotal] = useState<ReceiptMoney | null>(null);
+  // Café accounts for the open waiter, tagged with the waiter + dates they belong to.
+  const [accountsFor, setAccountsFor] = useState<{ key: string; list: AccountTotal[] } | null>(null);
+
+  const fetchReceipts = async (range: DateRange) => {
+    if (!receipts) return;
+    const from = range.from || todayIso();
+    const to = range.to || from;
+    try {
+      const res = await apiFetch<{ data: { waiters: ReceiptMoney[]; all: ReceiptMoney } }>(
+        `/receipt-checks/waiters?from=${from}&to=${to}`,
+      );
+      setReceiptMoney(new Map((res.data?.waiters ?? []).map((w) => [String(w.id), w])));
+      setReceiptTotal(res.data?.all ?? null);
+    } catch {
+      // The orders still show; only the receipt numbers are missing.
+      setReceiptMoney(new Map());
+      setReceiptTotal(null);
+    }
+  };
 
   const fetchData = async (range: DateRange) => {
+    const receiptsLoad = fetchReceipts(range);
     const [ord, users] = await Promise.all([
       // Company-account orders are paid later on their own account, so they
       // are not counted as a waiter's money here.
@@ -301,6 +331,7 @@ export function WaiterEarningsByOrders() {
     ]);
     setOrders(Array.isArray(ord) ? ord : []);
     setStaff(Array.isArray(users) ? users : []);
+    await receiptsLoad;
   };
 
   useEffect(() => {
@@ -350,6 +381,27 @@ export function WaiterEarningsByOrders() {
 
   const topId = waiters[0] && waiters[0].paid > 0 ? waiters[0].id : null;
   const open = waiters.find((w) => w.id === openId) ?? null;
+  const openReceipt = open ? receiptMoney.get(open.id) ?? null : null;
+  // In the waiter's details: orders still open first, then the ones from before.
+  const openNow = open ? open.orders.filter((o) => o.state === "unpaid") : [];
+  const before = open ? open.orders.filter((o) => o.state !== "unpaid") : [];
+
+  // Café accounts the waiter's receipts went to (only with bank receipts on).
+  const accountsKey = `${openId}|${dateRange.from}|${dateRange.to}`;
+  const accounts = accountsFor?.key === accountsKey ? accountsFor.list : null;
+  useEffect(() => {
+    if (!receipts || !openId) return;
+    let live = true;
+    const key = `${openId}|${dateRange.from}|${dateRange.to}`;
+    const from = dateRange.from || todayIso();
+    const to = dateRange.to || from;
+    apiFetch<{ data: { accounts?: AccountTotal[] } }>(`/receipt-checks/waiters/${openId}?from=${from}&to=${to}`)
+      .then((r) => live && setAccountsFor({ key, list: r.data?.accounts ?? [] }))
+      .catch(() => live && setAccountsFor({ key, list: [] }));
+    return () => {
+      live = false;
+    };
+  }, [receipts, openId, dateRange.from, dateRange.to]);
 
   return (
     <div className="space-y-6">
@@ -410,13 +462,23 @@ export function WaiterEarningsByOrders() {
               icon={ReceiptTextIcon}
               tone="text-primary"
             />
-            <StatTile
-              label="Waiters who worked"
-              value={totals.working.toLocaleString()}
-              hint={viewingLabel}
-              icon={UsersIcon}
-              tone="text-primary"
-            />
+            {receipts ? (
+              <StatTile
+                label="Left to send"
+                value={receiptTotal ? formatETB(receiptTotal.left) : "—"}
+                hint="Bank receipts, all waiters"
+                icon={SendIcon}
+                tone="text-warning"
+              />
+            ) : (
+              <StatTile
+                label="Waiters who worked"
+                value={totals.working.toLocaleString()}
+                hint={viewingLabel}
+                icon={UsersIcon}
+                tone="text-primary"
+              />
+            )}
           </div>
 
           <div className="space-y-3">
@@ -460,7 +522,15 @@ export function WaiterEarningsByOrders() {
 
                     <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
                       <Number2 label="Orders" value={w.orderCount.toLocaleString()} />
-                      <Number2 label="Items" value={w.itemCount.toLocaleString()} />
+                      {receipts ? (
+                        <Number2
+                          label="Left to send"
+                          value={formatETB(receiptMoney.get(w.id)?.left ?? 0)}
+                          tone={(receiptMoney.get(w.id)?.left ?? 0) > 0 ? "text-warning" : "text-muted-foreground"}
+                        />
+                      ) : (
+                        <Number2 label="Items" value={w.itemCount.toLocaleString()} />
+                      )}
                       <Number2 label="Money brought in" value={formatETB(w.paid)} tone="text-success" />
                       <Number2
                         label="Not paid yet"
@@ -537,6 +607,34 @@ export function WaiterEarningsByOrders() {
                   </p>
                 )}
 
+                {/* Bank receipts (only when waiters send receipts) */}
+                {receipts && (
+                  <section className="space-y-2">
+                    <h3 className="font-medium">Bank receipts</h3>
+                    <div className="bg-card shadow-soft grid grid-cols-3 gap-3 rounded-2xl p-4">
+                      <Number2 label="Money to get" value={formatETB(openReceipt?.cash ?? 0)} tone="text-success" />
+                      <Number2 label="Verified sent" value={formatETB(openReceipt?.sent ?? 0)} />
+                      <Number2
+                        label="Left to send"
+                        value={formatETB(openReceipt?.left ?? 0)}
+                        tone={(openReceipt?.left ?? 0) > 0 ? "text-warning" : "text-muted-foreground"}
+                      />
+                    </div>
+                    {accounts && accounts.length > 0 && (
+                      <div className="bg-card shadow-soft divide-border/60 divide-y rounded-2xl">
+                        {accounts.map((a) => (
+                          <div key={`${a.method}:${a.account || a.label}`} className="flex items-center px-4 py-2.5 text-sm">
+                            <span className="min-w-0 flex-1 truncate font-medium" data-no-translate>
+                              {a.label}
+                            </span>
+                            <span className="w-28 text-right font-semibold">{formatETB(a.amount)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
+
                 {/* What they sold */}
                 <section className="space-y-2">
                   <h3 className="font-medium">What they sold</h3>
@@ -560,51 +658,61 @@ export function WaiterEarningsByOrders() {
                   )}
                 </section>
 
-                {/* Their orders */}
-                <section className="space-y-2">
-                  <h3 className="font-medium">Their orders ({open.orders.length})</h3>
-                  {open.orders.length === 0 ? (
+                {/* Their orders: open now, then before */}
+                {open.orders.length === 0 ? (
+                  <section className="space-y-2">
+                    <h3 className="font-medium">Their orders</h3>
                     <p className="text-muted-foreground text-sm">No orders in these dates.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {open.orders.map((o) => {
-                        const badge = STATE_BADGE[o.state];
-                        return (
-                          <div
-                            key={o.id}
-                            className={`bg-card shadow-soft rounded-2xl p-4 text-sm ${
-                              o.state === "cancelled" ? "opacity-60" : ""
-                            }`}>
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="font-semibold">
-                                Order {o.number}
-                                <span className="text-muted-foreground ml-2 text-xs font-normal">
-                                  {timeText(o.time)}
-                                  {o.table ? ` · Table ${o.table}` : ""}
-                                  {o.fromQr ? " · From guest QR" : ""}
-                                </span>
-                              </p>
-                              <Badge variant={badge.variant} className="shrink-0">
-                                {badge.label}
-                              </Badge>
-                            </div>
-                            <p className="text-muted-foreground mt-1.5 line-clamp-3 text-xs">
-                              {o.itemsText || "No items"}
-                            </p>
-                            <p className={`mt-2 text-right font-semibold ${o.state === "cancelled" ? "line-through" : ""}`}>
-                              {formatETB(o.total)}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
+                  </section>
+                ) : (
+                  <>
+                    <OrderList title={t("Open now ({n})", { n: openNow.length })} orders={openNow} empty="No open orders now." />
+                    <OrderList title={t("Before ({n})", { n: before.length })} orders={before} empty="No orders from before." />
+                  </>
+                )}
               </div>
             </div>
           )}
         </SheetContent>
       </Sheet>
     </div>
+  );
+}
+
+function OrderList({ title, orders, empty }: { title: string; orders: WaiterOrder[]; empty: string }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="font-medium">{title}</h3>
+      {orders.length === 0 ? (
+        <p className="text-muted-foreground text-sm">{empty}</p>
+      ) : (
+        <div className="space-y-2">
+          {orders.map((o) => {
+            const badge = STATE_BADGE[o.state];
+            return (
+              <div key={o.id} className={`bg-card shadow-soft rounded-2xl p-4 text-sm ${o.state === "cancelled" ? "opacity-60" : ""}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold">
+                    Order {o.number}
+                    <span className="text-muted-foreground ml-2 text-xs font-normal">
+                      {timeText(o.time)}
+                      {o.table ? ` · Table ${o.table}` : ""}
+                      {o.fromQr ? " · From guest QR" : ""}
+                    </span>
+                  </p>
+                  <Badge variant={badge.variant} className="shrink-0">
+                    {badge.label}
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground mt-1.5 line-clamp-3 text-xs">{o.itemsText || "No items"}</p>
+                <p className={`mt-2 text-right font-semibold ${o.state === "cancelled" ? "line-through" : ""}`}>
+                  {formatETB(o.total)}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }

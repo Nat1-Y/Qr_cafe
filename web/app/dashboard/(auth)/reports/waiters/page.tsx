@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { WaiterEarningsByOrders } from "@/components/reports/waiter-earnings-orders";
-import { WaiterEarningsByReceipts } from "@/components/reports/waiter-earnings-receipts";
+import { WaiterEarnings } from "@/components/reports/waiter-earnings";
 import { Settings } from "@/lib/resources";
 
 /**
- * The owner's Waiters page. Businesses whose waiters send bank receipts
- * (owner switch "Waiters send bank receipts", Settings › Order rules) see each
- * waiter's receipt money; everyone else sees earnings from orders.
+ * The owner's Waiter earnings page: each waiter's money and every order they
+ * took. When the owner turned on "Waiters send bank receipts" (Settings ›
+ * Order rules), each waiter also shows their receipt money.
  */
 export default function WaiterEarningsPage() {
   const [receipts, setReceipts] = useState<boolean | null>(null);
@@ -21,5 +20,5 @@ export default function WaiterEarningsPage() {
   }, []);
 
   if (receipts === null) return <Skeleton className="h-96 w-full rounded-card" />;
-  return receipts ? <WaiterEarningsByReceipts /> : <WaiterEarningsByOrders />;
+  return <WaiterEarnings receipts={receipts} />;
 }
