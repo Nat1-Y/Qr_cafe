@@ -6,6 +6,7 @@ import { systemSettings } from "../../db/tables/system-settings.table";
 import { TelegramSender } from "./telegram-sender.service";
 import { TelegramLinksService } from "./telegram-links.service";
 import { TelegramReportsService, type BranchInfo } from "./telegram-reports.service";
+import { TelegramOrderLog } from "./telegram-order-log.service";
 import { isOpenAt, minutesOf, parseBranchSettings, type TelegramBranchSettings } from "./telegram-alerts";
 import { addDays, dayLabel, dayRange, localParts, mondayOf, rangeLabel, weekdayName, type LocalParts } from "./telegram-time";
 import {
@@ -52,6 +53,7 @@ export class TelegramWatcher implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly sender: TelegramSender,
     private readonly links: TelegramLinksService,
     private readonly reports: TelegramReportsService,
+    private readonly orderLog: TelegramOrderLog,
   ) {}
 
   onApplicationBootstrap() {
@@ -112,6 +114,10 @@ export class TelegramWatcher implements OnApplicationBootstrap, OnModuleDestroy 
     await this.cancellations(branch, s, local, since, now);
     await this.expenses(branch, s, since);
     await this.approvals(branch, now);
+    // Kept apart: a problem here must never stop the checks below.
+    await this.orderLog.sweep(branch, now).catch((err) =>
+      this.logger.warn(`Telegram order record for branch ${branch.id} failed: ${(err as Error)?.message}`),
+    );
     if (open) {
       await this.lowStock(branch, local);
       await this.tills(branch, s, now);

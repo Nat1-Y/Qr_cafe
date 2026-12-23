@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { TelegramSender } from "./telegram-sender.service";
 import { TelegramLinksService } from "./telegram-links.service";
+import { TelegramOrderLog } from "./telegram-order-log.service";
 import { kitchenSections } from "./telegram-alerts";
 import { placeOf } from "./telegram-reports.service";
 import { assistText, bot, kitchenTicketText, newQrOrderText } from "./telegram-text";
@@ -36,6 +37,7 @@ export class TelegramNotifier {
   constructor(
     private readonly sender: TelegramSender,
     private readonly links: TelegramLinksService,
+    private readonly orderLog: TelegramOrderLog,
   ) {}
 
   orderCreated(order: unknown) {
@@ -52,6 +54,14 @@ export class TelegramNotifier {
 
   assist(branchId: string, request: AssistLike) {
     this.fire("assist", () => this.handleAssist(branchId, request));
+  }
+
+  /** New orders that reached the server in a till's sync: the owner's order record. */
+  ordersArrived(branchId: string, orderIds: string[]) {
+    if (!orderIds.length) return;
+    this.fire("order record", async () => {
+      for (const id of orderIds) await this.orderLog.logOrder(id, branchId);
+    });
   }
 
   /** Background work; returns the promise so tests can wait for it. */
@@ -83,6 +93,8 @@ export class TelegramNotifier {
       );
     }
     if (!meta(order).awaiting_accept) await this.kitchenTicket(order, order.items ?? [], `kt:${order.id}`, false);
+    // Last, so the alerts above never wait for it.
+    await this.orderLog.logOrder(String(order.id), String(order.branch_id));
   }
 
   /** A QR order a cashier had to accept first goes to the kitchen once accepted. */
@@ -100,6 +112,7 @@ export class TelegramNotifier {
     if (!(await this.links.businessHasLinks(order.business_id))) return;
     const items = Array.isArray(addition.items) ? addition.items : [];
     await this.kitchenTicket(order, items, `ka:${addition.id}`, true);
+    await this.orderLog.logAddition(String(addition.id), order.branch_id ? String(order.branch_id) : undefined);
   }
 
   private async handleAssist(branchId: string, req: AssistLike) {
