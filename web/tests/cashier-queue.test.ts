@@ -15,7 +15,7 @@ import {
   timeAgo,
   type QueueOrder,
 } from "@/lib/cashier/queue";
-import { waiterStats } from "@/components/cashier/waiters/stats";
+import { stillToPay, waiterStats } from "@/components/cashier/waiters/stats";
 
 const orderA: QueueOrder = {
   id: "a",
@@ -131,9 +131,15 @@ describe("waiterStats", () => {
   it("counts orders, money taken and money still owed in the dates", () => {
     const s = waiterStats(orders, { from: "2026-11-10", to: "2026-11-10" });
     expect(s.created).toBe(4);
-    expect(s.served).toBe(2);
-    expect(s.revenue).toBe(80);
-    expect(s.pending).toBe(100);
+    // Order 2 is served ("done") but not paid: it is still owed.
+    expect(s.served).toBe(1);
+    expect(s.revenue).toBe(30);
+    expect(s.pending).toBe(150);
+  });
+
+  it("still to pay is the sum of the unpaid list", () => {
+    expect(stillToPay([{ total_amount: 60 }, { total_amount: "40.5" }, {}])).toBe(100.5);
+    expect(stillToPay([])).toBe(0);
   });
 
   it("uses every order when no dates are picked", () => {

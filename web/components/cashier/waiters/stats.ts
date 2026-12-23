@@ -6,15 +6,24 @@ export function normalizeStatus(s: unknown): string {
   return String(s || "").toLowerCase().replace(/[^a-z]/g, "").trim();
 }
 
-/** Is an order cancelled, paid (or served), and its cleaned status. */
+/**
+ * Is an order cancelled, paid, and its cleaned status. Paid means the money
+ * was taken (payment_status), the same rule as the cashier queue on the
+ * server. "done" only means served: a served order can still be unpaid.
+ */
 export function orderPaidState(o: any): { cancelled: boolean; paid: boolean; status: string } {
   const status = normalizeStatus(o?.status);
   const pst = normalizeStatus(o?.payment_status);
-  return {
-    cancelled: ["deleted", "cancelled", "canceled"].includes(status),
-    paid: pst === "paid" || status === "paid" || status === "completed" || status === "done",
-    status,
-  };
+  const cancelled = ["deleted", "cancelled", "canceled"].includes(status) || pst === "cancelled";
+  return { cancelled, paid: !cancelled && pst === "paid", status };
+}
+
+/**
+ * Money still to pay: the sum of the unpaid list itself. The server already
+ * takes off sections paid one by one, and leaves out organization orders.
+ */
+export function stillToPay(queue: Array<{ total_amount?: unknown }>): number {
+  return (Array.isArray(queue) ? queue : []).reduce((s, o) => s + (Number(o?.total_amount) || 0), 0);
 }
 
 /** Whole local days: from 00:00 on the first day to 23:59 on the last. */

@@ -37,7 +37,7 @@ import { CancelOrderDialog } from "@/components/cashier/queue/CancelOrderDialog"
 import { WaiterPicker, type Employee } from "@/components/cashier/waiters/WaiterPicker";
 import { WaiterQueueCard } from "@/components/cashier/waiters/WaiterQueueCard";
 import { WaiterOrderList } from "@/components/cashier/waiters/WaiterOrderList";
-import { waiterStats } from "@/components/cashier/waiters/stats";
+import { stillToPay, waiterStats } from "@/components/cashier/waiters/stats";
 
 const ordersFrom = (res: PromiseSettledResult<unknown>): any[] => {
   if (res.status !== "fulfilled") return [];
@@ -140,6 +140,8 @@ export default function CashierEmployeesPage() {
             type: "cafe",
             employee_id: employeeId,
             exclude_source: "qr",
+            // Organization orders go on the organization's credit, not cash.
+            exclude_organization: "1",
             ...(historyFloor ? { date_from: historyFloor } : {}),
           }),
         ]);
@@ -167,7 +169,9 @@ export default function CashierEmployeesPage() {
     if (selectedId) fetchEmployeeData(selectedId).catch(() => {});
   }, [selectedId, fetchEmployeeData]);
   const refreshRef = useRef(refresh);
-  refreshRef.current = refresh;
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
   useEffect(() => {
     if (!selectedId) return;
     const t = setInterval(() => refreshRef.current(), 6000);
@@ -175,6 +179,9 @@ export default function CashierEmployeesPage() {
   }, [selectedId]);
 
   const stats = useMemo(() => waiterStats(employeeOrders, range), [employeeOrders, range]);
+  // Always the sum of the unpaid list on this page (every day, not only the
+  // picked dates), so the two numbers never disagree.
+  const owed = useMemo(() => stillToPay(queueOrders), [queueOrders]);
 
   const visibleQueue = useMemo(
     () =>
@@ -283,7 +290,7 @@ export default function CashierEmployeesPage() {
         <StatsCard title="Orders taken" value={stats.created} />
         <StatsCard title="Orders paid" value={stats.served} variant="success" />
         <StatsCard title="Taken" value={formatETB(stats.revenue)} />
-        <StatsCard title="Still to pay" value={formatETB(stats.pending)} variant="destructive" />
+        <StatsCard title="Still to pay" value={formatETB(owed)} variant="destructive" />
       </div>
 
       <DateFilterBar onChange={(r) => setRange(r)} />

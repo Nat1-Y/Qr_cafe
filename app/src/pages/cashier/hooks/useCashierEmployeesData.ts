@@ -392,17 +392,13 @@ export const useCashierEmployeesData = () => {
       0,
     );
 
-    const pendingBalance = rangeOrders
-      .filter((o) => {
-        const st = normalizeStatus(o.status);
-        const pst = normalizeStatus(o.payment_status);
-        const isCanceled =
-          st === "deleted" || st === "cancelled" || st === "canceled";
-        const isPaid =
-          pst === "paid" || st === "paid" || st === "completed" || st === "done";
-        return !isCanceled && !isPaid;
-      })
-      .reduce((sum, o) => sum + (parseFloat(o.total_amount) || 0), 0);
+    // Still to pay = the sum of the unpaid list on this page (every day, not
+    // only the picked dates). That list already takes off sections paid one
+    // by one and leaves out organization orders, so the two never disagree.
+    const pendingBalance = (Array.isArray(ordersForPayment) ? ordersForPayment : []).reduce(
+      (sum, o) => sum + (parseFloat(o.total_amount) || 0),
+      0,
+    );
 
     setEmployeeStats({
       ordersCreated: rangeOrders.length,
@@ -410,7 +406,7 @@ export const useCashierEmployeesData = () => {
       totalRevenue: revenue,
       pendingBalance,
     });
-  }, [statsRange, employeeOrders, normalizeStatus]);
+  }, [statsRange, employeeOrders, ordersForPayment, normalizeStatus]);
 
   // Refetch the range-scoped history when the selected range changes. Runs only
   // on an actual range change (not on employee switch — that path is handled by
