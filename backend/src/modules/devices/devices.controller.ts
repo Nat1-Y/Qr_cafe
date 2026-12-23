@@ -3,7 +3,7 @@ import type { Request } from "express";
 import { ATTEMPT_RULES, AttemptRule, attemptLimiter } from "../../common/security/attempt-limiter";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { DevicesService } from "./devices.service";
-import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { ForAnyStaff, RequirePermission } from "../../common/permissions/require-permission.decorator";
 
 @ApiTags("devices")
 @RequirePermission("devices")
@@ -57,6 +57,9 @@ export class DevicesController {
   @ApiOperation({
     summary: "A phone scanned a person's sign-in QR code: set it up for their branch",
   })
+  // The code itself is the key. Someone else already signed in on this tablet
+  // (a storekeeper, the order tablet) must not stop the next person's scan.
+  @ForAnyStaff()
   @Post("person-code")
   async redeemPersonCode(@Body() body: { code: string }, @Req() req: Request) {
     const checks: Array<[string, AttemptRule]> = [[`enroll:ip:${req.ip}`, ATTEMPT_RULES.enrollPerIp]];

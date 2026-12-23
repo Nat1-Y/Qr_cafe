@@ -80,6 +80,22 @@ describe("a person's sign-in QR code", () => {
     },
   );
 
+  it("a second person scans on a tablet where someone is already signed in", async () => {
+    // A storekeeper and the order tablet share one tablet.
+    const keeper = await person(A, "storekeeper");
+    const tablet = await person(A, "tablet");
+    const k = (await scan(await codeFor(keeper.id)).expect(201)).body;
+    const signedIn = (await pinIn(k.token, keeper.id, "4821").expect(201)).body.token.access_token;
+    // An older app on the tablet still sends the storekeeper's sign-in along.
+    const res = await http()
+      .post("/api/devices/person-code")
+      .set("Authorization", `Bearer ${signedIn}`)
+      .set("X-Device-Token", k.token)
+      .send({ code: await codeFor(tablet.id) })
+      .expect(201);
+    expect(res.body.user).toMatchObject({ id: tablet.id, role: "tablet" });
+  });
+
   it("works for one phone only, also when two scan at the same moment", async () => {
     const p = await person(A, "storekeeper");
     const code = await codeFor(p.id);

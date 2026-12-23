@@ -75,15 +75,17 @@ function getDeviceToken(): string | null {
 
 export async function apiFetch<T = any>(
   path: string,
-  opts: RequestInit = {},
+  { anonymous, ...opts }: RequestInit & { anonymous?: boolean } = {},
 ): Promise<T> {
-  const token = getToken();
-  const branchId = getBranchId();
+  // anonymous: no sign-in, branch or device key at all (for example a sign-in
+  // QR code, where the code itself is the key).
+  const token = anonymous ? null : getToken();
+  const branchId = anonymous ? null : getBranchId();
   // Branch admins enroll this device (see lib/device.ts); the device token pins
   // every request — including the unauthenticated /auth/login — to the enrolled
   // branch, so login can resolve a branch-scoped admin by username. Owners /
   // platform admins never enroll, so this header is simply absent for them.
-  const deviceToken = getDeviceToken();
+  const deviceToken = anonymous ? null : getDeviceToken();
   const res = await fetch(`${API_BASE}${path}`, {
     ...opts,
     headers: {

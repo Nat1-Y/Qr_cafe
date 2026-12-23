@@ -118,7 +118,13 @@ export async function redeemPersonCode(code: string): Promise<PhonePerson> {
     business_id: string;
     branch_id: string;
     user: { id: string; full_name: string; role: string };
-  }>("/devices/person-code", { method: "POST", body: JSON.stringify({ code }) });
+  }>("/devices/person-code", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+    // Only the code counts: never send the sign-in of someone else already
+    // signed in on this tablet (their role may not set up devices).
+    anonymous: true,
+  });
   const enrollment: DeviceEnrollment = {
     token: res.token,
     businessId: res.business_id,
