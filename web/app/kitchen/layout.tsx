@@ -6,6 +6,9 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Order tablet",
   manifest: "/kitchen.webmanifest",
+  // Its own orange icon, so the tablet app is easy to tell from the others.
+  icons: { apple: "/icons/tablet-apple-touch-icon.png", icon: "/icons/tablet-icon-192.png" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Orders" },
 };
 
 export default function KitchenLayout({ children }: { children: React.ReactNode }) {

@@ -9,6 +9,7 @@
 import { apiFetch } from "./api";
 import { PERSON_KEY, getDeviceEnrollment, setDeviceEnrollment, type DeviceEnrollment } from "./device";
 import { webBaseUrl } from "./business-link";
+import { isTabletRole } from "./role-pages";
 
 export type PhonePerson = { id: string; name: string; role: string };
 
@@ -42,7 +43,8 @@ export function personCodeFrom(text: string): string | null {
 export const isPersonId = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id);
 
 /** This person's own app address: their app icon opens here. */
-export const personAppPath = (p: PhonePerson) => `/branch/pin?p=${p.id}&n=${encodeURIComponent(p.name)}`;
+export const personAppPath = (p: PhonePerson) =>
+  `/branch/pin?p=${p.id}&n=${encodeURIComponent(p.name)}${isTabletRole(p.role) ? "&k=tablet" : ""}`;
 
 function readPeople(): Record<string, SavedPerson> {
   try {

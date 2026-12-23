@@ -15,9 +15,17 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const meta: Metadata = { robots: { index: false, follow: false } };
   if (!/^[0-9a-f-]{36}$/i.test(id)) return meta;
   const name = one(q.n).slice(0, 60);
+  // A Tablet person: the order tablet's own orange icon.
+  const tablet = one(q.k) === "tablet";
   return {
     ...meta,
-    manifest: `/person.webmanifest?p=${id}${name ? `&n=${encodeURIComponent(name)}` : ""}`,
+    manifest: `/person.webmanifest?p=${id}${name ? `&n=${encodeURIComponent(name)}` : ""}${tablet ? "&k=tablet" : ""}`,
+    ...(tablet
+      ? {
+          icons: { apple: "/icons/tablet-apple-touch-icon.png", icon: "/icons/tablet-icon-192.png" },
+          appleWebApp: { capable: true, statusBarStyle: "default" as const, title: name.split(" ")[0] || "Orders" },
+        }
+      : {}),
   };
 }
 

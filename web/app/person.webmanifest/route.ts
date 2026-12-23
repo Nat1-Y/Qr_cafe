@@ -6,6 +6,13 @@ const ICONS = [
   { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
 ];
 
+/** The order tablet app has its own orange icon (tablet + bell). */
+const TABLET_ICONS = [
+  { src: "/icons/tablet-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+  { src: "/icons/tablet-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+  { src: "/icons/tablet-icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+];
+
 const PERSON_ID = /^[0-9a-f-]{36}$/i;
 
 /**
@@ -21,19 +28,21 @@ export async function GET(req: Request) {
   if (!PERSON_ID.test(id)) {
     return Response.redirect(new URL("/manifest.webmanifest", url), 302);
   }
+  // A Tablet person (?k=tablet): the order tablet icon and name.
+  const tablet = url.searchParams.get("k") === "tablet";
   const first = name.split(" ")[0] || "Staff";
   const manifest = {
     id: `/branch/pin?p=${id}`,
-    name: name ? `${name} — QR Café` : "QR Café",
+    name: tablet ? (name ? `${name} — Orders` : "Orders") : name ? `${name} — QR Café` : "QR Café",
     short_name: first.slice(0, 12),
-    description: "Your own sign-in: type your PIN.",
-    start_url: `/branch/pin?p=${id}${name ? `&n=${encodeURIComponent(name)}` : ""}`,
+    description: tablet ? "Order tablet: type your PIN." : "Your own sign-in: type your PIN.",
+    start_url: `/branch/pin?p=${id}${name ? `&n=${encodeURIComponent(name)}` : ""}${tablet ? "&k=tablet" : ""}`,
     scope: "/",
     display: "standalone",
     orientation: "any",
     background_color: BRAND.canvas,
-    theme_color: BRAND.canvas,
-    icons: ICONS,
+    theme_color: tablet ? "#f26a1b" : BRAND.canvas,
+    icons: tablet ? TABLET_ICONS : ICONS,
   };
   return new Response(JSON.stringify(manifest), {
     headers: { "Content-Type": "application/manifest+json", "Cache-Control": "private, no-store" },
