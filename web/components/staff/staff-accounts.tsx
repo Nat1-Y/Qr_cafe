@@ -27,9 +27,7 @@ const GROUP_ORDER = [
   "waiter",
   "cashier",
   "cafe_cashier",
-  "kitchen_staff",
-  "kitchen",
-  "barista",
+  "tablet",
   "host",
   "admin",
   "fb_manager",
@@ -45,14 +43,15 @@ const GROUP_ORDER = [
 const SAME_JOB: Record<string, string> = {
   waiter: "cafe_waiter",
   cafe_cashier: "cashier",
-  kitchen: "kitchen_staff",
+  kitchen: "tablet",
+  kitchen_staff: "tablet",
+  barista: "tablet",
 };
 
 const PLURAL: Record<string, string> = {
   cafe_waiter: "Waiters",
   cashier: "Cashiers",
-  kitchen_staff: "Kitchen",
-  barista: "Baristas",
+  tablet: "Tablet",
   host: "Hosts",
   admin: "Managers",
   fb_manager: "Food & drinks managers",

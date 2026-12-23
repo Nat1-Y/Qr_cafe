@@ -45,12 +45,12 @@ type Row = User & {
 };
 
 // Roles a super admin may create. Branch-scoped roles must be pinned to a branch.
-const BRANCH_SCOPED_ROLES = ["cashier", "kitchen_staff", "cafe_waiter"];
+const BRANCH_SCOPED_ROLES = ["cashier", "tablet", "cafe_waiter"];
 const ROLE_OPTIONS = [
   { value: "owner", label: `${roleLabel("owner")} (all branches)` },
   { value: "admin", label: `${roleLabel("admin")} (all branches)` },
   { value: "cashier", label: `${roleLabel("cashier")} (one branch)` },
-  { value: "kitchen_staff", label: `${roleLabel("kitchen_staff")} (one branch)` },
+  { value: "tablet", label: `${roleLabel("tablet")} (one branch)` },
   { value: "cafe_waiter", label: `${roleLabel("cafe_waiter")} (one branch)` },
 ];
 
@@ -305,7 +305,7 @@ export default function PlatformUsersPage() {
             options: [
               { value: "admin", label: roleLabel("admin") },
               { value: "cashier", label: roleLabel("cashier") },
-              { value: "kitchen_staff", label: roleLabel("kitchen_staff") },
+              { value: "tablet", label: roleLabel("tablet") },
               { value: "cafe_waiter", label: roleLabel("cafe_waiter") },
             ],
           },

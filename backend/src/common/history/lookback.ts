@@ -27,7 +27,7 @@ export const UNLIMITED_HISTORY_ROLES = new Set([
 export const CONFIGURABLE_HISTORY_ROLES = [
   "cashier",
   "cafe_waiter",
-  "kitchen_staff",
+  "tablet",
 ];
 
 // Default lookback (in days back from today) for a restricted role with no

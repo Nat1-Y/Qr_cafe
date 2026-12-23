@@ -22,7 +22,8 @@ export const SCREENS_KEY = "order_screens";
 export type ScreenMode = "printer" | "tablet";
 
 /** Staff jobs that can be put on a tablet. */
-export const SCREEN_ROLES = ["kitchen_staff", "kitchen", "barista"];
+// "tablet" is the role; the old Kitchen and Barista accounts still count.
+export const SCREEN_ROLES = ["tablet", "kitchen_staff", "kitchen", "barista"];
 
 export const MAX_SCREENS = 20;
 const MAX_NAME = 40;
@@ -107,7 +108,7 @@ export function cleanScreens(raw: unknown, allowedPeople: Set<string>, newId: ()
 
     const people = uniq((Array.isArray(s?.people) ? s.people : []).map((p: unknown) => String(p ?? "").trim()));
     for (const p of people) {
-      if (!allowedPeople.has(p)) throw new ScreenInputError("Only kitchen or barista staff of this branch can use a tablet.");
+      if (!allowedPeople.has(p)) throw new ScreenInputError("Only Tablet staff of this branch can use a tablet.");
       if (taken.has(p)) throw new ScreenInputError("A person can be on one tablet only.");
       taken.add(p);
     }

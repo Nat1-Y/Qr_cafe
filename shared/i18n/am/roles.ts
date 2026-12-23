@@ -44,6 +44,7 @@ export const roles: Record<string, string> = {
   "Takes orders at the tables on the waiter phone.": "በዌይተር ስልክ ከጠረጴዛ ኦርደር ይቀበላል።",
   "Takes the money and confirms each bill.": "ገንዘብ ይቀበላል፣ እያንዳንዱን ቢል ያረጋግጣል።",
   "Makes the food and marks orders ready.": "ምግብ ይሰራል፣ ኦርደር ደርሷል ይላል።",
+  "Works on a kitchen or bar tablet and marks orders ready.": "በኩሽና ወይም በባር ታብሌት ይሰራል፣ ኦርደር ደርሷል ይላል።",
   "Makes the drinks and marks orders ready.": "መጠጥ ይሰራል፣ ኦርደር ደርሷል ይላል።",
   "Welcomes guests and gives them a table.": "እንግዶችን ተቀብሎ ጠረጴዛ ይሰጣል።",
   "Keeps the café clean and ticks the cleaning list.": "ካፌውን ያጸዳል፣ የጽዳት ዝርዝሩን ምልክት ያደርጋል።",

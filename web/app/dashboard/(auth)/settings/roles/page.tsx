@@ -92,8 +92,7 @@ const ITEMS: { id: Resource; label: string; yes: string; icon: Icon }[] = [
 const ROLE_INFO: Record<string, string> = {
   cafe_waiter: "Takes orders at the tables on the waiter phone.",
   cashier: "Takes the money and confirms each bill.",
-  kitchen_staff: "Makes the food and marks orders ready.",
-  barista: "Makes the drinks and marks orders ready.",
+  tablet: "Works on a kitchen or bar tablet and marks orders ready.",
   host: "Welcomes guests and gives them a table.",
   housekeeping: "Keeps the café clean and ticks the cleaning list.",
   admin: "Runs the café day to day for the owner.",

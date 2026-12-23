@@ -106,7 +106,8 @@ export const KNOWN_LABELS: Record<string, string> = {
   cafe_waiter: "Waiter",
   cafe_cashier: "Cashier",
   fb_manager: "Food & drinks manager",
-  kitchen_staff: "Kitchen",
+  kitchen_staff: "Tablet",
+  tablet: "Tablet",
   business_admin: "Owner",
   super_admin: "Platform admin",
   // Activity history (platform_audit_logs.action)

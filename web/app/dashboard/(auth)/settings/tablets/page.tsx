@@ -139,7 +139,7 @@ export default function TabletsSettingsPage() {
               <span className="font-bold text-primary">1.</span> Make a tablet for each kitchen or bar and pick its menu sections.
             </li>
             <li>
-              <span className="font-bold text-primary">2.</span> Pick the kitchen or barista staff who use it.
+              <span className="font-bold text-primary">2.</span> Pick the Tablet staff who use it.
             </li>
             <li>
               <span className="font-bold text-primary">3.</span> On the tablet, scan the person&apos;s sign-in QR (Staff → person) and type the PIN.
@@ -220,7 +220,7 @@ export default function TabletsSettingsPage() {
                     <p className="text-sm font-semibold">Who uses this tablet</p>
                     {people.length === 0 ? (
                       <p className="text-sm text-muted-foreground">
-                        No kitchen or barista staff yet.{" "}
+                        No Tablet staff yet. Add a person with the role Tablet.{" "}
                         <Link href="/dashboard/staff" className="font-semibold text-primary">
                           Add them in Staff
                         </Link>

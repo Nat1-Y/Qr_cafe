@@ -27,7 +27,7 @@ import { ALL_STOREKEEPER_PAGES, StorekeeperPagePicker } from "@/components/staff
 import type { StorekeeperPage } from "@/lib/shared/role-rules";
 
 /** The roles most places use, shown first in the role picker. */
-const COMMON_ROLES = ["cafe_waiter", "cashier", "kitchen_staff", "barista", "admin"];
+const COMMON_ROLES = ["cafe_waiter", "cashier", "tablet", "admin"];
 
 export const ROLE_CHOICES = [
   ...COMMON_ROLES.map((v) => CONFIGURABLE_ROLES.find((r) => r.value === v)).filter(

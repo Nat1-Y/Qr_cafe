@@ -15,7 +15,7 @@ import {
 import { RESOURCES as WEB_RESOURCES } from "@/lib/permissions";
 
 const MONEY = ["payments", "items_sold", "reports", "expenses", "customers", "order_cancellation"];
-const FLOOR = ["cafe_waiter", "kitchen_staff", "barista", "host", "housekeeping"];
+const FLOOR = ["cafe_waiter", "tablet", "host", "housekeeping"];
 
 /** What the old page saved when the owner pressed Save without changes. */
 const oldAllOn = (): PermissionMatrix => {

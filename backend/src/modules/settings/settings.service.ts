@@ -218,9 +218,9 @@ export class SettingsService {
           is_active: true,
         },
         {
-          name: "kitchen_staff",
-          display_name: "Kitchen Staff",
-          description: "Makes the kitchen orders",
+          name: "tablet",
+          display_name: "Tablet",
+          description: "Works on a kitchen or bar order tablet",
           is_active: true,
         },
         {

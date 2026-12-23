@@ -265,7 +265,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       cashier: 'Cashier',
       fb_manager: 'Food & drinks manager',
       cafe_waiter: 'Waiter',
-      kitchen_staff: 'Kitchen',
+      tablet: 'Tablet',
+      kitchen_staff: 'Tablet',
       owner: 'Owner',
     };
     return roleNames[role || ''] || (role ? humanize(role) : '');

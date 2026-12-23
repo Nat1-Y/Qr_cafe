@@ -152,8 +152,7 @@ export function isAllAccessRole(role?: string | null): boolean {
 export const CONFIGURABLE_ROLES = [
   "cafe_waiter",
   "cashier",
-  "kitchen_staff",
-  "barista",
+  "tablet",
   "host",
   "housekeeping",
   "admin",
@@ -271,12 +270,9 @@ export const ROLE_RULES: Record<ConfigurableRole, RoleRule> = {
       menu: ["change"],
     },
   },
-  kitchen_staff: {
-    start: join({ orders: ["see", "add", "change"], menu: ["see"], housekeeping: ["see", "tick"] }, ASK_TO_BUY),
-    needed: { orders: ["see", "change"], menu: ["see"] },
-    never: FLOOR_NEVER,
-  },
-  barista: {
+  // The person on a kitchen or bar order tablet (one role for both; the old
+  // Kitchen and Barista roles now mean this one, see ROLE_ALIASES).
+  tablet: {
     start: join({ orders: ["see", "add", "change"], menu: ["see"], housekeeping: ["see", "tick"] }, ASK_TO_BUY),
     needed: { orders: ["see", "change"], menu: ["see"] },
     never: FLOOR_NEVER,
@@ -380,7 +376,9 @@ export const ROLE_RULES: Record<ConfigurableRole, RoleRule> = {
 export const ROLE_ALIASES: Record<string, ConfigurableRole> = {
   waiter: "cafe_waiter",
   cafe_cashier: "cashier",
-  kitchen: "kitchen_staff",
+  kitchen: "tablet",
+  kitchen_staff: "tablet",
+  barista: "tablet",
 };
 
 /**

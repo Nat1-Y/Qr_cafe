@@ -8,9 +8,8 @@ export const STAFF_ROLES = [
   "fb_manager",
   "finance",
   "cashier",
-  "kitchen_staff",
+  "tablet",
   "cafe_waiter",
-  "barista",
   "host",
   "storekeeper",
   "accountant",
@@ -66,7 +65,7 @@ const TEMPLATE_HEADERS = [
 export const CSV_TEMPLATE = [
   TEMPLATE_HEADERS.join(","),
   `Sara Tesfaye,sara,cashier,0911000000,,1234,true`,
-  `Abel Kebede,abel,kitchen_staff,0911222333,changeme,,true`,
+  `Abel Kebede,abel,tablet,0911222333,changeme,,true`,
 ].join("\n");
 
 export const JSON_TEMPLATE = JSON.stringify(
@@ -82,7 +81,7 @@ export const JSON_TEMPLATE = JSON.stringify(
     {
       full_name: "Abel Kebede",
       username: "abel",
-      role: "kitchen_staff",
+      role: "tablet",
       phone: "0911222333",
       password: "changeme",
       is_active: true,
@@ -102,14 +101,17 @@ const ROLE_WORDS: Record<string, (typeof STAFF_ROLES)[number]> = {
   "አስተናጋጅ": "cafe_waiter",
   cafe_cashier: "cashier",
   "ገንዘብ_ተቀባይ": "cashier",
-  kitchen: "kitchen_staff",
-  cook: "kitchen_staff",
-  chef: "kitchen_staff",
-  "ወጥ_ቤት": "kitchen_staff",
+  kitchen: "tablet",
+  kitchen_staff: "tablet",
+  cook: "tablet",
+  chef: "tablet",
+  barista: "tablet",
+  "ታብሌት": "tablet",
+  "ወጥ_ቤት": "tablet",
   manager: "admin",
   store_keeper: "storekeeper",
   "ስቶር": "storekeeper",
-  "ባሪስታ": "barista",
+  "ባሪስታ": "tablet",
 };
 
 /** The real role for what the file says ("Waiter" → "cafe_waiter"). */

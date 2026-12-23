@@ -53,7 +53,7 @@ export const screens: Record<string, string> = {
   "To get orders on a tablet instead, ask the platform admin to turn on tablets for your business.":
     "በፕሪንተር ፋንታ በታብሌት ኦርደር ለመቀበል፣ የፕላትፎርም አድሚኑ ለቢዝነስዎ ታብሌት እንዲያበራ ይጠይቁ።",
   "Make a tablet for each kitchen or bar and pick its menu sections.": "ለእያንዳንዱ ኩሽና ወይም ባር ታብሌት ይስሩ፤ የሜኑ ሴክሽኖቹን ይምረጡ።",
-  "Pick the kitchen or barista staff who use it.": "የሚጠቀሙበትን የኩሽና ወይም የባሪስታ ሰራተኞች ይምረጡ።",
+  "Pick the Tablet staff who use it.": "የሚጠቀሙበትን የታብሌት ሰራተኞች ይምረጡ።",
   "On the tablet, scan the person's sign-in QR (Staff → person) and type the PIN.":
     "በታብሌቱ ላይ የሰውየውን የመግቢያ QR (ሰራተኞች → ሰውየው) ስካን አድርገው ፒኑን ያስገቡ።",
   "No tablets yet. Add the first one.": "ገና ታብሌት የለም። የመጀመሪያውን ይጨምሩ።",
@@ -64,7 +64,7 @@ export const screens: Record<string, string> = {
   "Menu sections on this tablet": "በዚህ ታብሌት ላይ ያሉ የሜኑ ሴክሽኖች",
   "Also on {name}": "{name} ላይም አለ",
   "Who uses this tablet": "ይህን ታብሌት የሚጠቀሙ",
-  "No kitchen or barista staff yet.": "ገና የኩሽና ወይም የባሪስታ ሰራተኛ የለም።",
+  "No Tablet staff yet. Add a person with the role Tablet.": "ገና የታብሌት ሰራተኛ የለም። ሮሉ ታብሌት የሆነ ሰው ይጨምሩ።",
   "Add them in Staff": "በሰራተኞች ውስጥ ይጨምሩ",
   "Now on {name}: tap to move here": "አሁን {name} ላይ ነው፦ ወደዚህ ለማዛወር ይንኩ",
   "Sign-in QR: Staff → the person → Sign-in QR.": "የመግቢያ QR፦ ሰራተኞች → ሰውየው → የመግቢያ QR።",
@@ -92,7 +92,7 @@ export const screens: Record<string, string> = {
   "A tablet name can have up to {n} letters.": "የታብሌት ስም እስከ {n} ፊደል ሊሆን ይችላል።",
   "Two tablets have the same name.": "ሁለት ታብሌቶች አንድ አይነት ስም አላቸው።",
   "Choose at least one menu section for each tablet.": "ለእያንዳንዱ ታብሌት ቢያንስ አንድ የሜኑ ሴክሽን ይምረጡ።",
-  "Only kitchen or barista staff of this branch can use a tablet.": "ታብሌት መጠቀም የሚችሉት የዚህ ቅርንጫፍ የኩሽና ወይም የባሪስታ ሰራተኞች ብቻ ናቸው።",
+  "Only Tablet staff of this branch can use a tablet.": "ታብሌት መጠቀም የሚችሉት የዚህ ቅርንጫፍ የታብሌት ሰራተኞች ብቻ ናቸው።",
   "A person can be on one tablet only.": "አንድ ሰው በአንድ ታብሌት ላይ ብቻ መሆን ይችላል።",
   "Choose start, ready or undo.": "ጀምር፣ ደርሷል ወይም መልስ ይምረጡ።",
   "Only the owner or manager can set up tablets.": "ታብሌት ማዘጋጀት የሚችሉት ባለቤቱ ወይም ማናጀሩ ብቻ ናቸው።",

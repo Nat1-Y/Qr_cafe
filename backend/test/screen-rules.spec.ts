@@ -63,7 +63,7 @@ describe("order tablets: rules", () => {
     const id = () => "x";
     expect(() => cleanScreens({ screens: [{ name: "", sections: ["a"] }] }, ok, id)).toThrow("name");
     expect(() => cleanScreens({ screens: [{ name: "K", sections: [] }] }, ok, id)).toThrow("menu section");
-    expect(() => cleanScreens({ screens: [{ name: "K", sections: ["a"], people: [B] }] }, ok, id)).toThrow("kitchen or barista");
+    expect(() => cleanScreens({ screens: [{ name: "K", sections: ["a"], people: [B] }] }, ok, id)).toThrow("Tablet staff");
     expect(() =>
       cleanScreens({ screens: [{ name: "K", sections: ["a"], people: [A] }, { name: "L", sections: ["b"], people: [A] }] }, ok, id),
     ).toThrow("one tablet");

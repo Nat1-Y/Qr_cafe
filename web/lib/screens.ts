@@ -48,7 +48,7 @@ export type MyScreen = {
 };
 
 /** Staff jobs that can be put on a tablet (same list as the server). */
-export const SCREEN_ROLES = ["kitchen_staff", "kitchen", "barista"];
+export const SCREEN_ROLES = ["tablet", "kitchen_staff", "kitchen", "barista"];
 
 const put = (body: unknown) => ({ method: "PUT", body: JSON.stringify(body) });
 

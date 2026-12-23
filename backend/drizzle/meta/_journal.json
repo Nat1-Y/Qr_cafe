@@ -281,6 +281,13 @@
       "when": 1797936981877,
       "tag": "0039_purchase_workflow_a",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798006316225,
+      "tag": "0040_tablet_role",
+      "breakpoints": true
     }
   ]
 }

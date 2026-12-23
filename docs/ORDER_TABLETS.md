@@ -6,7 +6,8 @@ A business can get its orders on a tablet instead of a printed ticket.
 
 1. **Platform admin** → Businesses → the business → "Where orders go" → Tablet.
 2. **Owner or manager** → Settings → Order tablets. For each kitchen or bar: a
-   name, its menu sections, and the kitchen/barista people who use it. A person
+   name, its menu sections, and the people who use it (role **Tablet**; the old
+   Kitchen and Barista roles became Tablet in migration 0040). A person
    is on one tablet only. Sections on no tablet still print.
 3. **On the tablet**: scan the person's sign-in QR, type the PIN. It opens
    `/kitchen` and stays signed in for a year (tied to that tablet). Tap to

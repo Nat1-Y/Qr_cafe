@@ -60,6 +60,7 @@ const FLOOR_ROLES = new Set([
   "kitchen_staff",
   "kitchen",
   "barista",
+  "tablet",
   "host",
   "housekeeping",
   "employee",
