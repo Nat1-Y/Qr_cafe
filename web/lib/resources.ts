@@ -204,6 +204,8 @@ export type StoreRequest = {
   checked_at: string | null;
   /** Workflow A: prices, one-by-one buying, owner checks the buying (fixed when it was sent). */
   flow_a: boolean;
+  /** No purchaser: the owner's OK puts the items in the store (fixed when it was sent). */
+  direct: boolean;
   buy_ok_by_name: string | null;
   buy_ok_at: string | null;
   /** Workflow A birr: given, spent, still with the purchaser. Null for people who don't see money. */
@@ -244,7 +246,14 @@ export type CatalogStore = {
   /** quantity is null for a store whose amounts this person may not see. */
   items: { id: string; name: string; unit: string; quantity: number | null }[];
 };
-export type PurchaseSteps = { workflow_a: boolean; has_fb_manager: boolean; has_purchaser: boolean };
+export type PurchaseMode = "normal" | "workflow_a" | "direct";
+export type PurchaseSteps = {
+  mode: PurchaseMode;
+  workflow_a: boolean;
+  direct: boolean;
+  has_fb_manager: boolean;
+  has_purchaser: boolean;
+};
 export const StoreRequests = {
   catalog: (): Promise<{ my_store_ids: string[]; stores: CatalogStore[] }> =>
     apiFetch("/store-requests/catalog").then((d) => d.data),
@@ -261,6 +270,8 @@ export const StoreRequests = {
     fb_check: boolean;
     /** Workflow A is on for this business. */
     workflow_a: boolean;
+    /** No purchaser: the owner's OK puts the items in the store. */
+    direct: boolean;
   }> =>
     apiFetch("/store-requests/summary").then((d) => d.data),
   get: (id: string) => apiFetch(`/store-requests/${id}`).then(oneRequest),
@@ -276,8 +287,8 @@ export const StoreRequests = {
     apiFetch(`/store-requests/${id}/tick`, j({ line_id: lineId, bought })).then(oneRequest),
   /** Owner: Settings → Purchase steps. */
   steps: (): Promise<PurchaseSteps> => apiFetch("/store-requests/steps").then((d) => d.data),
-  setSteps: (workflow_a: boolean): Promise<PurchaseSteps> =>
-    apiFetch("/store-requests/steps", put({ workflow_a })).then((d) => d.data),
+  setSteps: (mode: PurchaseMode): Promise<PurchaseSteps> =>
+    apiFetch("/store-requests/steps", put({ mode })).then((d) => d.data),
   sendBack: (id: string, note: string) => apiFetch(`/store-requests/${id}/send-back`, j({ note })).then(oneRequest),
   cancel: (id: string) => apiFetch(`/store-requests/${id}/cancel`, j({})).then(oneRequest),
   bought: (id: string, note?: string) => apiFetch(`/store-requests/${id}/bought`, j({ note })).then(oneRequest),

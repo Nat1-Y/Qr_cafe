@@ -1387,3 +1387,6 @@ DO $$ BEGIN
   ALTER TABLE "store_requests" ADD CONSTRAINT "store_requests_buy_ok_by_users_id_fk" FOREIGN KEY ("buy_ok_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
+
+-- 0041_purchase_direct (no purchaser: the owner's OK puts the items in the store)
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "direct" boolean DEFAULT false NOT NULL;

@@ -649,3 +649,70 @@ describe("Purchase request with Workflow A (prices, one-by-one buying)", () => {
     expect(ok.body.data.request.status).toBe("approved");
   });
 });
+
+describe("Purchase request with No purchaser (the owner's OK puts the items in the store)", () => {
+  const setMode = (token: string, mode: unknown) => as(token)(http().put("/api/store-requests/steps")).send({ mode });
+  const alertsTo = (userId: string, title: string) =>
+    db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.user_id, userId), like(notifications.title, title)));
+  afterAll(async () => {
+    await setMode(owner.token, "normal");
+  });
+
+  it("only the owner picks it, and only one of the three ways", async () => {
+    await setMode(keeperB.token, "direct").expect(403);
+    await setMode(owner.token, "fast").expect(400);
+    // Picking it turns Workflow A off.
+    await setMode(owner.token, "workflow_a").expect(200);
+    const res = await setMode(owner.token, "direct").expect(200);
+    expect(res.body.data).toMatchObject({ mode: "direct", direct: true, workflow_a: false });
+    const sum = await as(keeperB.token)(http().get("/api/store-requests/summary")).expect(200);
+    expect(sum.body.data).toMatchObject({ direct: true, workflow_a: false });
+  });
+
+  it("the owner approves and the items are in the asking store at once; no purchaser is asked", async () => {
+    const before = await qtyAt(colaId, bar2);
+    const sent = await as(keeperB.token)(http().post("/api/store-requests"))
+      .send({
+        kind: "purchase",
+        to_location_id: bar2,
+        items: [
+          { inventory_item_id: colaId, quantity: 6 },
+          { name: `Lemon ${randomUUID().slice(0, 4)}`, unit: "kg", quantity: 3 },
+        ],
+      })
+      .expect(201);
+    const r = sent.body.data.request;
+    expect(r).toMatchObject({ status: "waiting_owner", direct: true, flow_a: false, fb_check: false });
+    await as(keeperB.token)(http().post(`/api/store-requests/${r.id}/approve`)).expect(403);
+
+    const ok = await as(owner.token)(http().post(`/api/store-requests/${r.id}/approve`)).expect(201);
+    const done = ok.body.data.request;
+    expect(done).toMatchObject({ status: "received", owner_ok_by_name: "owner", received_by_name: "owner" });
+    expect(await qtyAt(colaId, bar2)).toBe(before + 6);
+    expect(await qtyAt(done.items[1].inventory_item_id, bar2)).toBe(3);
+    expect(await alertsTo(keeperB.id, `Request #${r.number} is done. The items are in %`)).toHaveLength(1);
+    expect(await alertsTo(buyer.id, `%request #${r.number}%`)).toHaveLength(0);
+    // A second tap does nothing.
+    await as(owner.token)(http().post(`/api/store-requests/${r.id}/approve`)).expect(403);
+    expect(await qtyAt(colaId, bar2)).toBe(before + 6);
+  });
+
+  it("the owner can still send it back; picking another way changes new requests only", async () => {
+    const sent = await as(keeperB.token)(http().post("/api/store-requests"))
+      .send({ kind: "purchase", to_location_id: bar2, items: [{ inventory_item_id: colaId, quantity: 1 }] })
+      .expect(201);
+    const id = sent.body.data.request.id;
+    await as(owner.token)(http().post(`/api/store-requests/${id}/send-back`)).send({ note: "Not now" }).expect(201);
+    await setMode(owner.token, "normal").expect(200);
+    const again = await as(keeperB.token)(http().put(`/api/store-requests/${id}`))
+      .send({ to_location_id: bar2, items: [{ inventory_item_id: colaId, quantity: 1 }] })
+      .expect(200);
+    // Sent again after the change: it follows the new way.
+    expect(again.body.data.request.direct).toBe(false);
+    const ok = await as(owner.token)(http().post(`/api/store-requests/${id}/approve`)).expect(201);
+    expect(ok.body.data.request.status).toBe("approved");
+  });
+});

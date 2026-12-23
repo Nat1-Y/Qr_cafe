@@ -68,7 +68,17 @@ function stepsOf(r: StoreRequest): Step[] {
             ok: all,
           },
         ]
-      : [
+      : r.direct
+        ? [
+            {
+              done: t("Owner said OK · in the store"),
+              wait: t("Waiting for the owner"),
+              who: r.owner_ok_by_name,
+              at: r.owner_ok_at,
+              ok: all,
+            },
+          ]
+        : [
           {
             done: t("Owner said OK"),
             wait: t("Waiting for the owner"),

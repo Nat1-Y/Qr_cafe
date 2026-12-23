@@ -121,6 +121,8 @@ export function useRequestActions(reload: () => Promise<void> | void) {
         () => StoreRequests.approve(r.id, items),
         r.status === "waiting_owner" && r.kind === "item"
           ? "Approved. The items moved."
+          : r.status === "waiting_owner" && r.direct
+            ? "Approved. The items are in the store."
           : r.status === "buy_check"
             ? "OK. Sent to the F&B manager."
             : r.status === "checking"
@@ -248,7 +250,7 @@ export function RequestCard({
     r.buy_ok_by_name && t("Owner checked the buying: {name}", { name: r.buy_ok_by_name }),
     r.checked_by_name && `Checked by F&B: ${r.checked_by_name}${r.checked_at ? `, ${dayTime(r.checked_at)}` : ""}`,
     r.received_by_name && r.fb_check && `Final OK: ${r.received_by_name}${r.received_at ? `, ${dayTime(r.received_at)}` : ""}`,
-    r.received_by_name && !r.fb_check && `Received by ${r.received_by_name}${r.received_at ? `, ${dayTime(r.received_at)}` : ""}`,
+    r.received_by_name && !r.fb_check && !r.direct && `Received by ${r.received_by_name}${r.received_at ? `, ${dayTime(r.received_at)}` : ""}`,
   ].filter(Boolean) as string[];
 
   return (
@@ -373,7 +375,9 @@ export function RequestCard({
                     ? "Checked"
                     : r.status === "final_check"
                       ? "Final OK"
-                      : "Approve"}
+                      : r.direct && r.status === "waiting_owner"
+                        ? "Approve · put in store"
+                        : "Approve"}
             </Button>
           )}
           {can.send_back && (

@@ -69,6 +69,8 @@ export const storeRequests = pgTable(
     // Workflow A: the owner OK-ed what the purchaser bought.
     buy_ok_by: uuid("buy_ok_by").references(() => users.id, { onDelete: "set null" }),
     buy_ok_at: timestamp("buy_ok_at"),
+    // No purchaser: the owner's OK puts the items in the store (fixed when sent).
+    direct: boolean("direct").default(false).notNull(),
     created_at: timestamp("created_at").defaultNow().notNull(),
     updated_at: timestamp("updated_at").defaultNow().notNull(),
   },

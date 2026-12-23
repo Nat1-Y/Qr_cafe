@@ -1,0 +1,1 @@
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "direct" boolean DEFAULT false NOT NULL;

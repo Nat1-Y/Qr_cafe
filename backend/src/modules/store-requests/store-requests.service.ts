@@ -16,7 +16,7 @@ import { refuseIfPageOff, storeIdsFromMeta } from "../../common/permissions/stor
 import { storekeeperPagesFromMeta } from "../../common/permissions/role-rules";
 import { InventoryService } from "../inventory/inventory.service";
 import { NotificationsService, personName } from "../notifications/notifications.service";
-import { FB_MANAGER_ROLE, purchaseSteps, setWorkflowA } from "./purchase-steps";
+import { FB_MANAGER_ROLE, purchaseSteps, setPurchaseMode, type PurchaseMode } from "./purchase-steps";
 
 // Storekeeper requests (see store-requests.table.ts for the steps).
 //
@@ -39,6 +39,9 @@ import { FB_MANAGER_ROLE, purchaseSteps, setWorkflowA } from "./purchase-steps";
 //                       purchaser, then sends it to the F&B manager
 //   F&B manager, owner  as above (measure, then the final OK)
 // Only the owner and the purchaser see the money.
+//
+// No purchaser (owner's switch in Settings → Purchase steps), for purchases:
+//   owner               approves, and the items go into the asking store at once
 
 export type Kind = "item" | "purchase";
 const KINDS = new Set<Kind>(["item", "purchase"]);
@@ -231,7 +234,7 @@ export class StoreRequestsService {
   async summary() {
     const { requests } = await this.list("todo");
     const c = await this.caller();
-    const { fbCheck, workflowA } = await purchaseSteps(requireBusinessId());
+    const { fbCheck, workflowA, direct } = await purchaseSteps(requireBusinessId());
     const [back] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(storeRequests)
@@ -253,30 +256,38 @@ export class StoreRequestsService {
       fb_check: fbCheck || workflowA,
       /** Workflow A (prices and one-by-one buying) is on. */
       workflow_a: workflowA,
+      /** No purchaser: the owner's OK puts the items in the store. */
+      direct,
     };
   }
 
   // ── the owner's switch ────────────────────────────────────────────────
 
-  /** Settings → Purchase steps: is Workflow A on, and is there an F&B manager to check? */
+  /** Settings → Purchase steps: which way purchases go, and who is there to do the steps. */
   async steps() {
     const c = await this.caller();
     if (!c.boss) throw new ForbiddenException("Only the owner can change this.");
     const businessId = requireBusinessId();
-    const { workflowA } = await purchaseSteps(businessId);
+    const { workflowA, direct, mode } = await purchaseSteps(businessId);
     const staff = await this.notifications.staffOf(businessId, requireBranchId());
     return {
+      mode,
       workflow_a: workflowA,
+      direct,
       has_fb_manager: staff.some((s) => s.role === FB_MANAGER_ROLE),
       has_purchaser: staff.some((s) => s.role === "purchaser"),
     };
   }
 
-  async setSteps(body: { workflow_a?: unknown }) {
+  /** Body { mode: "normal" | "workflow_a" | "direct" }. The old { workflow_a: boolean } still works. */
+  async setSteps(body: { mode?: unknown; workflow_a?: unknown }) {
     const c = await this.caller();
     if (!c.boss) throw new ForbiddenException("Only the owner can change this.");
-    if (typeof body?.workflow_a !== "boolean") throw new BadRequestException("Turn Workflow A on or off.");
-    await setWorkflowA(requireBusinessId(), body.workflow_a);
+    let mode: PurchaseMode;
+    if (body?.mode === "normal" || body?.mode === "workflow_a" || body?.mode === "direct") mode = body.mode;
+    else if (typeof body?.workflow_a === "boolean") mode = body.workflow_a ? "workflow_a" : "normal";
+    else throw new BadRequestException("Pick how purchase requests go.");
+    await setPurchaseMode(requireBusinessId(), mode);
     return this.steps();
   }
 
@@ -380,6 +391,8 @@ export class StoreRequestsService {
       checked_at: at(r.checked_at),
       /** Workflow A (fixed when it was sent). */
       flow_a: r.flow_a,
+      /** No purchaser: the owner's OK puts the items in the store (fixed when it was sent). */
+      direct: r.direct,
       buy_ok_by_name: who(r.buy_ok_by),
       buy_ok_at: at(r.buy_ok_at),
       /** Workflow A birr: given (total), spent, still with the purchaser (left). Null for people who don't see money. */
@@ -547,7 +560,8 @@ export class StoreRequestsService {
     const status = await this.firstStep(v.kind, v.from, c.userId);
     const branchId = requireBranchId();
     const steps = v.kind === "purchase" ? await purchaseSteps(requireBusinessId()) : null;
-    // Workflow A always has the F&B step.
+    // Workflow A always has the F&B step. No purchaser has neither.
+    const direct = !!steps?.direct;
     const flowA = !!steps?.workflowA;
     const fbCheck = !!steps && (steps.fbCheck || flowA);
 
@@ -571,6 +585,7 @@ export class StoreRequestsService {
           requested_by: c.userId,
           fb_check: fbCheck,
           flow_a: flowA,
+          direct,
         })
         .returning();
       await tx.insert(storeRequestItems).values(v.lines.map((l) => ({ ...l, request_id: created.id })));
@@ -588,6 +603,7 @@ export class StoreRequestsService {
     const v = await this.clean(c, { ...body, kind: row.kind });
     const status = await this.firstStep(v.kind, v.from, row.requested_by ?? c.userId);
     const steps = row.kind === "purchase" ? await purchaseSteps(requireBusinessId()) : null;
+    const direct = !!steps?.direct;
     const flowA = !!steps?.workflowA;
     const fbCheck = !!steps && (steps.fbCheck || flowA);
     const [updated] = await db.transaction(async (tx) => {
@@ -605,6 +621,7 @@ export class StoreRequestsService {
           store_ok_at: null,
           fb_check: fbCheck,
           flow_a: flowA,
+          direct,
           updated_at: new Date(),
         })
         .where(and(eq(storeRequests.id, id), eq(storeRequests.status, "sent_back")))
@@ -645,6 +662,12 @@ export class StoreRequestsService {
     const c = await this.caller();
     const row = await this.find(id);
     if (!this.actions(row, c).approve) throw new ForbiddenException("This is not yours to approve.");
+
+    // No purchaser: the owner's OK puts the items in the store.
+    if (row.direct && row.kind === "purchase" && row.status === "waiting_owner") {
+      if (items != null) throw new BadRequestException("This request changed. Please look again.");
+      return this.directOk(row, c);
+    }
 
     // Workflow A steps.
     if (row.flow_a && row.kind === "purchase" && row.status === "waiting_owner") return this.priceOk(row, c, prices);
@@ -894,6 +917,40 @@ export class StoreRequestsService {
     return this.get(row.id);
   }
 
+  // ── No purchaser ──────────────────────────────────────────────────────
+
+  /** The owner approved: the items go into the asking store at once. */
+  private async directOk(row: typeof storeRequests.$inferSelect, c: Caller) {
+    const now = new Date();
+    const [u] = await db
+      .update(storeRequests)
+      .set({
+        status: "received",
+        owner_ok_by: c.userId,
+        owner_ok_at: now,
+        received_by: c.userId,
+        received_at: now,
+        back_note: null,
+        updated_at: now,
+      })
+      // Same round: not fixed and sent again since the owner looked at it.
+      .where(and(eq(storeRequests.id, row.id), eq(storeRequests.status, "waiting_owner"), eq(storeRequests.rounds, row.rounds)))
+      .returning();
+    if (!u) throw new BadRequestException("This request changed. Please look again.");
+    try {
+      await this.putInStore(row, "waiting_owner");
+    } catch (e) {
+      // Nothing went in: it waits for the owner again.
+      await db
+        .update(storeRequests)
+        .set({ owner_ok_by: null, owner_ok_at: null })
+        .where(and(eq(storeRequests.id, row.id), eq(storeRequests.status, "waiting_owner")));
+      throw e;
+    }
+    await this.tell(u, "stored");
+    return this.get(row.id);
+  }
+
   // ── F&B steps ─────────────────────────────────────────────────────────
 
   /** The F&B manager measured the goods (and may have changed the amounts): on to the owner. */
@@ -944,7 +1001,7 @@ export class StoreRequestsService {
    * Add the bought lines to the request's store. When nothing could be added,
    * the request goes back to `before` so it can be tried again.
    */
-  private async putInStore(row: typeof storeRequests.$inferSelect, before: "bought" | "final_check") {
+  private async putInStore(row: typeof storeRequests.$inferSelect, before: "bought" | "final_check" | "waiting_owner") {
     const id = row.id;
     // Lines measured at 0, or not bought (Workflow A), add nothing.
     const lines = (await db.select().from(storeRequestItems).where(eq(storeRequestItems.request_id, id))).filter(

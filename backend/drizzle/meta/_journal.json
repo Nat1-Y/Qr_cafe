@@ -288,6 +288,13 @@
       "when": 1798006316225,
       "tag": "0040_tablet_role",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798006818722,
+      "tag": "0041_purchase_direct",
+      "breakpoints": true
     }
   ]
 }
