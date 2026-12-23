@@ -73,7 +73,7 @@ beforeAll(async () => {
   A = await seedBranch();
   T.owner = await person("owner", "Owner A", false);
   T.manager = await person("admin", "Meron Manager");
-  T.kitchen = await person("kitchen_staff", "Kebede Kitchen");
+  T.kitchen = await person("host", "Kebede Kitchen");
   T.buyer = await person("buyer", "Bekele Buyer");
   watcher = app.get(NotificationsWatcher);
 });
@@ -178,7 +178,7 @@ describe("Bell: cleaning, fines, transfers, debts", () => {
     await db.insert(staff_penalties).values({
       business_id: A.businessId,
       branch_id: A.branchId,
-      employee_id: ID.kitchen_staff,
+      employee_id: ID.host,
       severity: "fine",
       reason: "Broke two glasses.",
       amount: 150,

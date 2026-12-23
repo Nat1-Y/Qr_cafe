@@ -315,4 +315,20 @@ export const buyingForms: Record<string, string> = {
   "What F&B measured": "የምግብና መጠጥ ኃላፊው የለካው",
   "Owner checked the buying: {name}": "ግዢውን ያየው ባለቤት፦ {name}",
   "Owner checked the buying": "ባለቤቱ ግዢውን አይቷል",
+  // No purchaser (owner: Settings → Purchase steps)
+  "No purchaser": "ያለ ገዢ",
+  "Your OK puts the items in the store at once.": "እርስዎ ሲያጸድቁ እቃዎቹ ወዲያው ስቶር ይገባሉ።",
+  "With a purchaser": "ከገዢ ጋር",
+  "The purchaser buys, the storekeeper receives.": "ገዢው ይገዛል፣ ስቶር ኪፐሩ ይቀበላል።",
+  "Approve.": "ያጸድቃሉ።",
+  "Buys the items and taps Bought.": "እቃዎቹን ገዝቶ «ተገዝቷል» ይጫናል።",
+  "Taps Receive. The items go into the store.": "«ተቀበል» ይጫናል። እቃዎቹ ስቶር ይገባሉ።",
+  "Approve. The items go into that store at once.": "ያጸድቃሉ። እቃዎቹ ወዲያው ወደዚያ ስቶር ይገባሉ።",
+  "There is no purchaser at this branch. Add one in Staff, or pick No purchaser.":
+    "በዚህ ቅርንጫፍ ገዢ የለም። በሰራተኞች ገጽ ይጨምሩ፣ ወይም «ያለ ገዢ»ን ይምረጡ።",
+  "The steps": "ደረጃዎቹ",
+  "Requests already sent keep the steps they started with.": "የተላኩ ጥያቄዎች በጀመሩበት መንገድ ይቀጥላሉ።",
+  "Owner said OK · in the store": "ባለቤቱ አጽድቋል · ስቶር ገብቷል",
+  "Approve · put in store": "አጽድቅ · ስቶር አስገባ",
+  "Approved. The items are in the store.": "ጸድቋል። እቃዎቹ ስቶር ገብተዋል።",
 };

@@ -263,10 +263,11 @@ describe("Order tablets", () => {
     await http().put(`/api/platform/businesses/${A.businessId}/order-screen`).set("Authorization", `Bearer ${admin}`).send({ mode: "printer" }).expect(200);
     const routing = await as(owner, A)(http().get("/api/settings/system/printer-routing").set("X-App-Client", "tauri-pos-app")).expect(200);
     expect(routing.body.data.tablet_departments).toEqual([]);
-    // The cook now signs in like any staff.
+    // A Tablet person still gets the tablet page, never the dashboard (the
+    // page then says they're on no tablet): see AuthController.signInFor.
     resetRateLimits(app);
     const [u] = await db.select({ username: users.username }).from(users).where(eq(users.id, cookId));
     const body = await signIn(A, u.username!);
-    expect(body.user.screen).toBeUndefined();
+    expect(body.user.screen).toBe(true);
   });
 });
