@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import webpush from "web-push";
 import { db } from "../../db/drizzle";
 import { platformSettings } from "../../db/tables/platform-settings.table";
@@ -91,9 +91,19 @@ export class WebPushService {
     return (await this.loadKeys()).publicKey;
   }
 
-  /** Turn on alerts for one browser. It now belongs to this person only. */
+  /**
+   * Turn on alerts for one browser. It now belongs to this person only, unless
+   * it is a tablet that keeps several people (`shared`): then the others of
+   * the same business keep getting their alerts there too.
+   */
   async save(userId: string, raw: unknown): Promise<void> {
-    const body = (raw ?? {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown }; language?: unknown; app?: unknown };
+    const body = (raw ?? {}) as {
+      endpoint?: unknown;
+      keys?: { p256dh?: unknown; auth?: unknown };
+      language?: unknown;
+      app?: unknown;
+      shared?: unknown;
+    };
     const p256dh = body.keys?.p256dh;
     const auth = body.keys?.auth;
     if (!isPushAddress(body.endpoint) || !hasBytes(p256dh, 65) || !hasBytes(auth, 16)) {
@@ -107,10 +117,27 @@ export class WebPushService {
       app: APPS.includes(String(body.app)) ? String(body.app) : "dashboard",
       updated_at: new Date(),
     };
-    await db
-      .insert(webPushDevices)
-      .values({ ...row, endpoint: body.endpoint })
-      .onConflictDoUpdate({ target: webPushDevices.endpoint, set: row });
+    const endpoint = body.endpoint;
+    await db.transaction(async (tx) => {
+      const others = await tx
+        .select({ id: webPushDevices.id, business: users.business_id })
+        .from(webPushDevices)
+        .innerJoin(users, eq(users.id, webPushDevices.user_id))
+        .where(and(eq(webPushDevices.endpoint, endpoint), ne(webPushDevices.user_id, userId)));
+      if (others.length) {
+        const [me] = await tx.select({ business: users.business_id }).from(users).where(eq(users.id, userId)).limit(1);
+        // Never someone of another business, and on a phone that isn't shared
+        // nobody before this person.
+        const gone = others
+          .filter((o) => body.shared !== true || !me?.business || o.business !== me.business)
+          .map((o) => o.id);
+        if (gone.length) await tx.delete(webPushDevices).where(inArray(webPushDevices.id, gone));
+      }
+      await tx
+        .insert(webPushDevices)
+        .values({ ...row, endpoint })
+        .onConflictDoUpdate({ target: [webPushDevices.endpoint, webPushDevices.user_id], set: row });
+    });
     // Old browsers pile up over the years: keep the newest few.
     const mine = await db
       .select({ id: webPushDevices.id })

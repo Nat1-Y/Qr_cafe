@@ -154,6 +154,29 @@ describe("Phone alerts", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("a tablet that keeps several people rings for each of them, never for another business", async () => {
+    const keeper = await person(A, "storekeeper");
+    const tablet = await person(A, "admin");
+    const stranger = await person(B, "admin");
+    const b = browser();
+    await post(keeper, "phones", { ...b, app: "dashboard", language: "en", shared: true }).expect(201);
+    await post(tablet, "phones", { ...b, app: "kitchen", language: "en", shared: true }).expect(201);
+    await app.get(NotificationsService).push([keeper.id], alert(A));
+    await app.get(NotificationsService).push([tablet.id], alert(A));
+    await phones();
+    expect(sent).toHaveLength(2);
+    // One of them signs out: only their alerts stop.
+    await post(keeper, "phones/remove", { endpoint: b.endpoint }).expect(201);
+    sent.length = 0;
+    await app.get(NotificationsService).push([keeper.id], alert(A));
+    await app.get(NotificationsService).push([tablet.id], alert(A));
+    await phones();
+    expect(sent).toHaveLength(1);
+    // Someone of another business takes the address over completely.
+    await post(stranger, "phones", { ...b, app: "dashboard", language: "en", shared: true }).expect(201);
+    expect(await db.select().from(webPushDevices).where(eq(webPushDevices.endpoint, b.endpoint))).toHaveLength(1);
+  });
+
   it("someone switched off by the owner gets nothing", async () => {
     const p = await person(A, "admin");
     await turnOn(p, "dashboard");

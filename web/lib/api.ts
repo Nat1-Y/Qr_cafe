@@ -2,6 +2,10 @@
 // talks to the same API the desktop app syncs against.
 import { ERROR_TEXT, messageForStatus } from "./errors";
 import { signInPath } from "./business-link";
+import { dropSession, installWindowSessionSync, windowEnrollment, windowPersonId, windowSession } from "./window-session";
+
+// A tablet shared by several people: each app icon keeps its own sign-in.
+installWindowSessionSync();
 
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -13,6 +17,9 @@ function readCookie(name: string): string | null {
 }
 
 export function getToken(): string | null {
+  // A person's own app window (shared tablet) uses only that person's sign-in,
+  // never whoever signed in last in another app icon.
+  if (typeof window !== "undefined" && windowPersonId()) return windowSession()?.token ?? null;
   return readCookie("pa_token");
 }
 
@@ -57,6 +64,8 @@ export function setBranchId(id: string) {
 // Keep the storage key in sync with lib/device.ts.
 function getDeviceToken(): string | null {
   if (typeof window === "undefined") return null;
+  const own = windowEnrollment();
+  if (own) return own.token;
   try {
     return JSON.parse(localStorage.getItem("pa_device") || "null")?.token ?? null;
   } catch {
@@ -94,6 +103,14 @@ export async function apiFetch<T = any>(
   // page, which carries no token, still surfaces its error normally). Clear the
   // stale cookie and bounce to login instead of leaking a raw error to the UI.
   if (res.status === 401 && token && typeof window !== "undefined") {
+    const mine = windowPersonId();
+    if (mine) {
+      // This person's own app: only their sign-in ends, then their PIN again.
+      dropSession(mine);
+      if (readCookie("pa_token") === token) document.cookie = "pa_token=; path=/; max-age=0";
+      if (window.location.pathname !== "/branch/pin") window.location.href = `/branch/pin?p=${mine}`;
+      throw Object.assign(new Error(ERROR_TEXT.generic), { status: 401 });
+    }
     document.cookie = "pa_token=; path=/; max-age=0";
     // Back to where they signed in: their business's own page, or /login.
     const target = signInPath();

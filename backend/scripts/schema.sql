@@ -1420,3 +1420,7 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS "receipt_checks_reference_idx" ON "receipt_checks" USING btree ("business_id","method","reference");
 CREATE INDEX IF NOT EXISTS "receipt_checks_branch_created_idx" ON "receipt_checks" USING btree ("branch_id","created_at");
+
+-- 0043_push_shared_tablet (one push address may belong to several people on a shared tablet)
+DROP INDEX IF EXISTS "web_push_devices_endpoint_idx";
+CREATE UNIQUE INDEX IF NOT EXISTS "web_push_devices_endpoint_user_idx" ON "web_push_devices" USING btree ("endpoint","user_id");

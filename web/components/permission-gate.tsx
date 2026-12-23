@@ -84,7 +84,8 @@ export function PermissionGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isClient) return;
-    if (otherPerson && mine) {
+    // A person's own app (shared tablet) that is not signed in: their PIN.
+    if (mine && (otherPerson || !signedIn)) {
       router.replace(`/branch/pin?p=${mine}`);
       return;
     }

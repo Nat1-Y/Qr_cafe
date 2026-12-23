@@ -1,15 +1,16 @@
 // A person's own phone or tablet: set up by scanning their sign-in QR code
 // (made on the Staff page), after which /branch/pin asks only for their PIN.
 //
-// One tablet can hold several people (for example 2–3 storekeepers). Each one
-// scans their own QR code once and installs their own app icon, whose start
-// address is /branch/pin?p=<their id>. All icons share the browser's storage,
-// so only one person is signed in at a time: opening someone's icon signs the
-// other person out and asks this person's PIN.
+// One tablet can hold several people (for example a storekeeper and the
+// kitchen order tablet, or 2–3 storekeepers). Each one scans their own QR code
+// once and installs their own app icon, whose start address is
+// /branch/pin?p=<their id>. Each icon keeps its own person's sign-in (see
+// lib/window-session.ts), so all of them stay signed in side by side.
 import { apiFetch } from "./api";
 import { PERSON_KEY, getDeviceEnrollment, setDeviceEnrollment, type DeviceEnrollment } from "./device";
 import { webBaseUrl } from "./business-link";
 import { isTabletRole } from "./role-pages";
+import { setWindowPersonId, windowPersonId } from "./window-session";
 
 export type PhonePerson = { id: string; name: string; role: string };
 
@@ -17,11 +18,6 @@ export type PhonePerson = { id: string; name: string; role: string };
 const PEOPLE_KEY = "pa_people";
 type SavedPerson = { person: PhonePerson; enrollment: DeviceEnrollment };
 
-/**
- * Whose app this window is. Each installed app icon is its own window, and
- * sessionStorage belongs to one window only, so this tells the windows apart.
- */
-const WINDOW_KEY = "pa_window_person";
 
 /** Cashiers have their own sign-in pages, so no QR code for them. */
 const CASHIER_ROLES = new Set(["cashier", "cafe_cashier"]);
@@ -108,24 +104,12 @@ export function forgetPhonePerson(id: string) {
   }
 }
 
-export function windowPerson(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const id = sessionStorage.getItem(WINDOW_KEY);
-    return isPersonId(id) ? id : null;
-  } catch {
-    return null;
-  }
-}
-
-export function setWindowPerson(id: string | null) {
-  try {
-    if (id) sessionStorage.setItem(WINDOW_KEY, id);
-    else sessionStorage.removeItem(WINDOW_KEY);
-  } catch {
-    /* private mode */
-  }
-}
+/**
+ * Whose app this window is. Each installed app icon is its own window, and
+ * sessionStorage belongs to one window only, so this tells the windows apart.
+ */
+export const windowPerson = windowPersonId;
+export const setWindowPerson = setWindowPersonId;
 
 /** Sets this phone up for the person the code belongs to. The code works once. */
 export async function redeemPersonCode(code: string): Promise<PhonePerson> {

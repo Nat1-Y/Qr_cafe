@@ -5,6 +5,7 @@
 // alerts there and public/sw.js shows them. See docs/NOTIFICATIONS.md.
 import { getLang } from "@/lib/i18n";
 import { apiBase } from "@/lib/staff/qr-live";
+import { sharedTablet, windowPersonId } from "@/lib/window-session";
 
 export type PhoneApp = "dashboard" | "cashier" | "waiter" | "kitchen";
 export type PhoneState = "on" | "off" | "blocked" | "iphone-home-screen" | "not-possible";
@@ -93,7 +94,10 @@ async function signUp(bearer: string, app: PhoneApp): Promise<void> {
   }
   sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   const { endpoint, keys } = sub.toJSON();
-  await call("phones", bearer, { endpoint, keys, language: getLang(), app });
+  // A tablet that keeps several people (each in their own app icon): the
+  // others keep getting their alerts here too.
+  const shared = !!windowPersonId() && sharedTablet();
+  await call("phones", bearer, { endpoint, keys, language: getLang(), app, shared });
 }
 
 /** On every visit: keep the sign-up fresh (new person, new language, new keys). */
@@ -111,12 +115,17 @@ export async function turnOnPhoneAlerts(bearer: string, app: PhoneApp): Promise<
   return phoneState();
 }
 
-async function signOff(bearer: string | null) {
+async function signOff(bearer: string | null, keepBrowser = false) {
   const reg = await navigator.serviceWorker.getRegistration("/");
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;
   // Either one is enough to stop the alerts; do both in case one fails.
   const told = bearer ? call("phones/remove", bearer, { endpoint: sub.endpoint }).catch(() => undefined) : null;
+  // Others on this tablet still get their alerts through the same sign-up.
+  if (keepBrowser && bearer) {
+    await told;
+    return;
+  }
   await sub.unsubscribe();
   await told;
 }
@@ -126,10 +135,13 @@ export async function turnOffPhoneAlerts(bearer: string): Promise<void> {
   await inOrder(() => signOff(bearer));
 }
 
-/** Signing out: this phone stops getting the person's alerts. */
-export function stopPhoneAlerts(bearer: string | null): void {
+/**
+ * Signing out: this phone stops getting the person's alerts. keepBrowser: a
+ * shared tablet where others are still signed in, so only this person stops.
+ */
+export function stopPhoneAlerts(bearer: string | null, keepBrowser = false): void {
   if (!supported()) return;
-  void inOrder(() => signOff(bearer)).catch(() => undefined);
+  void inOrder(() => signOff(bearer, keepBrowser)).catch(() => undefined);
 }
 
 export async function testPhoneAlert(bearer: string): Promise<void> {

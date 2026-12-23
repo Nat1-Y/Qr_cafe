@@ -5,6 +5,7 @@
 import { apiFetch, tokenRole } from "./api";
 import { roleLabel } from "./auth";
 import { hasFixedPages, ownFirstPage, roleMayOpen } from "./role-pages";
+import { windowPersonId } from "./window-session";
 
 // Read the signed-in user's role straight from storage to avoid a circular
 // import with lib/auth.ts (which calls fetchMyPermissions here on login).
@@ -119,7 +120,14 @@ function fallbackMatrix(): PermissionMatrix {
   return isAllAccessRole(currentRole()) ? allAllowedMatrix() : noneAllowedMatrix();
 }
 
-const STORAGE_KEY = "pa_permissions";
+// A person's own app window on a shared tablet keeps its own copy, so another
+// person signing in in their own app icon never changes this one.
+const BASE_KEY = "pa_permissions";
+const forWindow = (key: string) => {
+  const id = windowPersonId();
+  return id ? `${key}:${id}` : key;
+};
+const storageKey = () => forWindow(BASE_KEY);
 
 // In-memory cache so `can()` is synchronous for nav/guard renders.
 let cached: PermissionMatrix | null = null;
@@ -140,7 +148,7 @@ export function onPermissionsChange(listener: () => void): () => void {
   listeners.add(listener);
   // Someone signed in or out in another tab of this browser.
   const onStorage = (e: StorageEvent) => {
-    if (e.key !== null && e.key !== STORAGE_KEY && e.key !== "pa_user") return;
+    if (e.key !== null && !e.key.startsWith(BASE_KEY) && e.key !== "pa_user") return;
     cached = null;
     changed();
   };
@@ -153,14 +161,14 @@ export function onPermissionsChange(listener: () => void): () => void {
 
 /** Are this person's real permissions here yet? */
 export function permissionsLoaded(): boolean {
-  return typeof window !== "undefined" && localStorage.getItem(STORAGE_KEY) !== null;
+  return typeof window !== "undefined" && localStorage.getItem(storageKey()) !== null;
 }
 
 function readCache(): PermissionMatrix {
   if (cached) return cached;
   if (typeof window === "undefined") return allAllowedMatrix();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey());
     cached = raw ? (JSON.parse(raw) as PermissionMatrix) : fallbackMatrix();
   } catch {
     cached = fallbackMatrix();
@@ -171,7 +179,7 @@ function readCache(): PermissionMatrix {
 export function setPermissions(matrix: PermissionMatrix) {
   cached = matrix;
   if (typeof window !== "undefined") {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(matrix));
+    localStorage.setItem(storageKey(), JSON.stringify(matrix));
   }
   changed();
 }
@@ -179,11 +187,12 @@ export function setPermissions(matrix: PermissionMatrix) {
 // A storekeeper's own pages (the owner picks them per person). Loaded with
 // the permissions; until then (or for an old saved copy) all five.
 const PAGES_KEY = "pa_storekeeper_pages";
+const pagesKey = () => forWindow(PAGES_KEY);
 
 export function myStorekeeperPages(): StorekeeperPage[] {
   if (typeof window === "undefined") return [...STOREKEEPER_PAGE_KEYS];
   try {
-    const raw = localStorage.getItem(PAGES_KEY);
+    const raw = localStorage.getItem(pagesKey());
     return raw ? cleanStorekeeperPages(JSON.parse(raw)) : [...STOREKEEPER_PAGE_KEYS];
   } catch {
     return [...STOREKEEPER_PAGE_KEYS];
@@ -192,13 +201,13 @@ export function myStorekeeperPages(): StorekeeperPage[] {
 
 function setStorekeeperPages(pages: unknown) {
   if (typeof window === "undefined") return;
-  if (Array.isArray(pages)) localStorage.setItem(PAGES_KEY, JSON.stringify(cleanStorekeeperPages(pages)));
-  else localStorage.removeItem(PAGES_KEY);
+  if (Array.isArray(pages)) localStorage.setItem(pagesKey(), JSON.stringify(cleanStorekeeperPages(pages)));
+  else localStorage.removeItem(pagesKey());
 }
 
 export function clearPermissions() {
   cached = null;
-  if (typeof window !== "undefined") localStorage.removeItem(STORAGE_KEY);
+  if (typeof window !== "undefined") localStorage.removeItem(storageKey());
   setStorekeeperPages(null);
   changed();
 }

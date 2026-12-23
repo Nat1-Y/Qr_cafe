@@ -8,6 +8,7 @@ import {
 import { announceBrandChange, clearCachedBrand } from "./tenant-brand";
 import { rememberSignInPage } from "./business-link";
 import { setWindowPerson } from "./person";
+import { dropSession, keepSession, othersSignedIn, windowPersonId, windowSession } from "./window-session";
 import { isTabletRole } from "./role-pages";
 
 export type SessionUser = {
@@ -87,10 +88,13 @@ async function authenticate(
   return data.user;
 }
 
-async function startSession(token: string, user: SessionUser, maxAge: number) {
-  // A new sign-in in this window: it is no longer tied to a person's own app
-  // (personLogin ties it again right after).
-  setWindowPerson(null);
+async function startSession(token: string, user: SessionUser, maxAge: number, ownApp = false) {
+  // A sign-in in a person's own app (shared tablet) is kept for that app
+  // only; any other sign-in in this window is no longer tied to one.
+  if (ownApp) {
+    setWindowPerson(user.id);
+    keepSession(user.id, token, user);
+  } else setWindowPerson(null);
   setCookie("pa_token", token, maxAge);
   localStorage.setItem("pa_user", JSON.stringify(user));
   // Load this user's effective permissions so the nav and route guard are ready
@@ -163,15 +167,36 @@ export async function personLogin(userId: string, pin: string): Promise<SessionU
   );
   const token = data?.token?.access_token;
   if (!token || !data.user) throw new Error("We couldn't sign you in. Please try again.");
-  await startSession(token, data.user, sessionAge(data.user));
-  // This window is this person's own app (several people can share a tablet).
-  setWindowPerson(data.user.id);
+  // This window is this person's own app (several people can share a tablet,
+  // each signed in in their own app icon at the same time).
+  await startSession(token, data.user, sessionAge(data.user), true);
   // Signing out, or the sign-in running out, comes back to the PIN page.
   rememberSignInPage("branch/pin");
   return data.user;
 }
 
 export function logout() {
+  const mine = windowPersonId();
+  if (mine) {
+    // A person's own app on a shared tablet: only this person signs out.
+    // Others signed in in their own app icons stay signed in.
+    const own = windowSession();
+    if (own) stopPhoneAlerts(own.token, othersSignedIn(mine));
+    dropSession(mine);
+    clearPermissions();
+    const cookieUser = (() => {
+      try {
+        return JSON.parse(localStorage.getItem("pa_user") || "null")?.id;
+      } catch {
+        return null;
+      }
+    })();
+    if (cookieUser === mine) {
+      document.cookie = "pa_token=; path=/; max-age=0";
+      localStorage.removeItem("pa_user");
+    }
+    return;
+  }
   stopPhoneAlerts(getToken());
   document.cookie = "pa_token=; path=/; max-age=0";
   localStorage.removeItem("pa_user");
@@ -229,6 +254,14 @@ export async function returnToAdmin(): Promise<void> {
 
 export function getUser(): SessionUser | null {
   if (typeof window === "undefined") return null;
+  // A person's own app window: that person, whoever else signed in since.
+  if (windowPersonId()) {
+    const own = windowSession();
+    if (!own) return null;
+    const role = tokenRole();
+    const user = own.user as unknown as SessionUser;
+    return role && user.role !== role ? { ...user, role } : user;
+  }
   try {
     const user: SessionUser | null = JSON.parse(localStorage.getItem("pa_user") || "null");
     // The token's role wins: a staff sign-in never shows the owner's pages,

@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { InstallApp } from "@/components/install-app";
 import { Loader2, QrCodeIcon, XIcon } from "@/components/icons";
 import { getToken } from "@/lib/api";
-import { getUser, homeOf, logout, personLogin, roleLabel } from "@/lib/auth";
+import { getUser, homeOf, personLogin, roleLabel } from "@/lib/auth";
+import { applyWindowSession } from "@/lib/window-session";
 import { ERROR_TEXT, friendlyError } from "@/lib/errors";
 import { landingRoute } from "@/lib/permissions";
 import { announceBrandChange } from "@/lib/tenant-brand";
@@ -63,8 +64,9 @@ export function PinSignIn() {
   const [choices, setChoices] = useState<PhonePerson[]>([]);
 
   /**
-   * Opens this person's PIN keypad. If someone else is signed in on this
-   * tablet they are signed out first, so nobody works under another's name.
+   * Opens this person's PIN keypad, or their own page if their app is still
+   * signed in. Someone else signed in in their own app icon on this tablet
+   * stays signed in there: each icon keeps its own person.
    */
   const openPerson = useCallback(
     (id: string): PhonePerson | null => {
@@ -73,10 +75,11 @@ export function PinSignIn() {
       setPerson(chosen);
       if (!chosen) return null;
       setWindowPerson(chosen.id);
+      applyWindowSession();
+      // This window reads only this person's sign-in (lib/window-session.ts).
       const user = getToken() ? getUser() : null;
       // Still signed in: straight to their own page.
       if (user?.id === chosen.id) router.replace(homeOf(user, landingRoute));
-      else if (user) logout();
       return chosen;
     },
     [router],

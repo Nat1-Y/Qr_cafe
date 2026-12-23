@@ -13,6 +13,7 @@
 // the JWT's tenant exactly as before.
 
 import { API_BASE } from "./api";
+import { windowEnrollment } from "./window-session";
 
 export interface DeviceEnrollment {
   token: string;
@@ -29,6 +30,9 @@ export const PERSON_KEY = "pa_person";
 
 export function getDeviceEnrollment(): DeviceEnrollment | null {
   if (typeof window === "undefined") return null;
+  // A person's own app window on a shared tablet: that person's set-up.
+  const own = windowEnrollment<DeviceEnrollment>();
+  if (own) return own;
   try {
     return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
   } catch {

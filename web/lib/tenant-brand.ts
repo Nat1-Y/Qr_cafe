@@ -7,7 +7,8 @@
 // The name and logo are cached per portal so a reload shows them straight
 // away, then refreshed from the API.
 
-import { API_BASE } from "@/lib/api";
+import { API_BASE, getToken } from "@/lib/api";
+import { getDeviceToken } from "@/lib/device";
 import { businessPageOf } from "@/lib/business-link";
 
 export type BrandZone = "dashboard" | "waiter" | "cashier";
@@ -61,7 +62,7 @@ function readDevice(key: string): string | null {
 function credentials(zone: BrandZone): { bearer: string | null; device: string | null } {
   if (zone === "waiter") return { bearer: readCookie("wp_token"), device: readDevice("wp_device") };
   if (zone === "cashier") return { bearer: readCookie("cp_token"), device: readDevice("cp_device") };
-  return { bearer: readCookie("pa_token"), device: readDevice("pa_device") };
+  return { bearer: getToken(), device: getDeviceToken() };
 }
 
 /** The raw cached look for a portal (a string, so it can be compared cheaply). */

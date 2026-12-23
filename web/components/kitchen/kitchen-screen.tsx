@@ -26,6 +26,7 @@ import { OrderCard } from "@/components/kitchen/order-card";
 import { getToken } from "@/lib/api";
 import { getUser, logout } from "@/lib/auth";
 import { signInPath } from "@/lib/business-link";
+import { windowPersonId } from "@/lib/window-session";
 import { getDeviceToken } from "@/lib/device";
 import { friendlyError } from "@/lib/errors";
 import { announce, getAlertPrefs, setAlertPrefs, stopAlert, unlockAlertSound } from "@/lib/notify/alert-sound";
@@ -105,6 +106,14 @@ export function KitchenScreen() {
   const clockGap = useRef(0);
   /** Seconds a new order stays (owner's setting); 0 = until Ready. */
   const hideRef = useRef(0);
+
+  // Not signed in (for example this person's own app on a shared tablet,
+  // signed out there): back to the sign-in, never someone else's orders.
+  useEffect(() => {
+    if (getToken()) return;
+    const mine = windowPersonId();
+    router.replace(mine ? `/branch/pin?p=${mine}` : signInPath());
+  }, [router]);
 
   // ── Loading ────────────────────────────────────────────────────────────────
 
