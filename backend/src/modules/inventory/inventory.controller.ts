@@ -10,8 +10,8 @@ import {
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { InventoryService } from "./inventory.service";
-import { RequirePermission } from "../../common/permissions/require-permission.decorator";
-import { refuseStorekeeper } from "../../common/permissions/storekeeper";
+import { RequirePermission, ForAnyStaff } from "../../common/permissions/require-permission.decorator";
+import { refuseIfPageOff, refuseStorekeeper } from "../../common/permissions/storekeeper";
 
 // Transfer routes below override the class-level "inventory" resource with
 // their own "transfers" resource/permission (its own row in the roles editor,
@@ -100,7 +100,17 @@ export class InventoryController {
     @Query("date_from") dateFrom?: string,
     @Query("date_to") dateTo?: string,
   ) {
+    await refuseIfPageOff("sold");
     const items = await this.inventoryService.soldByStore({ locationId, dateFrom, dateTo });
+    return { status: "success", data: { items } };
+  }
+
+  @ApiOperation({
+    summary: "How much came into each store (item requests, transfers in, bought items)",
+  })
+  @Get("came-in")
+  async getCameIn(@Query("date_from") dateFrom?: string, @Query("date_to") dateTo?: string) {
+    const items = await this.inventoryService.cameIn({ dateFrom, dateTo });
     return { status: "success", data: { items } };
   }
 
@@ -171,6 +181,7 @@ export class InventoryController {
   @ApiOperation({
     summary: "Per-menu-item availability derived from current stock + recipes",
   })
+  @ForAnyStaff()
   @Get("menu-availability")
   async menuAvailability() {
     const items = await this.inventoryService.menuAvailability();
@@ -180,6 +191,7 @@ export class InventoryController {
   @ApiOperation({
     summary: "Owner-curated inventory items exposed to waiters, with quantity left",
   })
+  @ForAnyStaff()
   @Get("waiter-visible")
   async waiterVisibleItems() {
     const items = await this.inventoryService.getWaiterVisibleItems();

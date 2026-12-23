@@ -1392,6 +1392,18 @@ export class InventoryService {
         pieces_per_unit: inventoryItems.pieces_per_unit,
         sold,
         left: sql<number>`coalesce(max(${inventoryStock.quantity}), 0)::float8`,
+        // Brought into this store in the chosen days (item requests and
+        // transfers from other stores, and bought items).
+        came_in: sql<number>`coalesce((
+          select sum(m.quantity_delta) from stock_movements m
+          where m.branch_id = ${branchId}
+            and m.inventory_item_id = ${inventoryItems.id}
+            and m.location_id = ${stockMovements.location_id}
+            and m.movement_type in ('transfer_in', 'purchase')
+            and m.quantity_delta > 0
+            and m.created_at >= (${from.toISOString()}::timestamptz at time zone 'UTC')
+            and m.created_at <= (${to.toISOString()}::timestamptz at time zone 'UTC')
+        ), 0)::float8`,
       })
       .from(stockMovements)
       .innerJoin(orders, eq(stockMovements.order_id, orders.id))
@@ -1419,6 +1431,47 @@ export class InventoryService {
       .groupBy(stockMovements.location_id, inventoryItems.id)
       .having(sql`sum(${stockMovements.quantity_delta}) < 0`)
       .orderBy(sql`sum(${stockMovements.quantity_delta})`, asc(inventoryItems.name));
+  }
+
+  /**
+   * How much came into each store, per item: item requests and transfers
+   * from another store (`transfer_in`) and bought items (`purchase`).
+   * `came_in` is inside the chosen days, `came_in_after` is after them up to
+   * now (pages use it to turn today's stock back into the stock of those days).
+   */
+  async cameIn(filters: { dateFrom?: string; dateTo?: string }) {
+    const branchId = requireBranchId();
+    const allowed = await this.rolePermissions.getAllowedLocations("inventory");
+    if (allowed !== null && allowed.length === 0) return [];
+
+    const timeZone = await resolveBranchTimezone(branchId);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+    const from = parseDateBoundInZone(filters.dateFrom || today, timeZone, false);
+    const to = parseDateBoundInZone(filters.dateTo || today, timeZone, true);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
+      throw new BadRequestException("Pick a correct date.");
+    }
+
+    const inside = sql`${stockMovements.created_at} <= (${to.toISOString()}::timestamptz at time zone 'UTC')`;
+    return db
+      .select({
+        inventory_item_id: stockMovements.inventory_item_id,
+        location_id: sql<string>`${stockMovements.location_id}`,
+        movement_type: stockMovements.movement_type,
+        came_in: sql<number>`coalesce(sum(case when ${inside} then ${stockMovements.quantity_delta} else 0 end), 0)::float8`,
+        came_in_after: sql<number>`coalesce(sum(case when ${inside} then 0 else ${stockMovements.quantity_delta} end), 0)::float8`,
+      })
+      .from(stockMovements)
+      .where(
+        and(
+          eq(stockMovements.branch_id, branchId),
+          inArray(stockMovements.movement_type, ["transfer_in", "purchase"]),
+          sql`${stockMovements.quantity_delta} > 0`,
+          gte(stockMovements.created_at, from),
+          ...(allowed !== null ? [inArray(stockMovements.location_id, allowed)] : []),
+        ),
+      )
+      .groupBy(stockMovements.inventory_item_id, stockMovements.location_id, stockMovements.movement_type);
   }
 
   async adjustStock(params: {
@@ -2203,6 +2256,8 @@ export class InventoryService {
       menu_item_id: string;
       makeable: number;
       status: "out" | "low" | "in_stock";
+      /** The store the recipe takes from. */
+      location_id: string;
     }> = [];
 
     for (const recipe of recipeRows) {
@@ -2234,7 +2289,7 @@ export class InventoryService {
       const status: "out" | "low" | "in_stock" =
         makeable <= 0 ? "out" : makeable <= lowThreshold ? "low" : "in_stock";
 
-      results.push({ menu_item_id: recipe.menu_item_id, makeable, status });
+      results.push({ menu_item_id: recipe.menu_item_id, makeable, status, location_id: locId });
     }
 
     return results;

@@ -3,11 +3,13 @@
 import Link from "next/link";
 import {
   BanknoteIcon,
+  ChefHatIcon,
   ChevronRightIcon,
   DatabaseIcon,
   MonitorSmartphoneIcon,
   QrCodeIcon,
   SendIcon,
+  ShoppingCartIcon,
   ShieldIcon,
   ClipboardCheckIcon,
   SlidersHorizontalIcon,
@@ -52,6 +54,12 @@ const SECTIONS: SettingLink[] = [
     icon: QrCodeIcon,
   },
   {
+    title: "Order tablets",
+    description: "Kitchen and bar orders on a tablet instead of paper.",
+    href: "/dashboard/settings/tablets",
+    icon: ChefHatIcon,
+  },
+  {
     title: "Telegram",
     description: "Sales reports and alerts on Telegram, for you and your staff.",
     href: "/dashboard/settings/telegram",
@@ -62,6 +70,12 @@ const SECTIONS: SettingLink[] = [
     description: "Let the control person see and take the cash after closing.",
     href: "/dashboard/settings/cash-in",
     icon: BanknoteIcon,
+  },
+  {
+    title: "Purchase steps",
+    description: "Workflow A: you price each item, the purchaser ticks what was bought.",
+    href: "/dashboard/settings/purchase-steps",
+    icon: ShoppingCartIcon,
   },
   {
     title: "Payment types",

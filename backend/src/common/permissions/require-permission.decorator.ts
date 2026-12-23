@@ -24,3 +24,11 @@ export const ALSO_READ_WITH = "permission_also_read_with";
 // "Items sold" on, those lists must still answer, or the page stays empty.
 // Reading only; adding, changing and removing still need the main switch.
 export const AlsoReadWith = (resource: Resource) => SetMetadata(ALSO_READ_WITH, resource);
+
+export const FOR_ANY_STAFF = "permission_for_any_staff";
+
+// Mark a handler as part of everyday work for every signed-in person of the
+// business, whatever their role switches say: the waiter's phone must read
+// "is a table required?" even though waiters can never see the Settings. Use
+// it only for small reads (and checks) that show no money and change nothing.
+export const ForAnyStaff = () => SetMetadata(FOR_ANY_STAFF, true);

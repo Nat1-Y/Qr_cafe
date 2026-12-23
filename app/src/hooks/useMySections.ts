@@ -17,7 +17,8 @@ export function useMySections(userId: unknown): string[] {
       const saved = new Map<string, string>(
         (await readRows(localDbTables.mainCategories)).map((c: any) => [sectionKey(c.slug || c.name), String(c.name || c.slug)] as [string, string]),
       );
-      setNames(sections.map((s) => saved.get(s) ?? humanize(s)));
+      // "other" = items with no section: nothing to show for it.
+      setNames(sections.filter((s) => s !== "other").map((s) => saved.get(s) ?? humanize(s)));
     } catch {
       /* keep what is shown */
     }

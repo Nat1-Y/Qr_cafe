@@ -18,6 +18,7 @@ import {
   WalletCardsIcon,
   WalletIcon,
   ShieldIcon,
+  ShieldCheckIcon,
   MonitorSmartphoneIcon,
   ArmchairIcon,
   ScrollTextIcon,
@@ -27,6 +28,7 @@ import {
   SendIcon,
   TrendingUpIcon,
   CalculatorIcon,
+  ChefHatIcon,
   BroomIcon,
   ShoppingCartIcon,
   TruckIcon,
@@ -36,7 +38,8 @@ import {
 } from "@/components/icons";
 import { getUser } from "@/lib/auth";
 import { fbCheckOn } from "@/lib/purchase-steps";
-import { can, isAllAccessRole, type ResourceId } from "@/lib/permissions";
+import { can, isAllAccessRole, myStorekeeperPages, type ResourceId } from "@/lib/permissions";
+import { storekeeperPageOf } from "@/lib/shared/role-rules";
 
 // The one list of places in the staff dashboard. The side menu and the home
 // page tiles are both drawn from it, so they always agree.
@@ -140,6 +143,7 @@ export const ownerAreas: NavArea[] = [
       { title: "Profit", href: "/dashboard/expenses/profit", icon: TrendingUpIcon, ownerOnly: true },
       { title: "Expense percents", href: "/dashboard/expenses/percents", icon: CalculatorIcon, ownerOnly: true },
       { title: "Expenses", href: "/dashboard/expenses", icon: BanknoteIcon, resource: "expenses" },
+      { title: "Control person", href: "/dashboard/control-report", icon: ShieldCheckIcon, ownerOnly: true },
     ],
   },
   {
@@ -214,6 +218,7 @@ export const ownerAreas: NavArea[] = [
       { title: "All settings", href: "/dashboard/settings", icon: SettingsIcon, resource: "settings" },
       { title: "Order rules", href: "/dashboard/settings/preferences", icon: SlidersHorizontalIcon, resource: "settings" },
       { title: "Item requests", href: "/dashboard/settings/item-requests", icon: ClipboardCheckIcon, resource: "settings" },
+      { title: "Order tablets", href: "/dashboard/settings/tablets", icon: ChefHatIcon, resource: "settings" },
       { title: "Telegram", href: "/dashboard/settings/telegram", icon: SendIcon, resource: "settings" },
       { title: "Payment types", href: "/dashboard/settings/payment-methods", icon: WalletCardsIcon, resource: "payment_methods" },
       { title: "Roles", href: "/dashboard/settings/roles", icon: ShieldIcon, resource: "roles" },
@@ -239,6 +244,22 @@ export const fbOverviewLink: NavLink = {
   title: "Food & drinks",
   href: "/dashboard/fb",
   icon: GaugeIcon,
+};
+
+// The F&B manager also sees everything the control person writes (cash
+// taken, bono, expenses), like the owner.
+export const fbControlLink: NavLink = {
+  title: "Control person",
+  href: "/dashboard/control-report",
+  icon: ShieldCheckIcon,
+};
+
+// The F&B manager's Z report: each day's sales, ready to print.
+export const fbZReportLink: NavLink = {
+  title: "Z report",
+  href: "/dashboard/reports/z-report",
+  icon: ReceiptTextIcon,
+  resource: "reports",
 };
 
 // The F&B manager checks bought goods, when the business has "F&B manager
@@ -285,13 +306,23 @@ export function visibleNav(): VisibleNav {
   const allowed = (l: NavLink) =>
     all || (!l.ownerOnly && (!l.resource || can(l.resource, "read")));
 
-  if (role === "storekeeper") return { kind: "business", top: storekeeperLinks, areas: [], menuAreas: [] };
+  if (role === "storekeeper") {
+    // Only the pages the owner gave this storekeeper.
+    const mine = myStorekeeperPages();
+    const top = storekeeperLinks.filter((l) => {
+      const page = storekeeperPageOf(l.href);
+      return !page || mine.includes(page);
+    });
+    return { kind: "business", top, areas: [], menuAreas: [] };
+  }
   if (role === "purchaser") return { kind: "business", top: purchaserLinks, areas: [], menuAreas: [] };
   if (role === "control_person") return { kind: "business", top: controlPersonLinks, areas: [], menuAreas: [] };
 
   const top: NavLink[] = [];
   if (role === "fb_manager") top.push(fbOverviewLink);
   if (role === "fb_manager" && fbCheckOn()) top.push(fbCheckLink);
+  if (role === "fb_manager") top.push(fbControlLink);
+  if (role === "fb_manager" && allowed(fbZReportLink)) top.push(fbZReportLink);
   if (allowed(homeLink)) top.push(homeLink);
 
   const areas = ownerAreas

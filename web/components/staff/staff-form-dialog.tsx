@@ -23,9 +23,11 @@ import { usesSignInQr } from "@/lib/person";
 import { SignInQrDialog } from "@/components/staff/sign-in-qr";
 import { SectionPicker, useMenuSections, type SectionValue } from "@/components/staff/section-picker";
 import { StorePicker, useStores } from "@/components/staff/store-picker";
+import { ALL_STOREKEEPER_PAGES, StorekeeperPagePicker } from "@/components/staff/storekeeper-pages";
+import type { StorekeeperPage } from "@/lib/shared/role-rules";
 
 /** The roles most places use, shown first in the role picker. */
-const COMMON_ROLES = ["cafe_waiter", "cashier", "kitchen_staff", "barista", "admin"];
+const COMMON_ROLES = ["cafe_waiter", "cashier", "tablet", "admin"];
 
 export const ROLE_CHOICES = [
   ...COMMON_ROLES.map((v) => CONFIGURABLE_ROLES.find((r) => r.value === v)).filter(
@@ -79,6 +81,7 @@ export function StaffFormDialog({
   const [pin, setPin] = useState("");
   const [phone, setPhone] = useState("");
   const [storeIds, setStoreIds] = useState<string[]>([]);
+  const [keeperPages, setKeeperPages] = useState<StorekeeperPage[]>(ALL_STOREKEEPER_PAGES);
   const [saving, setSaving] = useState(false);
   // Someone just added who signs in on the staff page: show their QR code next.
   const [added, setAdded] = useState<{ id: string; name: string } | null>(null);
@@ -102,6 +105,7 @@ export function StaffFormDialog({
     setPin("");
     setPhone(editing?.phone || "");
     setStoreIds([]);
+    setKeeperPages(ALL_STOREKEEPER_PAGES);
     setCashierSections(null);
   }, [open, editing, defaultRole]);
 
@@ -113,6 +117,7 @@ export function StaffFormDialog({
     if (!editing && !/^\d{4}$/.test(pin)) return toast.error("PIN must be 4 numbers.");
     if (pickStores && stores && stores.length > 0 && storeIds.length === 0)
       return toast.error("Pick at least one store.");
+    if (pickStores && keeperPages.length === 0) return toast.error("Pick at least one page.");
     if (pickSections && cashierSections === null)
       return toast.error("Pick a section, or tap All sections.");
 
@@ -129,6 +134,7 @@ export function StaffFormDialog({
           pin,
           phone: phone.trim() || undefined,
           ...(pickSections ? { cashier_departments: cashierSections ?? [] } : {}),
+          ...(pickStores ? { storekeeper_pages: keeperPages } : {}),
         });
         const newId: string | undefined = res?.data?.user?.id;
         if (pickStores && newId && storeIds.length > 0) await Users.setStores(newId, storeIds);
@@ -202,6 +208,14 @@ export function StaffFormDialog({
               <Label>Stores</Label>
               <p className="text-xs text-muted-foreground">Tap one or more. They will see only these stores.</p>
               <StorePicker stores={stores} value={storeIds} onChange={setStoreIds} />
+            </div>
+          )}
+
+          {pickStores && (
+            <div className="space-y-2">
+              <Label>Pages</Label>
+              <p className="text-xs text-muted-foreground">Tap the pages they need. They will see only these.</p>
+              <StorekeeperPagePicker value={keeperPages} onChange={setKeeperPages} />
             </div>
           )}
 

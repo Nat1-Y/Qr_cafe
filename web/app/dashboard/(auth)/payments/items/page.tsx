@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
 import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filter-bar";
-import { Orders, Payments, Menu, Inventory, Recipes } from "@/lib/resources";
+import { Orders, Payments, Menu, Inventory, Recipes, type CameInRow } from "@/lib/resources";
 import { formatETB, humanize } from "@/lib/format";
 import {
   exportItemsSoldPdf,
@@ -52,16 +52,52 @@ type AggregatedItemRow = {
  * does not touch it). `min` is the store's own low stock alert, 0 = none.
  */
 type LeftInStore =
-  | { qty: number; low: boolean; from: string; takenOnSale: boolean; min: number }
+  | { qty: number; low: boolean; from: string; takenOnSale: boolean; min: number; came: Came }
   | { qty: null; note: string };
 
+/** How many came into the store: inside the chosen days, and after them up to now. */
+type Came = { in: number; after: number };
+const noCame: Came = { in: 0, after: 0 };
+
 /**
- * The store before and after the sales in the chosen days:
- * was (before) − sold = left (after).
+ * The store before and after the chosen days:
+ * was (before) + came in − sold = left (after).
  */
 type StoreCount =
-  | { was: number; left: number; low: boolean; from: string }
-  | { was: null; left: null; note: string };
+  | { was: number; cameIn: number; left: number; low: boolean; from: string }
+  | { was: null; cameIn: null; left: null; note: string };
+
+/**
+ * How many can be made from a recipe with the stock `have` gives.
+ * Infinity when the recipe takes nothing from the store.
+ */
+function makeableFrom(recipe: any, have: (itemId: string) => number) {
+  const servings = Math.max(1, Number(recipe?.yield_quantity) || 1);
+  let makeable = Infinity;
+  for (const ing of recipe?.ingredients ?? []) {
+    const per = ((Number(ing?.quantity) || 0) * (Number(ing?.waste_factor) || 1)) / servings;
+    if (per <= 0) continue;
+    makeable = Math.min(makeable, Math.floor(have(String(ing?.inventory_item_id)) / per));
+  }
+  return makeable;
+}
+
+/**
+ * Store items that came in, turned into servings of a recipe: how many more
+ * could be made because of them.
+ */
+function cameAsServings(recipe: any, stock: (id: string) => number, came: (id: string) => Came): Came {
+  const without = (takeAfter: boolean, takeIn: boolean) =>
+    makeableFrom(recipe, (id) => {
+      const c = came(id);
+      return stock(id) - (takeAfter ? c.after : 0) - (takeIn ? c.in : 0);
+    });
+  const now = without(false, false);
+  if (!Number.isFinite(now)) return noCame;
+  const beforeAfter = without(true, false);
+  const beforeAll = without(true, true);
+  return { in: Math.max(0, beforeAfter - beforeAll), after: Math.max(0, now - beforeAfter) };
+}
 
 /** At or under this many left counts as running low (same as the server). */
 const LOW_LEFT = 5;
@@ -112,10 +148,15 @@ export default function PaymentsItemsPage() {
   // Set when the store numbers could not be read, so the page can say why
   // "Left in store" is empty instead of quietly showing nothing.
   const [storeError, setStoreError] = useState<string | null>(null);
+  // What came into the stores in the chosen days (item requests, transfers, bought).
+  const [cameRows, setCameRows] = useState<CameInRow[]>([]);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [dateRange, setDateRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
   const [viewingLabel, setViewingLabel] = useState("Today");
   const [unitFilter, setUnitFilter] = useState<string>("all");
+  // One menu item (its name, lower case) inside the chosen section, or "all".
+  const [menuFilter, setMenuFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"qty" | "money">("qty");
   const [search, setSearch] = useState("");
 
@@ -159,8 +200,20 @@ export default function PaymentsItemsPage() {
     })();
   }, []);
 
+  // What came into the stores: read again when the days change.
+  useEffect(() => {
+    let current = true;
+    Inventory.cameIn({ date_from: dateRange.from, date_to: dateRange.to })
+      .then((rows) => current && setCameRows(Array.isArray(rows) ? rows : []))
+      .catch(() => current && setCameRows([]));
+    return () => {
+      current = false;
+    };
+  }, [dateRange.from, dateRange.to, reloadKey]);
+
   const handleRefresh = async () => {
     setRefreshing(true);
+    setReloadKey((n) => n + 1);
     try {
       await fetchData();
     } catch (e: any) {
@@ -202,7 +255,7 @@ export default function PaymentsItemsPage() {
 
   const leftFor = useMemo(() => {
     // 1. The server's number (stock at the place the recipe takes from).
-    const serverLeft = new Map<string, { makeable: number; status: string }>();
+    const serverLeft = new Map<string, { makeable: number; status: string; location_id?: string }>();
     for (const a of availability) {
       if (a?.menu_item_id != null) serverLeft.set(String(a.menu_item_id), a);
     }
@@ -210,9 +263,14 @@ export default function PaymentsItemsPage() {
     // Store stock per store item: all places added up.
     type StoreHit = { id: string; name: string; qty: number; min: number };
     const stockById = new Map<string, number>();
+    // Stock of one item in one store: "itemId_storeId".
+    const stockAt = new Map<string, number>();
     const hits: StoreHit[] = [];
     for (const s of storeItems) {
       if (s?.id == null) continue;
+      for (const x of s?.stock_by_location ?? []) {
+        stockAt.set(`${s.id}_${x?.location_id}`, Number(x?.quantity) || 0);
+      }
       const qty = (s?.stock_by_location ?? []).reduce(
         (sum: number, x: any) => sum + (Number(x?.quantity) || 0),
         0,
@@ -222,12 +280,28 @@ export default function PaymentsItemsPage() {
     }
     // The store item for a menu item, by name (see lib/store-match.ts).
     const storeItemFor = makeStoreMatcher(hits);
+    // What came in. Into one store: item requests, transfers and bought items.
+    // For all stores added up, only bought items count (a transfer only moves
+    // items from one store to another).
+    const cameAt = new Map<string, Came>();
+    const bought = new Map<string, Came>();
+    const addCame = (m: Map<string, Came>, k: string, r: CameInRow) => {
+      const c = m.get(k) ?? { in: 0, after: 0 };
+      m.set(k, { in: c.in + (Number(r.came_in) || 0), after: c.after + (Number(r.came_in_after) || 0) });
+    };
+    for (const r of cameRows) {
+      addCame(cameAt, `${r.inventory_item_id}_${r.location_id}`, r);
+      if (r.movement_type === "purchase") addCame(bought, String(r.inventory_item_id), r);
+    }
+    const boughtOf = (id: string) => bought.get(id) ?? noCame;
+
     const fromStoreItem = (h: StoreHit): LeftInStore => ({
       qty: Math.max(0, h.qty),
       low: h.qty <= 0 || (h.min > 0 ? h.qty <= h.min : h.qty <= LOW_LEFT),
       from: t("Store item: {name}", { name: h.name }),
       takenOnSale: false,
       min: h.min,
+      came: boughtOf(h.id),
     });
 
     // 2. Worked out here from the recipe and the store stock, for items the
@@ -236,30 +310,40 @@ export default function PaymentsItemsPage() {
     for (const r of recipes) {
       if (r?.menu_item_id != null) recipeByMenuId.set(String(r.menu_item_id), r);
     }
+    const allStock = (id: string) => stockById.get(id) ?? 0;
     const fromRecipe = (recipe: any): LeftInStore => {
       if (recipe?.is_active === false) return { qty: null, note: "Recipe is off" };
-      const servings = Math.max(1, Number(recipe?.yield_quantity) || 1);
-      let makeable = Infinity;
-      for (const ing of recipe?.ingredients ?? []) {
-        const per =
-          ((Number(ing?.quantity) || 0) * (Number(ing?.waste_factor) || 1)) / servings;
-        if (per <= 0) continue;
-        const have = stockById.get(String(ing?.inventory_item_id)) ?? 0;
-        makeable = Math.min(makeable, Math.floor(have / per));
-      }
+      const makeable = makeableFrom(recipe, allStock);
       if (!Number.isFinite(makeable)) return { qty: null, note: "Recipe has no store items" };
       const qty = Math.max(0, makeable);
-      return { qty, low: qty <= LOW_LEFT, from: "From the recipe", takenOnSale: true, min: 0 };
+      return {
+        qty,
+        low: qty <= LOW_LEFT,
+        from: "From the recipe",
+        takenOnSale: true,
+        min: 0,
+        came: cameAsServings(recipe, allStock, boughtOf),
+      };
     };
 
     const forMenuId = (id: string | null | undefined): LeftInStore | undefined => {
       if (!id) return undefined;
       const a = serverLeft.get(id);
+      const recipe = recipeByMenuId.get(id);
       if (a) {
         const qty = Math.max(0, Number(a.makeable) || 0);
-        return { qty, low: a.status !== "in_stock", from: "From the recipe", takenOnSale: true, min: 0 };
+        // The store the recipe takes from: everything that came into it counts.
+        const loc = a.location_id;
+        const came =
+          recipe && loc
+            ? cameAsServings(
+                recipe,
+                (item) => stockAt.get(`${item}_${loc}`) ?? 0,
+                (item) => cameAt.get(`${item}_${loc}`) ?? noCame,
+              )
+            : noCame;
+        return { qty, low: a.status !== "in_stock", from: "From the recipe", takenOnSale: true, min: 0, came };
       }
-      const recipe = recipeByMenuId.get(id);
       return recipe ? fromRecipe(recipe) : undefined;
     };
 
@@ -283,7 +367,7 @@ export default function PaymentsItemsPage() {
 
       return own ?? { qty: null, note: "No recipe or store item" };
     };
-  }, [availability, storeItems, recipes, menuByName]);
+  }, [availability, storeItems, recipes, menuByName, cameRows]);
 
   // All orders in the chosen dates (cancelled ones left out), each marked
   // paid or unpaid.
@@ -348,20 +432,22 @@ export default function PaymentsItemsPage() {
     () =>
       (row: AggregatedItemRow): StoreCount => {
         const s = leftFor(row);
-        if (s.qty === null) return { was: null, left: null, note: s.note };
+        if (s.qty === null) return { was: null, cameIn: null, left: null, note: s.note };
+        const cameIn = s.came.in;
         let was: number;
         let left: number;
         if (s.takenOnSale) {
           // Each sale already took it out: today's number is after the sales.
-          left = s.qty + (soldAfter.get(`${row.unit}__${row.item}`) ?? 0);
-          was = left + row.qtySold;
+          // Take away what came in after these days, add back what sold after.
+          left = Math.max(0, s.qty + (soldAfter.get(`${row.unit}__${row.item}`) ?? 0) - s.came.after);
+          was = Math.max(0, left + row.qtySold - cameIn);
         } else {
           // Sales don't touch this store item: today's number is before them.
-          was = s.qty;
-          left = Math.max(0, was - row.qtySold);
+          was = Math.max(0, s.qty - s.came.after - cameIn);
+          left = Math.max(0, was + cameIn - row.qtySold);
         }
         const low = left <= 0 || left <= (s.min > 0 ? s.min : LOW_LEFT);
-        return { was, left, low, from: s.from };
+        return { was, cameIn, left, low, from: s.from };
       },
     [leftFor, soldAfter],
   );
@@ -379,6 +465,7 @@ export default function PaymentsItemsPage() {
         const { unit, name, key } = lineKey(o, it);
         if (unitFilter !== "all" && unit !== unitFilter) continue;
         if (!name) continue;
+        if (menuFilter !== "all" && nameKey(name) !== menuFilter) continue;
         const qty = parseInt(it?.quantity, 10) || 0;
         const sub = getItemSubtotal(it);
         const money = Number.isFinite(sub) ? sub : 0;
@@ -411,6 +498,27 @@ export default function PaymentsItemsPage() {
         map.set(key, prev);
       }
     }
+    // One item chosen but not sold in these days: still show its card
+    // (was in store, came in, left).
+    if (menuFilter !== "all" && map.size === 0) {
+      const picked = menuItems.find(
+        (it) => nameKey(it?.name) === menuFilter && (unitFilter === "all" || nameKey(it?.main_category) === unitFilter),
+      );
+      if (picked) {
+        const unit = nameKey(picked.main_category) || "uncategorized";
+        map.set("picked", {
+          unit,
+          item: String(picked.name).trim(),
+          menuId: String(picked.id),
+          qtySold: 0,
+          revenue: 0,
+          paidQty: 0,
+          paidMoney: 0,
+          unpaidQty: 0,
+          unpaidMoney: 0,
+        });
+      }
+    }
     return Array.from(map.values())
       .map((r) => ({
         ...r,
@@ -423,7 +531,7 @@ export default function PaymentsItemsPage() {
           ? b.qtySold - a.qtySold || b.revenue - a.revenue
           : b.revenue - a.revenue || b.qtySold - a.qtySold,
       );
-  }, [ordersInRange, lineKey, menuIdByName, unitFilter, sortBy]);
+  }, [ordersInRange, lineKey, menuIdByName, unitFilter, menuFilter, menuItems, sortBy]);
 
   const counts = useMemo(() => {
     const total = emptySplit();
@@ -458,9 +566,28 @@ export default function PaymentsItemsPage() {
     return ["all", ...Array.from(set).sort()];
   }, [menuItems]);
 
+  // The menu items of the chosen section, to pick one.
+  const sectionItems = useMemo(() => {
+    if (unitFilter === "all") return [];
+    const seen = new Map<string, string>();
+    for (const it of menuItems) {
+      if (nameKey(it?.main_category) !== unitFilter) continue;
+      const k = nameKey(it?.name);
+      if (k && !seen.has(k)) seen.set(k, String(it.name).trim());
+    }
+    return Array.from(seen, ([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [menuItems, unitFilter]);
+
+  const pickSection = (unit: string) => {
+    setUnitFilter(unit);
+    setMenuFilter("all");
+  };
+
   const periodText =
     viewingLabel === "Today" ? `Today, ${niceDay(todayIso())}` : viewingLabel;
-  const sectionText = unitFilter === "all" ? "All sections" : humanize(unitFilter);
+  const sectionText =
+    (unitFilter === "all" ? t("All sections") : humanize(unitFilter)) +
+    (menuFilter !== "all" ? ` · ${sectionItems.find((i) => i.key === menuFilter)?.name ?? ""}` : "");
 
   const shownRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -502,7 +629,7 @@ export default function PaymentsItemsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Food & drinks sold"
-        description="For each item: what was in the store, how many sold, and what is left. Paid and unpaid are shown apart."
+        description="For each item: what was in the store, what came in, how many sold, and what is left."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleExportPdf}>
@@ -540,18 +667,41 @@ export default function PaymentsItemsPage() {
                 }}
               />
 
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-muted-foreground mr-1 text-xs font-semibold">Section:</span>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-foreground mr-1 text-base font-bold">Section:</span>
                 {unitFilters.map((unit) => (
                   <Badge
                     key={unit}
-                    onClick={() => setUnitFilter(unit)}
+                    onClick={() => pickSection(unit)}
                     variant={unitFilter === unit ? "default" : "secondary"}
-                    className="cursor-pointer px-2.5 py-1">
-                    {humanize(unit)}
+                    className="cursor-pointer px-4 py-2 text-sm font-bold">
+                    {unit === "all" ? t("All") : humanize(unit)}
                   </Badge>
                 ))}
               </div>
+
+              {sectionItems.length > 0 && (
+                <div className="bg-muted/40 space-y-2 rounded-2xl p-3">
+                  <p className="text-foreground text-base font-bold">{t("Menu item:")}</p>
+                  <div className="flex max-h-64 flex-wrap gap-2 overflow-y-auto">
+                    <Badge
+                      onClick={() => setMenuFilter("all")}
+                      variant={menuFilter === "all" ? "default" : "secondary"}
+                      className="cursor-pointer px-4 py-2 text-sm font-bold">
+                      {t("All items")}
+                    </Badge>
+                    {sectionItems.map((it) => (
+                      <Badge
+                        key={it.key}
+                        onClick={() => setMenuFilter(it.key)}
+                        variant={menuFilter === it.key ? "default" : "secondary"}
+                        className="cursor-pointer px-4 py-2 text-sm font-bold">
+                        <span data-no-translate>{it.name}</span>
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -670,12 +820,12 @@ export default function PaymentsItemsPage() {
             </CardContent>
           </Card>
           <p className="text-muted-foreground text-xs">
-            Was in store − Sold = Left. Paid = the order has been paid. Unpaid = the order is still
-            open. Cancelled orders and orders charged to an organisation account are not counted. The
-            store numbers come from the item&apos;s recipe, or the store item with the same name (each
-            card says which). Items added to the store during these days are counted in Was in store.
-            &quot;No recipe or store item&quot; means the item is not linked to the store yet: add a
-            recipe to it in Menu, or give the store item the same name.
+            Was in store + Came in − Sold = Left. Came in = items brought into the store in these days
+            (item requests, transfers and bought items). Paid = the order has been paid. Unpaid = the
+            order is still open. Cancelled orders and orders charged to an organisation account are not
+            counted. The store numbers come from the item&apos;s recipe, or the store item with the same
+            name (each card says which). &quot;No recipe or store item&quot; means the item is not linked
+            to the store yet: add a recipe to it in Menu, or give the store item the same name.
           </p>
         </>
       )}
@@ -701,11 +851,11 @@ function PaidUnpaid({ paid, unpaid, owing }: { paid: string; unpaid: string; owi
 function PayPill({ label, value, cls, dot }: { label: string; value: string; cls: string; dot: string }) {
   return (
     <div className={`min-w-0 rounded-xl px-3 py-1.5 ${cls}`}>
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold">
+      <p className="flex items-center gap-1.5 text-xs font-bold">
         <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot}`} />
         {label}
       </p>
-      <p className="truncate text-sm font-bold tabular-nums" title={value}>
+      <p className="truncate text-base font-bold tabular-nums" title={value}>
         {value}
       </p>
     </div>
@@ -728,8 +878,8 @@ function SplitStatCard({
     <div className="bg-card shadow-soft space-y-3 rounded-2xl p-4">
       <div className="flex items-center gap-2">
         {icon}
-        <p className="text-muted-foreground min-w-0 flex-1 truncate text-sm font-semibold">{label}</p>
-        <p className="text-xl font-bold tabular-nums">{show(split.all)}</p>
+        <p className="text-foreground min-w-0 flex-1 truncate text-base font-bold">{label}</p>
+        <p className="text-2xl font-bold tabular-nums">{show(split.all)}</p>
       </div>
       <PaidUnpaid paid={show(split.paid)} unpaid={show(split.unpaid)} owing={split.unpaid > 0} />
     </div>
@@ -752,7 +902,7 @@ function CountPill({
         ? "bg-destructive-soft text-destructive"
         : "bg-muted text-foreground";
   return (
-    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${cls}`}>
+    <span className={`rounded-full px-3.5 py-1.5 text-sm font-bold ${cls}`}>
       {label}: <span className="tabular-nums">{value.toLocaleString()}</span>
     </span>
   );
@@ -791,31 +941,35 @@ function ItemCard({
   const money = (qty: number, birr: number) => `${qty.toLocaleString()} · ${formatETB(birr)}`;
 
   return (
-    <div className="bg-card shadow-soft flex flex-col gap-3 rounded-2xl p-4">
+    <div className="bg-card shadow-soft flex flex-col gap-4 rounded-2xl p-5">
       <div className="flex items-center gap-3">
         <span
-          className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+          className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums ${
             top ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
           }`}>
           {rank}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-foreground truncate font-semibold" title={row.item}>
+          <p data-no-translate className="text-foreground text-lg leading-snug font-bold break-words">
             {row.item}
           </p>
-          <p className="text-muted-foreground truncate text-xs">{t("{humanize} · {value} each", { humanize: humanize(row.unit), value: row.qtySold > 0 ? formatETB(priceEach) : "—" })}</p>
+          <p className="text-muted-foreground truncate text-sm font-semibold">{t("{humanize} · {value} each", { humanize: humanize(row.unit), value: row.qtySold > 0 ? formatETB(priceEach) : "—" })}</p>
         </div>
-        <p className="shrink-0 font-bold tabular-nums">{formatETB(row.revenue)}</p>
+        <p className="shrink-0 text-lg font-bold tabular-nums">{formatETB(row.revenue)}</p>
       </div>
 
-      {/* Store before and after: was − sold = left */}
+      {/* Store before and after: was + came in − sold = left */}
       <div>
-        <div className="bg-muted/50 grid grid-cols-3 rounded-xl py-2 text-center">
+        <div className="bg-muted/50 grid grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] items-end rounded-xl px-1 py-3 text-center">
           <StoreNumber label="Was in store" value={num(store.was)} />
+          <Sign>+</Sign>
+          <StoreNumber label="Came in" value={num(store.cameIn)} cls="text-[#0b7d86]" />
+          <Sign>−</Sign>
           <StoreNumber label="Sold" value={row.qtySold.toLocaleString()} cls="text-primary" />
+          <Sign>=</Sign>
           <StoreNumber label={leftLabel} value={num(store.left)} cls={leftCls} />
         </div>
-        <p className="text-muted-foreground mt-1 truncate text-[11px]" title={storeNote}>
+        <p className="text-muted-foreground mt-1.5 truncate text-xs" title={storeNote}>
           {storeNote}
         </p>
       </div>
@@ -833,10 +987,19 @@ function ItemCard({
 
 function StoreNumber({ label, value, cls = "text-foreground" }: { label: string; value: string; cls?: string }) {
   return (
-    <div className={`min-w-0 px-2 ${cls}`}>
-      <p className="truncate text-[11px] font-semibold opacity-80">{label}</p>
-      <p className="text-lg leading-tight font-bold tabular-nums">{value}</p>
+    <div className={`min-w-0 px-1 ${cls}`}>
+      <p className="text-[13px] leading-tight font-bold">{label}</p>
+      <p className="mt-1 text-xl leading-tight font-bold tabular-nums">{value}</p>
     </div>
+  );
+}
+
+/** + − = between the store numbers. */
+function Sign({ children }: { children: React.ReactNode }) {
+  return (
+    <span aria-hidden className="text-muted-foreground pb-0.5 text-lg font-bold">
+      {children}
+    </span>
   );
 }
 

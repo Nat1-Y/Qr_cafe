@@ -18,6 +18,7 @@ import {
 } from "@/infrastructure/database/local-db-query";
 import { inArray } from "drizzle-orm";
 import { isSectionPayment } from "@/lib/sections";
+import { paperItems } from "@/infrastructure/printing/printer-config";
 import type { SyncTask } from "./types";
 
 const BATCH_SIZE = 50;
@@ -98,6 +99,8 @@ const normalizeExpenseForBackend = (row: any) => {
 
 const normalizeOrderPayload = (order: any, itemAdditions: any[] = []) => ({
   id: order.id,
+  // Food the kitchen already got on paper because there was no internet.
+  on_paper: paperItems(order.id, ...itemAdditions.map((a: any) => a.id)),
   // Offline-stamped serial; the backend keeps it permanent on sync.
   order_number: order.order_number ?? undefined,
   employee_id: order.employee_id,
@@ -124,6 +127,8 @@ const normalizeOrderPayload = (order: any, itemAdditions: any[] = []) => ({
       unit_price: item.unit_price,
       subtotal: item.subtotal,
       item_type: item.item_type || "food",
+      main_category: item.main_category,
+      note: item.note || undefined,
     })) || [],
   total_amount: order.total_amount,
   // Local item-addition audit records for this order — see the matching copy
@@ -465,6 +470,7 @@ const attemptReconcile = async (row: any): Promise<boolean> => {
       items: row.items,
       updated_by: row.added_by,
       addition_id: row.id,
+      on_paper: paperItems(row.id).length > 0,
     });
     await markItemAdditionSynced(row.id);
     console.warn(
@@ -541,6 +547,7 @@ const itemAdditionsPushTask: SyncTask = {
             items: row.items,
             updated_by: row.added_by,
             addition_id: row.id,
+            on_paper: paperItems(row.id).length > 0,
           }),
         ),
       );

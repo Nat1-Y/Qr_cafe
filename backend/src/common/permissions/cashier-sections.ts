@@ -1,7 +1,7 @@
 import { ForbiddenException } from "@nestjs/common";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../../db/drizzle";
-import { users } from "../../db/schema";
+import { mainCategories, menuItems, users } from "../../db/schema";
 import { getTenant } from "../tenant/tenant-context";
 
 // A cashier can be held to some menu sections (Staff → Add staff → Cashier, or
@@ -35,9 +35,43 @@ export function sectionsFromMeta(meta: unknown): string[] {
 }
 
 /**
+ * Sections that no switched-on cashier looks after: a section added after the
+ * cashiers were set up, an old section that still has items, or items with no
+ * section ("other"). Every section cashier gets these too, so an order is never
+ * hidden from all cashiers. Empty when some cashier has "All sections".
+ * The till does the same (app/src/lib/sections.ts, sectionsNobodyHas).
+ */
+export async function sectionsNobodyHas(branchId: string): Promise<string[]> {
+  const cashiers = await db
+    .select({ meta: users.meta, is_active: users.is_active })
+    .from(users)
+    .where(and(eq(users.branch_id, branchId), inArray(users.role, Array.from(CASHIER_ROLES))));
+  const taken = new Set<string>();
+  for (const c of cashiers) {
+    if (c.is_active === false) continue;
+    const own = sectionsFromMeta(c.meta);
+    if (own.length === 0) return [];
+    own.forEach((s) => taken.add(s));
+  }
+  const [saved, onMenu] = await Promise.all([
+    db.select({ slug: mainCategories.slug }).from(mainCategories).where(eq(mainCategories.branch_id, branchId)),
+    db
+      .selectDistinct({ main: menuItems.main_category, category: menuItems.category })
+      .from(menuItems)
+      .where(eq(menuItems.branch_id, branchId)),
+  ]);
+  // Same order as orderHasSections: the item's section, else its category.
+  const all = new Set<string>(["other"]);
+  saved.forEach((r) => all.add(sectionKey(r.slug)));
+  onMenu.forEach((r) => all.add(sectionKey(r.main) || sectionKey(r.category) || "other"));
+  return Array.from(all).filter((s) => s && !taken.has(s));
+}
+
+/**
  * The sections the signed-in cashier is held to, or null when they may see
  * everything (any other role, or a cashier with all sections). Read fresh each
- * time, so a change by the owner works at once.
+ * time, so a change by the owner works at once. Includes the sections nobody
+ * looks after (see sectionsNobodyHas).
  */
 export async function mySections(): Promise<string[] | null> {
   const t = getTenant();
@@ -45,9 +79,16 @@ export async function mySections(): Promise<string[] | null> {
   const where = t.branchId
     ? and(eq(users.id, t.userId), eq(users.branch_id, t.branchId))
     : eq(users.id, t.userId);
-  const [row] = await db.select({ meta: users.meta }).from(users).where(where).limit(1);
+  const [row] = await db
+    .select({ meta: users.meta, branch_id: users.branch_id })
+    .from(users)
+    .where(where)
+    .limit(1);
   const sections = sectionsFromMeta(row?.meta);
-  return sections.length > 0 ? sections : null;
+  if (sections.length === 0) return null;
+  const branchId = t.branchId ?? row?.branch_id;
+  const extra = branchId ? await sectionsNobodyHas(branchId) : [];
+  return Array.from(new Set([...sections, ...extra]));
 }
 
 /** Stop a cashier who is held to some sections. */

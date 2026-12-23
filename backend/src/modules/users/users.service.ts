@@ -5,6 +5,7 @@ import db from "../../db/drizzle";
 import { users } from "../../db/tables/users.table";
 import { stockLocations } from "../../db/tables/stock-locations.table";
 import { storeIdsFromMeta } from "../../common/permissions/storekeeper";
+import { cleanStorekeeperPages, storekeeperPagesFromMeta } from "../../common/permissions/role-rules";
 import { cleanSections, isCashier } from "../../common/permissions/cashier-sections";
 import { hash, compare } from "bcryptjs";
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
@@ -13,11 +14,12 @@ import {
   requireBranchId,
   requireBusinessId,
 } from "../../common/tenant/tenant-context";
-import { assertCanManageAccount, branchStaffRole, normalizeRole } from "../../common/permissions/roles";
+import { assertCanManageAccount, branchStaffRole, normalizeRole, sameRoleNames } from "../../common/permissions/roles";
 
-// These have sign-in pages of their own (/waiter, /cashier, the till), not the
-// staff page the sign-in QR code opens.
-const OWN_APP_ROLES = new Set(["cafe_waiter", "waiter", "cashier", "cafe_cashier"]);
+// Cashiers have sign-in pages of their own (/cashier, the till), not a sign-in
+// QR code. Waiters get one too, but theirs opens the waiter app (/waiter).
+const CASHIER_ROLES = new Set(["cashier", "cafe_cashier"]);
+const WAITER_ROLES = new Set(["cafe_waiter", "waiter"]);
 
 @Injectable()
 export class UsersService {
@@ -142,7 +144,8 @@ export class UsersService {
       eq(users.branch_id, requireBranchId()),
     ];
     if (params?.role) {
-      conditions.push(eq(users.role, params.role));
+      // "cafe_waiter" also finds accounts saved with the old name "waiter".
+      conditions.push(inArray(users.role, sameRoleNames(params.role)));
     }
     if (params?.is_active !== undefined) {
       conditions.push(eq(users.is_active, params.is_active));
@@ -411,6 +414,33 @@ export class UsersService {
     return { id: userId, store_location_ids: storeIdsFromMeta(meta) };
   }
 
+  /**
+   * Set which of the five pages a storekeeper has (My stores, Items sold,
+   * Item request, Purchase request, History & report). Saved on
+   * `meta.storekeeper_pages`; at least one.
+   */
+  async setStorekeeperPages(userId: string, pages: unknown) {
+    const branchId = requireBranchId();
+    const clean = cleanStorekeeperPages(pages);
+    if (clean.length === 0) throw new BadRequestException("Pick at least one page.");
+
+    const [existing] = await db
+      .select({ meta: users.meta })
+      .from(users)
+      .where(and(eq(users.id, userId), eq(users.branch_id, branchId)))
+      .limit(1);
+    if (!existing) return null;
+
+    const meta = { ...((existing.meta as any) ?? {}), storekeeper_pages: clean };
+    const [updated] = await db
+      .update(users)
+      .set({ meta, updated_at: new Date() })
+      .where(and(eq(users.id, userId), eq(users.branch_id, branchId)))
+      .returning();
+    if (updated) await emitUpdated(db, "user", "USER_UPDATED", updated as any);
+    return { id: userId, storekeeper_pages: storekeeperPagesFromMeta(meta) };
+  }
+
   async verifyPin(user: any, pin: string) {
     if (!user || typeof pin !== "string" || !pin) return false;
     const pinHash = user.pin_hash || user.password_hash;
@@ -425,12 +455,19 @@ export class UsersService {
       throw new NotFoundException("We couldn't find that person.");
     }
     assertCanManageAccount(user);
-    if (OWN_APP_ROLES.has(normalizeRole(user.role))) {
-      throw new BadRequestException("Waiters and cashiers sign in on their own page. They don't need this QR code.");
+    const role = normalizeRole(user.role);
+    if (CASHIER_ROLES.has(role)) {
+      throw new BadRequestException("Cashiers sign in on their own page. They don't need this QR code.");
     }
     if (!user.is_active) throw new BadRequestException("This account is turned off. Turn it on first.");
     if (!user.pin_hash) throw new BadRequestException("Give this person a 4-number PIN first.");
-    return { id: user.id, business_id: user.business_id, branch_id: user.branch_id };
+    return {
+      id: user.id,
+      business_id: user.business_id,
+      branch_id: user.branch_id,
+      // Which app the QR code opens: the waiter app, or the staff PIN page.
+      app: WAITER_ROLES.has(role) ? ("waiter" as const) : ("person" as const),
+    };
   }
 
   async toggleStatus(id: string) {
@@ -714,6 +751,10 @@ export class UsersService {
         // cashier can never be left with more than they were given.
         ...(isCashier(role) && cleanSections(payload.cashier_departments).length > 0
           ? { meta: { cashier_departments: cleanSections(payload.cashier_departments) } }
+          : {}),
+        // A storekeeper's pages, picked when adding them (all five when none sent).
+        ...(role === "storekeeper" && cleanStorekeeperPages(payload.storekeeper_pages).length > 0
+          ? { meta: { storekeeper_pages: cleanStorekeeperPages(payload.storekeeper_pages) } }
           : {}),
       })
       .returning({

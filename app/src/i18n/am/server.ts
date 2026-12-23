@@ -359,7 +359,17 @@ export const server: Record<string, string> = {
 
   // Sign-in QR code
   "This QR code is old or was already used. Ask your manager for a new one.": "ይህ QR ኮድ ጊዜው አልፏል ወይም ጥቅም ላይ ውሏል። ማናጀርዎን አዲስ ይጠይቁ።",
-  "Waiters and cashiers sign in on their own page. They don't need this QR code.": "ዌይተሮችና ካሸሮች በራሳቸው ገጽ ይገባሉ። ይህ QR ኮድ አያስፈልጋቸውም።",
+  "Cashiers sign in on their own page. They don't need this QR code.": "ካሸሮች በራሳቸው ገጽ ይገባሉ። ይህ QR ኮድ አያስፈልጋቸውም።",
   "This account is turned off. Turn it on first.": "ይህ አካውንት ጠፍቷል። መጀመሪያ ያብሩት።",
   "Give this person a 4-number PIN first.": "መጀመሪያ ለዚህ ሰው ባለ 4 ቁጥር ፒን ይስጡ።",
+  "This page is not open for you. Ask the owner.": "ይህ ገጽ ለእርስዎ አልተከፈተም። ባለቤቱን ይጠይቁ።",
+
+  // Workflow A (store requests)
+  "Tick the items you bought first.": "መጀመሪያ የገዙትን እቃዎች ምልክት ያድርጉ።",
+  "Type a price for each item.": "ለእያንዳንዱ እቃ ዋጋ ያስገቡ።",
+  "A price is too big. Please check it.": "አንዱ ዋጋ በጣም ትልቅ ነው። እባክዎ ያረጋግጡ።",
+  "Tick the item or take the tick off.": "እቃውን ምልክት ያድርጉ ወይም ምልክቱን ያንሱ።",
+  "Only the purchaser can tick items.": "እቃዎችን ምልክት ማድረግ የሚችለው ገዢው ብቻ ነው።",
+  "Only the owner can change this.": "ይህን መቀየር የሚችለው ባለቤቱ ብቻ ነው።",
+  "Turn Workflow A on or off.": "ወርክ ፍሎው Aን ያብሩ ወይም ያጥፉ።",
 };

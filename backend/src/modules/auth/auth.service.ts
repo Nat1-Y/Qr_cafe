@@ -26,6 +26,8 @@ export class AuthService {
     expiresIn?: JwtSignOptions["expiresIn"],
     /** Ties the sign-in to one paired device (see TenantMiddleware). */
     deviceId?: string | null,
+    /** Kitchen/bar tablet: the web sends this person to the tablet screen. */
+    screen?: boolean,
   ) {
     // Platform super admins have no business and may cross tenants; owners act on
     // any branch of their business; everyone else is pinned to a single branch.
@@ -44,6 +46,7 @@ export class AuthService {
       branch_id: user.branch_id ?? null,
       scope,
       ...(deviceId ? { device_id: deviceId } : {}),
+      ...(screen ? { screen: true } : {}),
       // Set only when a super admin is impersonating this user (see
       // PlatformService.impersonateOwner) — never affects auth/scope
       // resolution, it's purely a traceability marker for the audit trail.

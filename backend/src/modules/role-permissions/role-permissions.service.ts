@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { role_permissions } from "../../db/schema";
@@ -11,12 +11,13 @@ import {
   withDefaults,
 } from "../../common/permissions/permissions.constants";
 import {
-  MANAGER_ONLY_RESOURCES,
-  MONEY_RESOURCES,
-  isFloorRole,
-  isNoMoneyRole,
-} from "../../common/permissions/roles";
-import { myStoreIds } from "../../common/permissions/storekeeper";
+  ALL_STORES,
+  applyLocks,
+  isConfigurableRole,
+  isFixedRole,
+  startingMatrix,
+} from "../../common/permissions/role-rules";
+import { myStoreIds, myStorekeeperPages } from "../../common/permissions/storekeeper";
 
 @Injectable()
 export class RolePermissionsService {
@@ -35,38 +36,28 @@ export class RolePermissionsService {
     return (row?.permissions as PermissionMatrix) ?? null;
   }
 
-  /** Effective matrix for an explicit role (all-access roles → everything). */
+  /**
+   * What a role really has in this business: the owner's saved choices (or
+   * the role's starting set), with the role's locks on top. See role-rules.ts.
+   */
   async getEffective(role?: string | null): Promise<PermissionMatrix> {
     if (isAllAccessRole(role)) return allAllowedMatrix();
-    if (!role) return allAllowedMatrix();
-    const matrix = withDefaults(await this.storedFor(role));
-    // Floor staff never manage accounts, roles or devices (PermissionsGuard
-    // refuses it whatever is stored); say so here too, so the app hides it.
-    if (isFloorRole(role)) {
-      for (const resource of MANAGER_ONLY_RESOURCES) {
-        if (matrix[resource]) {
-          matrix[resource] = { ...matrix[resource], write: false, update: false, delete: false };
-        }
-      }
-    }
-    // Storekeepers and purchasers never get orders or money.
-    if (isNoMoneyRole(role)) {
-      for (const resource of MONEY_RESOURCES) {
-        matrix[resource] = { read: false, write: false, update: false, delete: false };
-      }
-    }
-    return matrix;
+    if (!role) return allAllowedMatrix(); // the till app (no person signed in)
+    const stored = isConfigurableRole(role) && !isFixedRole(role) ? await this.storedFor(role) : null;
+    return withDefaults(role, stored);
   }
 
   /** Effective matrix for the signed-in user (drives the web nav/guard). */
-  async getMine(): Promise<{ role: string | null; permissions: PermissionMatrix }> {
+  async getMine(): Promise<{ role: string | null; permissions: PermissionMatrix; storekeeper_pages?: string[] }> {
     const t = getTenant();
     const role = t?.role ?? null;
     // Platform/owner scopes are always full-access regardless of role string.
     if (t?.scope === "platform" || t?.scope === "owner" || isAllAccessRole(role)) {
       return { role, permissions: allAllowedMatrix() };
     }
-    return { role, permissions: await this.getEffective(role) };
+    // A storekeeper's own pages (the owner picks them per person).
+    const pages = await myStorekeeperPages();
+    return { role, permissions: await this.getEffective(role), ...(pages ? { storekeeper_pages: pages } : {}) };
   }
 
   /**
@@ -85,11 +76,18 @@ export class RolePermissionsService {
     const mine = await myStoreIds();
     if (mine !== null) return mine;
     const matrix = await this.getEffective(t.role);
-    return matrix[resource]?.locations ?? [];
+    const stores = matrix[resource]?.locations ?? [];
+    // "*" = every store, also ones added later.
+    return stores.includes(ALL_STORES) ? null : stores;
   }
 
-  /** Every configurable role's matrix for the business — for the editor. */
-  async list(): Promise<{ role: string; permissions: PermissionMatrix }[]> {
+  /**
+   * Every configurable role for the editor: what it has now, its starting
+   * set (for "Back to the start"), and whether the owner saved choices.
+   */
+  async list(): Promise<
+    { role: string; permissions: PermissionMatrix; starting: PermissionMatrix; saved: boolean }[]
+  > {
     const rows = await db
       .select()
       .from(role_permissions)
@@ -97,10 +95,34 @@ export class RolePermissionsService {
     const byRole = new Map(
       rows.map((r) => [r.role, r.permissions as PermissionMatrix]),
     );
-    return CONFIGURABLE_ROLES.map((role) => ({
-      role,
-      permissions: withDefaults(byRole.get(role) ?? null),
-    }));
+    return CONFIGURABLE_ROLES.map((role) => {
+      const stored = isFixedRole(role) ? null : (byRole.get(role) ?? null);
+      return {
+        role,
+        permissions: withDefaults(role, stored),
+        starting: startingMatrix(role),
+        saved: !!stored,
+      };
+    });
+  }
+
+  /** Forget the owner's choices for a role: it goes back to its starting set. */
+  async reset(role: string): Promise<PermissionMatrix> {
+    const t = getTenant();
+    const canEdit =
+      t?.scope === "platform" || t?.scope === "owner" || isAllAccessRole(t?.role);
+    if (!canEdit) {
+      throw new ForbiddenException("Only the owner can change what roles can do.");
+    }
+    if (!isConfigurableRole(role)) {
+      throw new ForbiddenException("This role can't be changed.");
+    }
+    await db
+      .delete(role_permissions)
+      .where(
+        and(eq(role_permissions.business_id, requireBusinessId()), eq(role_permissions.role, role)),
+      );
+    return startingMatrix(role);
   }
 
   /** Upsert a role's matrix. Owner / business_admin / super_admin only. */
@@ -111,10 +133,17 @@ export class RolePermissionsService {
     if (!canEdit) {
       throw new ForbiddenException("Only the owner can change what roles can do.");
     }
-    if (!CONFIGURABLE_ROLES.includes(role as (typeof CONFIGURABLE_ROLES)[number])) {
+    if (!isConfigurableRole(role)) {
       throw new ForbiddenException("This role can't be changed.");
     }
-    const clean = withDefaults(permissions);
+    if (isFixedRole(role)) {
+      throw new BadRequestException("This role has its own pages. There is nothing to change here.");
+    }
+    if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
+      throw new BadRequestException("Choose what this role can do.");
+    }
+    // Only real switches are kept; the role's locks always win.
+    const clean = applyLocks(role, withDefaults(role, permissions));
     const business_id = requireBusinessId();
     await db
       .insert(role_permissions)
@@ -126,3 +155,4 @@ export class RolePermissionsService {
     return clean;
   }
 }
+

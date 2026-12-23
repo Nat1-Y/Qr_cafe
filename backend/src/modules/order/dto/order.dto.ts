@@ -105,6 +105,11 @@ export class OrderItemsUpdateDto {
   // be recognized as the same action instead of being applied twice.
   @ApiPropertyOptional()
   addition_id?: string;
+
+  // The till already printed these for the kitchen (no internet), so the order
+  // tablets don't show them as new.
+  @ApiPropertyOptional()
+  on_paper?: boolean;
 }
 
 export class OrderDto {

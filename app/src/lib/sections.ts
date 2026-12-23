@@ -20,6 +20,28 @@ export function sectionsOfUser(user: any): string[] | null {
   return list.length > 0 ? list : null;
 }
 
+const CASHIER_ROLES = new Set(["cashier", "cafe_cashier"]);
+const isOff = (u: any) => [false, 0, "0", "false"].includes(u?.is_active);
+
+/**
+ * Sections that no switched-on cashier looks after: a section added after the
+ * cashiers were set up, an old section that still has items, or items with no
+ * section ("other"). Every section cashier gets these too, so an order is never
+ * hidden from all cashiers. Empty when some cashier has "All sections".
+ * Same rule as the backend's sectionsNobodyHas.
+ */
+export function sectionsNobodyHas(staff: any[], knownSections: unknown[]): string[] {
+  const taken = new Set<string>();
+  for (const u of staff) {
+    if (!CASHIER_ROLES.has(String(u?.role ?? "").toLowerCase()) || isOff(u)) continue;
+    const own = sectionsOfUser({ ...u, role: "cashier" });
+    if (!own) return [];
+    own.forEach((s) => taken.add(s));
+  }
+  const all = new Set<string>(["other", ...knownSections.map(sectionKey)]);
+  return Array.from(all).filter((s) => s && !taken.has(s));
+}
+
 export type SectionPayment = { id: string; department: string; amount: number };
 export type SectionDue = { department: string; total: number; paid: number; left: number };
 

@@ -38,6 +38,9 @@ import {
   parseOrgOrderUserIdList,
 } from "../../common/organization/organization-settings";
 
+
+/** Owner switch "Waiters send bank receipts" (per branch, off unless set to "true"). */
+export const WAITER_RECEIPTS_SETTING_KEY = "waiter_receipts";
 @Injectable()
 export class SettingsService {
   // ── Data Management ────────────────────────────────────────────────────────
@@ -224,9 +227,9 @@ export class SettingsService {
           is_active: true,
         },
         {
-          name: "kitchen_staff",
-          display_name: "Kitchen Staff",
-          description: "Makes the kitchen orders",
+          name: "tablet",
+          display_name: "Tablet",
+          description: "Works on a kitchen or bar order tablet",
           is_active: true,
         },
         {
@@ -409,6 +412,32 @@ export class SettingsService {
   async updateWaiterMenuColorsSettings(data: { waiter_menu_colors: boolean }): Promise<{ waiter_menu_colors: boolean }> {
     await this.setSystemSetting("waiter_menu_colors", data.waiter_menu_colors ? "true" : "false");
     return { waiter_menu_colors: data.waiter_menu_colors };
+  }
+
+  // Owner switch: may waiters see their orders and money (orders today, still
+  // to pay, wallet, order history)? On unless the owner turned it off.
+  async getWaiterSeesOrdersSettings(): Promise<{ waiter_sees_orders: boolean }> {
+    const raw = await this.getSystemSetting("waiter_sees_orders");
+    return { waiter_sees_orders: raw !== "false" };
+  }
+
+  async updateWaiterSeesOrdersSettings(data: { waiter_sees_orders: boolean }): Promise<{ waiter_sees_orders: boolean }> {
+    await this.setSystemSetting("waiter_sees_orders", data.waiter_sees_orders ? "true" : "false");
+    return { waiter_sees_orders: data.waiter_sees_orders };
+  }
+
+  // Owner switch: do waiters send bank transfer receipts (My bank accounts,
+  // Verify receipts, Send receipts, Left to send) and does the owner's Waiters
+  // page show receipt money? Off unless the owner turned it on: only some
+  // businesses work this way. Read by ReceiptChecksService too (same key).
+  async getWaiterReceiptsSettings(): Promise<{ waiter_receipts: boolean }> {
+    const raw = await this.getSystemSetting(WAITER_RECEIPTS_SETTING_KEY);
+    return { waiter_receipts: raw === "true" };
+  }
+
+  async updateWaiterReceiptsSettings(data: { waiter_receipts: boolean }): Promise<{ waiter_receipts: boolean }> {
+    await this.setSystemSetting(WAITER_RECEIPTS_SETTING_KEY, data.waiter_receipts ? "true" : "false");
+    return { waiter_receipts: data.waiter_receipts };
   }
 
   // Per-branch list of inventory item ids the owner has chosen to expose to

@@ -26,6 +26,18 @@ export class StoreRequestsController {
     return { status: "success", data: await this.service.summary() };
   }
 
+  @ApiOperation({ summary: "Owner: is Workflow A (prices and one-by-one buying) on?" })
+  @Get("steps")
+  async steps() {
+    return { status: "success", data: await this.service.steps() };
+  }
+
+  @ApiOperation({ summary: "Owner: turn Workflow A on or off, body { workflow_a: boolean }" })
+  @Put("steps")
+  async setSteps(@Body() body: any) {
+    return { status: "success", message: "Saved", data: await this.service.setSteps(body) };
+  }
+
   @Get(":id")
   async get(@Param("id") id: string) {
     return { status: "success", data: { request: await this.service.get(id) } };
@@ -42,10 +54,23 @@ export class StoreRequestsController {
     return { status: "success", message: "Request sent again", data: { request: await this.service.resend(id, body) } };
   }
 
-  @ApiOperation({ summary: "Approve. The giving store's keeper may send items [{ id, quantity }] to change the amounts" })
+  @ApiOperation({
+    summary:
+      "Approve. The giving store's keeper may send items [{ id, quantity }] to change the amounts. Workflow A: the owner sends prices [{ id, unit_price }]",
+  })
   @Post(":id/approve")
   async approve(@Param("id") id: string, @Body() body: any) {
-    return { status: "success", message: "Approved", data: { request: await this.service.approve(id, body?.items) } };
+    return {
+      status: "success",
+      message: "Approved",
+      data: { request: await this.service.approve(id, body?.items, body?.prices) },
+    };
+  }
+
+  @ApiOperation({ summary: "Workflow A: the purchaser ticks one item, body { line_id, bought }" })
+  @Post(":id/tick")
+  async tick(@Param("id") id: string, @Body() body: any) {
+    return { status: "success", message: "Saved", data: { request: await this.service.tick(id, body?.line_id, body?.bought) } };
   }
 
   @Post(":id/send-back")

@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
+import { addCounts, cleanCounts, countItems } from "../screens/screen-rules";
 import {
   and,
   asc,
@@ -723,6 +724,11 @@ export class OrderService {
             org_customer_phone,
             org_customer_notes,
           ),
+          // Already printed for the kitchen because there was no internet: the
+          // order tablets must not ask for the same food again.
+          ...(Array.isArray(orderData.on_paper) && orderData.on_paper.length > 0
+            ? { on_paper: countItems(orderData.on_paper) }
+            : {}),
         },
       })
       .returning();
@@ -1527,6 +1533,19 @@ export class OrderService {
       );
     }
 
+    // Order tablets: synced orders send no new_order event.
+    if (persistedIds.length > 0) {
+      const paper = new Set(syncOrders.filter((o: any) => Array.isArray(o?.on_paper) && o.on_paper.length > 0).map((o: any) => String(o.id)));
+      const fresh = syncOrders
+        .filter((o: any) => normalizeOrderStatus(o?.status) !== "cancelled")
+        .map((o: any) => String(o?.id ?? ""));
+      const landedOrders = new Set(persistedIds.map(String));
+      this.ordersGateway.notifySynced(
+        requireBranchId(),
+        fresh.filter((id: string) => landedOrders.has(id) && !existingOrdersById.has(id) && !paper.has(id)),
+      );
+    }
+
     // Tell the other tills at once which sections are paid now, so nobody asks
     // the guest for the same money again.
     const landed = new Set(paymentsPersistedIds);
@@ -1612,6 +1631,7 @@ export class OrderService {
     if (full) {
       await emitUpdated(db, "order", "ORDER_UPDATED", full as any);
       this.ordersGateway.notifyOrderUpdated((full as any).branch_id, full);
+      if (meta.awaiting_accept === true) this.ordersGateway.notifyAccepted(branchId, full);
     }
     return full;
   }
@@ -2675,9 +2695,11 @@ export class OrderService {
     items: any[],
     updatedBy?: any,
     additionId?: string,
+    onPaper = false,
   ) {
     return this.addOrderItemsInternal(id, items, updatedBy, additionId, {
       allowPaidOrder: false,
+      onPaper,
     });
   }
 
@@ -2707,9 +2729,11 @@ export class OrderService {
     items: any[],
     updatedBy?: any,
     additionId?: string,
+    onPaper = false,
   ) {
     return this.addOrderItemsInternal(id, items, updatedBy, additionId, {
       allowPaidOrder: true,
+      onPaper,
     });
   }
 
@@ -2718,7 +2742,7 @@ export class OrderService {
     items: any[],
     updatedBy: any,
     additionId: string | undefined,
-    options: { allowPaidOrder: boolean },
+    options: { allowPaidOrder: boolean; onPaper?: boolean },
   ) {
     const allowLowStock = await this.isLowStockAllowed();
     const branchId = requireBranchId();
@@ -2820,6 +2844,21 @@ export class OrderService {
         }
       }
 
+      // The till printed these for the kitchen while it had no internet: the
+      // order tablets must not ask for them again.
+      if (options.onPaper) {
+        const [locked] = await tx
+          .select({ meta: orders.meta })
+          .from(orders)
+          .where(and(eq(orders.id, id), eq(orders.branch_id, branchId)))
+          .for("update");
+        const meta = (locked?.meta ?? {}) as Record<string, unknown>;
+        await tx
+          .update(orders)
+          .set({ meta: { ...meta, on_paper: addCounts(cleanCounts(meta.on_paper), countItems(items)) } })
+          .where(and(eq(orders.id, id), eq(orders.branch_id, branchId)));
+      }
+
       // Atomic increment (not read-then-write) so concurrent addOrderItems
       // calls for the same order — e.g. an offline queue flushing several
       // queued additions in parallel — can't clobber each other's total.
@@ -2866,6 +2905,7 @@ export class OrderService {
           this.ordersGateway.notifyItemsAdded((full as any).branch_id, {
             order: full,
             addition: latestAddition,
+            onPaper: options.onPaper === true,
           });
         }
       } catch (err) {

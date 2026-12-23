@@ -6,7 +6,7 @@
 import { getLang } from "@/lib/i18n";
 import { apiBase } from "@/lib/staff/qr-live";
 
-export type PhoneApp = "dashboard" | "cashier" | "waiter";
+export type PhoneApp = "dashboard" | "cashier" | "waiter" | "kitchen";
 export type PhoneState = "on" | "off" | "blocked" | "iphone-home-screen" | "not-possible";
 
 /** "off" = the person switched it off here, so don't turn it on again by ourselves. */

@@ -12,7 +12,7 @@ import { Scanner, type IDetectedBarcode } from "@yudiel/react-qr-scanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { operatorLogin } from "@/lib/auth";
+import { homeOf, operatorLogin } from "@/lib/auth";
 import { landingRoute } from "@/lib/permissions";
 import { AuthSplitLayout } from "@/components/auth-split-layout";
 import {
@@ -122,7 +122,7 @@ export function BranchSignIn({ business }: { business?: { businessId: string; sl
       const secret = /^\s*\d{4}\s*$/.test(password) ? password.trim() : password;
       const user = await operatorLogin(username.trim(), secret, business?.slug);
       toast.success("Signed in");
-      router.push(landingRoute(user.role));
+      router.push(homeOf(user, landingRoute));
     } catch (err: any) {
       toast.error(friendlyError(err, "Couldn't sign in. Please try again."));
     } finally {

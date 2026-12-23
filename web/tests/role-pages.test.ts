@@ -68,9 +68,29 @@ describe("staff never get the owner's pages", () => {
     expect(roleMayOpen("owner", "/dashboard/cash-in")).toBe(true);
     expect(roleMayOpen("owner", "/dashboard/settings/cash-in")).toBe(true);
   });
+  it("shows what the control person wrote only to owners and the F&B manager", () => {
+    expect(roleMayOpen("owner", "/dashboard/control-report")).toBe(true);
+    expect(roleMayOpen("fb_manager", "/dashboard/control-report")).toBe(true);
+    for (const role of ["control_person", "cashier", "admin", "storekeeper", "finance", "waiter"]) {
+      expect(roleMayOpen(role, "/dashboard/control-report")).toBe(false);
+    }
+    expect(visit("/dashboard/control-report", { pa_token: token("fb_manager") }).to).toBeNull();
+    expect(visit("/dashboard/control-report", { pa_token: token("control_person") }).to).toBe("/dashboard/cash-in");
+  });
   it("leaves owners and managers alone", () => {
     expect(visit("/dashboard/payments/mine", { pa_token: token("owner") }).to).toBeNull();
     expect(visit("/dashboard/payments", { pa_token: token("admin") }).to).toBeNull();
+  });
+});
+
+describe("a Tablet person", () => {
+  it("never opens a dashboard page, only the order tablet", () => {
+    for (const role of ["tablet", "kitchen_staff", "barista"]) {
+      expect(roleMayOpen(role, "/dashboard/orders")).toBe(false);
+      expect(roleMayOpen(role, "/dashboard/menu")).toBe(false);
+      expect(ownFirstPage(role)).toBe("/kitchen");
+      expect(visit("/dashboard/store/locations", { pa_token: token(role) }).to).toBe("/kitchen");
+    }
   });
 });
 

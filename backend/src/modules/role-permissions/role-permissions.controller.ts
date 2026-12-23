@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Put } from "@nestjs/common";
 import { ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import { RolePermissionsService } from "./role-permissions.service";
 import { PermissionMatrix } from "../../common/permissions/permissions.constants";
@@ -30,6 +30,14 @@ export class RolePermissionsController {
     @Body() body: { permissions: PermissionMatrix },
   ) {
     const permissions = await this.service.upsert(role, body?.permissions ?? {});
+    return { status: "success", data: { role, permissions } };
+  }
+
+  @ApiOperation({ summary: "Put a role back to its starting set (owner only)" })
+  @ApiParam({ name: "role" })
+  @Delete(":role")
+  async reset(@Param("role") role: string) {
+    const permissions = await this.service.reset(role);
     return { status: "success", data: { role, permissions } };
   }
 }

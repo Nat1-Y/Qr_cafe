@@ -4,6 +4,8 @@ import { db } from "../../db/drizzle";
 import { receiptChecks } from "../../db/tables/receipt-checks.table";
 import { transferReceipts } from "../../db/tables/transfer-receipts.table";
 import { users } from "../../db/tables/users.table";
+import { systemSettings } from "../../db/tables/system-settings.table";
+import { WAITER_RECEIPTS_SETTING_KEY } from "../settings/settings.service";
 import { getTenant, tenantInsert } from "../../common/tenant/tenant-context";
 import { isAllAccessRole } from "../../common/permissions/permissions.constants";
 import { resolveBranchTimezone, todayInZone, zonedDayBoundaryToUtc } from "../../common/time/branch-timezone";
@@ -125,13 +127,31 @@ export class ReceiptChecksService {
     return t.userId;
   }
 
+  /**
+   * Waiters only take part when the owner turned on "Waiters send bank
+   * receipts" for this branch (Settings › Order rules). The owner's own checks
+   * never depend on it.
+   */
+  private async assertWaiterReceiptsOn(): Promise<void> {
+    const { branch_id } = tenantInsert();
+    const [row] = await db
+      .select({ value: systemSettings.value })
+      .from(systemSettings)
+      .where(and(eq(systemSettings.branch_id, branch_id), eq(systemSettings.key, WAITER_RECEIPTS_SETTING_KEY)))
+      .limit(1);
+    if (row?.value !== "true") throw new ForbiddenException("Receipts are turned off. Ask the owner.");
+  }
+
   /** The signed-in waiter's own accounts (never the café's). */
   async myAccounts(): Promise<TransferAccounts> {
-    return this.readWaiterAccounts(this.waiterId());
+    const userId = this.waiterId();
+    await this.assertWaiterReceiptsOn();
+    return this.readWaiterAccounts(userId);
   }
 
   async saveMyAccounts(body: Record<string, unknown> | null): Promise<TransferAccounts> {
     const userId = this.waiterId();
+    await this.assertWaiterReceiptsOn();
     const { branch_id } = tenantInsert();
     const [row] = await db
       .select({ meta: users.meta })
@@ -148,12 +168,14 @@ export class ReceiptChecksService {
 
   async check(body: { method?: unknown; reference?: unknown; file_name?: unknown } | null): Promise<ReceiptCheckResult> {
     this.assertCanCheck();
+    if (this.isWaiter()) await this.assertWaiterReceiptsOn();
     return this.runCheck(body, "send");
   }
 
   /** Waiter verify only: real payment to the waiter's account or the café. Nothing is saved or sent. */
   async verify(body: { method?: unknown; reference?: unknown; file_name?: unknown } | null): Promise<ReceiptCheckResult> {
     if (!this.isWaiter()) throw new ForbiddenException("Only a waiter can verify a receipt here.");
+    await this.assertWaiterReceiptsOn();
     return this.runCheck(body, "verify");
   }
 
@@ -333,6 +355,7 @@ export class ReceiptChecksService {
   /** The signed-in waiter's own money for today: same totals the owner sees. */
   async myMoney() {
     const waiterId = this.signedWaiter();
+    await this.assertWaiterReceiptsOn();
     const { branch_id } = tenantInsert();
     const tz = await resolveBranchTimezone(branch_id);
     const today = todayInZone(tz);

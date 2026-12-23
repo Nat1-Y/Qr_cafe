@@ -18,6 +18,8 @@ import {
   type WaiterUser,
 } from "@/lib/waiter/auth";
 import { keepDeviceEnrollment } from "@/lib/waiter/device";
+// Loaded at start so Chrome's one "you can install this" event is never missed.
+import "@/lib/install-app";
 
 interface WaiterAuthContextValue {
   user: WaiterUser | null;

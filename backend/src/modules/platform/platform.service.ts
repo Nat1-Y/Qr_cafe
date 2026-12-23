@@ -48,7 +48,7 @@ const BCRYPT_ROUNDS = parseInt(process.env.BCRYPT_SALT_ROUNDS || "10", 10);
 const BRANCH_SCOPED_ROLES = [
   "admin",
   "cashier",
-  "kitchen_staff",
+  "tablet",
   "cafe_waiter",
 ] as const;
 const BUSINESS_WIDE_ROLES = ["owner", "business_admin"] as const;

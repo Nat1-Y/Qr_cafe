@@ -51,6 +51,8 @@ export function setDeviceEnrollment(enrollment: DeviceEnrollment): void {
 export function clearDeviceEnrollment(): void {
   localStorage.removeItem(STORAGE_KEY);
   localStorage.removeItem(PERSON_KEY);
+  // Everyone set up on this phone/tablet (see lib/person.ts).
+  localStorage.removeItem("pa_people");
 }
 
 interface EnrollResponse {

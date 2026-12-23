@@ -34,6 +34,8 @@ import { AuthService } from "./auth.service";
 import { AdminSignInService } from "./admin-sign-in.service";
 import { UsersService } from "../users/users.service";
 import { SettingsService } from "../settings/settings.service";
+import { screenOfPerson } from "../screens/screen-store";
+import { isScreenRole } from "../screens/screen-rules";
 import { BrandingService } from "../branding/branding.service";
 import {
   AdminLoginRequestDto,
@@ -60,6 +62,27 @@ export class AuthController {
   ) {}
 
   private readonly logger = new Logger(AuthController.name);
+
+  /**
+   * The sign-in token. Kitchen and bar staff on an order tablet stay signed
+   * in on that tablet (like waiter phones), so the screen never logs out in
+   * the middle of service. Everyone else: the usual sign-in.
+   */
+  private async signInFor(user: any): Promise<{ token: { access_token: string }; screen: boolean }> {
+    const deviceId = getTenant()?.deviceId;
+    // A Tablet person always gets the tablet (even before the owner puts them
+    // on one: the tablet page then says so), never the dashboard.
+    const onTablet =
+      isScreenRole(user.role) ||
+      (!AuthController.OWNER_ROLES.has(user.role) && !!(await screenOfPerson(user).catch(() => null)));
+    if (onTablet && deviceId) {
+      return {
+        token: await this.authService.login(user, undefined, AuthController.WAITER_PHONE_SESSION, deviceId, true),
+        screen: true,
+      };
+    }
+    return { token: await this.authService.login(user, undefined, undefined, null, onTablet), screen: onTablet };
+  }
 
   private getServerTime() {
     return new Date().toISOString();
@@ -175,7 +198,7 @@ export class AuthController {
     attempt.passed();
     if (!user.is_active)
       throw new UnauthorizedException("This account is turned off. Ask your manager.");
-    const token = await this.authService.login(user);
+    const { token, screen } = await this.signInFor(user);
     return {
       status: "success",
       message: "Signed in",
@@ -184,6 +207,7 @@ export class AuthController {
         username: user.username,
         role: user.role,
         full_name: `${user.first_name || ""} ${user.last_name || ""}`.trim(),
+        ...(screen ? { screen: true } : {}),
         history_lookback_days: await this.resolveLookback(user),
       },
       token,
@@ -274,10 +298,11 @@ export class AuthController {
       this.usersService.verifyPin(u, pin),
     );
     const deviceId = getTenant()?.deviceId;
+    const onTablet = isScreenRole(user.role) || !!(await screenOfPerson(user).catch(() => null));
     const token =
-      user.role === "cafe_waiter" && deviceId
-        ? await this.authService.login(user, undefined, AuthController.WAITER_PHONE_SESSION, deviceId)
-        : await this.authService.login(user, undefined, AuthController.STAFF_SESSION);
+      (user.role === "cafe_waiter" || onTablet) && deviceId
+        ? await this.authService.login(user, undefined, AuthController.WAITER_PHONE_SESSION, deviceId, onTablet)
+        : await this.authService.login(user, undefined, AuthController.STAFF_SESSION, null, onTablet);
     return {
       status: "success",
       message: "Signed in",
@@ -289,6 +314,7 @@ export class AuthController {
         // Departments a cashier is attached to (empty = sees all). Lets the web
         // cashier portal scope its queue and settle only its share.
         departments: sectionsFromMeta(user.meta),
+        ...(onTablet ? { screen: true } : {}),
         history_lookback_days: await this.resolveLookback(user),
       },
       token,
@@ -320,6 +346,7 @@ export class AuthController {
     }
     attempt.passed();
     if (!user.is_active) throw new UnauthorizedException("This account is turned off. Ask your manager.");
+    const { token, screen } = await this.signInFor(user);
     return {
       status: "success",
       message: "Signed in",
@@ -329,9 +356,10 @@ export class AuthController {
         role: user.role,
         full_name: `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.name,
         departments: sectionsFromMeta(user.meta),
+        ...(screen ? { screen: true } : {}),
         history_lookback_days: await this.resolveLookback(user),
       },
-      token: await this.authService.login(user),
+      token,
       server_time: this.getServerTime(),
     };
   }

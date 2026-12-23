@@ -74,6 +74,7 @@ English. Read the Amharic out loud: if a waiter would not say it, rewrite it.
 | receipt | ደረሰኝ | |
 | kitchen ticket | ቲኬት | the printed slip for the kitchen or bar |
 | printer | ፕሪንተር | |
+| order tablet | የኦርደር ታብሌት | the tablet in the kitchen or bar |
 | till (the desktop app) | ካሽ | |
 | new version (app update) | አዲስ ቨርዥን | "update" as a verb: አዘምን |
 | send updates (sync) | ለውጦችን ላክ | |

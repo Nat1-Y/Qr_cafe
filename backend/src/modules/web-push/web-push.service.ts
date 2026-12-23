@@ -58,7 +58,7 @@ function hasBytes(value: unknown, bytes: number): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]+=*$/.test(value) && Buffer.from(value, "base64url").length === bytes;
 }
 
-const APPS = ["dashboard", "cashier", "waiter"];
+const APPS = ["dashboard", "cashier", "waiter", "kitchen"];
 
 const amharic = createI18n([alerts]);
 amharic.setLang("am");

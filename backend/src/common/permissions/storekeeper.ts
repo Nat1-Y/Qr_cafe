@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { users } from "../../db/schema";
 import { getTenant } from "../tenant/tenant-context";
+import { storekeeperPagesFromMeta, type StorekeeperPage } from "./role-rules";
 
 // Storekeepers work only in the stores the owner gave them (Staff → the
 // person → Stores). The list lives on the user's meta as
@@ -39,6 +40,24 @@ export async function myStoreIds(): Promise<string[] | null> {
     : eq(users.id, t.userId);
   const [row] = await db.select({ meta: users.meta }).from(users).where(where).limit(1);
   return row ? storeIdsFromMeta(row.meta) : [];
+}
+
+/**
+ * The pages the signed-in storekeeper has (the owner picks them per person),
+ * or null when the caller is not a storekeeper.
+ */
+export async function myStorekeeperPages(): Promise<StorekeeperPage[] | null> {
+  const t = getTenant();
+  if (!callerIsStorekeeper()) return null;
+  if (!t?.userId) return [];
+  const [row] = await db.select({ meta: users.meta }).from(users).where(eq(users.id, t.userId)).limit(1);
+  return row ? storekeeperPagesFromMeta(row.meta) : [];
+}
+
+/** Stop a storekeeper whose owner did not give them this page. */
+export async function refuseIfPageOff(page: StorekeeperPage, message = "This page is not open for you. Ask the owner.") {
+  const pages = await myStorekeeperPages();
+  if (pages !== null && !pages.includes(page)) throw new ForbiddenException(message);
 }
 
 /** Stop storekeepers from adding, changing or removing things by hand. */

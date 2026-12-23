@@ -1,3 +1,4 @@
+import { setTabletDepartments } from "@/infrastructure/printing/printer-config";
 import { api } from "@/infrastructure/api/http-client";
 import { isOnline } from "@/infrastructure/api/http-client";
 import { getLocalDb, localDbTables } from "@/db/localDb";
@@ -917,6 +918,8 @@ export const settingsAdapter = {
           "printer_department_routing",
           JSON.stringify(safeMap),
         );
+        // Sections on an order tablet: no paper ticket for them.
+        setTabletDepartments(data?.tablet_departments);
         return safeMap;
       } catch (err) {
         console.warn(

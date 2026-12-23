@@ -25,6 +25,7 @@ import { HousekeepingModule } from "./modules/housekeeping/housekeeping.module";
 import { ProcurementModule } from "./modules/procurement/procurement.module";
 import { WaiterWalletModule } from "./modules/waiter-wallet/waiter-wallet.module";
 import { CashInModule } from "./modules/cash-in/cash-in.module";
+import { ScreensModule } from "./modules/screens/screens.module";
 import { StaffPenaltiesModule } from "./modules/staff-penalties/staff-penalties.module";
 import { RolePermissionsModule } from "./modules/role-permissions/role-permissions.module";
 import { DataCleanupModule } from "./modules/data-cleanup/data-cleanup.module";
@@ -67,6 +68,7 @@ import { jwtSecret } from "./common/config/secrets";
     ProcurementModule,
     WaiterWalletModule,
     CashInModule,
+    ScreensModule,
     StaffPenaltiesModule,
     RolePermissionsModule,
     DataCleanupModule,

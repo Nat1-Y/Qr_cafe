@@ -10,6 +10,7 @@ import { useWaiterAuth } from "@/components/waiter/auth-context";
 import { waiterServices } from "@/lib/waiter/api";
 import { friendlyError } from "@/lib/errors";
 import { WaiterBankAccountsCard } from "@/components/receipts/waiter-bank-accounts";
+import { useWaiterReceipts } from "@/components/waiter/useWaiterReceipts";
 
 // waiterApi rejects with an axios-shaped `{ message }` object, but a thrown
 // Error is also possible — friendlyError() words either for people.
@@ -20,6 +21,8 @@ const isValidPin = (pin: string) => /^\d{4}$/.test(pin);
 /** Waiter profile: bank accounts guests may pay, and the 4-number PIN. */
 export default function WaiterProfilePage() {
   const { user } = useWaiterAuth();
+  // Bank accounts only when the owner uses waiter receipts.
+  const { receipts } = useWaiterReceipts();
 
   const [saving, setSaving] = useState(false);
   const [currentPin, setCurrentPin] = useState("");
@@ -51,7 +54,7 @@ export default function WaiterProfilePage() {
     <div className="mx-auto max-w-2xl space-y-6 p-4 md:p-8">
       <BackButton />
 
-      <WaiterBankAccountsCard />
+      {receipts && <WaiterBankAccountsCard />}
 
       <form onSubmit={savePin} className="space-y-6 rounded-card bg-card p-6 shadow-soft sm:p-8">
         <div className="flex flex-col items-center gap-3 text-center">

@@ -6,7 +6,7 @@ import { hash } from "bcryptjs";
 import { eq } from "drizzle-orm";
 import type { INestApplication } from "@nestjs/common";
 import { db, pool } from "../src/db/drizzle";
-import { orders, users } from "../src/db/tables";
+import { orders, stockMovements, users } from "../src/db/tables";
 import { resetRateLimits, startApp } from "./helpers/app";
 import { seedBranch, type BranchFixture } from "./helpers/fixtures";
 
@@ -152,6 +152,42 @@ describe("Items sold from a store", () => {
     expect((await sold(keeper))[0].sold).toBe(6);
     expect((await sold(keeper, "?date_from=2026-01-05&date_to=2026-01-05"))[0].sold).toBe(2);
     expect(await sold(keeper, "?date_from=2026-01-06&date_to=2026-01-06")).toEqual([]);
+  });
+
+  it("shows what came into the store in the chosen days", async () => {
+    const came = (location_id: string, movement_type: string, quantity_delta: number, created_at?: Date) =>
+      db.insert(stockMovements).values({
+        business_id: A.businessId,
+        branch_id: A.branchId,
+        inventory_item_id: coffee,
+        location_id,
+        movement_type,
+        quantity_delta,
+        ...(created_at ? { created_at } : {}),
+      });
+    await came(bar, "transfer_in", 20); // an item request today
+    await came(bar, "purchase", 5); // bought today
+    await came(bar, "transfer_in", 7, new Date("2026-01-05T09:00:00Z")); // another day
+    await came(bar, "adjustment", 50); // a count fix is not "came in"
+    await came(kitchen, "transfer_in", 3); // another store
+
+    const row = (await sold(keeper))[0] as Row & { came_in: number };
+    expect(row.came_in).toBe(25);
+    const old = (await sold(keeper, "?date_from=2026-01-05&date_to=2026-01-05"))[0] as Row & { came_in: number };
+    expect(old.came_in).toBe(7);
+
+    type Came = { location_id: string; movement_type: string; came_in: number; came_in_after: number };
+    const list = async (token: string, q: string) =>
+      ((await as(token)(http().get(`/api/inventory/came-in${q}`)).expect(200)).body.data.items as Came[])
+        .map((r) => [r.location_id, r.movement_type, r.came_in, r.came_in_after])
+        .sort();
+    // The storekeeper sees only their own store.
+    expect(await list(keeper, "")).toEqual([[bar, "purchase", 5, 0], [bar, "transfer_in", 20, 0]].sort());
+    // From an old day: that day's 7, and today's 20 + 5 came after it.
+    expect(await list(keeper, "?date_from=2026-01-05&date_to=2026-01-05")).toEqual(
+      [[bar, "purchase", 0, 5], [bar, "transfer_in", 7, 20]].sort(),
+    );
+    expect((await list(owner, "")).length).toBe(3);
   });
 
   it("a wrong date is refused", async () => {

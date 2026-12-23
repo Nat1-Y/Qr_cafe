@@ -1348,7 +1348,50 @@ CREATE INDEX IF NOT EXISTS "store_request_items_request_idx" ON "store_request_i
 CREATE UNIQUE INDEX IF NOT EXISTS "store_requests_number_idx" ON "store_requests" USING btree ("branch_id","number");
 CREATE INDEX IF NOT EXISTS "store_requests_status_idx" ON "store_requests" USING btree ("branch_id","status");
 
--- 0037_receipt_checks (owner bulk receipt check)
+-- 0035_web_push_devices
+CREATE TABLE IF NOT EXISTS "web_push_devices" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"endpoint" text NOT NULL,
+	"p256dh" varchar(200) NOT NULL,
+	"auth" varchar(100) NOT NULL,
+	"language" varchar(5) DEFAULT 'am' NOT NULL,
+	"app" varchar(20) DEFAULT 'dashboard' NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+DO $$ BEGIN
+  ALTER TABLE "web_push_devices" ADD CONSTRAINT "web_push_devices_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS "web_push_devices_endpoint_idx" ON "web_push_devices" USING btree ("endpoint");
+CREATE INDEX IF NOT EXISTS "web_push_devices_user_idx" ON "web_push_devices" USING btree ("user_id");
+
+-- 0036_purchase_fb_check (F&B manager checks purchases, then the owner's final OK)
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "fb_check" boolean DEFAULT false NOT NULL;
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "checked_by" uuid;
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "checked_at" timestamp;
+DO $$ BEGIN
+  ALTER TABLE "store_requests" ADD CONSTRAINT "store_requests_checked_by_users_id_fk" FOREIGN KEY ("checked_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+-- 0039_purchase_workflow_a (owner prices, one-by-one buying, owner checks the buying)
+ALTER TABLE "store_request_items" ADD COLUMN IF NOT EXISTS "unit_price" numeric(12, 2);
+ALTER TABLE "store_request_items" ADD COLUMN IF NOT EXISTS "line_total" numeric(14, 2);
+ALTER TABLE "store_request_items" ADD COLUMN IF NOT EXISTS "bought" boolean;
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "flow_a" boolean DEFAULT false NOT NULL;
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "buy_ok_by" uuid;
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "buy_ok_at" timestamp;
+DO $$ BEGIN
+  ALTER TABLE "store_requests" ADD CONSTRAINT "store_requests_buy_ok_by_users_id_fk" FOREIGN KEY ("buy_ok_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+-- 0041_purchase_direct (no purchaser: the owner's OK puts the items in the store)
+ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "direct" boolean DEFAULT false NOT NULL;
+
+-- 0042_receipt_checks (owner bulk receipt check)
 CREATE TABLE IF NOT EXISTS "receipt_checks" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"business_id" uuid NOT NULL,
@@ -1377,31 +1420,3 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS "receipt_checks_reference_idx" ON "receipt_checks" USING btree ("business_id","method","reference");
 CREATE INDEX IF NOT EXISTS "receipt_checks_branch_created_idx" ON "receipt_checks" USING btree ("branch_id","created_at");
-
--- 0035_web_push_devices
-CREATE TABLE IF NOT EXISTS "web_push_devices" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"user_id" uuid NOT NULL,
-	"endpoint" text NOT NULL,
-	"p256dh" varchar(200) NOT NULL,
-	"auth" varchar(100) NOT NULL,
-	"language" varchar(5) DEFAULT 'am' NOT NULL,
-	"app" varchar(20) DEFAULT 'dashboard' NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT now() NOT NULL
-);
-DO $$ BEGIN
-  ALTER TABLE "web_push_devices" ADD CONSTRAINT "web_push_devices_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
-CREATE UNIQUE INDEX IF NOT EXISTS "web_push_devices_endpoint_idx" ON "web_push_devices" USING btree ("endpoint");
-CREATE INDEX IF NOT EXISTS "web_push_devices_user_idx" ON "web_push_devices" USING btree ("user_id");
-
--- 0036_purchase_fb_check (F&B manager checks purchases, then the owner's final OK)
-ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "fb_check" boolean DEFAULT false NOT NULL;
-ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "checked_by" uuid;
-ALTER TABLE "store_requests" ADD COLUMN IF NOT EXISTS "checked_at" timestamp;
-DO $$ BEGIN
-  ALTER TABLE "store_requests" ADD CONSTRAINT "store_requests_checked_by_users_id_fk" FOREIGN KEY ("checked_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;

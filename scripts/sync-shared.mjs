@@ -19,6 +19,11 @@ const COPIES = {
     "web/lib/shared/labels.ts",
     "app/src/lib/shared/labels.ts",
   ],
+  // What each staff role may see and do (Roles page and the server checks).
+  "shared/permissions/role-rules.ts": [
+    "backend/src/common/permissions/role-rules.ts",
+    "web/lib/shared/role-rules.ts",
+  ],
   "shared/i18n/engine.ts": [
     "backend/src/common/i18n/engine.ts",
     "web/lib/shared/i18n-engine.ts",

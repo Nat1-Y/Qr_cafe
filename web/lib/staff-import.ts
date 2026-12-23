@@ -8,9 +8,8 @@ export const STAFF_ROLES = [
   "fb_manager",
   "finance",
   "cashier",
-  "kitchen_staff",
+  "tablet",
   "cafe_waiter",
-  "barista",
   "host",
   "storekeeper",
   "accountant",
@@ -66,7 +65,7 @@ const TEMPLATE_HEADERS = [
 export const CSV_TEMPLATE = [
   TEMPLATE_HEADERS.join(","),
   `Sara Tesfaye,sara,cashier,0911000000,,1234,true`,
-  `Abel Kebede,abel,kitchen_staff,0911222333,changeme,,true`,
+  `Abel Kebede,abel,tablet,0911222333,changeme,,true`,
 ].join("\n");
 
 export const JSON_TEMPLATE = JSON.stringify(
@@ -82,7 +81,7 @@ export const JSON_TEMPLATE = JSON.stringify(
     {
       full_name: "Abel Kebede",
       username: "abel",
-      role: "kitchen_staff",
+      role: "tablet",
       phone: "0911222333",
       password: "changeme",
       is_active: true,
@@ -91,6 +90,36 @@ export const JSON_TEMPLATE = JSON.stringify(
   null,
   2,
 );
+
+// Names people write in a file for a role, and the real role they mean.
+// The waiter app and the till look for "cafe_waiter" only, so a waiter saved
+// as "waiter" or "Waiter" would never show up on the phones.
+const ROLE_WORDS: Record<string, (typeof STAFF_ROLES)[number]> = {
+  waiter: "cafe_waiter",
+  waitress: "cafe_waiter",
+  server: "cafe_waiter",
+  "አስተናጋጅ": "cafe_waiter",
+  cafe_cashier: "cashier",
+  "ገንዘብ_ተቀባይ": "cashier",
+  kitchen: "tablet",
+  kitchen_staff: "tablet",
+  cook: "tablet",
+  chef: "tablet",
+  barista: "tablet",
+  "ታብሌት": "tablet",
+  "ወጥ_ቤት": "tablet",
+  manager: "admin",
+  store_keeper: "storekeeper",
+  "ስቶር": "storekeeper",
+  "ባሪስታ": "tablet",
+};
+
+/** The real role for what the file says ("Waiter" → "cafe_waiter"). */
+export const staffRoleFromFile = (value: unknown): string => {
+  const word = str(value).toLowerCase().replace(/[\s-]+/g, "_");
+  if (!word) return "cashier";
+  return ROLE_WORDS[word] ?? word;
+};
 
 export interface StaffValidationContext {
   /** Lowercased usernames that already exist, to flag duplicates/updates. */
@@ -118,7 +147,7 @@ const normalizeRow = (
   const username = str(raw.username);
   if (!username) errors.push("Enter a username");
 
-  const role = str(raw.role).toLowerCase() || "cashier";
+  const role = staffRoleFromFile(raw.role);
   if (!STAFF_ROLES.includes(role as (typeof STAFF_ROLES)[number])) {
     warnings.push(`Role "${role}" is not one we know. It will be saved as it is.`);
   }

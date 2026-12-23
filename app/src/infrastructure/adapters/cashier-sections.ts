@@ -9,6 +9,7 @@ import {
   sectionFinder,
   sectionKey,
   sectionPaymentsOf,
+  sectionsNobodyHas,
   sectionsOfUser,
   type SectionFinder,
 } from "@/lib/sections";
@@ -16,14 +17,30 @@ import {
 /**
  * The sections of the cashier who is signed in, or null when they may see
  * everything. Read from the staff list each time, so a change by the owner
- * counts after the next sync, without signing in again.
+ * counts after the next sync, without signing in again. Also holds the sections
+ * no cashier looks after, so no order is left out of every cashier's list.
  */
 export async function mySections(): Promise<string[] | null> {
   const me = getSessionUser();
   if (!me?.id || String(me.role ?? "").toLowerCase() !== "cashier") return null;
   const saved = await findById(localDbTables.users, String(me.id));
   const known = saved && (saved.cashier_departments ?? saved.departments) != null;
-  return sectionsOfUser(known ? { ...saved, role: me.role } : me);
+  const own = sectionsOfUser(known ? { ...saved, role: me.role } : me);
+  if (!own) return null;
+  try {
+    const [staff, savedSections, menu] = await Promise.all([
+      readRows(localDbTables.users),
+      readRows(localDbTables.mainCategories),
+      readRows(localDbTables.menuItems),
+    ]);
+    const knownSections = [
+      ...savedSections.map((c: any) => c.slug || c.name),
+      ...menu.map((m: any) => sectionKey(m.main_category) || sectionKey(m.category)),
+    ];
+    return Array.from(new Set([...own, ...sectionsNobodyHas(staff, knownSections)]));
+  } catch {
+    return own;
+  }
 }
 
 /** Items made on a till can be missing their section: look it up on the menu. */

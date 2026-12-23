@@ -13,8 +13,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -30,7 +28,6 @@ import { friendlyError } from "@/lib/errors";
 
 export default function DataManagementPage() {
   const [open, setOpen] = useState(false);
-  const [confirmText, setConfirmText] = useState("");
   const [busy, setBusy] = useState(false);
   const hasBranch = !!getBranchId();
 
@@ -40,8 +37,7 @@ export default function DataManagementPage() {
       await Settings.cleanupData();
       toast.success("All orders and payments for this branch are deleted.");
       setOpen(false);
-      setConfirmText("");
-    } catch (e: any) {
+    } catch (e) {
       toast.error(friendlyError(e, "Couldn't delete the data. Please try again."));
     } finally {
       setBusy(false);
@@ -101,42 +97,27 @@ export default function DataManagementPage() {
       <Dialog
         open={open}
         onOpenChange={(v) => {
-          if (!busy) {
-            setOpen(v);
-            if (!v) setConfirmText("");
-          }
+          if (!busy) setOpen(v);
         }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete all orders and payments?</DialogTitle>
+            <DialogTitle>Are you sure?</DialogTitle>
             <DialogDescription>
-              {t("This deletes every order and payment for this branch for good. You can't undo this.")}{" "}
-              {t("To confirm, type {word}.", { word: "DELETE" })}
+              {t("This deletes every order and payment for this branch for good. You can't undo this.")}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="confirmDelete">Type here</Label>
-            <Input
-              id="confirmDelete"
-              value={confirmText}
-              onChange={(e) => setConfirmText(e.target.value)}
-              placeholder="DELETE"
-              autoComplete="off"
-              disabled={busy}
-            />
-          </div>
           <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setOpen(false)}
               disabled={busy}>
-              Cancel
+              No
             </Button>
             <Button
               variant="destructive"
               onClick={handleCleanup}
-              disabled={busy || confirmText !== "DELETE"}>
-              {busy ? "Deleting…" : "Yes, delete everything"}
+              disabled={busy}>
+              {busy ? "Deleting…" : "Yes"}
             </Button>
           </DialogFooter>
         </DialogContent>

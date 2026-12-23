@@ -87,6 +87,7 @@ export class OrdersGateway implements OnGatewayConnection {
     if (branchId) {
       this.telegram.orderCreated(order);
       this.staffPush.orderCreated(branchId, order);
+      this.staffPush.toScreens(branchId, order);
     }
     if (!branchId || !this.server) return;
     this.server.to(this.room(branchId)).emit("new_order", { order });
@@ -106,6 +107,20 @@ export class OrdersGateway implements OnGatewayConnection {
     this.notifyGuest(order);
   }
 
+  /** A held QR order was accepted: now the kitchen and bar tablets get it. */
+  notifyAccepted(branchId: string | null | undefined, order: unknown) {
+    if (branchId) this.staffPush.toScreens(branchId, order);
+  }
+
+  /**
+   * Orders that came in from a till's sync (they send no new_order): the order
+   * tablets load again, and closed ones get an alert.
+   */
+  notifySynced(branchId: string, newOrderIds: string[]) {
+    for (const id of newOrderIds) this.staffPush.toScreens(branchId, { id });
+    this.server?.to(this.room(branchId)).emit("screens_changed", {});
+  }
+
   /**
    * Push an item-addition event to every client watching its branch — lets a
    * POS print the added items immediately instead of waiting for the next
@@ -113,9 +128,12 @@ export class OrdersGateway implements OnGatewayConnection {
    */
   notifyItemsAdded(
     branchId: string | null | undefined,
-    payload: { order: unknown; addition: unknown },
+    payload: { order: unknown; addition: unknown; onPaper?: boolean },
   ) {
-    if (branchId) this.telegram.itemsAdded(payload);
+    if (branchId) {
+      this.telegram.itemsAdded(payload);
+      if (!payload.onPaper) this.staffPush.toScreens(branchId, payload.order, payload.addition);
+    }
     if (!branchId || !this.server) return;
     this.server.to(this.room(branchId)).emit("order_items_added", payload);
     this.notifyGuest(payload.order);

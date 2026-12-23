@@ -1,6 +1,8 @@
 // Service worker: lets the web app be installed, and shows alerts on the phone
-// while the app is closed. No offline caching — requests go straight to the
-// network. Chrome/Android need a fetch handler before they offer "Install app".
+// while the app is closed. Requests go straight to the network, with one
+// exception: the kitchen/bar order tablet (/kitchen) opens from the copy it
+// kept (web/lib/screens.ts keepForOffline) when there is no internet.
+// Chrome/Android need a fetch handler before they offer "Install app".
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -10,8 +12,36 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener("fetch", () => {
-  // Intentionally empty: let the browser handle the request normally.
+const KITCHEN_CACHE = "kitchen-page";
+const isKitchen = (url) => {
+  try {
+    return new URL(url).pathname === "/kitchen";
+  } catch {
+    return false;
+  }
+};
+
+/** The network first; the kept copy when it fails or takes too long. */
+async function networkOrKept(request, key) {
+  const net = fetch(request);
+  net.catch(() => undefined);
+  const kept = await caches.open(KITCHEN_CACHE).then((c) => c.match(key, { ignoreVary: true })).catch(() => undefined);
+  if (!kept) return net;
+  const slow = new Promise((resolve) => setTimeout(() => resolve(kept), 5000));
+  return Promise.race([net.catch(() => kept), slow]);
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (request.mode === "navigate" && isKitchen(request.url)) {
+    event.respondWith(networkOrKept(request, "/kitchen"));
+  } else if (url.pathname.startsWith("/_next/static/") && (isKitchen(request.referrer) || request.referrer.includes("/_next/static/"))) {
+    event.respondWith(networkOrKept(request, url.pathname + url.search));
+  }
+  // Everything else: the browser handles it normally.
 });
 
 // ── Alerts (sent by backend/src/modules/web-push) ─────────────────────────

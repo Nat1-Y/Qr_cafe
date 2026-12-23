@@ -8,6 +8,7 @@ import {
   FileText,
   PackageSearch,
   PieChart,
+  Printer,
   TrendingUp,
 } from "@/components/icons";
 
@@ -21,7 +22,6 @@ import { Orders, Payments, Menu, Expenses } from "@/lib/resources";
 import {
   INITIAL_REPORT_DATA,
   calculateReportData,
-  exportBusinessData,
   filterSourceDataByDateRange,
   ORDER_SOURCE_LABELS,
   orderSourceOf,
@@ -30,6 +30,7 @@ import {
   type SourceData,
 } from "@/lib/reports";
 import { SourceSalesCard } from "@/components/reports/source-sales";
+import { buildSalesReport, downloadSalesExcel, printSalesReport } from "@/lib/sales-report";
 
 import { ReportsStats } from "@/components/reports/reports-stats";
 
@@ -113,17 +114,29 @@ export default function ReportsPage() {
     );
   }, [loading, scopedSource, businessUnit, dateFrom, dateTo]);
 
-  const handleExport = async () => {
+  // The download: one short, clean report (the same for Excel and Print).
+  const makeReport = () => {
     if (dateFrom && dateTo && dateFrom > dateTo) {
       toast.error("The From date must be before the To date.");
-      return;
+      return null;
     }
+    return buildSalesReport(scopedSource, businessUnit, dateFrom, dateTo);
+  };
+
+  const handleExport = () => {
+    const report = makeReport();
+    if (!report) return;
     try {
-      await exportBusinessData(scopedSource, businessUnit, dateFrom, dateTo);
+      downloadSalesExcel(report, dateFrom, dateTo);
       toast.success("Excel file downloaded");
     } catch (e: any) {
       toast.error(friendlyError(e, "Couldn't make the Excel file. Please try again."));
     }
+  };
+
+  const handlePrint = () => {
+    const report = makeReport();
+    if (report && !printSalesReport(report)) toast.error("Allow pop-ups to print.");
   };
 
   const handleGenerate = async () => {
@@ -160,9 +173,13 @@ export default function ReportsPage() {
                 </option>
               ))}
             </select>
-            <Button variant="outline" size="sm" onClick={handleExport}>
+            <Button variant="outline" size="sm" onClick={handleExport} disabled={loading}>
               <Download />
               Download Excel
+            </Button>
+            <Button variant="outline" size="sm" onClick={handlePrint} disabled={loading}>
+              <Printer />
+              Print report
             </Button>
             <Button size="sm" onClick={handleGenerate}>
               <BarChart2 />
@@ -174,7 +191,7 @@ export default function ReportsPage() {
 
       <Card>
         <CardContent className="pt-6">
-          <DateFilterBar
+          <DateFilterBar
             viewingPrefix="Showing:"
             onChange={(range) => {
               setDateFrom(range.from ?? "");

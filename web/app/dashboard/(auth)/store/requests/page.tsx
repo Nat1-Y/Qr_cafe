@@ -3,7 +3,8 @@
 import { useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
-import { CardGrid, PillTabs, RequestsHistory, usePlaceTones, useRequestList } from "@/components/requests/requests-list";
+import { CardGrid, PillTabs, usePlaceTones, useRequestList } from "@/components/requests/requests-list";
+import { RequestsHistory } from "@/components/requests/requests-history";
 
 // The owner's requests: approve or send back what the storekeepers ask for.
 export default function OwnerRequestsPage() {

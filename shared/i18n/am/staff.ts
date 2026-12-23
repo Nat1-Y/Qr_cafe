@@ -297,5 +297,29 @@ export const staff: Record<string, string> = {
   "That is not a sign-in QR code. Ask your manager to open yours on the Staff page.": "ይህ የመግቢያ QR ኮድ አይደለም። ማናጀርዎ የእርስዎን ከሰራተኞች ገጽ እንዲያሳዩዎት ይጠይቁ።",
   "This phone was removed. Ask your manager for a new QR code.": "ይህ ስልክ ተወግዷል። ማናጀርዎን አዲስ QR ኮድ ይጠይቁ።",
   "Sign in with a username": "በመግቢያ ስም ግባ",
+  "Not you?": "እርስዎ አይደሉም?",
+  "Who are you?": "ማን ነዎት?",
+  "Someone new? Scan QR code": "አዲስ ሰው? QR ኮድ ስካን ያድርጉ",
+  "This tablet is not set up for you yet. Scan your QR code.": "ይህ ታብሌት ለእርስዎ ገና አልተዘጋጀም። QR ኮድዎን ስካን ያድርጉ።",
   "Sign in with your PIN": "በፒንዎ ይግቡ",
+
+  // Installing the app (Install app button) and a waiter's own sign-in QR
+  "Install app": "አፑን ጫን",
+  "Then it opens from your Home screen, like any app.": "ከዚያ እንደማንኛውም አፕ ከስልክዎ መነሻ ገጽ ይከፈታል።",
+  "Done. Open the app from your Home screen.": "ተጠናቋል። አፑን ከስልክዎ መነሻ ገጽ ይክፈቱት።",
+  "Put the app on your Home screen: tap Share, then “Add to Home Screen”.":
+    "አፑን በስልክዎ መነሻ ገጽ ላይ ያድርጉ፦ Share ይጫኑ፣ ከዚያ “Add to Home Screen” ይምረጡ።",
+  "Put the app on your Home screen: browser menu ⋮, then “Install app” or “Add to Home screen”.":
+    "አፑን በስልክዎ መነሻ ገጽ ላይ ያድርጉ፦ የብራውዘሩ ሜኑ ⋮፣ ከዚያ “Install app” ወይም “Add to Home screen”።",
+  "Setting up your phone…": "ስልክዎን እያዘጋጀ ነው…",
+  "Then type your PIN. That's all.": "ከዚያ ፒንዎን ይጻፉ። በቃ።",
+
+  // A storekeeper's pages (the owner picks which of the five they get)
+  "Pages": "ገጾች",
+  "Tap the pages they need. They will see only these.": "የሚያስፈልጋቸውን ገጾች ይንኩ። የሚያዩት እነዚህን ብቻ ነው።",
+  "Tap the pages this storekeeper gets. They see only these.": "ይህ ስቶር ኪፐር የሚያገኛቸውን ገጾች ይንኩ። የሚያዩት እነዚህን ብቻ ነው።",
+  "Pages — {userName}": "ገጾች — {userName}",
+  "Pick at least one page.": "ቢያንስ አንድ ገጽ ይምረጡ።",
+  "Pages saved": "ገጾቹ ተቀምጠዋል",
+  "Couldn't save the pages. Please try again.": "ገጾቹን ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
 };

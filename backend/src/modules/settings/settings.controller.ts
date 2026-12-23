@@ -19,9 +19,11 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { SettingsService } from "./settings.service";
-import { RequirePermission } from "../../common/permissions/require-permission.decorator";
+import { RequirePermission, ForAnyStaff } from "../../common/permissions/require-permission.decorator";
 import { isAllAccessRole } from "../../common/permissions/permissions.constants";
 import { getTenant } from "../../common/tenant/tenant-context";
+import { activeScreens } from "../screens/screen-store";
+import { tabletSections } from "../screens/screen-rules";
 import {
   PaymentMethodRequestDto,
   PaymentMethodResponseDto,
@@ -346,6 +348,7 @@ export class SettingsController {
   }
 
   @ApiOperation({ summary: "Get menu-availability system settings" })
+  @ForAnyStaff()
   @Get("system/menu-availability")
   async getMenuAvailabilitySettings(
     @Headers("x-app-client") appClient: string,
@@ -375,6 +378,7 @@ export class SettingsController {
   }
 
   @ApiOperation({ summary: "Get whether the waiter's menu is in colour" })
+  @ForAnyStaff()
   @Get("system/waiter-menu-colors")
   async getWaiterMenuColorsSettings(
     @Headers("x-app-client") appClient: string,
@@ -401,7 +405,64 @@ export class SettingsController {
     return { status: "success", data };
   }
 
+  @ApiOperation({ summary: "Get whether waiters see their orders and money" })
+  @ForAnyStaff()
+  @Get("system/waiter-sees-orders")
+  async getWaiterSeesOrdersSettings(
+    @Headers("x-app-client") appClient: string,
+  ) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    const data = await this.settingsService.getWaiterSeesOrdersSettings();
+    return { status: "success", data };
+  }
+
+  @ApiOperation({ summary: "Let waiters see their orders and money, or not (admin)" })
+  @Put("system/waiter-sees-orders")
+  async updateWaiterSeesOrdersSettings(
+    @Headers("x-app-client") appClient: string,
+    @Body() body: { waiter_sees_orders: boolean },
+  ) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    const data = await this.settingsService.updateWaiterSeesOrdersSettings({
+      waiter_sees_orders: Boolean(body.waiter_sees_orders),
+    });
+    return { status: "success", data };
+  }
+
+  @ApiOperation({ summary: "Get whether waiters send bank receipts" })
+  @ForAnyStaff()
+  @Get("system/waiter-receipts")
+  async getWaiterReceiptsSettings(
+    @Headers("x-app-client") appClient: string,
+  ) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    const data = await this.settingsService.getWaiterReceiptsSettings();
+    return { status: "success", data };
+  }
+
+  @ApiOperation({ summary: "Let waiters send bank receipts, or not (admin)" })
+  @Put("system/waiter-receipts")
+  async updateWaiterReceiptsSettings(
+    @Headers("x-app-client") appClient: string,
+    @Body() body: { waiter_receipts: boolean },
+  ) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    const data = await this.settingsService.updateWaiterReceiptsSettings({
+      waiter_receipts: Boolean(body.waiter_receipts),
+    });
+    return { status: "success", data };
+  }
+
   @ApiOperation({ summary: "Get inventory item ids exposed to waiters" })
+  @ForAnyStaff()
   @Get("system/waiter-visible-inventory")
   async getWaiterVisibleInventorySettings(
     @Headers("x-app-client") appClient: string,
@@ -458,6 +519,7 @@ export class SettingsController {
   }
 
   @ApiOperation({ summary: "Get table-selection system settings" })
+  @ForAnyStaff()
   @Get("system/table-selection")
   async getTableSelectionSettings(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
@@ -516,7 +578,10 @@ export class SettingsController {
       throw new ForbiddenException("You can't do this.");
     }
     const data = await this.settingsService.getPrinterRoutingSettings();
-    return { status: "success", data };
+    // Sections that go to an order tablet: the till prints no ticket for them.
+    const t = getTenant();
+    const tablet_departments = tabletSections(await activeScreens(t?.businessId, t?.branchId));
+    return { status: "success", data: { ...data, tablet_departments } };
   }
 
   @ApiOperation({
@@ -595,6 +660,7 @@ export class SettingsController {
   @ApiOperation({
     summary: "Get whether a branch cancel-order password is set",
   })
+  @ForAnyStaff()
   @Get("system/cancel-password")
   async getCancelPasswordStatus(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
@@ -606,6 +672,7 @@ export class SettingsController {
 
   @ApiOperation({ summary: "Verify a typed branch cancel-order password" })
   @ApiBody({ type: CancelPasswordRequestDto })
+  @ForAnyStaff()
   @Post("system/cancel-password/verify")
   async verifySystemCancelPassword(
     @Headers("x-app-client") appClient: string,
@@ -643,6 +710,7 @@ export class SettingsController {
   @ApiOperation({
     summary: "Get whether a branch printer-settings password is set",
   })
+  @ForAnyStaff()
   @Get("system/printer-password")
   async getPrinterPasswordStatus(@Headers("x-app-client") appClient: string) {
     if (appClient !== "tauri-pos-app") {
@@ -654,6 +722,7 @@ export class SettingsController {
 
   @ApiOperation({ summary: "Verify a typed branch printer-settings password" })
   @ApiBody({ type: PrinterPasswordRequestDto })
+  @ForAnyStaff()
   @Post("system/printer-password/verify")
   async verifySystemPrinterPassword(
     @Headers("x-app-client") appClient: string,

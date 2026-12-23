@@ -8,17 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/segmented";
 
 /**
- * Date choices: today, one day you pick, or a date range. The quiet (inline)
- * look also offers yesterday, this week (from Monday) and this month.
+ * Date choices on every page: today, yesterday, this week (from Monday),
+ * this month, one day you pick (Custom), or a date range.
  */
 export type DateFilterPreset = "today" | "yesterday" | "week" | "month" | "all" | "custom" | "range";
 export type DateRange = { from?: string; to?: string };
-
-export const DATE_PRESETS: { value: DateFilterPreset; label: string }[] = [
-  { value: "today", label: "Today" },
-  { value: "custom", label: "Custom" },
-  { value: "range", label: "Date range" },
-];
 
 const QUICK_PRESETS: { value: DateFilterPreset; label: string }[] = [
   { value: "today", label: "Today" },
@@ -37,6 +31,8 @@ const QUICK_PRESETS_ALL: typeof QUICK_PRESETS = [
   { value: "all", label: "All time" },
   ...QUICK_PRESETS.slice(4),
 ];
+
+export const DATE_PRESETS = QUICK_PRESETS;
 
 /** yyyy-mm-dd in local time. */
 export const isoDay = (d: Date) => {
@@ -112,8 +108,9 @@ export function rangeLabel(preset: DateFilterPreset, from?: string, to?: string)
 }
 
 /**
- * Today / Custom / Date range filter shared across the app.
- * "Custom" picks one day; "Date range" picks a start and end day.
+ * Today / Yesterday / This week / This month / Custom / Date range filter
+ * shared across the app. "Custom" picks one day; "Date range" picks a start
+ * and end day.
  * Manages its own state and reports the resolved {from, to}
  * (yyyy-mm-dd, inclusive) up via onChange, including on mount.
  */
@@ -137,7 +134,7 @@ export function DateFilterBar({
   showViewingBadge?: boolean;
   /** Quiet look: one pill switch with the day boxes beside it, no card. */
   inline?: boolean;
-  /** Also offer "All time" (inline look only). */
+  /** Also offer "All time". */
   allTime?: boolean;
   className?: string;
 }) {
@@ -188,7 +185,7 @@ export function DateFilterBar({
   return (
     <div className={className}>
       <div className="flex flex-wrap gap-1.5">
-        {DATE_PRESETS.map((p) => (
+        {(allTime ? QUICK_PRESETS_ALL : QUICK_PRESETS).map((p) => (
           <Button
             key={p.value}
             type="button"
@@ -200,7 +197,13 @@ export function DateFilterBar({
         ))}
       </div>
 
-      {preset !== "today" && (
+      {preset !== "today" && preset !== "custom" && preset !== "range" && showViewingBadge && (
+        <Badge variant="muted" className="mt-3">
+          {viewingPrefix} {label}
+        </Badge>
+      )}
+
+      {(preset === "custom" || preset === "range") && (
         <div className="mt-3 space-y-3 rounded-card bg-card p-4 shadow-soft">
           {preset === "custom" ? (
             <Input

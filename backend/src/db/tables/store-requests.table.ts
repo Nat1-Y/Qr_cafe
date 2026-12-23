@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, text, integer, boolean, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, text, integer, boolean, numeric, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { tenantColumns } from "./_tenant";
 import { users } from "./users.table";
 import { inventoryItems } from "./inventory-items.table";
@@ -19,6 +19,14 @@ import { stockLocations } from "./stock-locations.table";
 //                    → checking (the F&B manager measures, may change the
 //                    amounts) → final_check (the owner gives the final OK)
 //                    → received (stock goes in at once, no Receive tap)
+//
+//                    Workflow A (the owner turns it on in Settings → Purchase
+//                    steps; always with the F&B steps):
+//                    waiting_owner (the owner types a price for each item)
+//                    → approved (the purchaser ticks each item as bought)
+//                    → buy_check (the owner sees what was spent and what
+//                    money is still with the purchaser) → checking (F&B)
+//                    → final_check → received
 //
 // Any approver may send it back with a note (status sent_back); the
 // requester fixes it and sends it again. In the F&B steps, the F&B manager
@@ -58,6 +66,13 @@ export const storeRequests = pgTable(
     fb_check: boolean("fb_check").default(false).notNull(),
     checked_by: uuid("checked_by").references(() => users.id, { onDelete: "set null" }),
     checked_at: timestamp("checked_at"),
+    // Workflow A (prices and one-by-one buying), fixed when the request is sent.
+    flow_a: boolean("flow_a").default(false).notNull(),
+    // Workflow A: the owner OK-ed what the purchaser bought.
+    buy_ok_by: uuid("buy_ok_by").references(() => users.id, { onDelete: "set null" }),
+    buy_ok_at: timestamp("buy_ok_at"),
+    // No purchaser: the owner's OK puts the items in the store (fixed when sent).
+    direct: boolean("direct").default(false).notNull(),
     created_at: timestamp("created_at").defaultNow().notNull(),
     updated_at: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -81,6 +96,13 @@ export const storeRequestItems = pgTable(
     quantity: integer("quantity").notNull(),
     // What was asked for, when the giving store's keeper changed the amount.
     asked_quantity: integer("asked_quantity"),
+    // Workflow A: the owner's price for one, and price × how many (birr).
+    // line_total stays as it was when the owner approved, even when F&B
+    // changes the amount later.
+    unit_price: numeric("unit_price", { precision: 12, scale: 2 }),
+    line_total: numeric("line_total", { precision: 14, scale: 2 }),
+    // Workflow A: the purchaser ticked it as bought (null = not yet).
+    bought: boolean("bought"),
     sort_order: integer("sort_order").default(0).notNull(),
   },
   (t) => [index("store_request_items_request_idx").on(t.request_id)],

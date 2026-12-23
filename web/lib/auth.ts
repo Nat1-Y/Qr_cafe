@@ -7,12 +7,16 @@ import {
 } from "./permissions";
 import { announceBrandChange, clearCachedBrand } from "./tenant-brand";
 import { rememberSignInPage } from "./business-link";
+import { setWindowPerson } from "./person";
+import { isTabletRole } from "./role-pages";
 
 export type SessionUser = {
   id: string;
   username: string;
   role: string;
   full_name?: string;
+  /** Kitchen/bar staff on an order tablet: their home is /kitchen. */
+  screen?: boolean;
 };
 
 // Writes a persistent, cross-tab cookie. Mobile Safari/Chrome are strict about
@@ -32,6 +36,14 @@ const SESSION_MAX_AGE = 7 * 24 * 3600;
 // Platform admins can enter every business, so their session is short. Matches
 // the 2-hour sign-in the backend gives them at /auth/admin/login.
 const ADMIN_SESSION_MAX_AGE = 2 * 3600;
+// An order tablet stays signed in, like a waiter phone (the server ties that
+// sign-in to the tablet).
+const TABLET_SESSION_MAX_AGE = 365 * 24 * 3600;
+const sessionAge = (user?: SessionUser) => (user?.screen ? TABLET_SESSION_MAX_AGE : SESSION_MAX_AGE);
+
+/** Where a person starts after signing in. */
+export const homeOf = (user: SessionUser, fallback: (role: string) => string) =>
+  user.screen || isTabletRole(user.role) ? "/kitchen" : fallback(user.role);
 
 // Owners and branch staff share the /auth/login endpoint and the pa_token
 // session, but live behind separate login pages so each stays focused: owners
@@ -71,11 +83,14 @@ async function authenticate(
     throw new Error(rejectionMessage);
   }
 
-  await startSession(token, data.user, SESSION_MAX_AGE);
+  await startSession(token, data.user, sessionAge(data.user));
   return data.user;
 }
 
 async function startSession(token: string, user: SessionUser, maxAge: number) {
+  // A new sign-in in this window: it is no longer tied to a person's own app
+  // (personLogin ties it again right after).
+  setWindowPerson(null);
   setCookie("pa_token", token, maxAge);
   localStorage.setItem("pa_user", JSON.stringify(user));
   // Load this user's effective permissions so the nav and route guard are ready
@@ -148,7 +163,9 @@ export async function personLogin(userId: string, pin: string): Promise<SessionU
   );
   const token = data?.token?.access_token;
   if (!token || !data.user) throw new Error("We couldn't sign you in. Please try again.");
-  await startSession(token, data.user, SESSION_MAX_AGE);
+  await startSession(token, data.user, sessionAge(data.user));
+  // This window is this person's own app (several people can share a tablet).
+  setWindowPerson(data.user.id);
   // Signing out, or the sign-in running out, comes back to the PIN page.
   rememberSignInPage("branch/pin");
   return data.user;
@@ -242,9 +259,11 @@ const ROLE_LABELS: Record<string, string> = {
   cafe_cashier: "Cashier",
   cafe_waiter: "Waiter",
   waiter: "Waiter",
-  kitchen_staff: "Kitchen",
-  kitchen: "Kitchen",
-  barista: "Barista",
+  tablet: "Tablet",
+  // Old roles, now Tablet.
+  kitchen_staff: "Tablet",
+  kitchen: "Tablet",
+  barista: "Tablet",
   host: "Host",
   storekeeper: "Storekeeper",
   accountant: "Accountant",

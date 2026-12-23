@@ -7,7 +7,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, PackageIcon, SearchIcon, X } from "@/components/icons";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
-import { clearDeviceEnrollment, isDeviceEnrolled } from "@/lib/waiter/device";
+import { clearDeviceEnrollment, forgetMyWaiter, getMyWaiter, isDeviceEnrolled } from "@/lib/waiter/device";
+import { InstallApp } from "@/components/install-app";
 import { waiterServices } from "@/lib/waiter/api";
 import Logo from "@/components/layout/logo";
 import { PoweredByNyt } from "@/components/brand/nyt-promo";
@@ -136,7 +137,14 @@ export default function WaiterLoginPage() {
       router.replace("/waiter/enroll");
       return;
     }
-    if (isAuthenticated) router.replace("/waiter/create-order");
+    if (isAuthenticated) {
+      router.replace("/waiter/create-order");
+      return;
+    }
+    // This waiter's own phone (set up with their sign-in QR): open on their PIN.
+    const me = getMyWaiter();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (me) setSelected((cur) => cur ?? { id: me.id, full_name: me.name });
   }, [authLoading, isAuthenticated, router]);
 
   // Keeps trying until the names arrive. A failed try is never shown as
@@ -151,11 +159,16 @@ export default function WaiterLoginPage() {
         const res: any = await waiterServices.users.getWaiters();
         const list: Waiter[] = res?.data?.data?.users ?? res?.data?.users ?? [];
         if (active) {
-          setWaiters(
-            (Array.isArray(list) ? list : [])
-              .filter((u) => nameOf(u).trim())
-              .sort((a, b) => nameOf(a).localeCompare(nameOf(b))),
-          );
+          const names = (Array.isArray(list) ? list : [])
+            .filter((u) => nameOf(u).trim())
+            .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+          setWaiters(names);
+          // The phone's waiter was turned off or removed: back to the name list.
+          const me = getMyWaiter();
+          if (me && !names.some((w) => w.id === me.id)) {
+            forgetMyWaiter();
+            setSelected((cur) => (cur?.id === me.id ? null : cur));
+          }
           setCantReach(false);
           setLoadingWaiters(false);
         }
@@ -213,7 +226,10 @@ export default function WaiterLoginPage() {
       submittingRef.current = true;
       setSubmitting(true);
       try {
-        await login(selectedName.trim(), enteredPin);
+        const u = await login(selectedName.trim(), enteredPin);
+        // Another waiter used this phone: stop opening on the first one's PIN.
+        const me = getMyWaiter();
+        if (me && me.id !== u.id) forgetMyWaiter();
         router.replace("/waiter/create-order");
       } catch (err: any) {
         setError(friendlyError(err, "Wrong PIN. Try again."));
@@ -392,6 +408,8 @@ export default function WaiterLoginPage() {
       </main>
 
       <footer className="mt-10 flex w-full max-w-3xl flex-col items-center gap-4">
+        {/* Opened in the browser, not from the app icon: offer to install it. */}
+        <InstallApp />
         {visibleItems.length > 0 && !selected ? <StockDialog items={visibleItems} /> : null}
         <PoweredByNyt placement="business-sign-in" className="text-[11px] opacity-70" />
       </footer>
