@@ -92,6 +92,11 @@ describe("a Tablet person", () => {
       expect(visit("/dashboard/store/locations", { pa_token: token(role) }).to).toBe("/kitchen");
     }
   });
+  it("the order tablet page sends a storekeeper to their own pages, keeps tablet people and owners", () => {
+    expect(visit("/kitchen", { pa_token: token("storekeeper") }).to).toBe("/dashboard/store/locations");
+    expect(visit("/kitchen", { pa_token: token("tablet") }).to).toBeNull();
+    expect(visit("/kitchen", { pa_token: token("owner") }).to).toBeNull();
+  });
 });
 
 describe("a sign-in that ran out", () => {

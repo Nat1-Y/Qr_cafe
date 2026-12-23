@@ -131,7 +131,10 @@ export function KitchenScreen() {
     const no = ++loadNo.current;
     try {
       await flush();
-      const next = await Screens.mine(tabletRef.current);
+      // Only owners and managers pick a tablet; everyone else gets their own.
+      // (The pick is saved on the device, shared by every app on it.)
+      const me = getUser();
+      const next = await Screens.mine(me && OWNER_ROLES.includes(me.role) ? tabletRef.current : null);
       // A newer answer is already shown, or a tap came after this check.
       if (no < validFrom.current) return;
       validFrom.current = no;
@@ -380,23 +383,12 @@ export function KitchenScreen() {
 
   if (!data?.screen) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
-        <MonitorSmartphoneIcon className="size-16 text-primary" />
-        <h1 className="text-2xl font-bold">This tablet is not set up yet</h1>
-        <p className="max-w-md text-lg text-muted-foreground">
-          {isManager
-            ? "Make a tablet section first: Settings → Order tablets."
-            : "Ask your manager to put you on a tablet section. Then open this page again."}
-        </p>
-        <div className="flex gap-2">
-          <Button size="lg" onClick={() => void load()}>
-            <RefreshCwIcon /> Check again
-          </Button>
-          <Button size="lg" variant="secondary" onClick={isManager ? () => router.push("/dashboard/settings/tablets") : signOut}>
-            {isManager ? "Order tablets" : "Sign out"}
-          </Button>
-        </div>
-      </div>
+      <NotOnATablet
+        isManager={isManager}
+        who={user ? user.full_name || user.username : null}
+        onCheck={load}
+        onButton={isManager ? () => router.push("/dashboard/settings/tablets") : signOut}
+      />
     );
   }
 
@@ -576,6 +568,50 @@ export function KitchenScreen() {
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/**
+ * Signed in, but on no tablet section yet. Says who is signed in (a shared
+ * tablet has several apps) and checks again by itself, so the orders appear
+ * as soon as the owner puts this person on a tablet.
+ */
+function NotOnATablet({
+  isManager,
+  who,
+  onCheck,
+  onButton,
+}: {
+  isManager: boolean;
+  who: string | null;
+  onCheck: () => unknown;
+  onButton: () => void;
+}) {
+  useEffect(() => {
+    const id = window.setInterval(onCheck, 15_000);
+    return () => window.clearInterval(id);
+  }, [onCheck]);
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+      <MonitorSmartphoneIcon className="size-16 text-primary" />
+      <h1 className="text-2xl font-bold">This tablet is not set up yet</h1>
+      {who ? (
+        <p className="text-lg font-medium text-foreground">{t("Signed in: {name}", { name: who })}</p>
+      ) : null}
+      <p className="max-w-md text-lg text-muted-foreground">
+        {isManager
+          ? "Make a tablet section first: Settings → Order tablets."
+          : "Ask your manager to put you on a tablet section: Settings → Order tablets. Your orders show here by themselves."}
+      </p>
+      <div className="flex gap-2">
+        <Button size="lg" onClick={onCheck}>
+          <RefreshCwIcon /> Check again
+        </Button>
+        <Button size="lg" variant="secondary" onClick={onButton}>
+          {isManager ? "Order tablets" : "Sign out"}
+        </Button>
+      </div>
     </div>
   );
 }

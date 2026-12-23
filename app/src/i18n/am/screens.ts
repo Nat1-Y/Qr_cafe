@@ -44,6 +44,8 @@ export const screens: Record<string, string> = {
   "Make a tablet section first: Settings → Order tablets.": "መጀመሪያ የታብሌት ሴክሽን ይስሩ፦ ሴቲንግ → የኦርደር ታብሌቶች።",
   "Ask your manager to put you on a tablet section. Then open this page again.":
     "ማናጀርዎ በታብሌት ሴክሽን ላይ እንዲያስገባዎ ይጠይቁ። ከዚያ ይህን ገጽ እንደገና ይክፈቱ።",
+  "Ask your manager to put you on a tablet section: Settings → Order tablets. Your orders show here by themselves.":
+    "ማናጀርዎ በታብሌት ሴክሽን ላይ እንዲያስገባዎ ይጠይቁ፦ ሴቲንግ → የኦርደር ታብሌቶች። ከዚያ ኦርደሮችዎ እዚህ በራሳቸው ይመጣሉ።",
 
   // Owner: Settings → Order tablets
   "Order tablets": "የኦርደር ታብሌቶች",

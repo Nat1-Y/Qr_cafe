@@ -162,7 +162,7 @@ export class ScreensService {
   // ── The tablet ──────────────────────────────────────────────────────────────
 
   /** Which tablet the caller looks at: their own, or (owner/manager) any. */
-  private async pickScreen(wanted?: string): Promise<{ screen: Screen | null; screens: Screen[] }> {
+  private async pickScreen(wanted?: string, strict = true): Promise<{ screen: Screen | null; screens: Screen[] }> {
     const t = getTenant();
     const branchId = requireBranchId();
     if ((await businessMode(requireBusinessId())) !== "tablet") {
@@ -175,7 +175,7 @@ export class ScreensService {
     }
     const mine = screens.find((s) => !!t?.userId && s.people.includes(t.userId)) ?? null;
     // Moved to another tablet: a tap saved for the old one must not land here.
-    if (wanted && mine && mine.id !== wanted) throw new ForbiddenException("You are on another tablet now.");
+    if (strict && wanted && mine && mine.id !== wanted) throw new ForbiddenException("You are on another tablet now.");
     return { screen: mine, screens: mine ? [mine] : [] };
   }
 
@@ -213,7 +213,9 @@ export class ScreensService {
 
   /** Everything one tablet shows. */
   async mine(wanted?: string) {
-    const { screen, screens } = await this.pickScreen(wanted);
+    // Showing the orders: a tablet person always gets their own tablet, even if
+    // this device still remembers a tablet a manager picked here before.
+    const { screen, screens } = await this.pickScreen(wanted, false);
     if (!screen) return { screen: null, screens: screens.map(({ id, name }) => ({ id, name })), orders: [] as ScreenOrder[] };
     const rows = await this.loadRows(requireBranchId());
     const now = Date.now();

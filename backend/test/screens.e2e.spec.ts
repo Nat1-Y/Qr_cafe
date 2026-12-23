@@ -185,6 +185,9 @@ describe("Order tablets", () => {
 
     // A tap for another tablet is refused.
     await as(cook, A)(http().post(`/api/screens/orders/${id}`)).send({ status: "ready", screen_id: bar }).expect(403);
+    // A tablet the owner picked on this device before: the cook still sees their own.
+    const stale = await as(cook, A)(http().get(`/api/screens/mine?tablet=${bar}`)).expect(200);
+    expect(stale.body.data.screen.name).toBe("Kitchen");
   });
 
   it("one more of the same dish, added by the waiter after Ready, comes back as new", async () => {

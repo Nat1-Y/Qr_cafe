@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SIGN_IN_COOKIE, signInPath } from "./lib/business-link";
-import { ownFirstPage, roleMayOpen } from "./lib/role-pages";
+import { hasFixedPages, ownFirstPage, roleMayOpen } from "./lib/role-pages";
 
 // Next.js "proxy" (formerly middleware — renamed in Next 16) guards both
 // portals, each by its own session cookie:
@@ -75,6 +75,12 @@ export function proxy(req: NextRequest) {
   // The order tablet needs a sign-in too.
   if (pathname === "/kitchen" && !paToken) {
     return redirectTo(signInPath(req.cookies.get(SIGN_IN_COOKIE)?.value ?? null));
+  }
+  // Someone with their own pages (a storekeeper, for example, on a tablet that
+  // also has the order tablet app) goes to their own pages, never an empty
+  // "not set up" order tablet.
+  if (pathname === "/kitchen" && !screen && hasFixedPages(role)) {
+    return redirectTo(firstPageFor(role, screen));
   }
 
   // Platform admin / owner guard.
