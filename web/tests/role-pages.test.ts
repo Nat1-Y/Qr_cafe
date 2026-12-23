@@ -83,6 +83,17 @@ describe("staff never get the owner's pages", () => {
   });
 });
 
+describe("a Tablet person", () => {
+  it("never opens a dashboard page, only the order tablet", () => {
+    for (const role of ["tablet", "kitchen_staff", "barista"]) {
+      expect(roleMayOpen(role, "/dashboard/orders")).toBe(false);
+      expect(roleMayOpen(role, "/dashboard/menu")).toBe(false);
+      expect(ownFirstPage(role)).toBe("/kitchen");
+      expect(visit("/dashboard/store/locations", { pa_token: token(role) }).to).toBe("/kitchen");
+    }
+  });
+});
+
 describe("a sign-in that ran out", () => {
   it("goes to the sign-in page at once and is forgotten", () => {
     const old = token("storekeeper", Math.floor(Date.now() / 1000) - 60);

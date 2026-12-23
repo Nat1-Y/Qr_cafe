@@ -35,6 +35,8 @@ function readToken(token?: string): { role?: string; exp?: number; screen?: bool
 // Kitchen/bar staff on an order tablet (the sign-in says so) go to the tablet.
 const firstPageFor = (role?: string | null, screen?: boolean) =>
   screen ? "/kitchen" : (ownFirstPage(role) ?? "/dashboard/orders");
+// (a Tablet person always gets /kitchen: ownFirstPage says so, and roleMayOpen
+// gives them no dashboard page at all)
 
 export function proxy(req: NextRequest) {
   const savedToken = req.cookies.get("pa_token")?.value;

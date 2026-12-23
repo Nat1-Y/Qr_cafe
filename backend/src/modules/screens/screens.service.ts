@@ -229,7 +229,7 @@ export class ScreensService {
       return [v];
     });
     return {
-      screen: { id: screen.id, name: screen.name, sections: screen.sections },
+      screen: { id: screen.id, name: screen.name, sections: screen.sections, hide_after: screen.hide_after ?? 0 },
       screens: screens.map(({ id, name }) => ({ id, name })),
       orders,
       server_time: new Date().toISOString(),

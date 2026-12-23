@@ -8,6 +8,7 @@ import {
 import { announceBrandChange, clearCachedBrand } from "./tenant-brand";
 import { rememberSignInPage } from "./business-link";
 import { setWindowPerson } from "./person";
+import { isTabletRole } from "./role-pages";
 
 export type SessionUser = {
   id: string;
@@ -42,7 +43,7 @@ const sessionAge = (user?: SessionUser) => (user?.screen ? TABLET_SESSION_MAX_AG
 
 /** Where a person starts after signing in. */
 export const homeOf = (user: SessionUser, fallback: (role: string) => string) =>
-  user.screen ? "/kitchen" : fallback(user.role);
+  user.screen || isTabletRole(user.role) ? "/kitchen" : fallback(user.role);
 
 // Owners and branch staff share the /auth/login endpoint and the pa_token
 // session, but live behind separate login pages so each stays focused: owners

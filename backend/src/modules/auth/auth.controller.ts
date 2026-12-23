@@ -35,6 +35,7 @@ import { AdminSignInService } from "./admin-sign-in.service";
 import { UsersService } from "../users/users.service";
 import { SettingsService } from "../settings/settings.service";
 import { screenOfPerson } from "../screens/screen-store";
+import { isScreenRole } from "../screens/screen-rules";
 import { BrandingService } from "../branding/branding.service";
 import {
   AdminLoginRequestDto,
@@ -69,7 +70,11 @@ export class AuthController {
    */
   private async signInFor(user: any): Promise<{ token: { access_token: string }; screen: boolean }> {
     const deviceId = getTenant()?.deviceId;
-    const onTablet = !AuthController.OWNER_ROLES.has(user.role) && !!(await screenOfPerson(user).catch(() => null));
+    // A Tablet person always gets the tablet (even before the owner puts them
+    // on one: the tablet page then says so), never the dashboard.
+    const onTablet =
+      isScreenRole(user.role) ||
+      (!AuthController.OWNER_ROLES.has(user.role) && !!(await screenOfPerson(user).catch(() => null)));
     if (onTablet && deviceId) {
       return {
         token: await this.authService.login(user, undefined, AuthController.WAITER_PHONE_SESSION, deviceId, true),
@@ -293,7 +298,7 @@ export class AuthController {
       this.usersService.verifyPin(u, pin),
     );
     const deviceId = getTenant()?.deviceId;
-    const onTablet = !!(await screenOfPerson(user).catch(() => null));
+    const onTablet = isScreenRole(user.role) || !!(await screenOfPerson(user).catch(() => null));
     const token =
       (user.role === "cafe_waiter" || onTablet) && deviceId
         ? await this.authService.login(user, undefined, AuthController.WAITER_PHONE_SESSION, deviceId, onTablet)

@@ -58,6 +58,17 @@ describe("order tablets: rules", () => {
     expect(parseScreens(serializeScreens(list))).toEqual(list);
   });
 
+  it("keeps how long a new order stays (only the offered choices)", () => {
+    const list = cleanScreens(
+      { screens: [{ name: "K", sections: ["a"], hide_after: 30 }, { name: "B", sections: ["b"], hide_after: 7 }] },
+      new Set(),
+      () => "x" + Math.random().toString(36).slice(2, 6),
+    );
+    expect(list[0].hide_after).toBe(30);
+    expect(list[1].hide_after).toBeUndefined();
+    expect(parseScreens(serializeScreens(list))[0].hide_after).toBe(30);
+  });
+
   it("refuses bad lists", () => {
     const ok = new Set([A]);
     const id = () => "x";

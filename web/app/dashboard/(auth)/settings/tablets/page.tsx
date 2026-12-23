@@ -27,7 +27,8 @@ import { tones } from "@/components/layout/sidebar/nav-data";
 import { prettyDept } from "@/lib/cashier/queue";
 import { friendlyError } from "@/lib/errors";
 import { roleLabel } from "@/lib/auth";
-import { Screens, type Screen, type ScreenMode, type ScreenPerson } from "@/lib/screens";
+import { HIDE_AFTER_CHOICES, Screens, type Screen, type ScreenMode, type ScreenPerson } from "@/lib/screens";
+import { cn } from "@/lib/utils";
 
 type Draft = Omit<Screen, "id"> & { id?: string; key: string };
 
@@ -81,7 +82,9 @@ export default function TabletsSettingsPage() {
   async function save() {
     setSaving(true);
     try {
-      const saved = await Screens.save(drafts.map(({ id, name, sections, people }) => ({ id, name, sections, people })));
+      const saved = await Screens.save(
+        drafts.map(({ id, name, sections, people, hide_after }) => ({ id, name, sections, people, hide_after: hide_after ?? 0 })),
+      );
       setDrafts(saved.map((s) => ({ ...s, key: s.id })));
       setDirty(false);
       toast.success("Saved. The tablets change at once.");
@@ -214,6 +217,42 @@ export default function TabletsSettingsPage() {
                         })}
                       </div>
                     )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-sm font-semibold">How long a new order stays on the tablet</p>
+                    <div className="flex flex-wrap gap-2">
+                      {HIDE_AFTER_CHOICES.map((sec) => {
+                        const on = (d.hide_after ?? 0) === sec;
+                        return (
+                          <button
+                            key={sec}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => change(d.key, { hide_after: sec })}
+                            className={cn(
+                              "h-11 rounded-2xl px-4 text-base font-semibold transition-colors",
+                              on ? "bg-primary text-primary-foreground" : "bg-muted/60 hover:bg-muted",
+                            )}>
+                            {sec === 0
+                              ? t("Always (until Ready)")
+                              : sec < 60
+                                ? t("{n} seconds", { n: sec })
+                                : t("{n} min", { n: sec / 60 })}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {(d.hide_after ?? 0) === 0
+                        ? "Orders stay on the tablet until they are marked Ready."
+                        : t("A new order shows for {time}, then it goes away and the tablet is empty again.", {
+                            time:
+                              (d.hide_after ?? 0) < 60
+                                ? t("{n} seconds", { n: d.hide_after ?? 0 })
+                                : t("{n} min", { n: (d.hide_after ?? 0) / 60 }),
+                          })}
+                    </p>
                   </div>
 
                   <div className="space-y-2">

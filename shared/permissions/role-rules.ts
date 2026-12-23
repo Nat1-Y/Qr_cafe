@@ -174,7 +174,7 @@ export function isConfigurableRole(role?: string | null): role is ConfigurableRo
  * Roles with their own short, fixed list of pages. Nothing on the Roles page
  * changes them: they always get exactly their START set.
  */
-export const FIXED_ROLES: ConfigurableRole[] = ["storekeeper", "purchaser", "control_person"];
+export const FIXED_ROLES: ConfigurableRole[] = ["storekeeper", "purchaser", "control_person", "tablet"];
 
 export function isFixedRole(role?: string | null): boolean {
   return !!role && (FIXED_ROLES as string[]).includes(role);
@@ -271,11 +271,13 @@ export const ROLE_RULES: Record<ConfigurableRole, RoleRule> = {
     },
   },
   // The person on a kitchen or bar order tablet (one role for both; the old
-  // Kitchen and Barista roles now mean this one, see ROLE_ALIASES).
+  // Kitchen and Barista roles now mean this one, see ROLE_ALIASES). They see
+  // only the orders sent to their tablet (/kitchen, checked by the screens
+  // module itself): no dashboard page, no menu, store or money.
   tablet: {
-    start: join({ orders: ["see", "add", "change"], menu: ["see"], housekeeping: ["see", "tick"] }, ASK_TO_BUY),
-    needed: { orders: ["see", "change"], menu: ["see"] },
-    never: FLOOR_NEVER,
+    start: {},
+    needed: {},
+    never: ALL,
   },
   host: {
     start: join({ orders: ["see", "add", "change"], tables: ["see"], menu: ["see"], housekeeping: ["see", "tick"] }, ASK_TO_BUY),

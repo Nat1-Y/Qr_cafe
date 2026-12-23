@@ -25,6 +25,16 @@ export type ScreenMode = "printer" | "tablet";
 // "tablet" is the role; the old Kitchen and Barista accounts still count.
 export const SCREEN_ROLES = ["tablet", "kitchen_staff", "kitchen", "barista"];
 
+/** Is this a tablet person (they only ever see the order tablet)? */
+export const isScreenRole = (role: unknown) => SCREEN_ROLES.includes(String(role ?? ""));
+
+/** How long an order stays on a tablet, in seconds (0 = until Ready, as before). */
+export const HIDE_AFTER_CHOICES = [0, 10, 30, 60, 120, 300];
+const cleanHideAfter = (v: unknown) => {
+  const n = Number(v);
+  return HIDE_AFTER_CHOICES.includes(n) ? n : 0;
+};
+
 export const MAX_SCREENS = 20;
 const MAX_NAME = 40;
 
@@ -37,6 +47,8 @@ export type Screen = {
   people: string[];
   /** Per section: orders from before this time stay off the tablet. */
   since?: Record<string, string>;
+  /** Seconds a new order stays on the tablet, then it goes away. 0 = it stays. */
+  hide_after?: number;
 };
 
 export class ScreenInputError extends Error {}
@@ -72,6 +84,7 @@ export function parseScreens(raw: string | null | undefined): Screen[] {
           sections: uniq((Array.isArray(s?.sections) ? s.sections : []).map(sectionKey)),
           people: uniq((Array.isArray(s?.people) ? s.people : []).map((p: unknown) => String(p ?? "").trim())).filter(isUuid),
           ...(s?.since && typeof s.since === "object" ? { since: s.since as Record<string, string> } : {}),
+          ...(cleanHideAfter(s?.hide_after) ? { hide_after: cleanHideAfter(s?.hide_after) } : {}),
         },
       ];
     });
@@ -116,7 +129,8 @@ export function cleanScreens(raw: unknown, allowedPeople: Set<string>, newId: ()
     let id = cleanId(s?.id);
     if (!id || ids.has(id)) id = newId();
     ids.add(id);
-    return { id, name, sections, people };
+    const hide_after = cleanHideAfter(s?.hide_after);
+    return { id, name, sections, people, ...(hide_after ? { hide_after } : {}) };
   });
 }
 

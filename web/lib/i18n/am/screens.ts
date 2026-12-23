@@ -80,6 +80,15 @@ export const screens: Record<string, string> = {
   "How the kitchen and bar get each order.": "ኩሽናና ባር እያንዳንዱን ኦርደር የሚቀበሉበት መንገድ።",
   "Printer": "ፕሪንተር",
   "Tablet": "ታብሌት",
+  // How long a new order stays on the tablet (owner's choice)
+  "How long a new order stays on the tablet": "አዲስ ኦርደር ታብሌቱ ላይ ለምን ያህል ጊዜ ይቆያል",
+  "Always (until Ready)": "ሁልጊዜ (እስኪደርስ)",
+  "{n} seconds": "{n} ሰከንድ",
+  "Orders stay on the tablet until they are marked Ready.": "ኦርደሮች ደርሷል እስኪባሉ ድረስ ታብሌቱ ላይ ይቆያሉ።",
+  "A new order shows for {time}, then it goes away and the tablet is empty again.": "አዲስ ኦርደር ለ{time} ይታያል፣ ከዚያ ይጠፋል፣ ታብሌቱም ባዶ ይሆናል።",
+  "New orders show for {time}": "አዲስ ኦርደሮች ለ{time} ይታያሉ",
+  "{name} sent an order": "{name} ኦርደር ልኳል",
+  "A new order came in": "አዲስ ኦርደር ገባ",
   "Each kitchen and bar gets a printed ticket (as before).": "እያንዳንዱ ኩሽናና ባር የታተመ ወረቀት ያገኛል (እንደበፊቱ)።",
   "Orders show on a tablet in the kitchen and bar. The owner makes the tablet sections in Settings → Order tablets.":
     "ኦርደሮች ኩሽናና ባር ባለ ታብሌት ላይ ይታያሉ። ባለቤቱ የታብሌት ሴክሽኖችን በሴቲንግ → የኦርደር ታብሌቶች ውስጥ ይሰራል።",

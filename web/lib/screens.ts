@@ -6,7 +6,18 @@ import { apiFetch } from "./api";
 export type ScreenMode = "printer" | "tablet";
 export type ScreenStatus = "new" | "cooking" | "ready";
 
-export type Screen = { id: string; name: string; sections: string[]; people: string[] };
+/** hide_after: seconds a new order stays on the tablet, then it goes away (0 = it stays). */
+export type Screen = { id: string; name: string; sections: string[]; people: string[]; hide_after?: number };
+
+/** The owner's choices for hide_after (same list as the server). */
+export const HIDE_AFTER_CHOICES = [0, 10, 30, 60, 120, 300];
+
+/** When an order (or its newest added item) reached the tablet, by the server's clock. */
+export function arrivedAt(o: Pick<ScreenOrder, "created_at" | "items">): number {
+  let at = Date.parse(o.created_at ?? "") || 0;
+  for (const it of o.items) at = Math.max(at, Date.parse(it.created_at ?? "") || 0);
+  return at;
+}
 export type ScreenPerson = { id: string; role: string; name: string; active: boolean };
 
 /** How many of each dish (by dish + note, see itemKey on the server). */
@@ -41,7 +52,7 @@ export type ScreenOrder = {
 };
 
 export type MyScreen = {
-  screen: { id: string; name: string; sections: string[] } | null;
+  screen: { id: string; name: string; sections: string[]; hide_after?: number } | null;
   screens: Array<{ id: string; name: string }>;
   orders: ScreenOrder[];
   server_time?: string;

@@ -34,6 +34,7 @@ import { usePhoneAlerts } from "@/lib/notify/use-phone-alerts";
 import { apiBase } from "@/lib/staff/qr-live";
 import {
   Screens,
+  arrivedAt,
   cacheScreen,
   cachedScreen,
   clearScreenCache,
@@ -100,6 +101,10 @@ export function KitchenScreen() {
   const validFrom = useRef(0);
   const lastRing = useRef(0);
   const tabletRef = useRef<string | null>(null);
+  /** Server clock minus this tablet's clock (for "hide after"). */
+  const clockGap = useRef(0);
+  /** Seconds a new order stays (owner's setting); 0 = until Ready. */
+  const hideRef = useRef(0);
 
   // ── Loading ────────────────────────────────────────────────────────────────
 
@@ -122,6 +127,9 @@ export function KitchenScreen() {
       if (no < validFrom.current) return;
       validFrom.current = no;
       setOnline(true);
+      const serverNow = Date.parse(next.server_time ?? "");
+      if (Number.isFinite(serverNow)) clockGap.current = serverNow - Date.now();
+      hideRef.current = next.screen?.hide_after ?? 0;
       // Ring for orders (or added items) this tablet has not seen yet.
       const known = seen.current;
       if (known) {
@@ -135,6 +143,12 @@ export function KitchenScreen() {
             return m;
           });
           setTab(arrived.some((o) => o.status === "new") ? "new" : "cooking");
+          // Short-lived orders: say who sent it, as it will not stay long.
+          if (hideRef.current > 0) {
+            for (const o of arrived) {
+              toast(o.waiter_name ? t("{name} sent an order", { name: o.waiter_name }) : t("A new order came in"));
+            }
+          }
         }
       }
       seen.current = new Map(next.orders.map((o) => [o.id, countsOf(o)]));
@@ -222,7 +236,19 @@ export function KitchenScreen() {
   }, [live, load]);
 
   // The clock on the cards, and the reminder ring for orders nobody started.
-  const orders = useMemo(() => withTaps(data?.orders ?? [], taps, data?.screen?.id), [data, taps]);
+  const hideMs = (data?.screen?.hide_after ?? 0) * 1000;
+  const allOrders = useMemo(() => withTaps(data?.orders ?? [], taps, data?.screen?.id), [data, taps]);
+  // Owner's "hide after": a new order shows for a short time, then goes away.
+  const orders = useMemo(
+    () => (hideMs > 0 ? allOrders.filter((o) => now + clockGap.current - arrivedAt(o) < hideMs) : allOrders),
+    [allOrders, hideMs, now],
+  );
+  // With "hide after" on, the clock ticks every second so orders leave on time.
+  useEffect(() => {
+    if (hideMs <= 0) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hideMs]);
   const oldestNew = useMemo(
     () => orders.filter((o) => o.status === "new").reduce((m, o) => Math.min(m, Date.parse(o.created_at ?? "") || m), Infinity),
     [orders],
@@ -374,6 +400,13 @@ export function KitchenScreen() {
         <ChefHatIcon className="size-8 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-2xl leading-tight font-bold">{data.screen.name}</h1>
+          {hideMs > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("New orders show for {time}", {
+                time: hideMs < 60_000 ? t("{n} seconds", { n: hideMs / 1000 }) : t("{n} min", { n: hideMs / 60_000 }),
+              })}
+            </p>
+          ) : null}
           <p className="flex items-center gap-1.5 text-sm font-medium">
             {online ? (
               <>

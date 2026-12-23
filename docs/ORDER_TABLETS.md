@@ -13,6 +13,13 @@ A business can get its orders on a tablet instead of a printed ticket.
    `/kitchen` and stays signed in for a year (tied to that tablet). Tap to
    start, then turn on "Alerts when the app is closed" in the tablet settings.
 
+A Tablet person sees only their tablet: no dashboard page, no menu, store or
+money (`role-pages.ts` sends them to `/kitchen`; the role has no permissions).
+
+Each tablet has **How long a new order stays**: Always (until Ready), or 10 s,
+30 s, 1, 2 or 5 min. With a time set, a new order rings, says who sent it, shows
+for that time and then leaves the tablet (`hide_after` on the tablet section).
+
 Menu, recipes and stock work exactly as before.
 
 ## Where things are kept (no new tables)

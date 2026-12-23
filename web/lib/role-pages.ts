@@ -27,6 +27,9 @@ export const STOREKEEPER_PAGES = ["/dashboard/store", "/dashboard/requests", "/d
 export const PURCHASER_PAGES = ["/dashboard/purchases", "/dashboard/requests/history", "/dashboard/profile"];
 /** The control person takes the cash at closing time: one page and their profile. */
 export const CONTROL_PERSON_PAGES = ["/dashboard/cash-in", "/dashboard/profile"];
+/** Tablet people (and the old Kitchen / Barista names): only the order tablet, never a dashboard page. */
+const TABLET_ROLES = ["tablet", "kitchen_staff", "kitchen", "barista"];
+export const isTabletRole = (role?: string | null) => !!role && TABLET_ROLES.includes(role);
 /** Pages only the control person (and owners) open. */
 const CONTROL_ONLY_PAGES = ["/dashboard/cash-in"];
 /** What the control person wrote: only owners and the food & drinks manager. */
@@ -43,6 +46,7 @@ export function hasFixedPages(role?: string | null): boolean {
 /** May this role ever open this page? (Staff permissions are checked on top of this.) */
 export function roleMayOpen(role: string | null | undefined, pathname: string): boolean {
   if (isOwnerRole(role)) return true;
+  if (isTabletRole(role)) return false;
   if (role === "storekeeper") return under(STOREKEEPER_PAGES, pathname);
   if (role === "purchaser") return under(PURCHASER_PAGES, pathname);
   if (role === "control_person") return under(CONTROL_PERSON_PAGES, pathname);
@@ -70,6 +74,11 @@ export function ownFirstPage(role?: string | null): string | null {
       return "/dashboard/housekeeping";
     case "buyer":
       return "/dashboard/buying";
+    case "tablet":
+    case "kitchen_staff":
+    case "kitchen":
+    case "barista":
+      return "/kitchen";
     default:
       return null;
   }

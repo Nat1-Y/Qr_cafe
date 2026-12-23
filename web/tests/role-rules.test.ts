@@ -65,11 +65,17 @@ describe("role rules", () => {
   });
 
   it("roles with their own pages always get their starting set", () => {
-    for (const role of ["storekeeper", "purchaser", "control_person"]) {
+    for (const role of ["storekeeper", "purchaser", "control_person", "tablet"]) {
       expect(effectiveMatrix(role, oldAllOn())).toEqual(startingMatrix(role));
       expect(anyOn(startingMatrix(role), "orders")).toBe(false);
       expect(anyOn(startingMatrix(role), "payments")).toBe(false);
     }
+  });
+
+  it("a Tablet person has nothing in the dashboard, even if saved", () => {
+    const m = effectiveMatrix("tablet", oldAllOn());
+    for (const r of RESOURCES) expect(anyOn(m, r), r).toBe(false);
+    expect(effectiveMatrix("barista", oldAllOn())).toEqual(m);
   });
 
   it("owners have everything", () => {
