@@ -17,6 +17,7 @@
 // order is decided in match.ts.
 
 import { httpsGet, ReceiptServiceDown } from "./http";
+import { telebirrViaCheckEt, useCheckEt } from "./checket";
 
 export interface TelebirrReceipt {
   payerName: string;
@@ -115,6 +116,8 @@ export function parseTelebirrReceipt(html: string): TelebirrReceipt {
  */
 export async function fetchTelebirrReceipt(reference: string): Promise<TelebirrReceipt | null> {
   if (!TELEBIRR_REF.test(reference)) return null;
+  // Through check.et when it is switched on (CHECK_ET_API_KEY): the server may be outside Ethiopia.
+  if (useCheckEt("telebirr")) return telebirrViaCheckEt(reference);
   const base = String(process.env.TELEBIRR_RECEIPT_URL ?? "").trim() || PRIMARY;
   const url = `${base}${encodeURIComponent(reference)}`;
   // The integration guide uses a 30 s primary timeout. telebirr's receipt site

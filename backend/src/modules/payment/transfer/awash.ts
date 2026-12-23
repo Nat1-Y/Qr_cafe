@@ -6,6 +6,7 @@
 // order is decided in match.ts.
 
 import { httpsGet, ReceiptServiceDown } from "./http";
+import { awashViaCheckEt, useCheckEt } from "./checket";
 
 export interface AwashReceipt {
   /** The page says the transfer went through. */
@@ -90,6 +91,8 @@ export function parseAwashReceipt(html: string): AwashReceipt | null {
  * reached.
  */
 export async function fetchAwashReceipt(link: string): Promise<AwashReceipt | null> {
+  // Through check.et when it is switched on for Awash (CHECK_ET_BANKS).
+  if (useCheckEt("awash")) return awashViaCheckEt(link);
   const res = await httpsGet(link, { timeoutMs: 25_000 });
   if (res.status === 404) return null;
   if (res.status >= 500 || res.status === 0 || res.status === 429 || res.status === 401 || res.status === 403) {

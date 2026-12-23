@@ -11,6 +11,7 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const pdf: (data: Buffer) => Promise<{ text: string }> = require("pdf-parse/lib/pdf-parse.js");
 import { cbeInsecureTls, httpsGet, ReceiptServiceDown } from "./http";
+import { cbeViaCheckEt, useCheckEt } from "./checket";
 
 /**
  * CBE won't open its new receipt links for us: the app ID / version we send
@@ -159,6 +160,8 @@ async function fetchNew(token: string): Promise<CbeReceipt | null> {
 
 /** Throws ReceiptServiceDown when CBE can't be reached. */
 export async function fetchCbeReceipt(input: CbeInput, cafeAccount: string): Promise<CbeReceipt | null> {
+  // Through check.et when it is switched on (CHECK_ET_API_KEY): the server may be outside Ethiopia.
+  if (useCheckEt("cbe")) return cbeViaCheckEt(input, cafeAccount);
   if (input.kind === "new") return fetchNew(input.token);
   const digits = cafeAccount.replace(/\D/g, "");
   const suffix = input.suffix ?? (digits.length >= 8 ? digits.slice(-8) : null);

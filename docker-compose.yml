@@ -53,6 +53,11 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      # Receipt checks through check.et (telebirr/banks block servers outside
+      # Ethiopia). Key from https://check.et (business account). Empty = direct.
+      CHECK_ET_API_KEY: ${CHECK_ET_API_KEY:-}
+      # Banks that go through check.et: telebirr,cbe (default); also boa, awash.
+      CHECK_ET_BANKS: ${CHECK_ET_BANKS:-}
     ports:
       - "${API_PORT:-5000}:3000"
 

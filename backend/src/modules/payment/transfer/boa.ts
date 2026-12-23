@@ -12,6 +12,7 @@
 // wrong guess means "couldn't confirm", never a wrongly accepted payment.
 
 import { httpsGet, ReceiptServiceDown } from "./http";
+import { boaViaCheckEt, useCheckEt } from "./checket";
 
 export interface BoaReceipt {
   payer: string | null;
@@ -103,6 +104,8 @@ const TELEBIRR_AT_BOA = "10104";
  * null = no such receipt. Throws ReceiptServiceDown when BOA can't be reached.
  */
 export async function fetchBoaReceipt(input: BoaInput, cafeAccount: string): Promise<BoaReceipt | null> {
+  // Through check.et when it is switched on for BOA (CHECK_ET_BANKS).
+  if (useCheckEt("boa")) return boaViaCheckEt(input, cafeAccount);
   const digits = cafeAccount.replace(/\D/g, "");
   const suffixes = input.suffix ? [input.suffix] : [...new Set([...(digits.length >= 5 ? [digits.slice(-5)] : []), TELEBIRR_AT_BOA])];
   for (const suffix of suffixes) {
