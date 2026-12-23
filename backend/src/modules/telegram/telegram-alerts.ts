@@ -23,7 +23,8 @@ export type AlertId =
   | "housekeeping"
   | "transfer_check"
   | "profit"
-  | "debts";
+  | "debts"
+  | "order_log";
 
 export interface AlertDef {
   id: AlertId;
@@ -140,6 +141,14 @@ export const ALERTS: AlertDef[] = [
     id: "debts",
     label: "Debts",
     description: "Once a day: people who have owed money for 30 days, or who owe more than your limit.",
+    kinds: { person: true },
+    ownerOnly: true,
+  },
+  {
+    id: "order_log",
+    label: "Every order (record)",
+    description:
+      "Each order the moment it comes in: table, waiter, items and total. It stays here even if the order is later cancelled or deleted.",
     kinds: { person: true },
     ownerOnly: true,
   },

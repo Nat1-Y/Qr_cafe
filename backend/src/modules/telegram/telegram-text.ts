@@ -6,7 +6,7 @@
 // once and change any word here — nothing else needs to change.
 
 import { formatETB, humanize } from "../../common/format/labels";
-import type { Lang, LowStockItem, OpenOrder, OrderAlert, PeriodLabel, Place, SalesSummary, VoidAlert, WeeklySummary } from "./telegram-types";
+import type { Lang, LowStockItem, OpenOrder, OrderAlert, OrderLogEntry, PeriodLabel, Place, SalesSummary, VoidAlert, WeeklySummary } from "./telegram-types";
 
 export function esc(v: unknown): string {
   return String(v ?? "")
@@ -421,6 +421,39 @@ export function kitchenTicketText(lang: Lang, o: OrderAlert, added: boolean): st
   lines.push("");
   orderLines(lines, o.lines);
   if (o.note) lines.push(`📝 <i>${esc(o.note)}</i>`);
+  return lines.join("\n");
+}
+
+// ── Owner's order record ────────────────────────────────────────────────────
+
+/**
+ * Every order, for the owner's own chat. A record that stays in Telegram even
+ * after the order is cancelled or deleted in the app, so it says everything:
+ * where, who, when, each line with its price, and the total.
+ */
+export function orderLogText(lang: Lang, o: OrderLogEntry, added: boolean): string {
+  const am = lang === "am";
+  const head = added
+    ? `➕ <b>${am ? "ወደ" : "Added to"} ${esc(orderNo(lang, o.orderNumber))}${am ? " ተጨምሯል" : ""}</b> — ${esc(o.branchName)}`
+    : `🧾 <b>${am ? "አዲስ" : "New"} ${esc(orderNo(lang, o.orderNumber))}</b> — ${esc(o.branchName)}`;
+  const lines = [head];
+  const who = o.waiterName ? ` · ${am ? "ዌይተር" : "Waiter"}: ${esc(o.waiterName)}` : "";
+  lines.push(`${esc(placeText(lang, o.place))}${who}`);
+  if (added && o.addedBy) lines.push(`${am ? "የጨመረው" : "Added by"}: ${esc(o.addedBy)}`);
+  if (o.fromQr) lines.push(am ? "📱 የQR ኦርደር (እንግዳው ከስልኩ)" : "📱 QR order (the guest's phone)");
+  lines.push(`🕒 ${esc(o.when)}`, "");
+  // Telegram takes at most 4096 characters; a few dozen lines fit easily.
+  for (const l of o.lines.slice(0, 40)) {
+    lines.push(`• ${num(l.quantity)} × ${esc(l.name.slice(0, 60))} — ${money(l.amount)}`);
+    if (l.note) lines.push(`   ↳ <i>${esc(l.note.slice(0, 80))}</i>`);
+  }
+  if (o.lines.length > 40) lines.push(`… +${o.lines.length - 40}`);
+  if (o.note) lines.push(`📝 <i>${esc(o.note.slice(0, 300))}</i>`);
+  lines.push("");
+  if (added) lines.push(`${am ? "የተጨመረው" : "Added"}: <b>${money(o.lines.reduce((s, l) => s + l.amount, 0))}</b>`);
+  lines.push(`${am ? (added ? "አሁን ጠቅላላ" : "ጠቅላላ") : added ? "Order total now" : "Total"}: <b>${money(o.total)}</b>`);
+  if (o.cancelled) lines.push(am ? "❌ ይህ ኦርደር ተሰርዟል።" : "❌ This order is cancelled.");
+  else if (o.paid) lines.push(am ? "✅ ተከፍሏል" : "✅ Paid");
   return lines.join("\n");
 }
 

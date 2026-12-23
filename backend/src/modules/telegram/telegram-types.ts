@@ -70,6 +70,34 @@ export interface OrderAlert {
   note?: string | null;
 }
 
+/** One line of an order in the owner's order record, with its price. */
+export interface OrderLogLine {
+  name: string;
+  quantity: number;
+  /** quantity × price, whole birr. */
+  amount: number;
+  note: string | null;
+}
+
+/** An order (or items added to it) for the owner's order record. */
+export interface OrderLogEntry {
+  branchName: string;
+  orderNumber: number | null;
+  place: Place;
+  waiterName: string | null;
+  /** Items added later: who added them (when known). */
+  addedBy?: string | null;
+  /** "Tue, 23 Dec 2026 · 20:41" in the branch's zone, already in the reader's language. */
+  when: string;
+  lines: OrderLogLine[];
+  /** The order's total now (after added items). */
+  total: number;
+  note: string | null;
+  fromQr: boolean;
+  cancelled: boolean;
+  paid: boolean;
+}
+
 export interface VoidAlert {
   branchName: string;
   orderNumber: number | null;
