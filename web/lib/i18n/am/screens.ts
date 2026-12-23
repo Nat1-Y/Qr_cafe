@@ -95,6 +95,13 @@ export const screens: Record<string, string> = {
   "Orders show on a tablet in the kitchen and bar. The owner makes the tablet sections in Settings → Order tablets.":
     "ኦርደሮች ኩሽናና ባር ባለ ታብሌት ላይ ይታያሉ። ባለቤቱ የታብሌት ሴክሽኖችን በሴቲንግ → የኦርደር ታብሌቶች ውስጥ ይሰራል።",
   "Tablets are on for this business": "ለዚህ ቢዝነስ ታብሌት በርቷል",
+  "Printer only": "ፕሪንተር ብቻ",
+  "Printer + tablet": "ፕሪንተር + ታብሌት",
+  "Every kitchen and bar gets a printed ticket (as before).": "እያንዳንዱ ኩሽናና ባር የታተመ ወረቀት ያገኛል (እንደበፊቱ)።",
+  "The owner puts some sections on a tablet in Settings → Order tablets. Sections on no tablet still print.":
+    "ባለቤቱ አንዳንድ ሴክሽኖችን በሴቲንግ → የኦርደር ታብሌቶች ውስጥ ታብሌት ላይ ያደርጋል። ታብሌት ላይ ያልሆኑ ሴክሽኖች አሁንም ይታተማሉ።",
+  "This business uses printers and tablets": "ይህ ቢዝነስ ፕሪንተርና ታብሌት ይጠቀማል",
+  "This business uses printers only": "ይህ ቢዝነስ ፕሪንተር ብቻ ይጠቀማል",
 
   // Server messages
   "Choose printer or tablet.": "ፕሪንተር ወይም ታብሌት ይምረጡ።",

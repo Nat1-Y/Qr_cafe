@@ -10,18 +10,19 @@ import { Screens, type ScreenMode } from "@/lib/screens";
 import { cn } from "@/lib/utils";
 
 const CHOICES: Array<{ mode: ScreenMode; icon: IconType; title: string; note: string }> = [
-  { mode: "printer", icon: PrinterIcon, title: "Printer", note: "Each kitchen and bar gets a printed ticket (as before)." },
+  { mode: "printer", icon: PrinterIcon, title: "Printer only", note: "Every kitchen and bar gets a printed ticket (as before)." },
   {
     mode: "tablet",
     icon: MonitorSmartphoneIcon,
-    title: "Tablet",
-    note: "Orders show on a tablet in the kitchen and bar. The owner makes the tablet sections in Settings → Order tablets.",
+    title: "Printer + tablet",
+    note: "The owner puts some sections on a tablet in Settings → Order tablets. Sections on no tablet still print.",
   },
 ];
 
 /**
- * Platform admin only: where this business's orders go, a printer or a
- * tablet. Sections the owner puts on a tablet stop printing on the till.
+ * Platform admin only: "Printer only" or "Printer + tablet". With tablets on,
+ * each menu section the owner puts on a tablet stops printing on the till;
+ * every other section still prints, so one place can mix both.
  */
 export function OrderScreenCard({ businessId }: { businessId: string }) {
   const [mode, setMode] = useState<ScreenMode | null>(null);
@@ -42,7 +43,7 @@ export function OrderScreenCard({ businessId }: { businessId: string }) {
     setSaving(next);
     try {
       setMode(await Screens.setMode(businessId, next));
-      toast.success(next === "tablet" ? "Tablets are on for this business" : "This business uses printers");
+      toast.success(next === "tablet" ? "This business uses printers and tablets" : "This business uses printers only");
     } catch (e) {
       toast.error(friendlyError(e));
     } finally {

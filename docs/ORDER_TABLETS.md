@@ -4,7 +4,10 @@ A business can get its orders on a tablet instead of a printed ticket.
 
 ## Set-up
 
-1. **Platform admin** → Businesses → the business → "Where orders go" → Tablet.
+1. **Platform admin** → Businesses → the business → "Where orders go" →
+   **Printer + tablet** (the other choice is **Printer only**). A place can mix
+   both: only the sections the owner puts on a tablet go to it, every other
+   section still prints.
 2. **Owner or manager** → Settings → Order tablets. For each kitchen or bar: a
    name, its menu sections, and the people who use it (role **Tablet**; the old
    Kitchen and Barista roles became Tablet in migration 0040). A person
