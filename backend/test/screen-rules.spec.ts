@@ -9,6 +9,7 @@ import {
   serializeScreens,
   tabletSections,
   withSince,
+  withSpellings,
   type ScreenOrderRow,
 } from "../src/modules/screens/screen-rules";
 
@@ -67,6 +68,23 @@ describe("order tablets: rules", () => {
     expect(list[0].hide_after).toBe(30);
     expect(list[1].hide_after).toBeUndefined();
     expect(parseScreens(serializeScreens(list))[0].hide_after).toBe(30);
+  });
+
+  it("matches items by the section's slug or its name, like the Menu page", () => {
+    // The owner picked "bar2" (slug of the menu section named "Bar 2"); items hold the name.
+    const [bar] = withSpellings(
+      [{ id: "b", name: "Bar", sections: ["bar2"], people: [] }],
+      [{ slug: "bar2", name: "Bar 2" }, { slug: "kitchen", name: "Food" }],
+    );
+    const order = row({
+      items: [
+        { id: "i1", menu_item_id: "beer", name: "Beer", quantity: 1, note: null, section: "Bar 2", created_at: null },
+        { id: "i2", menu_item_id: "tibs", name: "Tibs", quantity: 1, note: null, section: "kitchen", created_at: null },
+      ],
+    });
+    expect(screenView(order, bar)?.items.map((i) => i.name)).toEqual(["Beer"]);
+    expect(screensFor([bar], ["Bar 2"])).toHaveLength(1);
+    expect(tabletSections([bar])).toEqual(["bar2", "bar-2"]);
   });
 
   it("refuses bad lists", () => {

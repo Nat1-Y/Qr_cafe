@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/i18n/toast";
 import {
+  CheckIcon,
   ChefHatIcon,
   ExternalLinkIcon,
   Loader2,
@@ -20,11 +21,12 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Choice, useMenuSections } from "@/components/staff/section-picker";
+import { Choice } from "@/components/staff/section-picker";
 import { sectionPicture } from "@/components/menu/menu-theme";
-import { placeTones } from "@/components/store/store-theme";
 import { tones } from "@/components/layout/sidebar/nav-data";
-import { prettyDept } from "@/lib/cashier/queue";
+import { prettyDept, sectionKey } from "@/lib/cashier/queue";
+import { Menu } from "@/lib/resources";
+import { NO_SECTION, sectionColors, sectionKeyOf, visibleSections, type MenuSection } from "@/lib/menu-sections";
 import { friendlyError } from "@/lib/errors";
 import { roleLabel } from "@/lib/auth";
 import { HIDE_AFTER_CHOICES, Screens, type Screen, type ScreenMode, type ScreenPerson } from "@/lib/screens";
@@ -44,7 +46,7 @@ export default function TabletsSettingsPage() {
   const [staff, setStaff] = useState<ScreenPerson[]>([]);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const sections = useMenuSections(mode === "tablet");
+  const sections = useMenuPageSections(mode === "tablet");
 
   const load = useCallback(async () => {
     try {
@@ -70,8 +72,8 @@ export default function TabletsSettingsPage() {
   };
 
   const add = () => {
-    const used = new Set(drafts.flatMap((d) => d.sections));
-    const free = (sections ?? []).filter((s) => s.active && !used.has(s.slug));
+    const used = new Set(drafts.flatMap((d) => d.sections.map((x) => menuSlugOf(x, sections))));
+    const free = (sections ?? []).filter((s) => !used.has(s.slug));
     setDrafts((list) => [
       ...list,
       { key: newKey(), name: free[0]?.name ?? t("Tablet {n}", { n: list.length + 1 }), sections: free[0] ? [free[0].slug] : [], people: [] },
@@ -98,7 +100,7 @@ export default function TabletsSettingsPage() {
   // Which tablet each section / person is already on (one person, one tablet).
   const sectionOwner = useMemo(() => {
     const m = new Map<string, string>();
-    drafts.forEach((d) => d.sections.forEach((s) => m.set(s, d.key)));
+    drafts.forEach((d) => d.sections.forEach((s) => m.set(menuSlugOf(s, sections), d.key)));
     return m;
   }, [drafts]);
   const personOwner = useMemo(() => {
@@ -106,8 +108,7 @@ export default function TabletsSettingsPage() {
     drafts.forEach((d) => d.people.forEach((p) => m.set(p, d.key)));
     return m;
   }, [drafts]);
-  const colors = useMemo(() => placeTones((sections ?? []).map((s) => ({ id: s.slug }))), [sections]);
-  const uncovered = (sections ?? []).filter((s) => s.active && !sectionOwner.has(s.slug));
+  const uncovered = (sections ?? []).filter((s) => !sectionOwner.has(s.slug));
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-24">
@@ -190,25 +191,30 @@ export default function TabletsSettingsPage() {
                     ) : (
                       <div className="grid gap-2 sm:grid-cols-2">
                         {[
-                          ...sections.filter((s) => s.active || d.sections.includes(s.slug)),
+                          ...sections,
+                          // A section saved here that is no longer on the menu: shown so it can be taken off.
                           ...d.sections
-                            .filter((slug) => !sections.some((s) => s.slug === slug))
-                            .map((slug) => ({ slug, name: prettyDept(slug, {}), active: false })),
+                            .filter((x) => !sections.some((s) => s.slug === menuSlugOf(x, sections)))
+                            .map((x) => ({ slug: x, name: prettyDept(x, {}), color: "#64748b", items: 0 })),
                         ].map((s) => {
                           const other = sectionOwner.get(s.slug);
                           const elsewhere = other && other !== d.key ? drafts.find((x) => x.key === other)?.name : null;
+                          const on = d.sections.some((x) => menuSlugOf(x, sections) === s.slug);
                           return (
-                            <Choice
+                            <SectionTile
                               key={s.slug}
-                              on={d.sections.includes(s.slug)}
-                              icon={sectionPicture(s.name)}
-                              tone={colors[s.slug] ?? tones.sky}
+                              on={on}
+                              color={s.color}
                               name={s.name}
-                              note={elsewhere ? t("Also on {name}", { name: elsewhere }) : undefined}
+                              note={
+                                elsewhere
+                                  ? t("Also on {name}", { name: elsewhere })
+                                  : t("{n} items", { n: s.items })
+                              }
                               onClick={() =>
                                 change(d.key, {
-                                  sections: d.sections.includes(s.slug)
-                                    ? d.sections.filter((x) => x !== s.slug)
+                                  sections: on
+                                    ? d.sections.filter((x) => menuSlugOf(x, sections) !== s.slug)
                                     : [...d.sections, s.slug],
                                 })
                               }
@@ -333,5 +339,97 @@ export default function TabletsSettingsPage() {
         </>
       )}
     </div>
+  );
+}
+
+// ── The Menu page's own sections ──────────────────────────────────────────────
+
+type TabletSection = { slug: string; name: string; color: string; items: number };
+
+/**
+ * Exactly the sections of the owner's Menu page: the same ones (in use, or old
+ * ones that still have items), the same names, order and waiter colours.
+ * `slug` is the section's key as the server keeps it.
+ */
+function useMenuPageSections(enabled: boolean): TabletSection[] | null {
+  const [sections, setSections] = useState<TabletSection[] | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let here = true;
+    Promise.all([Menu.items(), Menu.departments()])
+      .then(([items, all]: [any[], MenuSection[]]) => {
+        if (!here) return;
+        const list = Array.isArray(all) ? all : [];
+        const menu = Array.isArray(items) ? items : [];
+        const colors = sectionColors(list, menu);
+        const count: Record<string, number> = {};
+        for (const it of menu) {
+          const k = sectionKeyOf(it, list);
+          if (k !== NO_SECTION) count[k] = (count[k] ?? 0) + 1;
+        }
+        setSections(
+          visibleSections(list, menu).map((s) => ({
+            slug: sectionKey(s.slug),
+            name: String(s.name || s.slug).trim(),
+            color: colors[s.slug] ?? "#0b72d0",
+            items: count[s.slug] ?? 0,
+          })),
+        );
+      })
+      .catch((e) => {
+        if (!here) return;
+        setSections((old) => old ?? []);
+        toast.error(friendlyError(e, "Couldn't load sections. Please try again."));
+      });
+    return () => {
+      here = false;
+    };
+  }, [enabled]);
+  return sections;
+}
+
+const loose = (v: unknown) =>
+  String(v ?? "").trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/(^-|-$)/g, "");
+
+/** The Menu page section a saved tablet section is (saved by slug or by name). */
+function menuSlugOf(saved: string, sections: TabletSection[] | null): string {
+  const k = loose(saved);
+  return (sections ?? []).find((s) => loose(s.slug) === k || loose(s.name) === k)?.slug ?? saved;
+}
+
+/** One section, in its waiter colour (the same as on the Menu page). */
+function SectionTile({
+  on,
+  color,
+  name,
+  note,
+  onClick,
+}: {
+  on: boolean;
+  color: string;
+  name: string;
+  note?: string;
+  onClick: () => void;
+}) {
+  const Icon = sectionPicture(name);
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      style={on ? { backgroundColor: color } : { backgroundColor: `${color}1f`, color }}
+      className={cn(
+        "flex items-center gap-3 rounded-2xl px-3.5 py-3 text-left text-sm font-semibold outline-none",
+        "transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-4 focus-visible:ring-ring",
+        on ? "text-white shadow-soft" : "hover:brightness-95",
+      )}>
+      <span className={cn("grid size-8 shrink-0 place-items-center rounded-xl", on ? "bg-white/25" : "bg-white/70")}>
+        {on ? <CheckIcon className="size-4" /> : <Icon className="size-4" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{name}</span>
+        {note ? <span className="block text-xs font-medium opacity-90">{note}</span> : null}
+      </span>
+    </button>
   );
 }

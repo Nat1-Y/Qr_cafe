@@ -121,7 +121,8 @@ describe("Order tablets", () => {
 
     // The till learns which sections not to print.
     const routing = await as(owner, A)(http().get("/api/settings/system/printer-routing").set("X-App-Client", "tauri-pos-app")).expect(200);
-    expect(routing.body.data.tablet_departments).toEqual(["kitchen", "barista"]);
+    // Slugs and the sections' names: the till matches what its items hold.
+    expect(routing.body.data.tablet_departments).toEqual(["kitchen", "food", "barista", "drinks"]);
     // Business B is still on printers.
     const other = await as(ownerB, B)(http().get("/api/settings/system/printer-routing").set("X-App-Client", "tauri-pos-app")).expect(200);
     expect(other.body.data.tablet_departments).toEqual([]);

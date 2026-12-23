@@ -33,7 +33,7 @@ import {
   type ScreenOrder,
   type ScreenOrderRow,
 } from "./screen-rules";
-import { branchScreens, businessMode, modeSinceMs } from "./screen-store";
+import { branchScreens, businessMode, matchingScreens, modeSinceMs } from "./screen-store";
 
 const rowsOf = <T>(res: unknown): T[] => ((res as { rows?: T[] })?.rows ?? []) as T[];
 
@@ -168,7 +168,7 @@ export class ScreensService {
     if ((await businessMode(requireBusinessId())) !== "tablet") {
       throw new ForbiddenException("Tablets are not turned on for this business.");
     }
-    const screens = await branchScreens(branchId);
+    const screens = await matchingScreens(branchId);
     const role = normalizeRole(t?.role ?? "");
     if (this.isOwner() || role === "admin") {
       return { screen: screens.find((s) => s.id === wanted) ?? screens[0] ?? null, screens };

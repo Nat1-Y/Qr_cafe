@@ -49,7 +49,46 @@ export type Screen = {
   since?: Record<string, string>;
   /** Seconds a new order stays on the tablet, then it goes away. 0 = it stays. */
   hide_after?: number;
+  /**
+   * Every spelling of this tablet's sections (slug and name, like the Menu page
+   * reads them), each pointing at the section the owner picked. Filled when
+   * read from the database, never saved.
+   */
+  match?: Record<string, string>;
 };
+
+/** "Bar 2", "bar_2" and "bar-2" are one section (same as the Menu page, lib/menu-sections.ts). */
+export const looseKey = (value: unknown): string =>
+  String(value ?? "").trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/(^-|-$)/g, "");
+
+/**
+ * Each tablet with all spellings of its sections. Items may hold a section's
+ * slug or its name ("bar2" or "Bar 2"); the Menu page counts both, so the
+ * tablet does too.
+ */
+export function withSpellings(screens: Screen[], menuSections: Array<{ slug: string; name: string }>): Screen[] {
+  return screens.map((s) => {
+    const match: Record<string, string> = {};
+    for (const picked of s.sections) {
+      match[looseKey(picked)] = picked;
+      for (const m of menuSections) {
+        if (looseKey(m.slug) === looseKey(picked) || looseKey(m.name) === looseKey(picked)) {
+          match[looseKey(m.slug)] ??= picked;
+          match[looseKey(m.name)] ??= picked;
+        }
+      }
+    }
+    delete match[""];
+    return { ...s, match };
+  });
+}
+
+/** The tablet section an item's section is (by slug or name), or null when not on this tablet. */
+export function sectionOn(screen: Pick<Screen, "sections" | "match">, section: string): string | null {
+  const k = looseKey(section);
+  if (screen.match) return screen.match[k] ?? null;
+  return screen.sections.find((p) => looseKey(p) === k) ?? null;
+}
 
 export class ScreenInputError extends Error {}
 
@@ -280,13 +319,14 @@ export const isHeld = (meta: unknown) => (meta as Record<string, unknown> | null
  * order stands. Items added after "Ready" bring the order back as new; items
  * added while cooking are marked "added". null = nothing here for this tablet.
  */
-export function screenView(row: ScreenOrderRow, screen: Pick<Screen, "id" | "sections" | "since">): ScreenOrder | null {
+export function screenView(row: ScreenOrderRow, screen: Pick<Screen, "id" | "sections" | "since" | "match">): ScreenOrder | null {
   if (row.status === "cancelled" || isHeld(row.meta)) return null;
   const created = Date.parse(row.created_at ?? "");
   const mine = row.items.filter((it) => {
     const section = sectionKey(it.section) || "other";
-    if (!screen.sections.includes(section)) return false;
-    const since = Date.parse(screen.since?.[section] ?? "");
+    const picked = sectionOn(screen, section);
+    if (!picked) return false;
+    const since = Date.parse(screen.since?.[picked] ?? "");
     return !(created < since); // no date: show it
   });
   if (mine.length === 0) return null;
@@ -394,11 +434,11 @@ export function parseStatus(raw: unknown): ScreenStatus {
 
 /** Every section on some tablet of the branch (the till prints none of these). */
 export function tabletSections(screens: Screen[]): string[] {
-  return uniq(screens.flatMap((s) => s.sections));
+  // Slugs and names: the till matches what its items hold.
+  return uniq(screens.flatMap((s) => [...s.sections, ...Object.keys(s.match ?? {})]));
 }
 
 /** The tablets that show at least one of these sections. */
 export function screensFor(screens: Screen[], sections: string[]): Screen[] {
-  const set = new Set(sections.map((s) => sectionKey(s) || "other"));
-  return screens.filter((s) => s.sections.some((x) => set.has(x)));
+  return screens.filter((s) => sections.some((x) => !!sectionOn(s, sectionKey(x) || "other")));
 }

@@ -6,7 +6,8 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../../db/drizzle";
 import { businesses } from "../../db/tables/businesses.table";
 import { systemSettings } from "../../db/tables/system-settings.table";
-import { MODE_SINCE_KEY, SCREENS_KEY, modeOf, parseScreens, type Screen, type ScreenMode } from "./screen-rules";
+import { mainCategories } from "../../db/tables/main-categories.table";
+import { MODE_SINCE_KEY, SCREENS_KEY, modeOf, parseScreens, withSpellings, type Screen, type ScreenMode } from "./screen-rules";
 
 export async function businessMode(businessId: string | null | undefined): Promise<ScreenMode> {
   if (!businessId) return "printer";
@@ -31,10 +32,24 @@ export async function branchScreens(branchId: string | null | undefined): Promis
   return parseScreens(row?.value);
 }
 
+/**
+ * The branch's tablets, each knowing every spelling of its sections (slug and
+ * name), so items reach the tablet exactly as the Menu page groups them.
+ */
+export async function matchingScreens(branchId: string | null | undefined): Promise<Screen[]> {
+  const screens = await branchScreens(branchId);
+  if (!branchId || screens.length === 0) return screens;
+  const menu = await db
+    .select({ slug: mainCategories.slug, name: mainCategories.name })
+    .from(mainCategories)
+    .where(eq(mainCategories.branch_id, branchId));
+  return withSpellings(screens, menu);
+}
+
 /** The tablets in use: none while the business is on printers. */
 export async function activeScreens(businessId: string | null | undefined, branchId: string | null | undefined): Promise<Screen[]> {
   if ((await businessMode(businessId)) !== "tablet") return [];
-  return branchScreens(branchId);
+  return matchingScreens(branchId);
 }
 
 /** The tablet this person signs in to, or null. */
