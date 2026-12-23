@@ -69,6 +69,13 @@ export function useCheckEt(method: TransferMethod): boolean {
   return banks.includes(method);
 }
 
+/** One line in the server log at start-up: are receipt checks going through check.et? */
+export function logCheckEtSetup(): void {
+  const via = SUPPORTED.filter((m) => useCheckEt(m));
+  if (via.length) logger.log(`Receipt checks through check.et: ${via.join(", ")}`);
+  else logger.log("Receipt checks ask the banks directly (CHECK_ET_API_KEY is not set)");
+}
+
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 /**

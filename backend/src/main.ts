@@ -4,6 +4,7 @@ import { configureApp } from "./app.setup";
 import * as dotenv from "dotenv";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { isProduction, jwtSecret } from "./common/config/secrets";
+import { logCheckEtSetup } from "./modules/payment/transfer/checket";
 
 async function bootstrap() {
   // The database keeps times as UTC without a zone, and the pg driver writes
@@ -36,6 +37,7 @@ async function bootstrap() {
   const port = process.env.PORT ? Number(process.env.PORT) : 3000;
   await app.listen(port);
   console.log(`🚀 Server listening on http://localhost:${port}`);
+  logCheckEtSetup();
 }
 
 bootstrap();
