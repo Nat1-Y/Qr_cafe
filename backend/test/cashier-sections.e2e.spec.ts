@@ -4,7 +4,7 @@
 import request from "supertest";
 import { randomUUID } from "crypto";
 import { hash } from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { INestApplication } from "@nestjs/common";
 import { db, pool } from "../src/db/drizzle";
 import { orders, payments, users } from "../src/db/tables";
@@ -240,5 +240,21 @@ describe("payments sent later by a till", () => {
     await tillPays(id, 270);
     expect((await dbPays(id)).map((p) => p.amount)).toEqual([270]);
     expect(await dbOrder(id)).toMatchObject({ status: "done", payment_status: "paid" });
+  });
+});
+
+describe("a section no cashier looks after", () => {
+  it("goes to the section cashiers, so no order is hidden from everyone", async () => {
+    // Only the drinks cashier is left on: nobody looks after the kitchen now.
+    const others = and(eq(users.branch_id, A.branchId), eq(users.role, "cashier"), ne(users.id, drinks.id));
+    await db.update(users).set({ is_active: false }).where(others);
+    try {
+      const id = await order([[A.items.firfir, 1, 150]]);
+      const q = await queue(drinks.token);
+      expect(q.my_sections).toEqual(expect.arrayContaining(["barista", "kitchen", "other"]));
+      expect(q.orders.find((o) => o.id === id)?.total_amount).toBe(150);
+    } finally {
+      await db.update(users).set({ is_active: true }).where(others);
+    }
   });
 });

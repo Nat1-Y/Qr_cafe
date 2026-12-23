@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSectionPayment, orderForSections, orderToPay, sectionDues, sectionFinder, sectionKey, sectionPaymentsOf, sectionsOfUser } from '@/lib/sections'
+import { isSectionPayment, orderForSections, orderToPay, sectionDues, sectionFinder, sectionKey, sectionPaymentsOf, sectionsNobodyHas, sectionsOfUser } from '@/lib/sections'
 
 const find = sectionFinder(new Map([['m-tea', 'coffee']]))
 const order = {
@@ -66,5 +66,33 @@ describe('cashier sections', () => {
   it('does not leave cents behind', () => {
     const items = [0.1, 0.2].map((subtotal) => ({ main_category: 'bar1', subtotal }))
     expect(sectionDues(items, [{ id: 'x', department: 'bar1', amount: 0.3 }], find)[0].left).toBe(0)
+  })
+})
+
+describe('sections nobody looks after', () => {
+  const known = ['Sportbar', 'bar1', 'coffee', 'kitchen1', 'liquor']
+  const nigist = { role: 'cashier', is_active: 1, cashier_departments: ['sportbar', 'bar1', 'coffee', 'kitchen1'] }
+
+  it('gives a new section (and items with no section) to the section cashiers', () => {
+    expect(sectionsNobodyHas([nigist], known).sort()).toEqual(['liquor', 'other'])
+  })
+
+  it('gives nothing extra when one cashier has all sections', () => {
+    const main = { role: 'cashier', is_active: 1, cashier_departments: [] }
+    expect(sectionsNobodyHas([nigist, main], known)).toEqual([])
+  })
+
+  it('does not count a turned-off cashier or other roles', () => {
+    const off = { role: 'cashier', is_active: 0, cashier_departments: ['liquor'] }
+    const waiter = { role: 'waiter', is_active: 1 }
+    expect(sectionsNobodyHas([nigist, off, waiter], known).sort()).toEqual(['liquor', 'other'])
+    const offAll = { role: 'cashier', is_active: false, cashier_departments: [] }
+    expect(sectionsNobodyHas([nigist, offAll], known)).toContain('liquor')
+  })
+
+  it('lets a section cashier pay an order from a section nobody has', () => {
+    const mine = [...sectionsOfUser(nigist)!, ...sectionsNobodyHas([nigist], known)]
+    const o = { id: 'o9', items: [{ main_category: 'liquor', subtotal: 300 }] }
+    expect(orderToPay(o, mine, [], find)?.total_amount).toBe(300)
   })
 })
