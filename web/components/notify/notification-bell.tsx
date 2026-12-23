@@ -131,7 +131,7 @@ export function NotificationBell({
     (n: AppNotification) => {
       toast(n.title, {
         description: n.body ?? undefined,
-        duration: n.kind === "transfer" ? 15000 : 8000,
+        duration: n.kind === "transfer" || n.kind === "buying" ? 20000 : 8000,
         action: canOpenLinks && n.link ? { label: "Open", onClick: () => router.push(n.link as string) } : undefined,
       });
     },

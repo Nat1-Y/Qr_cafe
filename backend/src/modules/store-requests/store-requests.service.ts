@@ -72,6 +72,18 @@ const MAX_PRICE = 10_000_000;
 
 /** Birr as a number, rounded to cents (numeric columns come back as text). */
 const birr = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
+/**
+ * The bigger unit of an item counted in small ones (a bottle of 40 shots), so
+ * people can ask in bottles and shots side by side. Null when there is none.
+ */
+function bigUnit(base: string | null, big: string | null, per: number | null) {
+  const b = (big ?? "").trim();
+  const n = Number(per ?? 1);
+  return b && b !== (base || "piece") && Number.isInteger(n) && n > 1
+    ? { big_unit: b, per_big: n }
+    : { big_unit: null, per_big: null };
+}
+
 /** "1,250.50" for alerts. */
 const money = (n: number) =>
   n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -212,6 +224,8 @@ export class StoreRequestsService {
         id: inventoryItems.id,
         name: inventoryItems.name,
         unit: inventoryItems.base_unit,
+        big_unit: inventoryItems.unit,
+        per_big: inventoryItems.pieces_per_unit,
         quantity: inventoryStock.quantity,
       })
       .from(inventoryStock)
@@ -229,6 +243,7 @@ export class StoreRequestsService {
             id: r.id,
             name: r.name,
             unit: r.unit || "piece",
+            ...bigUnit(r.unit, r.big_unit, r.per_big),
             quantity: mine.includes(s.id) ? r.quantity : null,
           })),
       })),
@@ -342,6 +357,18 @@ export class StoreRequestsService {
           .from(users)
           .where(inArray(users.id, userIds))
       : [];
+    // Bottles of shots: the size of the bigger unit, to show "2 bottles + 5 shots".
+    const lineItemIds = [...new Set(lines.map((l) => l.inventory_item_id).filter(Boolean))] as string[];
+    const sizes = lineItemIds.length
+      ? await db
+          .select({ id: inventoryItems.id, base_unit: inventoryItems.base_unit, unit: inventoryItems.unit, per: inventoryItems.pieces_per_unit })
+          .from(inventoryItems)
+          .where(inArray(inventoryItems.id, lineItemIds))
+      : [];
+    const bigOf = (itemId: string | null, unit: string) => {
+      const it = itemId ? sizes.find((x) => x.id === itemId) : null;
+      return it && (it.base_unit || "piece") === unit ? bigUnit(unit, it.unit, it.per) : { big_unit: null, per_big: null };
+    };
     const placeName = (id: string | null) => (id ? (places.find((p) => p.id === id)?.name ?? null) : null);
     const who = (id: string | null) => {
       const p = id ? people.find((x) => x.id === id) : null;
@@ -414,6 +441,7 @@ export class StoreRequestsService {
           inventory_item_id: l.inventory_item_id,
           name: l.name,
           unit: l.unit,
+          ...bigOf(l.inventory_item_id, l.unit),
           quantity: l.quantity,
           asked_quantity: l.asked_quantity,
           in_store: inStore(r, l.inventory_item_id),
@@ -858,6 +886,8 @@ export class StoreRequestsService {
       .where(and(eq(storeRequests.id, id), eq(storeRequests.status, row.status)))
       .returning();
     if (!u) throw new BadRequestException("This request changed. Please look again.");
+    // Someone else cancelled it: tell the one who asked.
+    if (u.requested_by && u.requested_by !== c.userId) await this.tell(u, "cancelled");
     return this.get(id);
   }
 
@@ -1151,7 +1181,8 @@ export class StoreRequestsService {
       | "back_to_buyer"
       | "back_to_fb"
       // Workflow A
-      | "buy_ok",
+      | "buy_ok"
+      | "cancelled",
     /** The giving store changed some amounts. */
     changed = false,
   ) {
@@ -1190,6 +1221,8 @@ export class StoreRequestsService {
           break;
         case "store_ok":
           await send(bosses, `${what} #${r.number} from ${store} needs your OK`, LINK.owner, changedText);
+          // The one who asked sees it move on.
+          await send([r.requested_by], `${fromPlace?.name ?? "The other store"} said OK to request #${r.number}. Now the owner.`, mineLink, changedText);
           break;
         case "approved":
           await send([r.requested_by], `${what} #${r.number} was approved`, mineLink);
@@ -1205,8 +1238,15 @@ export class StoreRequestsService {
           }
           await send(purchasers, `New to buy: request #${r.number} for ${store}`, LINK.purchaser);
           break;
-        case "moved":
+        case "moved": {
           await send([r.requested_by], `Item request #${r.number} is done. The items are in ${store}.`, mineLink, changedText);
+          // The giving store's keepers: the items left their store.
+          const givers = r.from_location_id ? (await this.keepersOf(r.from_location_id)).filter((id) => id !== r.requested_by) : [];
+          await send(givers, `Item request #${r.number} is done. The items went from ${fromPlace?.name ?? "your store"} to ${store}.`, LINK.item);
+          break;
+        }
+        case "cancelled":
+          await send([r.requested_by], `${what} #${r.number} was cancelled`, mineLink);
           break;
         case "sent_back":
           await send([r.requested_by], `${what} #${r.number} was sent back to you`, mineLink, r.back_note ?? undefined);

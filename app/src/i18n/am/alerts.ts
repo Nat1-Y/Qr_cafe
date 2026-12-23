@@ -150,4 +150,10 @@ export const alerts: Record<string, string> = {
   "Bought: request #{number}. Spent {spent} of {total} birr. Please check it.":
     "ተገዝቷል፦ ጥያቄ #{number}። ከ{total} ብር ውስጥ {spent} ብር ወጥቷል። እባክዎ ይዩት።",
   "{amount} birr is still with the purchaser.": "{amount} ብር ገዢው ጋር ቀርቷል።",
+  // Item requests: the one who asked and the giving store hear each step.
+  "{store} said OK to request #{number}. Now the owner.": "{store} ጥያቄ #{number}ን ተቀብሏል። አሁን ባለቤቱ ጋር ነው።",
+  "Item request #{number} is done. The items went from {from} to {store}.":
+    "የእቃ ጥያቄ #{number} ተጠናቋል። እቃዎቹ ከ{from} ወደ {store} ሄደዋል።",
+  "Item request #{number} was cancelled": "የእቃ ጥያቄ #{number} ተሰርዟል",
+  "Purchase request #{number} was cancelled": "የግዢ ጥያቄ #{number} ተሰርዟል",
 };

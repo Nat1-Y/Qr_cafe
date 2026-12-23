@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { StoreRequests, type StoreRequest } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
+import { useLiveRefresh } from "@/lib/notify/alert-events";
 import { EmptyBox, GroupTitle, RequestCard, useRequestActions } from "./request-card";
 
 const FINISHED = new Set(["done", "received", "cancelled"]);
@@ -50,6 +51,17 @@ export function RequestsHub({ kind }: { kind: "item" | "purchase" }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load when the page opens
     reload();
   }, [reload]);
+  // New requests show up by themselves (alert or every 30 s).
+  const quiet = useCallback(async () => {
+    try {
+      const [t, m] = await Promise.all([StoreRequests.list("todo", kind), StoreRequests.list("mine", kind)]);
+      setTodo(t);
+      setMine(m);
+    } catch {
+      // keep what we have
+    }
+  }, [kind]);
+  useLiveRefresh(quiet);
 
   const { actions, dialog } = useRequestActions(reload);
   const open = (mine ?? []).filter((r) => !FINISHED.has(r.status));

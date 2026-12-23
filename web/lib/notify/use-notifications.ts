@@ -8,6 +8,7 @@ import { io, type Socket } from "socket.io-client";
 import { apiBase } from "@/lib/staff/qr-live";
 import { announce, unlockAlertSound } from "./alert-sound";
 import { answerPhone } from "./phone-alerts";
+import { emitAlert, linkIsHere, onAlertsSeen } from "./alert-events";
 
 export interface AppNotification {
   id: string;
@@ -20,7 +21,15 @@ export interface AppNotification {
 }
 
 const POLL_MS = 30_000;
-const URGENT_KINDS = new Set(["transfer"]);
+const URGENT_KINDS = new Set(["transfer", "buying"]);
+/**
+ * Store and purchase requests ring again every minute (4 more times at most)
+ * until the person opens the alert or the page it points to.
+ */
+const NAG_KINDS = new Set(["transfer", "buying"]);
+const NAG_EVERY_MS = 60_000;
+const NAG_TIMES = 4;
+const NAG_FOR_MS = 15 * 60_000;
 /** Guest alerts that only the cashier and waiter home ring for. */
 const FLOOR_KINDS = new Set(["qr_order", "assist"]);
 
@@ -50,6 +59,7 @@ export function useNotifications(
   const fresh = useCallback((n: AppNotification) => {
     announce(URGENT_KINDS.has(n.kind) ? "urgent" : "normal");
     onNewRef.current?.(n);
+    emitAlert({ kind: n.kind, link: n.link });
   }, []);
 
   const load = useCallback(async () => {
@@ -139,6 +149,40 @@ export function useNotifications(
     if (!bearer) return;
     return answerPhone((kind) => connected.current && (!FLOOR_KINDS.has(kind) || ringsForGuests));
   }, [bearer, ringsForGuests]);
+
+  // Being on the page an alert points to counts as reading it.
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+  useEffect(() => {
+    if (!bearer) return;
+    return onAlertsSeen((path) => {
+      const ids = itemsRef.current.filter((n) => !n.read && linkIsHere(n.link, path)).map((n) => n.id);
+      if (ids.length) void markRead(ids);
+    });
+  }, [bearer, markRead]);
+
+  // Ring again for requests nobody has looked at yet.
+  const nagged = useRef<Map<string, number>>(new Map());
+  useEffect(() => {
+    if (!bearer) return;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      const due = itemsRef.current.find(
+        (n) =>
+          !n.read &&
+          NAG_KINDS.has(n.kind) &&
+          now - new Date(n.created_at).getTime() < NAG_FOR_MS &&
+          (nagged.current.get(n.id) ?? 0) < NAG_TIMES &&
+          !linkIsHere(n.link, window.location.pathname),
+      );
+      if (!due) return;
+      nagged.current.set(due.id, (nagged.current.get(due.id) ?? 0) + 1);
+      announce("urgent");
+    }, NAG_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [bearer]);
 
   const unread = items.filter((n) => !n.read).length;
   return { items, unread, markRead, reload: load };

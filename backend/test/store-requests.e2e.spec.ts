@@ -7,7 +7,7 @@ import { hash } from "bcryptjs";
 import { and, eq, like } from "drizzle-orm";
 import type { INestApplication } from "@nestjs/common";
 import { db, pool } from "../src/db/drizzle";
-import { notifications, users } from "../src/db/tables";
+import { inventoryItems, notifications, users } from "../src/db/tables";
 import { resetRateLimits, startApp } from "./helpers/app";
 import { adminSignIn } from "./helpers/admin";
 import { seedBranch, type BranchFixture } from "./helpers/fixtures";
@@ -789,5 +789,62 @@ describe("Purchase request with No purchaser (the owner's OK puts the items in t
     expect(again.body.data.request.direct).toBe(false);
     const ok = await as(owner.token)(http().post(`/api/store-requests/${id}/approve`)).expect(201);
     expect(ok.body.data.request.status).toBe("approved");
+  });
+});
+
+describe("Whisky by the bottle and by the shot", () => {
+  it("sends the bottle size, so people can ask in bottles and shots; each step tells the people around it", async () => {
+    const add = await as(owner.token)(http().post("/api/inventory/store-add"))
+      .send({ location_id: bar2, name: `Whisky ${randomUUID().slice(0, 4)}`, unit: "shot", quantity: 100 })
+      .expect(201);
+    const whiskyId = add.body.data.item.id as string;
+    await db.update(inventoryItems).set({ unit: "bottle", base_unit: "shot", pieces_per_unit: 40 }).where(eq(inventoryItems.id, whiskyId));
+
+    const cat = await as(keeperA.token)(http().get("/api/store-requests/catalog")).expect(200);
+    const item = cat.body.data.stores
+      .find((s: { id: string }) => s.id === bar2)
+      .items.find((i: { id: string }) => i.id === whiskyId);
+    expect(item).toMatchObject({ unit: "shot", big_unit: "bottle", per_big: 40, quantity: null });
+
+    // 1 bottle + 5 shots = 45 shots.
+    const sent = await as(keeperA.token)(http().post("/api/store-requests"))
+      .send({ kind: "item", from_location_id: bar2, to_location_id: bar1, items: [{ inventory_item_id: whiskyId, quantity: 45 }] })
+      .expect(201);
+    const r = sent.body.data.request;
+    expect(r.items[0]).toMatchObject({ quantity: 45, unit: "shot", big_unit: "bottle", per_big: 40 });
+
+    const asked = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.user_id, keeperB.id), like(notifications.title, `%#${r.number}:%asks for items%`)));
+    expect(asked).toHaveLength(1);
+
+    await as(keeperB.token)(http().post(`/api/store-requests/${r.id}/approve`)).expect(201);
+    const toAsker = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.user_id, keeperA.id), like(notifications.title, `%said OK to request #${r.number}.%`)));
+    expect(toAsker).toHaveLength(1);
+
+    await as(owner.token)(http().post(`/api/store-requests/${r.id}/approve`)).expect(201);
+    const toGiver = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.user_id, keeperB.id), like(notifications.title, `Item request #${r.number} is done. The items went from%`)));
+    expect(toGiver).toHaveLength(1);
+    expect(await qtyAt(whiskyId, bar2)).toBe(55);
+  });
+
+  it("tells the asker when someone else cancels", async () => {
+    const sent = await as(keeperA.token)(http().post("/api/store-requests"))
+      .send({ kind: "item", from_location_id: bar2, to_location_id: bar1, items: [{ inventory_item_id: colaId, quantity: 1 }] })
+      .expect(201);
+    const r = sent.body.data.request;
+    await as(owner.token)(http().post(`/api/store-requests/${r.id}/cancel`)).expect(201);
+    const told = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.user_id, keeperA.id), like(notifications.title, `Item request #${r.number} was cancelled`)));
+    expect(told).toHaveLength(1);
   });
 });

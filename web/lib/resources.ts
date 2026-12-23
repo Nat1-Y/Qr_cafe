@@ -155,6 +155,9 @@ export type StoreRequestLine = {
   inventory_item_id: string | null;
   name: string;
   unit: string;
+  /** The bigger unit and how many small ones are in it (a bottle of 40 shots); null when none. */
+  big_unit?: string | null;
+  per_big?: number | null;
   quantity: number;
   /** What was asked for, when the giving store changed the amount. */
   asked_quantity?: number | null;
@@ -244,7 +247,7 @@ export type CatalogStore = {
   name: string;
   is_default: boolean;
   /** quantity is null for a store whose amounts this person may not see. */
-  items: { id: string; name: string; unit: string; quantity: number | null }[];
+  items: { id: string; name: string; unit: string; big_unit?: string | null; per_big?: number | null; quantity: number | null }[];
 };
 export type PurchaseMode = "normal" | "workflow_a" | "direct";
 export type PurchaseSteps = {

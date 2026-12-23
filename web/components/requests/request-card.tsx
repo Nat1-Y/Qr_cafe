@@ -25,7 +25,7 @@ import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
 import { toneFor } from "@/components/store/store-theme";
-import { Stepper } from "./stepper";
+import { AmountPicker, amountText } from "./stepper";
 import { BuyList, BuySummary, FlowSteps, PriceTable, readyPrices, type PriceDraft } from "./workflow-a";
 
 // ── words and colours ────────────────────────────────────────────────────
@@ -322,7 +322,7 @@ export function RequestCard({
                   )}
                   {asked !== null && (
                     <span className="block text-xs font-semibold whitespace-normal text-[#a46800] tabular-nums">
-                      {`Asked for ${asked} ${l.unit}`}
+                      {t("Asked for {amount}", { amount: amountText(asked, l) })}
                     </span>
                   )}
                 </span>
@@ -333,23 +333,19 @@ export function RequestCard({
                       "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
                       l.in_store < (changing ? amountOf(l) : l.quantity) ? pill.back : pill.good,
                     )}>
-                    {`Has ${l.in_store} ${l.unit}`}
+                    {t("Has {amount}", { amount: amountText(l.in_store, l) })}
                   </span>
                 )}
                 {changing ? (
-                  <>
-                    <Stepper
-                      value={amountOf(l)}
-                      max={l.in_store ?? undefined}
-                      onChange={(n) => setTyped((all) => ({ ...all, [l.id!]: n }))}
-                      tone={k.tone}
-                    />
-                    <span className="hidden shrink-0 font-medium text-muted-foreground sm:block">{l.unit}</span>
-                  </>
+                  <AmountPicker
+                    value={amountOf(l)}
+                    max={l.in_store ?? undefined}
+                    onChange={(n) => setTyped((all) => ({ ...all, [l.id!]: n }))}
+                    tone={k.tone}
+                    item={l}
+                  />
                 ) : (
-                  <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                    {l.quantity} <span className="font-medium text-muted-foreground">{l.unit}</span>
-                  </span>
+                  <span className="shrink-0 text-base font-bold text-foreground tabular-nums">{amountText(l.quantity, l)}</span>
                 )}
               </li>
             );

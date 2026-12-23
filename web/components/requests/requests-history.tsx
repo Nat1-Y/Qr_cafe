@@ -13,6 +13,7 @@ import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
 import { toneFor } from "@/components/store/store-theme";
 import { EmptyBox, kindInfo, statusInfo } from "./request-card";
 import { usePlaceTones, useRequestList } from "./requests-list";
+import { amountText } from "./stepper";
 
 // History & report: one calm list, by day. Tap a request to see each step
 // it went through, who did it and when. Look only: the buttons live on the
@@ -208,6 +209,22 @@ function Steps({ r }: { r: StoreRequest }) {
 
 // ── one row ──────────────────────────────────────────────────────────────
 
+/** A big round mark anyone can read at a glance: done, waiting, sent back, cancelled. */
+function StateMark({ r }: { r: StoreRequest }) {
+  const st = stateOf(r);
+  const look = {
+    done: { cls: "bg-[#13875c] text-white", Icon: CheckIcon },
+    open: { cls: "bg-[#f5b324] text-white", Icon: ClockIcon },
+    back: { cls: "bg-[#d94a6b] text-white", Icon: Undo2Icon },
+    cancelled: { cls: "bg-muted text-muted-foreground", Icon: XIcon },
+  }[st];
+  return (
+    <span className={cn("grid size-12 shrink-0 place-items-center rounded-full", look.cls)}>
+      <look.Icon className="size-6" />
+    </span>
+  );
+}
+
 function StoreName({ place, tone }: { place: { id: string; name: string | null }; tone?: Tone }) {
   const tn = tone ?? toneFor(place.id);
   return (
@@ -221,7 +238,7 @@ function StoreName({ place, tone }: { place: { id: string; name: string | null }
 function HistoryRow({ r, open, onToggle, placeTone }: { r: StoreRequest; open: boolean; onToggle: () => void; placeTone: Record<string, Tone> }) {
   const k = kindInfo[r.kind];
   const s = statusInfo(r);
-  const first = r.items.slice(0, 2).map((l) => `${l.name} ${l.quantity} ${l.unit}`);
+  const first = r.items.slice(0, 2).map((l) => `${l.name} ${amountText(l.quantity, l)}`);
   const more = r.items.length - first.length;
 
   return (
@@ -231,12 +248,13 @@ function HistoryRow({ r, open, onToggle, placeTone }: { r: StoreRequest; open: b
         aria-expanded={open}
         onClick={onToggle}
         className="flex w-full items-start gap-3 px-4 py-4 text-left outline-none focus-visible:ring-4 focus-visible:ring-ring sm:px-5">
-        <span className={cn("grid size-11 shrink-0 place-items-center rounded-2xl text-white", k.tone.bold)}>
-          <k.icon className="size-5" />
-        </span>
+        <StateMark r={r} />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-base font-semibold text-foreground">{k.title}</span>
+            <span className="inline-flex items-center gap-1.5 text-base font-semibold text-foreground">
+              <k.icon className={cn("size-4", k.tone.ink)} />
+              {k.title}
+            </span>
             <span className="text-sm text-muted-foreground">#{r.number}</span>
             <span className="text-sm text-muted-foreground">· {time(r.created_at)}</span>
           </div>
@@ -274,13 +292,11 @@ function HistoryRow({ r, open, onToggle, placeTone }: { r: StoreRequest; open: b
                     {l.name}
                     {l.asked_quantity != null && l.asked_quantity !== l.quantity && (
                       <span className="block text-xs font-semibold text-[#a46800] tabular-nums">
-                        {t("Asked for {n} {unit}", { n: l.asked_quantity, unit: l.unit })}
+                        {t("Asked for {amount}", { amount: amountText(l.asked_quantity, l) })}
                       </span>
                     )}
                   </span>
-                  <span className="shrink-0 font-semibold tabular-nums">
-                    {l.quantity} <span className="font-medium text-muted-foreground">{l.unit}</span>
-                  </span>
+                  <span className="shrink-0 font-bold tabular-nums">{amountText(l.quantity, l)}</span>
                 </li>
               ))}
             </ul>

@@ -6,6 +6,7 @@ import { toast } from "@/lib/i18n/toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StoreRequests, StockLocations, type StoreRequest } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
+import { useLiveRefresh } from "@/lib/notify/alert-events";
 import { cn } from "@/lib/utils";
 import { type Tone } from "@/components/layout/sidebar/nav-data";
 import { placeTones } from "@/components/store/store-theme";
@@ -62,13 +63,22 @@ export function useRequestList(scope: "mine" | "todo" | "all", kind?: "item" | "
       setRows(await StoreRequests.list(scope, kind));
     } catch (e) {
       toast.error(friendlyError(e));
-      setRows([]);
+      setRows((old) => old ?? []);
     }
   }, [scope, kind]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load when the page opens
     reload();
   }, [reload]);
+  // New requests show up by themselves (alert or every 30 s), without errors popping up.
+  const quiet = useCallback(async () => {
+    try {
+      setRows(await StoreRequests.list(scope, kind));
+    } catch {
+      // keep what we have
+    }
+  }, [scope, kind]);
+  useLiveRefresh(quiet);
   return { rows, reload };
 }
 
