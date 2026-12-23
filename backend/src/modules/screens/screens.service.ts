@@ -166,7 +166,7 @@ export class ScreensService {
     const t = getTenant();
     const branchId = requireBranchId();
     if ((await businessMode(requireBusinessId())) !== "tablet") {
-      throw new ForbiddenException("Tablets are not turned on for this business.");
+      throw new ForbiddenException("Tablets are not turned on for this business. Ask the platform admin.");
     }
     const screens = await matchingScreens(branchId);
     const role = normalizeRole(t?.role ?? "");

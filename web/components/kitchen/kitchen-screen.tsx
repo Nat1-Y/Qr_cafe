@@ -24,9 +24,11 @@ import { Switch } from "@/components/ui/switch";
 import { LanguageSwitch } from "@/components/language-switch";
 import { OrderCard } from "@/components/kitchen/order-card";
 import { getToken } from "@/lib/api";
-import { getUser, logout } from "@/lib/auth";
+import { getUser, logout, roleLabel } from "@/lib/auth";
 import { signInPath } from "@/lib/business-link";
 import { windowPersonId } from "@/lib/window-session";
+import { hasFixedPages } from "@/lib/role-pages";
+import { landingRoute } from "@/lib/permissions";
 import { getDeviceToken } from "@/lib/device";
 import { friendlyError } from "@/lib/errors";
 import { announce, getAlertPrefs, setAlertPrefs, stopAlert, unlockAlertSound } from "@/lib/notify/alert-sound";
@@ -79,6 +81,8 @@ export function KitchenScreen() {
   const [data, setData] = useState<MyScreen | null>(null);
   const [loading, setLoading] = useState(true);
   const [online, setOnline] = useState(true);
+  /** Why the server gave no tablet (e.g. tablets not turned on): said on the page. */
+  const [problem, setProblem] = useState<string | null>(null);
   const [live, setLive] = useState(false);
   const [started, setStarted] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -110,9 +114,15 @@ export function KitchenScreen() {
   // Not signed in (for example this person's own app on a shared tablet,
   // signed out there): back to the sign-in, never someone else's orders.
   useEffect(() => {
-    if (getToken()) return;
-    const mine = windowPersonId();
-    router.replace(mine ? `/branch/pin?p=${mine}` : signInPath());
+    if (!getToken()) {
+      const mine = windowPersonId();
+      router.replace(mine ? `/branch/pin?p=${mine}` : signInPath());
+      return;
+    }
+    // A storekeeper (or purchaser, control person) is never on a tablet:
+    // their own pages, not an empty order tablet.
+    const role = getUser()?.role;
+    if (hasFixedPages(role)) router.replace(landingRoute(role));
   }, [router]);
 
   // ── Loading ────────────────────────────────────────────────────────────────
@@ -139,6 +149,7 @@ export function KitchenScreen() {
       if (no < validFrom.current) return;
       validFrom.current = no;
       setOnline(true);
+      setProblem(null);
       const serverNow = Date.parse(next.server_time ?? "");
       if (Number.isFinite(serverNow)) clockGap.current = serverNow - Date.now();
       hideRef.current = next.screen?.hide_after ?? 0;
@@ -173,8 +184,12 @@ export function KitchenScreen() {
         setOnline(false);
         setData((d) => d ?? cachedScreen());
       } else if (status !== 401) {
-        toast.error(friendlyError(e));
-        setData((d) => d ?? { screen: null, screens: [], orders: [] });
+        // Said on the page itself when there is no tablet to show.
+        setProblem(friendlyError(e));
+        setData((d) => {
+          if (d?.screen) toast.error(friendlyError(e));
+          return d ?? { screen: null, screens: [], orders: [] };
+        });
       }
     } finally {
       setLoading(false);
@@ -385,7 +400,8 @@ export function KitchenScreen() {
     return (
       <NotOnATablet
         isManager={isManager}
-        who={user ? user.full_name || user.username : null}
+        who={user ? `${user.full_name || user.username} · ${roleLabel(user.role)}` : null}
+        problem={problem}
         onCheck={load}
         onButton={isManager ? () => router.push("/dashboard/settings/tablets") : signOut}
       />
@@ -580,11 +596,13 @@ export function KitchenScreen() {
 function NotOnATablet({
   isManager,
   who,
+  problem,
   onCheck,
   onButton,
 }: {
   isManager: boolean;
   who: string | null;
+  problem: string | null;
   onCheck: () => unknown;
   onButton: () => void;
 }) {
@@ -598,6 +616,11 @@ function NotOnATablet({
       <h1 className="text-2xl font-bold">This tablet is not set up yet</h1>
       {who ? (
         <p className="text-lg font-medium text-foreground">{t("Signed in: {name}", { name: who })}</p>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="max-w-md text-lg font-medium text-destructive">
+          {problem}
+        </p>
       ) : null}
       <p className="max-w-md text-lg text-muted-foreground">
         {isManager
