@@ -15,14 +15,19 @@ export type CashierCash = {
   last_handover: string | null;
 };
 
+/** One kind of paper bono sold: "1 kilo" × 12 = 3,000 birr (birr may be missing). */
+export type BonoLine = { name: string; count: number; amount: number | null };
+
 export type CashRecord = {
   id: string;
   cashier_id: string;
   cashier_name: string | null;
   system_cash: number;
   received: number;
-  /** The day's sales on the paper bonos (null on handovers from before the bono box). */
+  /** Bono total in birr: the lines' birr added up (null when no birr was written). */
   bono: number | null;
+  /** Each kind of paper bono sold (empty on old handovers). */
+  bonos: BonoLine[];
   /** received − system (minus = money short). */
   difference: number;
   /** bono − system, or null. */
@@ -52,7 +57,7 @@ export const CashIn = {
   today: (): Promise<CashToday> => apiFetch("/cash-in/today").then((d) => d.data),
   receive: (body: {
     cashier_id: string;
-    bono: number;
+    bonos: { name: string; count: number; amount: number | null }[];
     amount: number;
     note?: string;
   }): Promise<{ record: CashRecord; all_done: boolean }> =>

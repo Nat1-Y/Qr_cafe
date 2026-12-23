@@ -18,6 +18,7 @@ import { isAllAccessRole } from "../../common/permissions/permissions.constants"
 import { resolveBranchTimezone, zonedDayBoundaryToUtc } from "../../common/time/branch-timezone";
 import {
   CashInInputError,
+  bonoLinesText,
   EDITS_KEY,
   NO_CASHIER,
   RECORDS_KEY,
@@ -194,8 +195,8 @@ export class CashInService {
   /**
    * The control person's page (and the owner's view of it). While the switch
    * is off the control person gets no amounts at all. While it is on he sees
-   * the cashiers but NOT the system's cash (cash = null): he types the bono
-   * amount and what he counted first, and sees the system's amount only in the
+   * the cashiers but NOT the system's cash (cash = null): he writes the bono
+   * lines and what he counted first, and sees the system's amount only in the
    * answer to "I received it". The owner always sees the amounts.
    */
   async today() {
@@ -222,7 +223,7 @@ export class CashInService {
     this.assertReceiver();
     const branchId = requireBranchId();
     let cashierId: string;
-    let clean: { bono: number; amount: number; note: string | null };
+    let clean: ReturnType<typeof cleanReceive>;
     try {
       cashierId = cleanCashierId(body?.cashier_id);
       clean = cleanReceive(body);
@@ -261,6 +262,7 @@ export class CashInService {
         system_cash: row.cash,
         received: clean.amount,
         bono: clean.bono,
+        bonos: clean.bonos,
         at: new Date().toISOString(),
         by_id: t?.userId ?? null,
         by_name: byName ?? t?.username ?? null,
@@ -287,7 +289,7 @@ export class CashInService {
     await this.tellWatchers({
       kind: "cash_in",
       title: `${r.by_name ?? "Control person"} took ${formatETB(r.received)} cash from ${r.cashier_name || "a cashier"}`,
-      body: `Bono ${formatETB(r.bono ?? 0)} · System ${formatETB(r.system_cash)} · ${tail}`,
+      body: `Bono ${bonoAlertText(r.bono, r.bonos)} · System ${formatETB(r.system_cash)} · ${tail}`,
       key: `n:cash_in:${r.id}`,
     });
     return result;
@@ -523,6 +525,13 @@ export class CashInService {
     const received = total("received");
     return { records, system_cash: system, received, difference: round2(received - system) };
   }
+}
+
+/** "3,000 ETB (1 kilo × 12, Tibs × 5)", or only the lines, or "0 ETB". */
+function bonoAlertText(total: number | null, lines: CashRecord["bonos"]) {
+  const list = bonoLinesText(lines);
+  if (total == null) return list || formatETB(0);
+  return list ? `${formatETB(total)} (${list})` : formatETB(total);
 }
 
 /** One expense for the control person's page. */

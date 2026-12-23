@@ -18,6 +18,7 @@ const rec = (cashier_id: string, system_cash: number, received = system_cash): C
   system_cash,
   received,
   bono: null,
+  bonos: [],
   at: new Date().toISOString(),
   by_id: null,
   by_name: null,
@@ -42,14 +43,38 @@ describe("cash in rules", () => {
   });
 
   it("reads the typed bono and amount", () => {
-    expect(cleanReceive({ bono: "310", amount: "300,000" })).toEqual({ bono: 310, amount: 300000, note: null });
+    expect(cleanReceive({ bono: "310", amount: "300,000" })).toEqual({ bono: 310, bonos: [], amount: 300000, note: null });
     expect(cleanReceive({ bono: 0, amount: 0 }).amount).toBe(0);
-    expect(() => cleanReceive({ amount: 300 })).toThrow("Write the bono amount.");
+    expect(cleanReceive({ amount: 300 }).bono).toBeNull();
     expect(() => cleanReceive({ bono: 1, amount: "" })).toThrow();
     expect(() => cleanReceive({ bono: 1, amount: -1 })).toThrow();
     expect(() => cleanReceive({ bono: 1, amount: "abc" })).toThrow();
     expect(() => cleanCashierId("x")).toThrow();
     expect(cleanCashierId("none")).toBe("none");
+  });
+
+  it("reads the bono lines: name, how many, birr (birr may be empty)", () => {
+    const got = cleanReceive({
+      amount: "500",
+      bonos: [
+        { name: " 1 kilo ", count: "12", amount: "3,000" },
+        { name: "Tibs", count: 5, amount: "" },
+        { name: "", count: "", amount: "" },
+      ],
+    });
+    expect(got.bonos).toEqual([
+      { name: "1 kilo", count: 12, amount: 3000 },
+      { name: "Tibs", count: 5, amount: null },
+    ]);
+    expect(got.bono).toBe(3000);
+    expect(cleanReceive({ amount: 1, bonos: [{ name: "Tibs", count: 2 }] }).bono).toBeNull();
+    expect(cleanReceive({ amount: 1, bonos: [] }).bono).toBeNull();
+    expect(() => cleanReceive({ amount: 1, bonos: [{ name: "Tibs" }] })).toThrow("Write how many were sold for each bono.");
+    expect(() => cleanReceive({ amount: 1, bonos: [{ name: "Tibs", count: 1.5 }] })).toThrow();
+    expect(() => cleanReceive({ amount: 1, bonos: [{ count: 3 }] })).toThrow("Write the name of each bono.");
+    expect(() => cleanReceive({ amount: 1, bonos: [{ name: "Tibs", count: 1, amount: "x" }] })).toThrow();
+    // Old handovers without lines still read.
+    expect(parseRecords(JSON.stringify([{ id: "x", cashier_id: "none", at: new Date().toISOString() }]))[0].bonos).toEqual([]);
   });
 
   it("keeps what each expense was before a change, and skips broken rows", () => {

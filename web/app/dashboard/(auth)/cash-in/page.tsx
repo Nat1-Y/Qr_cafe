@@ -14,7 +14,8 @@ import { formatETB } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 
 // The control person's page. At closing time the owner opens it (Settings →
-// Cash in); then he sees each cashier, writes the bono amount and the CASH he
+// Cash in); then he sees each cashier, writes the bonos sold (one line per
+// kind: name, how many, birr if known) and the CASH he
 // counted, and taps "I received it". Only then is the system's amount shown.
 // Telebirr, CBE and the rest are never shown.
 export default function CashInPage() {

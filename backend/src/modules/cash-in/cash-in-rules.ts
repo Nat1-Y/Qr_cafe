@@ -4,8 +4,8 @@
 // sees them.
 //
 // The owner turns a switch on each night. Only then does the control person
-// see the cashiers. For each one he types the bono amount (the day's sales on
-// the paper bonos) and the cash he got, then taps "I received it". Only after
+// see the cashiers. For each one he writes the paper bonos sold, one line per
+// kind (name, how many, birr if known), and the cash he got, then taps "I received it". Only after
 // that does he see the system's amount (orders in the system), so he counts
 // for himself and can't copy the system's number. When
 // no cashier has cash left to hand over, the switch turns itself off until the
@@ -47,6 +47,19 @@ export interface CashSwitch {
   on_by: string | null;
 }
 
+/** One kind of paper bono the cashier sold, e.g. "1 kilo" × 12 = 3,000 birr. */
+export interface BonoLine {
+  name: string;
+  count: number;
+  /** Birr for this line; null when the control person did not write it. */
+  amount: number | null;
+}
+
+/** Most bono lines on one handover. */
+export const MAX_BONO_LINES = 50;
+const MAX_BONO_NAME = 60;
+const MAX_BONO_COUNT = 1_000_000;
+
 export interface CashRecord {
   id: string;
   /** The cashier (user id) or NO_CASHIER. */
@@ -56,8 +69,10 @@ export interface CashRecord {
   system_cash: number;
   /** What the control person counted and took. */
   received: number;
-  /** The day's sales on the paper bonos, as the control person added them up (null on old handovers). */
+  /** Bono total in birr: the sum of the lines' birr (null when no line has birr). */
   bono: number | null;
+  /** Each kind of paper bono sold: its name, how many and (if written) the birr. */
+  bonos: BonoLine[];
   at: string;
   by_id: string | null;
   by_name: string | null;
@@ -98,6 +113,15 @@ export function parseRecords(raw: string | null | undefined): CashRecord[] {
         system_cash: round2(Number(r.system_cash) || 0),
         received: round2(Number(r.received) || 0),
         bono: r.bono == null || !Number.isFinite(Number(r.bono)) ? null : round2(Number(r.bono)),
+        bonos: Array.isArray(r.bonos)
+          ? r.bonos
+              .filter((b: any) => b && typeof b.name === "string")
+              .map((b: any) => ({
+                name: b.name,
+                count: Math.max(0, Math.round(Number(b.count) || 0)),
+                amount: b.amount == null || !Number.isFinite(Number(b.amount)) ? null : round2(Number(b.amount)),
+              }))
+          : [],
         at: r.at,
         by_id: typeof r.by_id === "string" ? r.by_id : null,
         by_name: typeof r.by_name === "string" ? r.by_name : null,
@@ -184,15 +208,57 @@ function moneyOf(raw: unknown): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-/** What the control person typed: the bono amount, the money received, an optional note. */
-export function cleanReceive(body: any): { bono: number; amount: number; note: string | null } {
-  const bono = moneyOf(body?.bono);
-  if (bono == null) throw new CashInInputError("Write the bono amount.");
+/**
+ * The bono lines the control person typed: name + how many + birr (birr may be
+ * empty). Fully empty lines are skipped; a half-written line is an error.
+ */
+export function cleanBonos(raw: unknown): BonoLine[] {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw new CashInInputError("Write the name of each bono.");
+  const filled = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";
+  const out: BonoLine[] = [];
+  for (const b of raw) {
+    const name = typeof b?.name === "string" ? b.name.trim().replace(/\s+/g, " ").slice(0, MAX_BONO_NAME) : "";
+    const hasCount = filled(b?.count);
+    const hasAmount = filled(b?.amount);
+    if (!name && !hasCount && !hasAmount) continue;
+    if (!name) throw new CashInInputError("Write the name of each bono.");
+    const count = Number(String(b?.count ?? "").replace(/[\s,]/g, ""));
+    if (!hasCount || !Number.isInteger(count) || count <= 0) {
+      throw new CashInInputError("Write how many were sold for each bono.");
+    }
+    const amount = moneyOf(b?.amount);
+    if (hasAmount && amount == null) throw new CashInInputError("Write the birr as a number.");
+    if (count > MAX_BONO_COUNT || (amount ?? 0) > MAX_AMOUNT) throw new CashInInputError("This amount is too big.");
+    out.push({ name, count, amount: amount == null ? null : round2(amount) });
+  }
+  if (out.length > MAX_BONO_LINES) throw new CashInInputError("Too many bono lines.");
+  return out;
+}
+
+/** The bono total: the sum of the lines' birr, or null when no line has birr. */
+export function bonoTotal(lines: BonoLine[]): number | null {
+  const priced = lines.filter((l) => l.amount != null);
+  return priced.length ? round2(priced.reduce((sum, l) => sum + (l.amount ?? 0), 0)) : null;
+}
+
+/**
+ * What the control person typed: the bono lines (each kind of paper bono sold),
+ * the money received and an optional note. Older apps send one `bono` number.
+ */
+export function cleanReceive(body: any): { bono: number | null; bonos: BonoLine[]; amount: number; note: string | null } {
+  const bonos = cleanBonos(body?.bonos);
+  const bono = body?.bonos != null ? bonoTotal(bonos) : moneyOf(body?.bono);
   const amount = moneyOf(body?.amount);
   if (amount == null) throw new CashInInputError("Write the money you received.");
-  if (amount > MAX_AMOUNT || bono > MAX_AMOUNT) throw new CashInInputError("This amount is too big.");
+  if (amount > MAX_AMOUNT || (bono ?? 0) > MAX_AMOUNT) throw new CashInInputError("This amount is too big.");
   const note = typeof body?.note === "string" ? body.note.trim().slice(0, MAX_NOTE) : "";
-  return { bono: round2(bono), amount: round2(amount), note: note || null };
+  return { bono: bono == null ? null : round2(bono), bonos, amount: round2(amount), note: note || null };
+}
+
+/** "1 kilo × 12, Tibs × 5" for alerts. */
+export function bonoLinesText(lines: BonoLine[]): string {
+  return lines.map((l) => `${l.name} × ${l.count}`).join(", ");
 }
 
 /** A small expense the control person paid (broker, nails, …): what for and how much. */

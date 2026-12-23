@@ -141,12 +141,25 @@ describe("Cash in", () => {
     expect(cash).toEqual({ [c1]: 300, [c2]: 120 });
 
     await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, bono: 300, amount: "" }).expect(400);
-    // The bono amount must be written too.
-    const noBono = await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, amount: 290 }).expect(400);
-    expect(noBono.body.message).toBe("Write the bono amount.");
+    // A bono line needs how many were sold.
+    const halfBono = await as(control, A)(http().post("/api/cash-in/receive"))
+      .send({ cashier_id: c1, amount: 290, bonos: [{ name: "1 kilo" }] })
+      .expect(400);
+    expect(halfBono.body.message).toBe("Write how many were sold for each bono.");
     const got = await as(control, A)(http().post("/api/cash-in/receive"))
-      .send({ cashier_id: c1, bono: "310", amount: "290" })
+      .send({
+        cashier_id: c1,
+        amount: "290",
+        bonos: [
+          { name: "1 kilo", count: 12, amount: "300" },
+          { name: "Tibs", count: "2", amount: 10 },
+        ],
+      })
       .expect(201);
+    expect(got.body.data.record.bonos).toEqual([
+      { name: "1 kilo", count: 12, amount: 300 },
+      { name: "Tibs", count: 2, amount: 10 },
+    ]);
     // Now he sees the system amount: cash 10 short, bono 10 more than the system.
     expect(got.body.data.record.system_cash).toBe(300);
     expect(got.body.data.record.bono).toBe(310);
@@ -172,7 +185,7 @@ describe("Cash in", () => {
     expect(new Set(rings.map((n) => n.user_id))).toEqual(new Set([ownerId, fbId]));
     const first = rings.find((n) => n.user_id === ownerId && n.title.includes("Abebe") && n.title.includes("290"));
     expect(first?.title).toBe("Kebede Control took 290 ETB cash from Abebe Cashier");
-    expect(first?.body).toBe("Bono 310 ETB · System 300 ETB · Cash 10 ETB short");
+    expect(first?.body).toBe("Bono 310 ETB (1 kilo × 12, Tibs × 2) · System 300 ETB · Cash 10 ETB short");
     expect(first?.link).toBe("/dashboard/control-report");
 
     // All taken: the switch is off again until the owner opens it.
