@@ -1533,6 +1533,14 @@ export class OrderService {
       );
     }
 
+    // The owner's Telegram order record: every order this sync brought in.
+    if (persistedIds.length > 0) {
+      this.ordersGateway.notifyOrdersArrived(
+        requireBranchId(),
+        persistedIds.map(String).filter((id) => !existingOrdersById.has(id)),
+      );
+    }
+
     // Order tablets: synced orders send no new_order event.
     if (persistedIds.length > 0) {
       const paper = new Set(syncOrders.filter((o: any) => Array.isArray(o?.on_paper) && o.on_paper.length > 0).map((o: any) => String(o.id)));

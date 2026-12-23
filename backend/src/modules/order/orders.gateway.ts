@@ -113,6 +113,14 @@ export class OrdersGateway implements OnGatewayConnection {
   }
 
   /**
+   * Every order that is new to the server in a till's sync (cancelled ones
+   * and ones printed on paper too): the owner's Telegram order record.
+   */
+  notifyOrdersArrived(branchId: string, newOrderIds: string[]) {
+    if (branchId && newOrderIds.length) this.telegram.ordersArrived(branchId, newOrderIds);
+  }
+
+  /**
    * Orders that came in from a till's sync (they send no new_order): the order
    * tablets load again, and closed ones get an alert.
    */
