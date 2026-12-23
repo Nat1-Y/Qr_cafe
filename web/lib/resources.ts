@@ -654,6 +654,10 @@ export const Settings = {
     apiFetch("/settings/system/waiter-menu-colors").then((d) => d.data),
   updateWaiterMenuColors: (b: { waiter_menu_colors: boolean }) =>
     apiFetch("/settings/system/waiter-menu-colors", put(b)).then((d) => d.data),
+  waiterSeesOrders: () =>
+    apiFetch("/settings/system/waiter-sees-orders").then((d) => d.data),
+  updateWaiterSeesOrders: (b: { waiter_sees_orders: boolean }) =>
+    apiFetch("/settings/system/waiter-sees-orders", put(b)).then((d) => d.data),
   // Inventory item ids the owner has chosen to expose to waiters (sign-in
   // page's Inventory tab).
   waiterVisibleInventory: () =>

@@ -397,6 +397,34 @@ export class SettingsController {
     return { status: "success", data };
   }
 
+  @ApiOperation({ summary: "Get whether waiters see their orders and money" })
+  @ForAnyStaff()
+  @Get("system/waiter-sees-orders")
+  async getWaiterSeesOrdersSettings(
+    @Headers("x-app-client") appClient: string,
+  ) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    const data = await this.settingsService.getWaiterSeesOrdersSettings();
+    return { status: "success", data };
+  }
+
+  @ApiOperation({ summary: "Let waiters see their orders and money, or not (admin)" })
+  @Put("system/waiter-sees-orders")
+  async updateWaiterSeesOrdersSettings(
+    @Headers("x-app-client") appClient: string,
+    @Body() body: { waiter_sees_orders: boolean },
+  ) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    const data = await this.settingsService.updateWaiterSeesOrdersSettings({
+      waiter_sees_orders: Boolean(body.waiter_sees_orders),
+    });
+    return { status: "success", data };
+  }
+
   @ApiOperation({ summary: "Get inventory item ids exposed to waiters" })
   @ForAnyStaff()
   @Get("system/waiter-visible-inventory")

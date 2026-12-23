@@ -88,6 +88,7 @@ describe("Roles", () => {
   it("the waiter phone still reads its every-day settings", async () => {
     await as(waiter)(http().get("/api/settings/system/table-selection")).expect(200);
     await as(waiter)(http().get("/api/settings/system/waiter-menu-colors")).expect(200);
+    await as(waiter)(http().get("/api/settings/system/waiter-sees-orders")).expect(200);
     await as(waiter)(http().get("/api/settings/system/menu-availability")).expect(200);
     await as(waiter)(http().get("/api/inventory/menu-availability")).expect(200);
     await as(waiter)(http().get("/api/users/public?role=cafe_waiter")).expect(200);
@@ -96,6 +97,7 @@ describe("Roles", () => {
 
   it("a waiter can never change the café's settings", async () => {
     await as(waiter)(http().put("/api/settings/system/waiter-menu-colors")).send({ waiter_menu_colors: false }).expect(403);
+    await as(waiter)(http().put("/api/settings/system/waiter-sees-orders")).send({ waiter_sees_orders: true }).expect(403);
     await as(waiter)(http().put("/api/settings/system/cancel-password")).send({ cancel_password: "1234" }).expect(403);
   });
 

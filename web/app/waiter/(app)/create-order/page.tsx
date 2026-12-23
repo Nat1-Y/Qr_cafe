@@ -16,9 +16,12 @@ import MobileCartDialog from "@/components/waiter/create-order/MobileCartDialog"
 import MenuItemCard from "@/components/waiter/create-order/MenuItemCard";
 import TablePickerDialog from "@/components/waiter/create-order/TablePickerDialog";
 import CheckOrderScreen from "@/components/waiter/create-order/CheckOrderScreen";
+import { useWaiterSeesOrders } from "@/components/waiter/useWaiterSeesOrders";
 
 export default function CreateOrderPage() {
   const router = useRouter();
+  // Owner switch: off = no My orders button for the waiter.
+  const { seesOrders } = useWaiterSeesOrders();
   const [tablePickerOpen, setTablePickerOpen] = useState(false);
   // "Check your order": Place order opens it; nothing is sent until the waiter says yes.
   const [checking, setChecking] = useState(false);
@@ -166,7 +169,7 @@ export default function CreateOrderPage() {
       />
       <WaiterHeader
         onNavigateToDashboard={() => router.push("/waiter")}
-        onNavigateToHistory={() => router.push("/waiter/order-history")}
+        onNavigateToHistory={seesOrders ? () => router.push("/waiter/order-history") : undefined}
         onNavigateToProfile={() => router.push("/waiter/profile")}
         tableLabel={tableLabel}
         tableNeeded={tableRequirementUnmet && hasItems}

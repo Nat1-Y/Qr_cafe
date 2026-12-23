@@ -178,6 +178,16 @@ const RULES: Rule[] = [
       Settings.updateWaiterMenuColors({ waiter_menu_colors: enabled }),
   },
   {
+    key: "waiter_sees_orders",
+    title: "Waiters see their orders and money",
+    description:
+      "When on, waiters see their order history, orders today, money still to pay and their wallet. When off, waiters only see the menu, send orders and change their PIN.",
+    load: () =>
+      Settings.waiterSeesOrders().then((d) => d.waiter_sees_orders !== false),
+    save: (enabled) =>
+      Settings.updateWaiterSeesOrders({ waiter_sees_orders: enabled }),
+  },
+  {
     key: "allow_cashier_manage_org_orders",
     title: "Cashiers can take company account orders",
     description:

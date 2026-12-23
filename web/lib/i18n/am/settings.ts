@@ -101,6 +101,8 @@ export const settings: Record<string, string> = {
   "When on, waiters see which menu items are out of stock or running low. When off, waiters don't see stock.": "ሲበራ ዌይተሮች የትኞቹ አይነቶች እንዳለቁ ወይም ሊያልቁ እንደሆነ ያያሉ። ሲጠፋ ዌይተሮች ክምችት አያዩም።",
   "Colours on the waiter's menu": "በዌይተር ሜኑ ላይ ቀለም",
   "When on, every item on the waiter's menu has its section's colour. When off, only the section buttons at the top have colours, and the items are plain and simple.": "ሲበራ በዌይተር ሜኑ ላይ እያንዳንዱ አይነት የክፍሉን ቀለም ይይዛል። ሲጠፋ ከላይ ያሉት የክፍል ቁልፎች ብቻ ቀለም ይኖራቸዋል፤ አይነቶቹ ቀለል ያሉና ንጹህ ይሆናሉ።",
+  "Waiters see their orders and money": "ዌይተሮች ኦርደራቸውንና ብራቸውን ይዩ",
+  "When on, waiters see their order history, orders today, money still to pay and their wallet. When off, waiters only see the menu, send orders and change their PIN.": "ሲበራ ዌይተሮች የኦርደር ታሪካቸውን፣ የዛሬ ኦርደራቸውን፣ ገና የሚከፈለውን ብርና ዋሌታቸውን ያያሉ። ሲጠፋ ዌይተሮች ሜኑ ማየት፣ ኦርደር መላክና ፒናቸውን መቀየር ብቻ ይችላሉ።",
   "Cashiers can take company account orders": "ካሸሮች የድርጅት አካውንት ኦርደር መቀበል ይችላሉ",
   "When on, cashiers (not only managers) can take and pay company account orders.": "ሲበራ ማናጀሮች ብቻ ሳይሆኑ ካሸሮችም የድርጅት አካውንት ኦርደር መቀበልና ማስከፈል ይችላሉ።",
   "Print cashier receipt": "የካሸር ደረሰኝ አትም",

@@ -20,8 +20,11 @@ import { getDeviceToken } from "@/lib/waiter/device";
 import { getWaiterToken } from "@/lib/waiter/auth";
 import { NotificationBell } from "@/components/notify/notification-bell";
 import { WalletCard } from "@/components/waiter/dashboard/WalletCard";
+import { useWaiterSeesOrders } from "@/components/waiter/useWaiterSeesOrders";
 
-/** Waiter home: hello, one big New order button, QR tables, and a link to my orders. */
+/** Waiter home: hello, one big New order button, QR tables, and a link to my orders.
+ *  When the owner turns off "Waiters see their orders and money", only New order
+ *  and the QR tables stay. */
 export default function WaiterDashboardPage() {
   const { user, logout } = useWaiterAuth();
   const router = useRouter();
@@ -31,6 +34,7 @@ export default function WaiterDashboardPage() {
 
   const { loading, dashboardData } = useWaiterData(user?.id);
   const { stats } = useWaiterStats(dashboardData.myOrders, today);
+  const { ready, seesOrders } = useWaiterSeesOrders();
 
   const handleLogout = () => {
     logout();
@@ -39,7 +43,7 @@ export default function WaiterDashboardPage() {
 
   const firstName = String(user?.full_name || "").trim().split(/\s+/)[0];
 
-  if (loading) {
+  if (loading || !ready) {
     return (
       <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
         <BackButton />
@@ -81,21 +85,27 @@ export default function WaiterDashboardPage() {
         New order
       </Button>
 
-      {/* Two plain numbers for today */}
-      <div className="grid grid-cols-2 gap-3">
-        <Figure label="My orders today" value={String(stats.ordersCreated)} />
-        <Figure label="Still to pay" value={formatETB(stats.pendingBalance)} />
-      </div>
+      {seesOrders && (
+        <>
+          {/* Two plain numbers for today */}
+          <div className="grid grid-cols-2 gap-3">
+            <Figure label="My orders today" value={String(stats.ordersCreated)} />
+            <Figure label="Still to pay" value={formatETB(stats.pendingBalance)} />
+          </div>
 
-      {/* Money I get for the items I sell: one line */}
-      <WalletCard />
+          {/* Money I get for the items I sell: one line */}
+          <WalletCard />
+        </>
+      )}
 
       <QrTableOrders auth={qrAuth} waiterId={user?.id ? String(user.id) : null} />
 
-      <Button variant="outline" size="lg" className="w-full" onClick={() => router.push("/waiter/order-history")}>
-        <ListIcon />
-        See all my orders
-      </Button>
+      {seesOrders && (
+        <Button variant="outline" size="lg" className="w-full" onClick={() => router.push("/waiter/order-history")}>
+          <ListIcon />
+          See all my orders
+        </Button>
+      )}
     </div>
   );
 }

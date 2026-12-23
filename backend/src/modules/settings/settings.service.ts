@@ -405,6 +405,18 @@ export class SettingsService {
     return { waiter_menu_colors: data.waiter_menu_colors };
   }
 
+  // Owner switch: may waiters see their orders and money (orders today, still
+  // to pay, wallet, order history)? On unless the owner turned it off.
+  async getWaiterSeesOrdersSettings(): Promise<{ waiter_sees_orders: boolean }> {
+    const raw = await this.getSystemSetting("waiter_sees_orders");
+    return { waiter_sees_orders: raw !== "false" };
+  }
+
+  async updateWaiterSeesOrdersSettings(data: { waiter_sees_orders: boolean }): Promise<{ waiter_sees_orders: boolean }> {
+    await this.setSystemSetting("waiter_sees_orders", data.waiter_sees_orders ? "true" : "false");
+    return { waiter_sees_orders: data.waiter_sees_orders };
+  }
+
   // Per-branch list of inventory item ids the owner has chosen to expose to
   // waiters (e.g. on the sign-in page's Inventory tab). Stored as a single
   // JSON array under one key, mirroring role_history_lookback below.

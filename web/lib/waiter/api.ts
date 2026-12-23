@@ -174,6 +174,17 @@ export const waiterServices = {
         return { waiter_menu_colors: true };
       }
     },
+    // Owner switch (Order rules page): may waiters see their orders and money?
+    // Off if the call fails, so money never shows by mistake.
+    getWaiterSeesOrdersSettings: async (): Promise<{ waiter_sees_orders: boolean }> => {
+      try {
+        const res = await waiterApi.get<any>("/settings/system/waiter-sees-orders");
+        const body = res.data ?? {};
+        return { waiter_sees_orders: (body?.data?.waiter_sees_orders ?? body?.waiter_sees_orders) !== false };
+      } catch {
+        return { waiter_sees_orders: false };
+      }
+    },
   },
   inventory: {
     // Per-menu-item availability derived from recipes + current stock. Only items

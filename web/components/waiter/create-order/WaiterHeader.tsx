@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 
 interface WaiterHeaderProps {
   onNavigateToDashboard: () => void;
-  onNavigateToHistory: () => void;
+  /** Left out when the owner hides the waiter's orders: no My orders button. */
+  onNavigateToHistory?: () => void;
   /** My profile: change PIN and my details. */
   onNavigateToProfile: () => void;
   /** "Table 4", "Takeaway", or null when nothing is picked. */
@@ -88,12 +89,14 @@ export const WaiterHeader: React.FC<WaiterHeaderProps> = ({
             </span>
             <span className="hidden sm:inline">Home</span>
           </button>
-          <button type="button" onClick={onNavigateToHistory} aria-label="My orders" title="My orders" className={NAV_BTN}>
-            <span className={cn(CHIP, "bg-success-soft text-success")}>
-              <HistoryIcon className="size-5" />
-            </span>
-            <span className="hidden sm:inline">My orders</span>
-          </button>
+          {onNavigateToHistory && (
+            <button type="button" onClick={onNavigateToHistory} aria-label="My orders" title="My orders" className={NAV_BTN}>
+              <span className={cn(CHIP, "bg-success-soft text-success")}>
+                <HistoryIcon className="size-5" />
+              </span>
+              <span className="hidden sm:inline">My orders</span>
+            </button>
+          )}
         </div>
 
         <button
