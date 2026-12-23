@@ -1,89 +1,79 @@
-import { isSectionPayment } from '@/lib/sections';
-import { t } from "@/i18n";
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { RefreshCw, Printer, Coffee, TrendingUp } from "@/components/icons";
-import toast from "@/i18n/toast";
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { t, tr } from '@/i18n';
+import toast from '@/i18n/toast';
 import api from '@/application';
+import { RefreshCw, Printer } from '@/components/icons';
 import PageHeader from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
-import StatsCard from '@/components/common/StatsCard';
 import EmptyState from '@/components/common/EmptyState';
-import {
-  getApproximateServerDate,
-  getApproximateServerDateString,
-} from '@/shared/utils/serverTime';
-import { printItemsSoldReport, ItemsSoldRow } from '@/utils/receiptPrinter';
+import { getApproximateServerDate } from '@/shared/utils/serverTime';
+import { getSessionUser } from '@/shared/utils/sessionUser';
+import { localDbTables } from '@/db/localDb';
+import { readRows } from '@/infrastructure/database/local-db-query';
+import { sectionFinderFor } from '@/infrastructure/adapters/cashier-sections';
+import { useSyncRefetch } from '@/hooks/useSyncRefetch';
+import { sectionFinder, sectionKey, type SectionFinder } from '@/lib/sections';
+import { daysOf, itemsSold, type DatePreset } from '@/lib/items-sold';
+import { printItemsSold } from '@/utils/receiptPrinter';
 import { isTauriRuntime } from '@/utils/receipt/thermal-printer';
 import { getActivePrinterName } from '@/infrastructure/printing/printer-config';
 import { formatETB, humanize } from '@/lib/format';
 
 const PRINTER_STORAGE_KEY = 'items_sold_selected_printer';
 
-const normalizeStatus = (s: string) => String(s || '').trim().toLowerCase();
+const DATE_CHOICES: { value: DatePreset; label: string }[] = [
+  { value: 'today', label: 'Today' },
+  { value: 'yesterday', label: 'Yesterday' },
+  { value: 'week', label: 'This week' },
+  { value: 'month', label: 'This month' },
+  { value: 'custom', label: 'Custom' },
+  { value: 'range', label: 'Date range' },
+];
 
-const getItemSubtotal = (it: any) => {
-  const qty = parseInt(it?.quantity, 10) || 0;
-  const subtotal = parseFloat(it?.subtotal);
-  if (Number.isFinite(subtotal)) return subtotal;
-  const unitPrice = parseFloat(it?.unit_price);
-  if (Number.isFinite(unitPrice) && qty > 0) return unitPrice * qty;
-  const price = parseFloat(it?.price);
-  if (Number.isFinite(price) && qty > 0) return price * qty;
-  return 0;
+const listOf = (resp: any, key: string): any[] => {
+  const v = resp?.data?.data?.[key] ?? resp?.data?.[key] ?? resp?.data?.data ?? [];
+  return Array.isArray(v) ? v : [];
 };
 
-const startOfLocalDay = (d: Date) => {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
+const showDay = (iso: string) => {
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
 };
-const endOfLocalDay = (d: Date) => {
-  const x = new Date(d);
-  x.setHours(23, 59, 59, 999);
-  return x;
-};
-const toDate = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? null : d;
-};
+
+const amount = (n: number) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 /**
- * Cashier view of the items sold *today only* — aggregated by menu item across
- * all settled orders, with a thermal-print button for an end-of-day snapshot.
+ * Cashier: what was sold, added up by section and item, for the days picked.
+ * A section cashier sees only their sections (the orders come in already cut).
  */
 export const CashierItemsSoldToday: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [printing, setPrinting] = useState(false);
 
+  const [preset, setPreset] = useState<DatePreset>('today');
+  const todayIso = daysOf('today', getApproximateServerDate()).from;
+  const [customDay, setCustomDay] = useState(todayIso);
+  const [rangeFrom, setRangeFrom] = useState(todayIso);
+  const [rangeTo, setRangeTo] = useState(todayIso);
+  const [section, setSection] = useState('all');
+
   const [orders, setOrders] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
-  const [menuItems, setMenuItems] = useState<any[]>([]);
+  const [find, setFind] = useState<SectionFinder>(() => sectionFinder());
+  const [names, setNames] = useState<Map<string, string>>(new Map());
 
   const [printers, setPrinters] = useState<string[]>([]);
-  const [selectedPrinter, setSelectedPrinter] = useState<string>(
-    () => localStorage.getItem(PRINTER_STORAGE_KEY) || '',
+  const [selectedPrinter, setSelectedPrinter] = useState<string>(() => localStorage.getItem(PRINTER_STORAGE_KEY) || '');
+
+  const range = useMemo(
+    () => daysOf(preset, getApproximateServerDate(), { day: customDay, from: rangeFrom, to: rangeTo }),
+    [preset, customDay, rangeFrom, rangeTo],
   );
 
-  // Load the list of thermal printers so the cashier can pick which one to
-  // print the report on, instead of it silently going to the auto-resolved one.
+  // Printers on this computer, so the cashier can choose where it prints.
   useEffect(() => {
     if (!isTauriRuntime()) return;
     let cancelled = false;
@@ -91,19 +81,19 @@ export const CashierItemsSoldToday: React.FC = () => {
       try {
         const { list_thermal_printers } = await import('tauri-plugin-thermal-printer');
         const raw = (await list_thermal_printers()) as any[];
-        const names = (Array.isArray(raw) ? raw : [])
+        const found = (Array.isArray(raw) ? raw : [])
           .map((p: any) => (typeof p === 'string' ? p : p?.name || p?.address || ''))
           .filter(Boolean) as string[];
         if (cancelled) return;
-        setPrinters(names);
+        setPrinters(found);
         setSelectedPrinter((prev) => {
-          if (prev && names.includes(prev)) return prev;
+          if (prev && found.includes(prev)) return prev;
           const active = getActivePrinterName();
-          if (active && names.includes(active)) return active;
-          return names[0] || prev;
+          if (active && found.includes(active)) return active;
+          return found[0] || prev;
         });
       } catch (e) {
-        console.error('[ItemsSold] Failed to list printers:', e);
+        console.error('[ItemsSold] Could not list printers:', e);
       }
     })();
     return () => {
@@ -111,153 +101,39 @@ export const CashierItemsSoldToday: React.FC = () => {
     };
   }, []);
 
-  const handleSelectPrinter = (name: string) => {
-    setSelectedPrinter(name);
-    if (name) localStorage.setItem(PRINTER_STORAGE_KEY, name);
-    else localStorage.removeItem(PRINTER_STORAGE_KEY);
-  };
-
-  const menuMainCategoryById = useMemo(() => {
-    const map: { [key: number]: string } = {};
-    (Array.isArray(menuItems) ? menuItems : []).forEach((it) => {
-      const id = it?.id != null ? it.id : null;
-      if (id === '' || id == null) return;
-      const main = String(it?.main_category || '').trim().toLowerCase();
-      if (!main) return;
-      map[id as number] = main;
-    });
-    return map;
-  }, [menuItems]);
-
-  const getItemDepartment = useCallback(
-    (item: any) => {
-      const menuId = item?.menu_item_id != null ? item.menu_item_id : null;
-      if (menuId === null || menuId === undefined || menuId === '') return '';
-      return String(menuMainCategoryById[menuId as number] || '').trim().toLowerCase();
-    },
-    [menuMainCategoryById],
-  );
-
-  const { todaysOrders, paidCount } = useMemo(() => {
-    const ord = Array.isArray(orders) ? orders : [];
-    const pay = Array.isArray(payments) ? payments : [];
-
-    const paid = pay.filter((p) => normalizeStatus(p?.status) === 'paid');
-    const paidOrderIdSet = new Set(
-      // Money for one section doesn't make the whole order paid.
-      paid.filter((p) => !isSectionPayment(p)).map((p) => String(p?.order_id ?? '')).filter(Boolean),
-    );
-
-    const isPaidOrder = (o: any) => {
-      const id = o?.id != null ? String(o.id) : '';
-      if (id && paidOrderIdSet.has(id)) return true;
-      const st = normalizeStatus(o?.status);
-      const pst = normalizeStatus(o?.payment_status);
-      return st === 'paid' || pst === 'paid' || st === 'completed' || st === 'done';
-    };
-
-    const now = getApproximateServerDate();
-    const from = startOfLocalDay(now);
-    const to = endOfLocalDay(now);
-
-    const withinToday = (o: any) => {
-      const dt = toDate(o?.created_at || o?.updated_at);
-      if (!dt) return false;
-      return dt >= from && dt <= to;
-    };
-
-    return {
-      paidCount: paid.length,
-      todaysOrders: ord.filter(isPaidOrder).filter(withinToday),
-    };
-  }, [orders, payments]);
-
-  const itemsRows = useMemo<ItemsSoldRow[]>(() => {
-    const map = new Map<string, ItemsSoldRow>();
-
-    for (const o of todaysOrders) {
-      const items = Array.isArray(o?.items) ? o.items : [];
-      for (const it of items) {
-        const name = String(it?.menu_item_name || it?.name || '').trim();
-        if (!name) continue;
-        const unit = getItemDepartment(it);
-        const qty = parseInt(it?.quantity, 10) || 0;
-        const revenue = getItemSubtotal(it);
-        const key = `${unit}__${name}`;
-
-        const prev = map.get(key) || { unit, item: name, qtySold: 0, revenue: 0 };
-        prev.qtySold += qty;
-        prev.revenue += Number.isFinite(revenue) ? revenue : 0;
-        map.set(key, prev);
-      }
-    }
-
-    return Array.from(map.values())
-      .map((r) => ({
-        ...r,
-        revenue: Math.round((r.revenue + Number.EPSILON) * 100) / 100,
-      }))
-      .sort((a, b) => (b.revenue || 0) - (a.revenue || 0));
-  }, [todaysOrders, getItemDepartment]);
-
-  const counts = useMemo(() => {
-    const foodQty = itemsRows
-      .filter((r) => r.unit === 'cafe' || r.unit === 'restaurant')
-      .reduce((sum, r) => sum + (parseInt(String(r.qtySold), 10) || 0), 0);
-    const softQty = itemsRows
-      .filter((r) => r.unit === 'barista')
-      .reduce((sum, r) => sum + (parseInt(String(r.qtySold), 10) || 0), 0);
-    const totalRevenue = itemsRows.reduce((sum, r) => sum + (Number(r.revenue) || 0), 0);
-    return { foodQty, softQty, totalRevenue };
-  }, [itemsRows]);
-
   const fetchData = useCallback(async () => {
     try {
-      const [ordersResp, paymentsResp, menuResp] = await Promise.all([
-        // Organization orders settle on their own credit ledger, not as cash
-        // sales — never count them toward an items-sold report.
-        api.orders.getAll({ exclude_organization: '1' }).catch(() => null),
+      const [ordersResp, paymentsResp] = await Promise.all([
+        // Company orders go on the company's credit, not cash sales.
+        api.orders.getAll({ exclude_organization: '1', date_from: range.from, date_to: range.to }).catch(() => null),
         api.payments.getAll().catch(() => null),
-        api.menu.getAll().catch(() => null),
       ]);
-
-      const ord =
-        (ordersResp?.data?.data as any)?.orders ??
-        (ordersResp as any)?.data?.orders ??
-        ordersResp?.data?.data ??
-        [];
-      const pay =
-        (paymentsResp?.data?.data as any)?.payments ??
-        (paymentsResp as any)?.data?.payments ??
-        paymentsResp?.data?.data ??
-        [];
-      const menu =
-        (menuResp?.data?.data as any)?.menuItems ??
-        (menuResp?.data?.data as any)?.items ??
-        (menuResp as any)?.data?.menuItems ??
-        (menuResp as any)?.data?.items ??
-        menuResp?.data?.data ??
-        [];
-
-      setOrders(Array.isArray(ord) ? ord : []);
-      setPayments(Array.isArray(pay) ? pay : []);
-      setMenuItems(Array.isArray(menu) ? menu : []);
+      const ord = listOf(ordersResp, 'orders');
+      setOrders(ord);
+      setPayments(listOf(paymentsResp, 'payments'));
+      const finder = await sectionFinderFor(ord);
+      setFind(() => finder);
+      const saved = await readRows(localDbTables.mainCategories).catch(() => [] as any[]);
+      setNames(new Map(saved.map((c: any) => [sectionKey(c.slug || c.name), String(c.name || c.slug)] as [string, string])));
     } catch (e) {
-      toast.error("Couldn't load today's items. Please try again.");
-      setOrders([]);
-      setPayments([]);
-      setMenuItems([]);
+      console.error('[ItemsSold] Could not load:', e);
+      toast.error("Couldn't load the items sold. Please try again.");
     }
-  }, []);
+  }, [range.from, range.to]);
 
   useEffect(() => {
+    let alive = true;
     const run = async () => {
       setLoading(true);
       await fetchData();
-      setLoading(false);
+      if (alive) setLoading(false);
     };
-    run();
+    void run();
+    return () => {
+      alive = false;
+    };
   }, [fetchData]);
+  useSyncRefetch(() => void fetchData());
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -265,49 +141,69 @@ export const CashierItemsSoldToday: React.FC = () => {
     setRefreshing(false);
   };
 
+  const sectionName = useCallback(
+    (key: string) => (key === 'other' ? tr('Other') : names.get(key) ?? humanize(key)),
+    [names],
+  );
+
+  // Every section that sold something in these days: the section buttons.
+  const allSections = useMemo(() => itemsSold(orders, payments, find, range), [orders, payments, find, range]);
+  const report = useMemo(
+    () => (section === 'all' ? allSections : itemsSold(orders, payments, find, range, section)),
+    [allSections, orders, payments, find, range, section],
+  );
+  const sectionChoices = useMemo(() => {
+    const keys = allSections.sections.map((s) => s.section);
+    if (section !== 'all' && !keys.includes(section)) keys.push(section);
+    return keys.sort((a, b) => sectionName(a).localeCompare(sectionName(b)));
+  }, [allSections, section, sectionName]);
+
+  const periodLabel = useMemo(() => {
+    const choice = tr(DATE_CHOICES.find((c) => c.value === preset)?.label ?? 'Today');
+    const days = range.from === range.to ? showDay(range.from) : `${showDay(range.from)} – ${showDay(range.to)}`;
+    return preset === 'custom' || preset === 'range' ? days : `${choice} · ${days}`;
+  }, [preset, range]);
+
   const handlePrint = async () => {
     if (printing) return;
     setPrinting(true);
     try {
-      await printItemsSoldReport(itemsRows, {
-        periodLabel: `Today · ${getApproximateServerDateString()}`,
-        ordersCount: todaysOrders.length,
+      const me = getSessionUser();
+      await printItemsSold(report, {
+        periodLabel,
+        sectionLabel: section === 'all' ? tr('All sections') : sectionName(section),
+        cashierName: String(me?.full_name || me?.name || me?.username || '').trim() || undefined,
+        sectionName,
         printerName: selectedPrinter,
       });
     } catch (e) {
-      console.error('Failed to print items sold report:', e);
+      console.error('Items sold did not print:', e);
       toast.error("The report didn't print. Check the printer is on and has paper.");
     } finally {
       setPrinting(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="p-4 md:p-8 space-y-6">
-        <Skeleton className="h-20 w-full rounded-card" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
-        </div>
-        <Skeleton className="h-96 w-full rounded-card" />
-      </div>
-    );
-  }
+  const pill = (active: boolean) =>
+    `h-11 rounded-full px-5 text-base font-bold transition-colors ${
+      active ? 'bg-primary text-primary-foreground shadow-soft' : 'bg-muted text-foreground hover:bg-muted/70'
+    }`;
 
   return (
     <div className="p-4 md:p-8 space-y-6">
       <PageHeader
-        title="Items sold today"
-        description="Everything sold today, added up by item. Ready to print."
+        title="Items sold"
+        description="What was sold, by section. Pick the days and the section, then print."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {printers.length > 0 && (
               <select
                 value={selectedPrinter}
-                onChange={(e) => handleSelectPrinter(e.target.value)}
-                className="h-10 rounded-field border border-input bg-card px-3.5 text-sm text-foreground outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-50 max-w-[180px]"
+                onChange={(e) => {
+                  setSelectedPrinter(e.target.value);
+                  localStorage.setItem(PRINTER_STORAGE_KEY, e.target.value);
+                }}
+                className="h-11 rounded-field bg-card px-3.5 text-sm text-foreground shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-ring max-w-[200px]"
                 title="Choose which printer to print the report on"
               >
                 {printers.map((name) => (
@@ -317,87 +213,120 @@ export const CashierItemsSoldToday: React.FC = () => {
                 ))}
               </select>
             )}
-            <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
-              <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+            <Button variant="outline" size="lg" onClick={handleRefresh} disabled={refreshing}>
+              <RefreshCw className={`w-5 h-5 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
-            <Button size="sm" onClick={handlePrint} disabled={printing || itemsRows.length === 0}>
-              <Printer className={`w-4 h-4 mr-2 ${printing ? 'animate-pulse' : ''}`} />
+            <Button size="lg" onClick={handlePrint} disabled={printing || loading}>
+              <Printer className={`w-5 h-5 mr-2 ${printing ? 'animate-pulse' : ''}`} />
               Print
             </Button>
           </div>
         }
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <StatsCard
-          title="Total food items sold"
-          value={counts.foodQty}
-          icon={<Coffee className="w-5 h-5" />}
-          variant="success"
-        />
-        <StatsCard
-          title="Total drinks sold"
-          value={counts.softQty}
-          icon={<TrendingUp className="w-5 h-5" />}
-          variant="info"
-        />
-        <StatsCard
-          title="Total money in"
-          value={`${formatETB(Number(counts.totalRevenue || 0))}`}
-          variant="default"
-        />
+      <div className="rounded-card bg-card shadow-soft p-5 space-y-5">
+        <div className="space-y-3">
+          <div className="text-sm font-bold text-muted-foreground">Days</div>
+          <div className="flex flex-wrap gap-2">
+            {DATE_CHOICES.map((c) => (
+              <button key={c.value} type="button" className={pill(preset === c.value)} onClick={() => setPreset(c.value)}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+          {preset === 'custom' && (
+            <Input type="date" value={customDay} max={todayIso} onChange={(e) => setCustomDay(e.target.value)} className="h-11 max-w-[220px] text-base" />
+          )}
+          {preset === 'range' && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Input type="date" value={rangeFrom} max={todayIso} onChange={(e) => setRangeFrom(e.target.value)} className="h-11 max-w-[200px] text-base" />
+              <span className="font-bold">–</span>
+              <Input type="date" value={rangeTo} max={todayIso} onChange={(e) => setRangeTo(e.target.value)} className="h-11 max-w-[200px] text-base" />
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          <div className="text-sm font-bold text-muted-foreground">Section</div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={pill(section === 'all')} onClick={() => setSection('all')}>
+              All sections
+            </button>
+            {sectionChoices.map((key) => (
+              <button key={key} type="button" className={pill(section === key)} onClick={() => setSection(key)}>
+                {sectionName(key)}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <Card>
-        <CardHeader className="pb-3 border-b flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Items sold today</CardTitle>
-            <CardDescription>{t("{itemsRowsCount} different items", { itemsRowsCount: itemsRows.length })}</CardDescription>
+      {loading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-28 w-full rounded-card" />
+          <Skeleton className="h-72 w-full rounded-card" />
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="rounded-card bg-card shadow-soft p-5">
+              <div className="text-sm font-bold text-muted-foreground">How many sold</div>
+              <div className="mt-1 text-4xl font-extrabold text-foreground">{amount(report.qty)}</div>
+            </div>
+            <div className="rounded-card bg-card shadow-soft p-5">
+              <div className="text-sm font-bold text-muted-foreground">Money</div>
+              <div className="mt-1 text-4xl font-extrabold text-success">{formatETB(report.money)}</div>
+            </div>
+            <div className="rounded-card bg-card shadow-soft p-5">
+              <div className="text-sm font-bold text-muted-foreground">Paid orders</div>
+              <div className="mt-1 text-4xl font-extrabold text-foreground">{report.orders}</div>
+            </div>
           </div>
-          <Badge variant="secondary">{t("Orders: {todaysOrdersCount} · Paid: {paidCount}", { todaysOrdersCount: todaysOrders.length, paidCount })}</Badge>
-        </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Section</TableHead>
-                <TableHead>Item name</TableHead>
-                <TableHead>Quantity sold</TableHead>
-                <TableHead className="text-right">Money in</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {itemsRows.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={4}>
-                    <EmptyState
-                      icon={<Coffee />}
-                      title="No items sold today"
-                      description="Nothing has been sold yet today."
-                    />
-                  </TableCell>
-                </TableRow>
-              ) : (
-                itemsRows.map((r, idx) => (
-                  <TableRow key={`${r.unit}-${r.item}-${idx}`}>
-                    <TableCell className="text-muted-foreground font-semibold">
-                      {humanize(r.unit)}
-                    </TableCell>
-                    <TableCell className="font-semibold text-sm text-foreground">
-                      {r.item}
-                    </TableCell>
-                    <TableCell className="font-semibold text-sm">{r.qtySold}</TableCell>
-                    <TableCell className="text-right font-semibold text-success">
-                      {formatETB(Number(r.revenue || 0))}
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+
+          {report.sections.length === 0 ? (
+            <div className="rounded-card bg-card shadow-soft">
+              <EmptyState title="Nothing sold" description="Nothing was sold in these days." />
+            </div>
+          ) : (
+            report.sections.map((s) => (
+              <div key={s.section} className="rounded-card bg-card shadow-soft overflow-hidden">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-4 bg-primary/5">
+                  <div className="text-2xl font-extrabold text-foreground">{sectionName(s.section)}</div>
+                  <div className="text-lg font-bold text-muted-foreground">
+                    {t('{n} sold', { n: amount(s.qty) })} · <span className="text-success">{formatETB(s.money)}</span>
+                  </div>
+                </div>
+                <table className="w-full">
+                  <thead>
+                    <tr className="text-left text-sm font-bold text-muted-foreground">
+                      <th className="px-5 py-3">Item</th>
+                      <th className="px-5 py-3 text-right">How many</th>
+                      <th className="px-5 py-3 text-right">Birr</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.rows.map((r) => (
+                      <tr key={r.item} className="border-t border-border/50">
+                        <td className="px-5 py-3 text-lg font-bold text-foreground">{r.item}</td>
+                        <td className="px-5 py-3 text-right text-xl font-extrabold">{amount(r.qty)}</td>
+                        <td className="px-5 py-3 text-right text-lg font-bold">{amount(r.money)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-border">
+                      <td className="px-5 py-3 text-lg font-extrabold">Total</td>
+                      <td className="px-5 py-3 text-right text-xl font-extrabold">{amount(s.qty)}</td>
+                      <td className="px-5 py-3 text-right text-lg font-extrabold text-success">{amount(s.money)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            ))
+          )}
+        </>
+      )}
     </div>
   );
 };

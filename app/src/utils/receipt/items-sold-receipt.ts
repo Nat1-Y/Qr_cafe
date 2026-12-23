@@ -1,212 +1,154 @@
 /**
- * Items Sold (Today) report: an aggregated breakdown of individual menu items
- * sold within a period, with quantity and revenue totals. Printed by cashiers as
- * an end-of-day snapshot of what left the kitchen/bar.
+ * Items sold paper for the cashier: short and clean. Each section has its own
+ * small table (item · how many · birr) with its total, then one grand total.
  */
+import { tr } from "@/i18n";
 import { brandName } from "@/lib/tenant-brand";
+import type { ItemsSold } from "@/lib/items-sold";
 import { ReceiptBlock } from "@/utils/receiptImage";
 import { AMHARIC_FONT_STACK, printHTML } from "./html-printer";
 import { escapeHtml } from "./format";
-import {
-  isTauriRuntime,
-  resolveThermalPrinterName,
-  printReceiptImage,
-} from "./thermal-printer";
+import { isTauriRuntime, resolveThermalPrinterName, printReceiptImage } from "./thermal-printer";
 
-export interface ItemsSoldRow {
-  unit: string;
-  item: string;
-  qtySold: number;
-  revenue: number;
-}
-
-export interface ItemsSoldReportMeta {
-  /** Human-readable label for the period, e.g. "Today" or a date string. */
+export interface ItemsSoldPrintInfo {
+  /** The days, in words: "Today · 23/12/2026". */
   periodLabel: string;
-  /** Number of settled/paid orders the rows were aggregated from. */
-  ordersCount: number;
-  /**
-   * Explicit thermal printer to print on. When omitted, the report falls back to
-   * the cashier's configured active printer / first detected printer.
-   */
+  /** "All sections" or the one section picked. */
+  sectionLabel: string;
+  /** Who printed it. */
+  cashierName?: string;
+  /** Name to show for a section key. */
+  sectionName: (key: string) => string;
+  /** Printer picked on the page; empty = the till's printer. */
   printerName?: string;
 }
 
-const formatBirr = (amount: number) =>
-  `${Number(amount || 0).toLocaleString()} Birr`;
+const num = (n: number) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const birr = (n: number) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/**
- * Print an aggregated "Items Sold" report.
- *
- * @param rows - Aggregated item rows (unit, item, qtySold, revenue)
- * @param meta - Period label and order count for the report header
- */
-export async function printItemsSoldReport(
-  rows: ItemsSoldRow[],
-  meta: ItemsSoldReportMeta,
-) {
-  const safeRows = Array.isArray(rows) ? rows : [];
+const NAME_ROOM = 22;
+const W = [26, 7, 15];
+const ROW_ALIGN: ("left" | "right")[] = ["left", "right", "right"];
 
-  const totalQty = safeRows.reduce(
-    (sum, r) => sum + (parseInt(String(r.qtySold), 10) || 0),
-    0,
-  );
-  const totalRevenue = safeRows.reduce(
-    (sum, r) => sum + (Number(r.revenue) || 0),
-    0,
-  );
+function thermalBlocks(report: ItemsSold, info: ItemsSoldPrintInfo, printedAt: string): ReceiptBlock[] {
+  const blocks: ReceiptBlock[] = [
+    { kind: "title", text: brandName() },
+    { kind: "text", text: "Items sold", align: "center", large: true, bold: true },
+    { kind: "text", text: info.periodLabel, align: "center", bold: true },
+    { kind: "text", text: info.sectionLabel, align: "center" },
+    { kind: "divider" },
+  ];
 
-  const printedAt = new Date().toLocaleString();
-
-  // 1. Try native thermal printing (Tauri) — renders as an image so Amharic
-  //    item names print correctly.
-  try {
-    if (isTauriRuntime()) {
-      const printerName =
-        String(meta.printerName || "").trim() ||
-        (await resolveThermalPrinterName());
-
-      if (printerName) {
-        const blocks: ReceiptBlock[] = [
-          { kind: "title", text: brandName() },
-          { kind: "text", text: "ITEMS SOLD", align: "center", bold: true },
-          { kind: "divider" },
-          { kind: "text", text: `Period: ${meta.periodLabel}` },
-          { kind: "text", text: `Printed: ${printedAt}` },
-          { kind: "text", text: `Orders: ${meta.ordersCount}` },
-          { kind: "divider" },
-          {
-            kind: "row",
-            widths: [24, 8, 13],
-            align: ["left", "right", "right"],
-            cells: ["Item", "Qty", "Revenue"],
-            bold: true,
-          },
-          { kind: "divider" },
-        ];
-
-        if (safeRows.length === 0) {
-          blocks.push({
-            kind: "text",
-            text: "No items sold in this period.",
-            align: "center",
-          });
-        } else {
-          safeRows.forEach((r) => {
-            blocks.push({
-              kind: "row",
-              widths: [24, 8, 13],
-              align: ["left", "right", "right"],
-              cells: [
-                String(r.item || "").substring(0, 24),
-                String(r.qtySold || 0),
-                formatBirr(r.revenue),
-              ],
-            });
-          });
-        }
-
-        blocks.push({ kind: "divider" });
-        blocks.push({
-          kind: "row",
-          widths: [24, 8, 13],
-          align: ["left", "right", "right"],
-          cells: ["TOTAL", String(totalQty), formatBirr(totalRevenue)],
-          bold: true,
-        });
-        blocks.push({ kind: "divider" });
-        blocks.push({ kind: "gap", height: 12 });
-        blocks.push({ kind: "text", text: "End", align: "center" });
-
-        await printReceiptImage(printerName, blocks);
-        return; // Success
-      }
-    }
-  } catch (err) {
-    console.error(
-      "Native items-sold print failed, falling back to HTML:",
-      err,
-    );
+  if (report.sections.length === 0) {
+    blocks.push({ kind: "gap", height: 8 }, { kind: "text", text: "Nothing was sold in these days.", align: "center" }, { kind: "gap", height: 8 });
   }
 
-  // 2. Fallback: browser HTML printing.
-  const bodyRows = safeRows.length
-    ? safeRows
+  for (const s of report.sections) {
+    blocks.push(
+      { kind: "text", text: info.sectionName(s.section), large: true, bold: true },
+      { kind: "row", widths: W, align: ROW_ALIGN, cells: ["Item", "How many", "Birr"], bold: true },
+    );
+    for (const r of s.rows) {
+      if (r.item.length > NAME_ROOM) {
+        blocks.push({ kind: "text", text: r.item, wrap: true });
+        blocks.push({ kind: "row", widths: W, align: ROW_ALIGN, cells: ["", num(r.qty), birr(r.money)] });
+      } else {
+        blocks.push({ kind: "row", widths: W, align: ROW_ALIGN, cells: [r.item, num(r.qty), birr(r.money)] });
+      }
+    }
+    blocks.push({ kind: "row", widths: W, align: ROW_ALIGN, cells: ["Total", num(s.qty), birr(s.money)], bold: true });
+    blocks.push({ kind: "divider" });
+  }
+
+  if (report.sections.length > 1) {
+    blocks.push({ kind: "row", widths: W, align: ROW_ALIGN, cells: ["All total", num(report.qty), birr(report.money)], bold: true });
+    blocks.push({ kind: "divider" });
+  }
+
+  blocks.push({ kind: "text", text: `${tr("Paid orders")}: ${report.orders}` });
+  if (info.cashierName) blocks.push({ kind: "text", text: `${tr("Cashier")}: ${info.cashierName}` });
+  blocks.push({ kind: "text", text: `${tr("Printed")}: ${printedAt}` });
+  blocks.push({ kind: "gap", height: 16 });
+  return blocks;
+}
+
+function html(report: ItemsSold, info: ItemsSoldPrintInfo, printedAt: string): string {
+  const e = (s: string) => escapeHtml(s);
+  const sections = report.sections.length
+    ? report.sections
         .map(
-          (r) => `
-      <tr>
-        <td class="text-left">${escapeHtml(String(r.item || ""))}<div class="unit">${escapeHtml(String(r.unit || ""))}</div></td>
-        <td class="text-right">${escapeHtml(String(r.qtySold || 0))}</td>
-        <td class="text-right">${escapeHtml(formatBirr(r.revenue))}</td>
-      </tr>`,
+          (s) => `
+    <h2>${e(info.sectionName(s.section))}</h2>
+    <table>
+      <thead><tr><th>${e(tr("Item"))}</th><th class="r">${e(tr("How many"))}</th><th class="r">${e(tr("Birr"))}</th></tr></thead>
+      <tbody>${s.rows.map((r) => `<tr><td>${e(r.item)}</td><td class="r">${num(r.qty)}</td><td class="r">${birr(r.money)}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td>${e(tr("Total"))}</td><td class="r">${num(s.qty)}</td><td class="r">${birr(s.money)}</td></tr></tfoot>
+    </table>`,
         )
         .join("")
-    : `<tr><td colspan="3" class="text-center">No items sold in this period.</td></tr>`;
+    : `<p class="c">${e(tr("Nothing was sold in these days."))}</p>`;
 
-  const html = `<!DOCTYPE html>
+  const grand =
+    report.sections.length > 1
+      ? `<table class="grand"><tr><td>${e(tr("All total"))}</td><td class="r">${num(report.qty)}</td><td class="r">${birr(report.money)}</td></tr></table>`
+      : "";
+
+  return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
-<title>Items Sold</title>
+<title>${e(tr("Items sold"))}</title>
 <style>
   @page { size: 80mm auto; margin: 0; }
   * { box-sizing: border-box; }
-  body {
-    width: 80mm;
-    margin: 0;
-    padding: 0;
-    background: white;
-    color: #000;
-    font-family: ${AMHARIC_FONT_STACK};
-  }
-  .ticket { width: 80mm; padding: 5mm; background: white; }
-  .rule { border-top: 1px dashed #000; margin: 8px 0; }
-  .header { text-align: center; font-weight: bold; font-size: 14px; margin-bottom: 4px; }
-  .section-title { text-align: center; font-weight: bold; font-size: 12px; margin: 4px 0; }
-  .row { display: flex; justify-content: space-between; font-size: 11px; margin: 2px 0; }
-  .text-right { text-align: right; }
-  .text-left { text-align: left; }
-  .text-center { text-align: center; }
-  .unit { font-size: 8px; color: #666; text-transform: capitalize; }
-  table { width: 100%; border-collapse: collapse; margin: 8px 0; }
-  th { text-align: left; font-size: 10px; padding: 2px 0; border-bottom: 1px solid #000; }
-  td { font-size: 10px; padding: 3px 0; border-bottom: 1px dotted #ccc; vertical-align: top; }
-  tfoot td { font-weight: bold; border-top: 1px solid #000; border-bottom: none; font-size: 11px; }
-  .meta { font-size: 9px; color: #666; margin-top: 8px; }
-  @media print { body { width: 80mm; } .ticket { padding: 3mm; } }
+  body { width: 80mm; margin: 0; color: #000; background: #fff; font-family: ${AMHARIC_FONT_STACK}; }
+  .t { padding: 4mm; }
+  h1 { text-align: center; font-size: 15px; margin: 0 0 2px; }
+  .c { text-align: center; }
+  .big { font-size: 18px; font-weight: 800; text-align: center; margin: 4px 0 2px; }
+  .sub { font-size: 12px; text-align: center; margin: 1px 0; }
+  hr { border: 0; border-top: 1px dashed #000; margin: 8px 0; }
+  h2 { font-size: 15px; margin: 10px 0 4px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 11px; text-align: left; border-bottom: 1px solid #000; padding: 2px 0; }
+  td { font-size: 12px; padding: 3px 0; vertical-align: top; }
+  .r { text-align: right; white-space: nowrap; padding-left: 6px; }
+  tfoot td, .grand td { font-weight: 800; border-top: 1px solid #000; }
+  .grand { margin-top: 10px; font-size: 14px; }
+  .meta { font-size: 11px; margin: 2px 0; }
 </style>
 </head>
-<body>
-  <div class="ticket">
-    <div class="header">${escapeHtml(brandName())}</div>
-    <div class="section-title">ITEMS SOLD</div>
-    <div class="rule"></div>
-    <div class="row"><span>Period:</span><span>${escapeHtml(meta.periodLabel)}</span></div>
-    <div class="row"><span>Printed:</span><span>${escapeHtml(printedAt)}</span></div>
-    <div class="row"><span>Orders:</span><span>${escapeHtml(String(meta.ordersCount))}</span></div>
-    <div class="rule"></div>
-    <table>
-      <thead>
-        <tr>
-          <th class="text-left">Item</th>
-          <th class="text-right">Qty</th>
-          <th class="text-right">Revenue</th>
-        </tr>
-      </thead>
-      <tbody>${bodyRows}</tbody>
-      <tfoot>
-        <tr>
-          <td class="text-left">TOTAL</td>
-          <td class="text-right">${escapeHtml(String(totalQty))}</td>
-          <td class="text-right">${escapeHtml(formatBirr(totalRevenue))}</td>
-        </tr>
-      </tfoot>
-    </table>
-    <div class="rule"></div>
-    <div class="meta text-center">Printed via Cafe System · End of Report</div>
-  </div>
-</body>
+<body><div class="t">
+  <h1>${e(brandName())}</h1>
+  <div class="big">${e(tr("Items sold"))}</div>
+  <div class="sub"><b>${e(info.periodLabel)}</b></div>
+  <div class="sub">${e(info.sectionLabel)}</div>
+  <hr>
+  ${sections}
+  ${grand}
+  <hr>
+  <div class="meta">${e(tr("Paid orders"))}: ${report.orders}</div>
+  ${info.cashierName ? `<div class="meta">${e(tr("Cashier"))}: ${e(info.cashierName)}</div>` : ""}
+  <div class="meta">${e(tr("Printed"))}: ${e(printedAt)}</div>
+</div></body>
 </html>`;
+}
 
-  await printHTML(html);
+/** Prints the items sold paper on the till printer, or the normal print window when there is none. */
+export async function printItemsSold(report: ItemsSold, info: ItemsSoldPrintInfo) {
+  const printedAt = new Date().toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+  if (isTauriRuntime()) {
+    const printerName = String(info.printerName || "").trim() || (await resolveThermalPrinterName());
+    if (printerName) {
+      try {
+        await printReceiptImage(printerName, thermalBlocks(report, info, printedAt));
+        return;
+      } catch (err) {
+        console.error("Items sold: till printer failed, using the print window:", err);
+      }
+    }
+  }
+
+  await printHTML(html(report, info, printedAt));
 }

@@ -737,4 +737,16 @@ export const till: Record<string, string> = {
   "gram, piece…": "ግራም፣ ፍሬ…",
   "kg bag, box…": "ኪሎ ከረጢት፣ ካርቶን…",
   "{inventory_item_name} at {location_name}: needs {required}, has {available} {unit}": "{inventory_item_name} በ{location_name}፦ {required} ያስፈልጋል፣ ያለው {available} {unit}",
+  // Cashier Items sold page and paper.
+  "What was sold, by section. Pick the days and the section, then print.": "በክፍል የተሸጠው። ቀናቱንና ክፍሉን ይምረጡ፣ ከዚያ ፕሪንት ያድርጉ።",
+  "Days": "ቀናት",
+  "How many sold": "የተሸጠው ብዛት",
+  "Nothing sold": "ምንም አልተሸጠም",
+  "Nothing was sold in these days.": "በእነዚህ ቀናት ምንም አልተሸጠም።",
+  "{n} sold": "{n} ተሸጧል",
+  "Couldn't load the items sold. Please try again.": "የተሸጡትን ማምጣት አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+  "All total": "ጠቅላላ ድምር",
+  "Printed": "ፕሪንት የተደረገው",
+  "The report didn't print. Check the printer is on and has paper.": "ሪፖርቱ ፕሪንት አልሆነም። ፕሪንተሩ መብራቱንና ወረቀት እንዳለው ያረጋግጡ።",
+  "Choose which printer to print the report on": "ሪፖርቱ የሚታተምበትን ፕሪንተር ይምረጡ",
 };
