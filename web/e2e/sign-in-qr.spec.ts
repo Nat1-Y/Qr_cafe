@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signOutPhone } from "./sign-out";
 
 // The owner adds a storekeeper, a manager, a food & drinks manager and a
 // purchaser; each one's phone opens their sign-in QR code and they get in with
@@ -35,8 +36,10 @@ test("staff scan their own QR code once, then use only their PIN", async ({ page
     await form.getByPlaceholder("For example Abebe Kebede").fill(name);
     await form.getByRole("button", { name: job, exact: true }).click();
     if (job === "Storekeeper") {
-      // Stores are only asked for when the branch has some.
-      const store = form.locator("button[aria-pressed]").first();
+      // Stores are only asked for when the branch has some. Unpicked stores
+      // are the only buttons not pressed: the page buttons below them (My
+      // stores, Items sold, ...) all start on and must stay on.
+      const store = form.locator('button[aria-pressed="false"]').first();
       if (await store.waitFor({ timeout: 4000 }).then(() => true, () => false)) await store.click();
     }
     await form.getByPlaceholder("0000").fill("4821");
@@ -55,7 +58,9 @@ test("staff scan their own QR code once, then use only their PIN", async ({ page
     const p = await phone.newPage();
     await p.goto(url);
     await expect(p.getByRole("heading", { name })).toBeVisible();
-    await expect(p).toHaveURL(/\/branch\/pin$/); // the used code is gone from the address
+    // The used code (after the #) is gone from the address; the page is now this
+    // person's own app address, /branch/pin?p=<id>&n=<name> (lib/person.ts).
+    await expect(p).toHaveURL(/\/branch\/pin\?p=[0-9a-f-]{36}&n=[^#]*$/);
     if (SHOTS && i === 0) {
       await p.waitForTimeout(600);
       await p.screenshot({ path: `${SHOTS}/qr-2-phone.png` });
@@ -72,7 +77,7 @@ test("staff scan their own QR code once, then use only their PIN", async ({ page
 
     if (i === 0) {
       // Signed out (or the sign-in ran out): back to the PIN, no new scan.
-      await p.context().clearCookies({ name: "pa_token" });
+      await signOutPhone(p);
       await p.goto("/dashboard/store");
       await expect(p).toHaveURL(/\/branch\/pin/);
       await type("4821");

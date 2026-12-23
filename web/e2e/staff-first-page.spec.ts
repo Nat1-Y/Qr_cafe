@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { signOutPhone } from "./sign-out";
 
 // Staff must never see the owner's pages, not even for a moment while a slow
 // phone is still loading. Here the permissions take 2.5 seconds to arrive, and
@@ -98,7 +99,7 @@ for (const { role, lands, shown, money } of PEOPLE) {
     if (!money) expect(asked).toEqual([]);
 
     // Signed out: the last page is gone, also with the phone's back button.
-    await ctx.clearCookies({ name: "pa_token" });
+    await signOutPhone(phone);
     await phone.goBack().catch(() => null);
     await phone.goto("/dashboard/home");
     await expect(phone).toHaveURL(/\/branch\/pin/);

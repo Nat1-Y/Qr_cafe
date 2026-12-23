@@ -57,7 +57,9 @@ test("waiter sends an order, cashier takes the payment", async ({ browser }) => 
   await row.getByRole("button", { name: "Take payment", exact: true }).click();
 
   await expect(till.getByRole("heading", { name: new RegExp(`· Table ${table}$`) })).toBeVisible();
-  await till.getByRole("radio", { name: "Card" }).click();
+  // "Paid with" lists the café's own payment types; Cash is always there
+  // (the demo café has none set up, so the picker shows Cash only).
+  await till.getByRole("radio", { name: "Cash" }).click();
   await till.getByRole("button", { name: "Confirm payment", exact: true }).last().click();
 
   await expect(till.getByText(/paid — 235 ETB/)).toBeVisible();
