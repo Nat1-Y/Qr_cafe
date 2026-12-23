@@ -7,15 +7,16 @@ import { waiterServices as api } from "@/lib/waiter/api";
 import { useWaiterAuth } from "@/components/waiter/auth-context";
 import { toast } from "@/lib/i18n/toast";
 import { ADD_ITEMS_ORDER_SESSION_KEY } from "@/components/waiter/order-history/useWaiterOrderHistory";
-import {
-  extractMenuItemsFromResponse,
-  normalizeMainCategory,
-  normalizeMenuItems,
-} from "@/lib/ordering/menu";
+import { extractMenuItemsFromResponse, normalizeMenuItems } from "@/lib/ordering/menu";
 import { buildWaiterOrderLines, waiterCartTotal } from "@/lib/ordering/cart";
 import { formatETB } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { doneAddingItems, readDraft, saveDraft } from "@/lib/waiter/memory";
+import { t } from "@/lib/i18n";
+import { sectionKeyOf, sectionsFromItems, waiterSections, type MenuSection } from "@/lib/menu-sections";
+
+/** The smaller group inside a section (Beer, Breakfast…). */
+const groupOf = (item: any): string => item.category || item.sub_category || "";
 
 export const useWaiterCreateOrder = () => {
   const { user, logout } = useWaiterAuth();
@@ -46,6 +47,8 @@ export const useWaiterCreateOrder = () => {
   const isAddMode = !!orderIdParam;
   const [loading, setLoading] = useState(true);
   const [menuItems, setMenuItems] = useState<any[]>([]);
+  // The owner's sections, exactly as on the owner's Menu page.
+  const [sections, setSections] = useState<MenuSection[]>([]);
   const [filteredItems, setFilteredItems] = useState<any[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedMainCategory, setSelectedMainCategory] = useState("all");
@@ -87,12 +90,14 @@ export const useWaiterCreateOrder = () => {
         settingsResult,
         menuAvailSettingResult,
         menuColorsResult,
+        sectionsResult,
       ] = await Promise.allSettled([
         api.menu.getCafeMenu(),
         api.tables.getAll(),
         api.settings.getTableSelectionSettings(),
         api.settings.getMenuAvailabilitySettings(),
         api.settings.getWaiterMenuColorsSettings(),
+        api.menu.getSections(),
       ]);
 
       let resolvedMenuItems: any[] = [];
@@ -123,6 +128,13 @@ export const useWaiterCreateOrder = () => {
 
       setMenuItems(resolvedMenuItems);
       setFilteredItems(resolvedMenuItems);
+      // Without the section list (that call failed), make the sections from
+      // the items so the waiter can still pick one.
+      setSections(
+        sectionsResult.status === "fulfilled" && sectionsResult.value.length > 0
+          ? sectionsResult.value
+          : sectionsFromItems(resolvedMenuItems),
+      );
 
       if (tablesResult.status === "fulfilled") {
         const allTablesResponse = tablesResult.value as any;
@@ -188,178 +200,48 @@ export const useWaiterCreateOrder = () => {
     fetchData();
   }, [fetchData]);
 
-  const slugifyCategory = useCallback((value: any) => {
-    return String(value || "")
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-  }, []);
+  // The section an item is in: the same one the owner's Menu page shows it in.
+  const getItemMainCategory = useCallback((item: any): string => sectionKeyOf(item, sections), [sections]);
 
-  const getItemCategories = useCallback(
-    (item: any) => {
-      const categories = Array.isArray(item?.categories) ? item.categories : [];
-      if (categories.length > 0) return categories;
-      const fallback =
-        item?.meta?.main_category ||
-        item?.main_category ||
-        item?.category ||
-        "cafe";
-      return [
-        { name: fallback, slug: slugifyCategory(fallback), type: "main" },
-      ];
-    },
-    [slugifyCategory],
+  const inPickedSection = useCallback(
+    (item: any) => selectedMainCategory === "all" || getItemMainCategory(item) === selectedMainCategory,
+    [selectedMainCategory, getItemMainCategory],
   );
 
-  const itemHasCategory = useCallback(
-    (item: any, category: string) => {
-      if (category === "all") return true;
-      const normalized = slugifyCategory(category);
-      if (slugifyCategory(item.main_category) === normalized) return true;
-      if (slugifyCategory(item.category) === normalized) return true;
-      if (slugifyCategory(item.sub_category) === normalized) return true;
-
-      return getItemCategories(item).some(
-        (entry: any) =>
-          slugifyCategory(entry.slug || entry.name) === normalized ||
-          normalizeMainCategory(entry.name) === normalizeMainCategory(category),
-      );
-    },
-    [getItemCategories, slugifyCategory],
-  );
-
-  const isFastingCategory = useCallback((_cat: any) => {
-    return true;
-  }, []);
-
-  const getMainCategoryLabel = useCallback(
-    (cat: any) => {
-      const v = normalizeMainCategory(cat);
-      if (v === "cafe") return "Cafe";
-      if (v === "barista") return "Barista";
-      return v.charAt(0).toUpperCase() + v.slice(1);
-    },
-    [],
-  );
-
-  // Filter items by category
+  // Items to show: picked section, picked group, search words, stock.
   useEffect(() => {
     const searchTerm = searchQuery.trim().toLowerCase();
-    const mainFiltered =
-      selectedMainCategory === "all"
-        ? menuItems
-        : menuItems.filter(
-            (item) =>
-              itemHasCategory(item, selectedMainCategory) ||
-              normalizeMainCategory(item.main_category) ===
-                selectedMainCategory,
-          );
-
     const matchesSearch = (item: any) => {
       if (!searchTerm) return true;
-      const haystack = [
+      const sectionName = sections.find((s) => s.slug === getItemMainCategory(item))?.name;
+      return [
         item.name,
         item.category,
         item.sub_category,
-        item.main_category,
+        sectionName,
         item.sku,
         item.barcode,
-        ...getItemCategories(item).flatMap((category: any) => [
-          category.name,
-          category.slug,
-        ]),
+        ...(Array.isArray(item.categories) ? item.categories.map((c: any) => c?.name) : []),
       ]
         .filter(Boolean)
         .join(" ")
-        .toLowerCase();
-      return haystack.includes(searchTerm);
+        .toLowerCase()
+        .includes(searchTerm);
     };
-
-    const searchableItems = mainFiltered.filter(matchesSearch);
-
-    const categoryFiltered =
-      selectedCategory === "all"
-        ? searchableItems
-        : searchableItems.filter(
-            (item) => (item.category || item.sub_category) === selectedCategory,
-          );
-
-    // "Out of stock only" view: keep just the items the inventory check flagged.
-    const stockFiltered =
-      stockFilter === "out"
-        ? categoryFiltered.filter(
-            (item) => availabilityByItem[String(item.id)]?.status === "out",
-          )
-        : categoryFiltered;
-
-    setFilteredItems(stockFiltered);
-  }, [
-    selectedCategory,
-    selectedMainCategory,
-    searchQuery,
-    menuItems,
-    getItemCategories,
-    itemHasCategory,
-    isFastingCategory,
-    stockFilter,
-    availabilityByItem,
-  ]);
+    setFilteredItems(
+      menuItems.filter(
+        (item) =>
+          inPickedSection(item) &&
+          (selectedCategory === "all" || groupOf(item) === selectedCategory) &&
+          matchesSearch(item) &&
+          (stockFilter !== "out" || availabilityByItem[String(item.id)]?.status === "out"),
+      ),
+    );
+  }, [selectedCategory, searchQuery, menuItems, sections, inPickedSection, getItemMainCategory, stockFilter, availabilityByItem]);
 
   useEffect(() => {
     setSelectedCategory("all");
   }, [selectedMainCategory]);
-
-  // The department (main category) an item belongs to, as a slug.
-  const getItemMainCategory = useCallback(
-    (item: any): string =>
-      normalizeMainCategory(
-        item.main_category ||
-          getItemCategories(item).find(
-            (category: any) => category.type === "main",
-          )?.slug ||
-          item.category,
-      ),
-    [getItemCategories],
-  );
-
-  const getMainCategories = useCallback(() => {
-    const seen = new Set<string>();
-    const categories: string[] = [];
-
-    menuItems.forEach((item) => {
-      const category = getItemMainCategory(item);
-      if (!category || seen.has(category)) return;
-      seen.add(category);
-      categories.push(category);
-    });
-
-    return categories;
-  }, [getItemMainCategory, menuItems]);
-
-  const getCategories = useCallback(() => {
-    const seen = new Set<string>();
-    const categories: string[] = [];
-
-    menuItems.forEach((item) => {
-      if (selectedMainCategory !== "all") {
-        if (
-          !itemHasCategory(item, selectedMainCategory) &&
-          normalizeMainCategory(item.main_category) !== selectedMainCategory
-        ) {
-          return;
-        }
-      }
-
-      const sub = item.category || item.sub_category;
-      if (sub && !seen.has(sub)) {
-        seen.add(sub);
-        categories.push(sub);
-      }
-    });
-
-    return categories;
-  }, [selectedMainCategory, menuItems, itemHasCategory]);
 
   const addToOrder = useCallback(
     (menuItem: any) => {
@@ -581,49 +463,28 @@ export const useWaiterCreateOrder = () => {
   const waiterName =
     user?.full_name || (user as any)?.name || user?.username || "Waiter";
 
-  const mappedMainCategories = useMemo(() => {
-    return getMainCategories().map((c) => ({
-      id: c,
-      label: getMainCategoryLabel(c),
-      count: menuItems.filter(
-        (item) =>
-          itemHasCategory(item, c) ||
-          normalizeMainCategory(item.main_category) === c,
-      ).length,
-    }));
-  }, [
-    getMainCategories,
-    getMainCategoryLabel,
-    menuItems,
-    itemHasCategory,
-  ]);
+  // The section buttons: same names, order and colours as the owner's Menu page.
+  const mappedMainCategories = useMemo(
+    () => waiterSections(sections, menuItems, t("No section")),
+    [sections, menuItems],
+  );
 
+  // A section that is gone after a reload: back to All.
+  useEffect(() => {
+    if (selectedMainCategory === "all" || sections.length === 0) return;
+    if (!mappedMainCategories.some((s) => s.id === selectedMainCategory)) setSelectedMainCategory("all");
+  }, [mappedMainCategories, sections.length, selectedMainCategory]);
+
+  // The smaller groups inside the picked section (Beer, Breakfast…).
   const mappedSubCategories = useMemo(() => {
-    return getCategories().map((c) => ({
-      id: c,
-      label: c,
-      count: menuItems
-        .filter(
-          (item) =>
-            itemHasCategory(item, selectedMainCategory) ||
-            normalizeMainCategory(item.main_category) === selectedMainCategory,
-        )
-        .filter((item) => (item.category || item.sub_category) === c).length,
-    }));
-  }, [
-    getCategories,
-    itemHasCategory,
-    menuItems,
-    selectedMainCategory,
-  ]);
-
-  const mainFilteredCount = useMemo(() => {
-    return menuItems.filter(
-      (item) =>
-        itemHasCategory(item, selectedMainCategory) ||
-        normalizeMainCategory(item.main_category) === selectedMainCategory,
-    ).length;
-  }, [itemHasCategory, menuItems, selectedMainCategory]);
+    const count: Record<string, number> = {};
+    for (const item of menuItems) {
+      if (!inPickedSection(item)) continue;
+      const g = groupOf(item);
+      if (g) count[g] = (count[g] ?? 0) + 1;
+    }
+    return Object.entries(count).map(([id, n]) => ({ id, label: id, count: n }));
+  }, [menuItems, inPickedSection]);
 
   const outOfStockCount = useMemo(
     () =>
@@ -658,8 +519,6 @@ export const useWaiterCreateOrder = () => {
     waiterName,
     mappedMainCategories,
     mappedSubCategories,
-    mainFilteredCount,
-    isFastingCategory,
     addToOrder,
     removeFromOrder,
     updateQuantity,

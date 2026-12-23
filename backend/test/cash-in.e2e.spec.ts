@@ -1,6 +1,6 @@
-// Cash in: after closing the owner opens it; the control person then sees each
-// cashier's CASH (never telebirr or the bank), counts it and taps "I received
-// it". Nobody else can see or take it.
+// Cash in: always open to the control person: he sees every cashier (CASH
+// only, never telebirr or the bank), writes the bono and what he counted and
+// taps "I received it". Nobody else can see or take it.
 import request from "supertest";
 import { randomUUID } from "crypto";
 import { hash } from "bcryptjs";
@@ -105,33 +105,24 @@ afterAll(async () => {
 });
 
 describe("Cash in", () => {
-  it("only the owner opens it; other staff can't see it at all", async () => {
+  it("is always open to the control person; other staff can't see it at all", async () => {
     await paid(A, c1, 300);
     await paid(A, c1, 50, "telebirr");
     await paid(A, c2, 120);
     await paid(A, c2, 999, "cash", "cancelled");
 
-    const closed = await today(control);
-    expect(closed.switch.on).toBe(false);
-    expect(closed.cashiers).toEqual([]);
-
     await as(cashierTok, A)(http().get("/api/cash-in/today")).expect(403);
     await as(cashierTok, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, bono: 1, amount: 1 }).expect(403);
     await as(control, A)(http().put("/api/cash-in/switch")).send({ on: true }).expect(403);
     await as(control, A)(http().get("/api/cash-in/history")).expect(403);
-    // While closed the control person can't take cash either.
-    await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, bono: 300, amount: 300 }).expect(403);
     // And the money pages stay closed to them.
     await as(control, A)(http().get("/api/orders")).expect(403);
     await as(control, A)(http().get("/api/payments/history")).expect(403);
   });
 
   it("shows each cashier's cash only, then takes it one by one", async () => {
-    const on = await as(owner, A)(http().put("/api/cash-in/switch")).send({ on: true }).expect(200);
-    expect(on.body.data.on).toBe(true);
-
+    // No owner switch needed: the control person sees every cashier at once.
     const open = await today(control);
-    expect(open.switch.on).toBe(true);
     // The control person sees the cashiers but not the system amount until he counts.
     expect(open.cashiers.map((c: any) => c.cash)).toEqual([null, null]);
     expect(open.cashiers[0].name).toBe("Abebe Cashier");
@@ -166,7 +157,8 @@ describe("Cash in", () => {
     expect(got.body.data.record.difference).toBe(-10);
     expect(got.body.data.record.bono_difference).toBe(10);
     expect(got.body.data.all_done).toBe(false);
-    await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, bono: 5, amount: 5 }).expect(400);
+    // Someone who is not a cashier here can't be chosen.
+    await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: fbId, bono: 5, amount: 5 }).expect(400);
 
     // Cash taken after the handover shows up on its own.
     await paid(A, c1, 40);
@@ -188,20 +180,25 @@ describe("Cash in", () => {
     expect(first?.body).toBe("Bono 310 ETB (1 kilo × 12, Tibs × 2) · System 300 ETB · Cash 10 ETB short");
     expect(first?.link).toBe("/dashboard/control-report");
 
-    // All taken: the switch is off again until the owner opens it.
-    const done = await today(control);
-    expect(done.switch.on).toBe(false);
-    expect(done.cashiers).toEqual([]);
+    // All taken: the cashiers stay listed, nothing owed.
+    const done = await today(owner);
+    expect(done.cashiers.map((c: any) => c.cash)).toEqual([0, 0]);
+    // A cashier with nothing in the system can still hand over bono money.
+    const extra = await as(control, A)(http().post("/api/cash-in/receive"))
+      .send({ cashier_id: c2, amount: 20, bonos: [{ name: "Tibs", count: 1, amount: 20 }] })
+      .expect(201);
+    expect(extra.body.data.record.system_cash).toBe(0);
+    expect(extra.body.data.record.difference).toBe(20);
   });
 
   it("the owner and the F&B manager see every handover and the money short", async () => {
     const h = await as(owner, A)(http().get("/api/cash-in/history")).expect(200);
-    expect(h.body.data.records).toHaveLength(3);
+    expect(h.body.data.records).toHaveLength(4);
     expect(h.body.data.system_cash).toBe(460);
-    expect(h.body.data.received).toBe(450);
-    expect(h.body.data.difference).toBe(-10);
+    expect(h.body.data.received).toBe(470);
+    expect(h.body.data.difference).toBe(10);
     const forFb = await as(fb, A)(http().get("/api/cash-in/history")).expect(200);
-    expect(forFb.body.data.received).toBe(450);
+    expect(forFb.body.data.received).toBe(470);
     // Other staff still can't.
     await as(cashierTok, A)(http().get("/api/cash-in/history")).expect(403);
     await as(cashierTok, A)(http().get("/api/cash-in/control-expenses")).expect(403);

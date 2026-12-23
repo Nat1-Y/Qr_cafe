@@ -96,6 +96,12 @@ export const waiterServices = {
   menu: {
     getCafeMenu: () => waiterApi.get("/menu/cafe"),
     getAll: (params?: Record<string, any>) => waiterApi.get("/menu", params),
+    // The owner's menu sections (Kitchen, Bar 1…), in the owner's order.
+    getSections: async (): Promise<any[]> => {
+      const res = await waiterApi.get<any>("/menu/main-categories");
+      const list = res.data?.data?.mainCategories ?? res.data?.mainCategories;
+      return Array.isArray(list) ? list : [];
+    },
   },
   tables: {
     getAll: () => waiterApi.get("/tables"),

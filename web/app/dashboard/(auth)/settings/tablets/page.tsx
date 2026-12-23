@@ -361,7 +361,7 @@ function useMenuPageSections(enabled: boolean): TabletSection[] | null {
         if (!here) return;
         const list = Array.isArray(all) ? all : [];
         const menu = Array.isArray(items) ? items : [];
-        const colors = sectionColors(list, menu);
+        const colors = sectionColors(list);
         const count: Record<string, number> = {};
         for (const it of menu) {
           const k = sectionKeyOf(it, list);

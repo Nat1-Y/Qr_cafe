@@ -3,18 +3,18 @@
 import React from "react";
 import { CheckIcon, PackageX } from "@/components/icons";
 import { cn } from "@/lib/utils";
-import { departmentColors } from "@/lib/ordering/department-colors";
 
 type Option = { id: string; label: string; count: number };
+type Section = Option & { color: string };
 
 interface OrderFiltersPanelProps {
   selectedMainCategory: string;
   onSelectMainCategory: (cat: string) => void;
-  mainCategories: Option[];
+  // The owner's sections, with their names and colours, in the owner's order.
+  mainCategories: Section[];
   selectedSubCategory: string;
   onSelectSubCategory: (cat: string) => void;
   subCategories: Option[];
-  showSubCategories: boolean;
   // Out-of-stock filter (only when the owner turned stock hints on and
   // at least one item is out).
   showStockFilter?: boolean;
@@ -50,15 +50,13 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
   selectedSubCategory,
   onSelectSubCategory,
   subCategories,
-  showSubCategories,
   showStockFilter = false,
   stockFilterActive = false,
   onToggleStockFilter,
   outOfStockCount = 0,
 }) => {
   const showMains = mainCategories.length > 1;
-  const colors = React.useMemo(() => departmentColors(mainCategories.map((c) => c.id)), [mainCategories]);
-  const subs = showSubCategories && subCategories.length > 1 ? [{ id: "all", label: "All", count: 0 }, ...subCategories] : [];
+  const subs = subCategories.length > 1 ? [{ id: "all", label: "All", count: 0 }, ...subCategories] : [];
 
   const stockChip = showStockFilter ? (
     <button
@@ -110,10 +108,10 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
           All
         </button>
         {mainCategories.map((c) => {
-          // Each department wears its own bold colour; the picked one gets a
+          // Each section wears its own bold colour; the picked one gets a
           // tick and a ring so it stands out from the rest.
           const on = selectedMainCategory === c.id;
-          const color = colors[c.id];
+          const color = c.color;
           return (
             <button
               key={c.id}
@@ -127,7 +125,7 @@ const OrderFiltersPanel: React.FC<OrderFiltersPanelProps> = ({
                 on ? "" : selectedMainCategory !== "all" && "opacity-75 hover:opacity-100",
               )}>
               {on ? <CheckIcon className="size-4" /> : null}
-              {pretty(c.label)}
+              {c.label}
             </button>
           );
         })}

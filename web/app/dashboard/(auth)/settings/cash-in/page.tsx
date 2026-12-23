@@ -3,25 +3,20 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-import { t } from "@/lib/i18n";
 import { toast } from "@/lib/i18n/toast";
-import { ChevronRightIcon, Loader2 } from "@/components/icons";
+import { ChevronRightIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
-import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
-import { clock } from "@/components/cash-in/cash-in-ui";
 import { CashIn, cashierName, type CashToday } from "@/lib/cash-in";
 import { formatETB } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
-import { cn } from "@/lib/utils";
 
-// Owner: Settings → Cash in. Turn the switch on after closing so the control
-// person can see each cashier's cash and take it. It turns off by itself when
-// all cash is taken (or after 12 hours). Every handover, money short and
-// expense he wrote is on the Control person page (also for the F&B manager).
+// Owner: Settings → Cash in. The control person's page is always open (no
+// switch any more); here the owner sees the cash still with each cashier.
+// Every handover, money short and expense he wrote is on the Control person
+// page (also for the F&B manager).
 export default function CashInSettingsPage() {
   const [today, setToday] = useState<CashToday | null>(null);
-  const [saving, setSaving] = useState(false);
 
   const loadToday = useCallback(async () => {
     try {
@@ -40,21 +35,7 @@ export default function CashInSettingsPage() {
     };
   }, [loadToday]);
 
-  async function flip(on: boolean) {
-    setSaving(true);
-    try {
-      await CashIn.setSwitch(on);
-      toast.success(on ? "The control person can see the cash now." : "Closed.");
-      await loadToday();
-    } catch (e) {
-      toast.error(friendlyError(e));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const on = !!today?.switch.on;
-  const waiting = today?.cashiers ?? [];
+  const waiting = (today?.cashiers ?? []).filter((c) => (c.cash ?? 0) > 0);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -63,28 +44,6 @@ export default function CashInSettingsPage() {
       {!today ? (
         <Skeleton className="h-28 rounded-card" />
       ) : (
-        <label
-          htmlFor="cash-switch"
-          className={cn(
-            "flex cursor-pointer items-center gap-4 rounded-card p-5 shadow-sm",
-            on ? "bg-success/10" : "bg-card",
-          )}>
-          <span className="min-w-0 flex-1 space-y-1">
-            <span className="block text-lg font-semibold">Control person can see the cash</span>
-            <span className="block text-sm text-muted-foreground">
-              {on
-                ? t("On since {time}. It turns off by itself when all cash is taken.", {
-                    time: today.switch.on_at ? clock(today.switch.on_at) : "",
-                  })
-                : "Turn this on after closing. Only cash is shown, never telebirr or the bank."}
-            </span>
-          </span>
-          {saving && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
-          <Switch id="cash-switch" checked={on} disabled={saving} onCheckedChange={flip} />
-        </label>
-      )}
-
-      {today?.switch.start_at && (
         <section className="space-y-3">
           <h2 className="text-base font-semibold">Cash with cashiers now</h2>
           {waiting.length ? (

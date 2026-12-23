@@ -45,6 +45,8 @@ import {
 export const CONTROL_ROLE = "control_person";
 /** The food & drinks manager: sees everything the control person writes, like the owner. */
 export const FB_ROLE = "fb_manager";
+/** Staff whose cash the control person takes (always listed on his page). */
+const CASHIER_ROLES = new Set(["cashier", "cafe_cashier"]);
 
 const rowsOf = <T>(res: unknown): T[] => ((res as { rows?: T[] })?.rows ?? []) as T[];
 
@@ -168,23 +170,45 @@ export class CashInService {
     return { taken, names, counts };
   }
 
-  /** Each cashier with cash still to hand over (biggest first). */
+  /**
+   * Every cashier of the branch (always, so the control person can always
+   * write the bono and the cash), plus anyone else with cash still to hand
+   * over. Cash still to hand over first, biggest first; then the rest by name.
+   */
   private async cashiers(exec: Exec, branchId: string, sw: CashSwitch, records: CashRecord[]) {
     if (!sw.start_at) return [];
     const { taken, names, counts } = await this.cashTaken(exec, branchId, sw.start_at);
     const owed = owedByCashier(taken, records);
     const last = lastHandover(records);
     const lastName = new Map(records.map((r) => [r.cashier_id, r.cashier_name]));
+    const staff = (await this.notes.staffOf(requireBusinessId(), branchId)).filter((p) => CASHIER_ROLES.has(p.role));
+    for (const p of staff) {
+      if (!owed.has(p.id)) owed.set(p.id, 0);
+      if (!names.has(p.id) && p.name) names.set(p.id, p.name);
+    }
+    const isStaff = new Set(staff.map((p) => p.id));
     return [...owed.entries()]
-      .filter(([, amount]) => amount > 0)
+      .filter(([id, amount]) => amount > 0 || isStaff.has(id))
       .map(([id, amount]) => ({
         cashier_id: id,
         name: names.get(id) ?? lastName.get(id) ?? null,
-        cash: amount,
+        cash: Math.max(0, amount),
         payments: counts.get(id) ?? 0,
         last_handover: last.get(id) ?? null,
       }))
-      .sort((a, b) => b.cash - a.cash);
+      .sort((a, b) => b.cash - a.cash || String(a.name ?? "").localeCompare(String(b.name ?? "")));
+  }
+
+  /**
+   * Cash counts from `start_at`, set once (the start of the first working day
+   * the page is used). Older branches already have it from the owner's switch.
+   */
+  private async ensureStart(exec: typeof db, branchId: string, sw: CashSwitch): Promise<CashSwitch> {
+    if (sw.start_at) return sw;
+    const tz = await resolveBranchTimezone(branchId);
+    const next = { ...sw, start_at: firstStart(new Date(), dayIn(tz), (day) => zonedDayBoundaryToUtc(day, tz, false)) };
+    await this.writeKey(exec, branchId, SWITCH_KEY, JSON.stringify(next));
+    return next;
   }
 
   private publicSwitch(sw: CashSwitch) {
@@ -193,23 +217,19 @@ export class CashInService {
   }
 
   /**
-   * The control person's page (and the owner's view of it). While the switch
-   * is off the control person gets no amounts at all. While it is on he sees
-   * the cashiers but NOT the system's cash (cash = null): he writes the bono
-   * lines and what he counted first, and sees the system's amount only in the
-   * answer to "I received it". The owner always sees the amounts.
+   * The control person's page (and the owner's view of it). It is always
+   * open: he sees every cashier but NOT the system's cash (cash = null): he
+   * writes the bono lines and what he counted first, and sees the system's
+   * amount only in the answer to "I received it". The owner always sees the
+   * amounts.
    */
   async today() {
     this.assertReceiver();
     const branchId = requireBranchId();
-    const sw = parseSwitch(await this.readKey(db, branchId, SWITCH_KEY));
+    const sw = await this.ensureStart(db, branchId, parseSwitch(await this.readKey(db, branchId, SWITCH_KEY)));
     const records = parseRecords(await this.readKey(db, branchId, RECORDS_KEY));
-    const open = switchIsOn(sw);
     const since = Date.now() - 24 * 3_600_000;
     const recent = records.filter((r) => Date.parse(r.at) >= since).reverse();
-    if (!open && !this.isOwner()) {
-      return { switch: this.publicSwitch(sw), cashiers: [], received: recent.map(withDiff) };
-    }
     const list = await this.cashiers(db, branchId, sw, records);
     return {
       switch: this.publicSwitch(sw),
@@ -246,14 +266,15 @@ export class CashInService {
           .values({ ...tenantInsert(), key, value: key === RECORDS_KEY ? "[]" : "{}" })
           .onConflictDoNothing();
       }
-      const sw = parseSwitch(await this.readKey(tx, branchId, SWITCH_KEY, true));
+      const sw = await this.ensureStart(
+        tx as unknown as typeof db,
+        branchId,
+        parseSwitch(await this.readKey(tx, branchId, SWITCH_KEY, true)),
+      );
       const records = parseRecords(await this.readKey(tx, branchId, RECORDS_KEY, true));
-      if (!this.isOwner() && !switchIsOn(sw)) {
-        throw new ForbiddenException("The owner has not opened today's cash yet.");
-      }
       const list = await this.cashiers(tx, branchId, sw, records);
       const row = list.find((c) => c.cashier_id === cashierId);
-      if (!row) throw new BadRequestException("This cashier has no cash to hand over.");
+      if (!row) throw new BadRequestException("This cashier was not found.");
 
       const record: CashRecord = {
         id: randomUUID(),
@@ -270,11 +291,7 @@ export class CashInService {
       };
       await this.writeKey(tx as unknown as typeof db, branchId, RECORDS_KEY, serializeRecords([...records, record]));
 
-      // Nobody has cash left: the switch goes off until the owner opens it again.
-      const left = list.filter((c) => c.cashier_id !== cashierId).length;
-      if (left === 0 && sw.on_at) {
-        await this.writeKey(tx as unknown as typeof db, branchId, SWITCH_KEY, JSON.stringify({ ...sw, on_at: null, on_by: null }));
-      }
+      const left = list.filter((c) => c.cashier_id !== cashierId && c.cash > 0).length;
       return { record: withDiff(record), all_done: left === 0 };
     });
 

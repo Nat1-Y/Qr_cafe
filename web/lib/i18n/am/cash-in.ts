@@ -10,6 +10,10 @@ export const cashIn: Record<string, string> = {
   "Cash in": "ካሽ ገቢ",
   "Take the cash from each cashier and put it in the safe.": "ከእያንዳንዱ ካሸር ካሹን ተቀብለው ካዝና ውስጥ ያስገቡ።",
   "Waiting for the owner": "ባለቤቱን በመጠበቅ ላይ",
+  "Choose a cashier. Write the bono and the cash you received.": "ካሸር ይምረጡ። ቦኖውን እና የተቀበሉትን ካሽ ይጻፉ።",
+  "All cashiers": "ሁሉም ካሸሮች",
+  "No cashiers yet. The owner adds cashiers in Staff.": "እስካሁን ካሸር የለም። ባለቤቱ ካሸሮችን በሰራተኞች ውስጥ ይጨምራል።",
+  "This cashier was not found.": "ይህ ካሸር አልተገኘም።",
   "After closing, the owner opens today's cash. Then you will see each cashier's cash here.":
     "ከተዘጋ በኋላ ባለቤቱ የዛሬውን ካሽ ይከፍታል። ከዚያ የእያንዳንዱን ካሸር ካሽ እዚህ ያያሉ።",
   "Look again": "እንደገና እይ",

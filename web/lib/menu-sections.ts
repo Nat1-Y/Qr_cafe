@@ -5,7 +5,6 @@
 // Pure functions only, so they are easy to test.
 
 import { departmentColors } from "@/lib/ordering/department-colors";
-import { normalizeMainCategory } from "@/lib/ordering/menu";
 
 export type MenuSection = {
   id?: string;
@@ -53,18 +52,50 @@ export function visibleSections(sections: MenuSection[], items: SectionedItem[])
 }
 
 /**
- * One bold colour per section: the same colour the waiter sees. The waiter's
- * screen hands out colours in the order sections first appear on the menu
- * (items that can be ordered), so this does the same. `items` must be in the
- * order the server sent them.
+ * One bold colour per section, from the owner's section list alone, so the
+ * owner's Menu page, the waiter's section buttons and the tablets page always
+ * show the same colour for the same section.
  */
-export function sectionColors(sections: MenuSection[], items: SectionedItem[]): Record<string, string> {
-  const order = items
-    .filter((it) => it.is_available !== false && (!it.type || it.type === "cafe"))
-    .map((it) => normalizeMainCategory(it.main_category || it.category));
-  const colors = departmentColors([...order, ...sections.map((s) => key(s.slug))]);
+export function sectionColors(sections: MenuSection[]): Record<string, string> {
+  const colors = departmentColors(sections.map((s) => key(s.slug)));
   const out: Record<string, string> = { [NO_SECTION]: NO_SECTION_COLOR };
   for (const s of sections) out[s.slug] = colors[key(s.slug)];
+  return out;
+}
+
+/** Sections made from the items alone, for when the section list can't be loaded. */
+export function sectionsFromItems(items: SectionedItem[]): MenuSection[] {
+  const out: MenuSection[] = [];
+  for (const it of items) {
+    const slug = looseKey(it.main_category);
+    if (!slug || out.some((s) => s.slug === slug)) continue;
+    const name = String(it.main_category).trim().replace(/[-_]+/g, " ");
+    out.push({ name: name.charAt(0).toUpperCase() + name.slice(1), slug });
+  }
+  return out;
+}
+
+export type WaiterSection = { id: string; label: string; count: number; color: string };
+
+/**
+ * The waiter's section buttons: the same sections as the owner's Menu page,
+ * with the same names, in the same order, in the same colours. Items with no
+ * section go last under "No section".
+ */
+export function waiterSections(sections: MenuSection[], items: SectionedItem[], noSectionLabel = "No section"): WaiterSection[] {
+  const colors = sectionColors(sections);
+  const count: Record<string, number> = {};
+  for (const it of items) {
+    const k = sectionKeyOf(it, sections);
+    count[k] = (count[k] ?? 0) + 1;
+  }
+  const out = visibleSections(sections, items).map((s) => ({
+    id: s.slug,
+    label: s.name,
+    count: count[s.slug] ?? 0,
+    color: colors[s.slug],
+  }));
+  if (count[NO_SECTION]) out.push({ id: NO_SECTION, label: noSectionLabel, count: count[NO_SECTION], color: NO_SECTION_COLOR });
   return out;
 }
 

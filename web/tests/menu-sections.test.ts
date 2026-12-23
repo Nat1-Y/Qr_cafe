@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { departmentColors } from "@/lib/ordering/department-colors";
 import {
   NO_SECTION,
   groupForSection,
   sectionColors,
+  sectionsFromItems,
+  waiterSections,
   sectionKeyOf,
   visibleSections,
   type MenuSection,
@@ -47,16 +48,37 @@ describe("visibleSections", () => {
 });
 
 describe("sectionColors", () => {
-  it("gives the colours the waiter sees", () => {
-    const items = [item("coffee"), item("old-bar", null, false), item("bar1"), item("kitchen1"), item("coffee")];
-    // The waiter's screen: sections in the order they appear, orderable items only.
-    const waiter = departmentColors(["coffee", "bar1", "kitchen1"]);
-    const owner = sectionColors(sections, items);
-    for (const slug of ["coffee", "bar1", "kitchen1"]) expect(owner[slug]).toBe(waiter[slug]);
-  });
   it("gives every section its own colour", () => {
-    const owner = sectionColors(sections, []);
+    const owner = sectionColors(sections);
     expect(new Set(Object.values(owner)).size).toBe(sections.length + 1);
+  });
+  it("does not depend on the items", () => {
+    expect(sectionColors(sections)).toEqual(sectionColors([...sections]));
+  });
+});
+
+describe("waiterSections", () => {
+  it("mirrors the owner's sections: names, order, colours", () => {
+    const items = [item("coffee"), item("bar1"), item("hot_drinks"), item("coffee")];
+    const colors = sectionColors(sections);
+    const got = waiterSections(sections, items);
+    expect(got.map((s) => s.label)).toEqual(["Kitchen1", "Bar1", "Coffee", "Hot drinks"]);
+    expect(got.map((s) => s.count)).toEqual([0, 1, 2, 1]);
+    for (const s of got) expect(s.color).toBe(colors[s.id]);
+  });
+  it("keeps an old section while it still has items", () => {
+    const got = waiterSections(sections, [item("old-bar")]);
+    expect(got.map((s) => s.id)).toContain("old-bar");
+  });
+  it("puts items without a section last", () => {
+    const got = waiterSections(sections, [item("nowhere")]);
+    expect(got.at(-1)).toMatchObject({ id: NO_SECTION, count: 1 });
+  });
+});
+
+describe("sectionsFromItems", () => {
+  it("makes one section per main_category", () => {
+    expect(sectionsFromItems([item("bar_2"), item("bar-2"), item("coffee")]).map((s) => s.slug)).toEqual(["bar-2", "coffee"]);
   });
 });
 

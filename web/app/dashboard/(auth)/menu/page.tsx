@@ -109,7 +109,7 @@ function MenuSections() {
     load();
   }, [load]);
 
-  const colors = useMemo(() => sectionColors(allSections, items), [allSections, items]);
+  const colors = useMemo(() => sectionColors(allSections), [allSections]);
   const sections = useMemo(() => visibleSections(allSections, items), [allSections, items]);
 
   // Every section's items, A–Z.

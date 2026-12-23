@@ -6,7 +6,7 @@ import LoadingSpinner from "@/components/waiter/LoadingSpinner";
 
 import { formatOrderNumber } from "@/lib/utils";
 import { cn } from "@/lib/utils";
-import { departmentColors, departmentTheme } from "@/lib/ordering/department-colors";
+import { departmentTheme } from "@/lib/ordering/department-colors";
 
 import { useWaiterCreateOrder } from "@/components/waiter/create-order/useWaiterCreateOrder";
 import OrderFiltersPanel from "@/components/waiter/create-order/OrderFiltersPanel";
@@ -48,7 +48,6 @@ export default function CreateOrderPage() {
     setIsMobileSummaryOpen,
     mappedMainCategories,
     mappedSubCategories,
-    isFastingCategory,
     addToOrder,
     removeFromOrder,
     updateQuantity,
@@ -73,10 +72,9 @@ export default function CreateOrderPage() {
     return map;
   }, [orderItems]);
 
-  // The picked department's colour, or none for "All". The same colours as
-  // the department chips, so the screen matches the chip that was tapped.
+  // Each section's colour: the same as its button and as the owner's Menu page.
   const deptColors = useMemo(
-    () => departmentColors((mappedMainCategories ?? []).map((c: { id: string }) => c.id)),
+    () => Object.fromEntries(mappedMainCategories.map((c) => [c.id, c.color])) as Record<string, string>,
     [mappedMainCategories],
   );
   // With colours turned off by the owner, only the section buttons keep their
@@ -190,7 +188,6 @@ export default function CreateOrderPage() {
             selectedSubCategory={selectedCategory}
             onSelectSubCategory={setSelectedCategory}
             subCategories={mappedSubCategories}
-            showSubCategories={isFastingCategory(selectedMainCategory)}
             showStockFilter={showAvailability && outOfStockCount > 0}
             stockFilterActive={stockFilter === "out"}
             onToggleStockFilter={() => setStockFilter(stockFilter === "out" ? "all" : "out")}
