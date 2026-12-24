@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import { t } from "@/lib/i18n";
 import { CheckCircle2, RefreshCw, XCircle } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +33,7 @@ export function WaiterQueueCard({
   tableFilter,
   onTableFilterChange,
   processing,
+  confirmAll,
   onPay,
   onCancel,
   onAddItems,
@@ -41,6 +43,8 @@ export function WaiterQueueCard({
   tableFilter: string;
   onTableFilterChange: (v: string) => void;
   processing: Set<string>;
+  /** The "Confirm all" button (it hides itself when the owner has it off). */
+  confirmAll?: ReactNode;
   onPay: (order: QueueOrder) => void;
   onCancel: (order: QueueOrder) => void;
   onAddItems: (order: QueueOrder) => void;
@@ -57,12 +61,15 @@ export function WaiterQueueCard({
         </CardAction>
       </CardHeader>
       <CardContent className="pt-4 space-y-3">
-        <SearchInput
-          placeholder="Show one table"
-          value={tableFilter}
-          onChange={(e) => onTableFilterChange(e.target.value)}
-          wrapperClassName="w-full sm:max-w-[12rem]"
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SearchInput
+            placeholder="Show one table"
+            value={tableFilter}
+            onChange={(e) => onTableFilterChange(e.target.value)}
+            wrapperClassName="w-full sm:max-w-[12rem]"
+          />
+          {confirmAll}
+        </div>
 
         {loading && orders.length === 0 ? (
           [...Array(3)].map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-card" />)

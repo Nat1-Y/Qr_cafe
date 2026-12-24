@@ -35,6 +35,8 @@ interface OrdersForPaymentPanelProps {
   onConfirmPayment: (order: any) => void;
   currentUserId?: string | number | null;
   currentUserRole?: string | null;
+  /** The "Confirm all" button (it hides itself when the owner has it off). */
+  confirmAll?: React.ReactNode;
   /** The order open in the charge panel, highlighted in the list. */
   selectedOrderId?: string | number | null;
 }
@@ -61,6 +63,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
   onConfirmPayment,
   currentUserId,
   currentUserRole,
+  confirmAll,
   selectedOrderId,
 }) => {
   const navigate = useNavigate();
@@ -121,6 +124,7 @@ export const OrdersForPaymentPanel: React.FC<OrdersForPaymentPanelProps> = ({
         <span className="rounded-full bg-highlight px-2.5 py-0.5 text-eyebrow text-highlight-foreground">
           {orders.length}
         </span>
+        <div className="ml-auto">{confirmAll}</div>
       </div>
 
       {/* One chip per table that has orders waiting */}

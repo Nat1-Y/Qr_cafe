@@ -9,11 +9,13 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/cashier/api", () => ({ cashierServices: api }));
 
+import { confirmableOrders } from "@/lib/cashier/queue";
 import {
   cancelOrder,
   checkCancelPin,
   fetchCancelPinRequired,
   fetchDeptList,
+  takeAllPayments,
   takePayment,
 } from "@/lib/cashier/settle";
 
@@ -63,6 +65,38 @@ describe("takePayment", () => {
     api.payments.create.mockResolvedValue({ data: {} });
     await takePayment({ kind: "whole", order }, "cash");
     expect(api.payments.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("confirm all", () => {
+  it("goes one by one, and one failure doesn't stop the rest", async () => {
+    api.payments.create
+      .mockResolvedValueOnce({ data: { payment: { id: "p1" } } })
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce({ data: { payment: { id: "p3" } } });
+    const progress: number[] = [];
+    const orders = ["a", "b", "c"].map((id) => ({ id, total_amount: 10 }));
+    expect(await takeAllPayments(orders, false, "telebirr", "u1", (n) => progress.push(n))).toEqual({ paid: 2, failed: 1 });
+    expect(progress).toEqual([1, 2, 3]);
+    expect(api.payments.create.mock.calls.map(([b]) => [b.order_id, b.payment_method])).toEqual([
+      ["a", "telebirr"], ["b", "telebirr"], ["c", "telebirr"],
+    ]);
+    expect(api.payments.confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it("takes only the cashier's own unpaid sections", async () => {
+    const department_dues = [
+      { department: "bar1", subtotal: 50, settled: false },
+      { department: "kitchen", subtotal: 90, settled: true },
+    ];
+    expect(await takeAllPayments([{ ...order, department_dues }], true, "cash", "u1")).toEqual({ paid: 1, failed: 0 });
+    expect(api.payments.settleDepartment.mock.calls.map(([b]) => b.department)).toEqual(["bar1"]);
+    expect(api.payments.create).not.toHaveBeenCalled();
+  });
+
+  it("leaves out guest orders nobody accepted yet", () => {
+    const waiting = { id: "q", meta: { awaiting_accept: true } };
+    expect(confirmableOrders([order, waiting, { id: "r", meta: {} }]).map((o) => o.id)).toEqual(["o1", "r"]);
   });
 });
 

@@ -1,6 +1,6 @@
 // The cashier's money actions, shared by the Till and Waiters pages.
 import { cashierServices } from "@/lib/cashier/api";
-import type { QueueOrder, SettleTask } from "@/lib/cashier/queue";
+import { buildSettleTasks, type QueueOrder, type SettleTask } from "@/lib/cashier/queue";
 
 type AnyRes = { data?: { data?: Record<string, unknown> } & Record<string, unknown> } | undefined;
 
@@ -35,6 +35,44 @@ export async function takePayment(task: SettleTask, method: string, userId?: str
   const payment = (createRes?.data?.data?.payment ?? createRes?.data?.payment) as { id?: string } | undefined;
   if (payment?.id) {
     await cashierServices.payments.confirm(payment.id, { processed_by: userId });
+  }
+}
+
+/**
+ * "Confirm all": take what is left on each order, one after another (not all at
+ * once, so the server isn't flooded). An order that fails doesn't stop the rest.
+ */
+export async function takeAllPayments(
+  orders: QueueOrder[],
+  bySection: boolean,
+  method: string,
+  userId?: string,
+  onProgress?: (done: number) => void,
+): Promise<{ paid: number; failed: number }> {
+  let paid = 0;
+  let failed = 0;
+  for (const order of orders) {
+    try {
+      for (const task of buildSettleTasks([order], bySection)) await takePayment(task, method, userId);
+      paid += 1;
+    } catch {
+      failed += 1;
+    }
+    onProgress?.(paid + failed);
+  }
+  return { paid, failed };
+}
+
+/** May cashiers confirm all at once? Null when the server can't be reached. */
+export async function fetchConfirmAllOn(): Promise<boolean | null> {
+  try {
+    const res = (await cashierServices.settings.getConfirmAll()) as AnyRes;
+    const payload = (res?.data ?? res) as
+      | { data?: { cashier_confirm_all?: unknown }; cashier_confirm_all?: unknown }
+      | undefined;
+    return (payload?.data?.cashier_confirm_all ?? payload?.cashier_confirm_all) === true;
+  } catch {
+    return null;
   }
 }
 

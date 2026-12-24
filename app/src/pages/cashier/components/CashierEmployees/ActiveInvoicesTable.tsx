@@ -30,6 +30,8 @@ interface ActiveInvoicesTableProps {
   openProcessPaymentConfirm: (order: any) => void;
   formatCurrency: (val: any) => string;
   pendingSettleTotal: number;
+  /** The "Confirm all" button (it hides itself when the owner has it off). */
+  confirmAll?: React.ReactNode;
 }
 
 export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
@@ -42,7 +44,8 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
   processingOrders,
   openProcessPaymentConfirm,
   formatCurrency,
-  pendingSettleTotal
+  pendingSettleTotal,
+  confirmAll
 }) => {
   return (
     <Card className="flex flex-col overflow-hidden">
@@ -51,9 +54,12 @@ export const ActiveInvoicesTable: React.FC<ActiveInvoicesTableProps> = ({
           <CardTitle>Waiting for payment</CardTitle>
           <CardDescription>This waiter's served orders.</CardDescription>
         </div>
-        <span className="shrink-0 rounded-full bg-highlight px-2.5 py-0.5 text-eyebrow text-highlight-foreground">
-          {ordersForPaymentSorted.length} {ordersForPaymentSorted.length === 1 ? 'order' : 'orders'}
-        </span>
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="rounded-full bg-highlight px-2.5 py-0.5 text-eyebrow text-highlight-foreground">
+            {ordersForPaymentSorted.length} {ordersForPaymentSorted.length === 1 ? 'order' : 'orders'}
+          </span>
+          {confirmAll}
+        </div>
       </CardHeader>
 
       {tableSummaries.length > 0 && (

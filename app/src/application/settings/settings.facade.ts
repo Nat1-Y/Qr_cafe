@@ -85,4 +85,5 @@ export class SettingsFacade {
   // Owner-configured from the web dashboard only — read-only here.
   getLocalCancellationPrintSettings = () =>
     this.adapter.getLocalCancellationPrintSettings();
+  getLocalConfirmAllSettings = () => this.adapter.getLocalConfirmAllSettings();
 }

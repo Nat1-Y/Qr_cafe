@@ -33,6 +33,7 @@ import { localDay, type QueueOrder } from "@/lib/cashier/queue";
 import { cancelOrder, takePayment } from "@/lib/cashier/settle";
 import { useCancelPinRequired } from "@/components/cashier/queue/hooks";
 import { PaymentMethodPicker } from "@/components/cashier/queue/PaymentMethodPicker";
+import { ConfirmAll } from "@/components/cashier/queue/ConfirmAll";
 import { CancelOrderDialog } from "@/components/cashier/queue/CancelOrderDialog";
 import { WaiterPicker, type Employee } from "@/components/cashier/waiters/WaiterPicker";
 import { WaiterQueueCard } from "@/components/cashier/waiters/WaiterQueueCard";
@@ -302,6 +303,15 @@ export default function CashierEmployeesPage() {
           tableFilter={tableFilter}
           onTableFilterChange={setTableFilter}
           processing={processing}
+          confirmAll={
+            <ConfirmAll
+              orders={visibleQueue}
+              bySection={false}
+              title={selectedEmployee?.full_name || ""}
+              userId={user?.id}
+              onDone={refresh}
+            />
+          }
           onPay={(order) => {
             setConfirmMethod("cash");
             setConfirmOrder(order);

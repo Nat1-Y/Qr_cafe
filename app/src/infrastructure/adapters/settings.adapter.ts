@@ -887,6 +887,20 @@ export const settingsAdapter = {
     }
   },
 
+  /** Owner switch "Cashiers can confirm all at once" (web dashboard, Order
+   * rules), from this till's copy so it also works with no internet. Off
+   * unless the owner turned it on. */
+  getLocalConfirmAllSettings: async (): Promise<{ cashier_confirm_all: boolean }> => {
+    try {
+      const db = await getLocalDb();
+      const rows = await db.select().from(localDbTables.systemSettings as any);
+      const row = rows.find((r: any) => r.key === "cashier_confirm_all");
+      return { cashier_confirm_all: row?.value === "true" };
+    } catch {
+      return { cashier_confirm_all: false };
+    }
+  },
+
   // ── Printer Department Routing ────────────────────────────────────────────────
 
   /** Read the cached printer routing map from the local system-settings KV. */

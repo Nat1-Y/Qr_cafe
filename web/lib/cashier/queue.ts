@@ -76,6 +76,13 @@ export function buildSettleTasks(orders: QueueOrder[], bySection: boolean): Sett
   return tasks;
 }
 
+/**
+ * Orders "Confirm all" may take: not a guest's phone order that still waits
+ * for a cashier to accept it (the kitchen has not got it yet).
+ */
+export const confirmableOrders = (orders: QueueOrder[]): QueueOrder[] =>
+  orders.filter((o) => o.meta?.awaiting_accept !== true);
+
 export function settleTotal(tasks: SettleTask[]): number {
   return tasks.reduce((sum, t) => sum + settleAmount(t), 0);
 }

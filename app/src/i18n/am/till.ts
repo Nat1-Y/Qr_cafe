@@ -96,8 +96,6 @@ export const till: Record<string, string> = {
   "Table {n}": "ጠረጴዛ {n}",
   "{amount} to pay": "የሚከፈል {amount}",
   "Every order shown": "የሚታዩት ኦርደሮች በሙሉ",
-  "{n} order will be marked paid. You can't undo this.": "{n} ኦርደር እንደተከፈለ ይመዘገባል። ይህን መመለስ አይቻልም።",
-  "{n} orders will be marked paid. You can't undo this.": "{n} ኦርደሮች እንደተከፈሉ ይመዘገባሉ። ይህን መመለስ አይቻልም።",
   "Each order is saved as paid with {selectedMethodLabel}.": "እያንዳንዱ ኦርደር በ{selectedMethodLabel} እንደተከፈለ ይመዘገባል።",
   "New QR order #{n} · Table {table}": "አዲስ የQR ኦርደር #{n} · ጠረጴዛ {table}",
   "no waiter": "ዌይተር የለም",

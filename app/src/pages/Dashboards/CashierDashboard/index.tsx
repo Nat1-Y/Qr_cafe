@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -19,6 +20,8 @@ import { PrintFailureBanner } from './components/PrintFailureBanner';
 import { QrAssistAlerts } from '@/components/qr/QrOrderBits';
 import { OrdersForPaymentPanel } from './components/OrdersForPaymentPanel';
 import { useEffect } from 'react';
+import { ConfirmAll } from '@/pages/cashier/components/ConfirmAll';
+import { syncEngine } from '@/infrastructure/sync/sync-engine';
 import { ModalSection } from './components/ModalSection';
 import { ChargeOrderPanel } from './modals/ConfirmCashPaymentModal';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -276,6 +279,18 @@ const CashierDashboard = () => {
           onConfirmPayment={openProcessPaymentConfirm}
           currentUserId={user?.id}
           currentUserRole={user?.role}
+          confirmAll={
+            <ConfirmAll
+              orders={visibleOrders}
+              title={tableNumberFilter ? t('Table {n}', { n: tableNumberFilter }) : t('All tables')}
+              userId={user?.id}
+              onStart={() => setShowConfirmProcessPaymentModal(false)}
+              onDone={() => {
+                refreshDashboardData();
+                syncEngine.notifyListeners();
+              }}
+            />
+          }
           selectedOrderId={showDockedCharge ? confirmProcessPaymentOrder?.id : null}
         />
 

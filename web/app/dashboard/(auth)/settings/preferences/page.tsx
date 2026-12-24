@@ -198,6 +198,16 @@ const RULES: Rule[] = [
       Settings.updateWaiterReceipts({ waiter_receipts: enabled }),
   },
   {
+    key: "cashier_confirm_all",
+    title: "Cashiers can confirm all at once",
+    description:
+      "When on, cashiers see a Confirm all button that marks every order on their screen as paid. When off, they confirm orders one by one. Off at first.",
+    load: () =>
+      Settings.cashierConfirmAll().then((d) => d.cashier_confirm_all === true),
+    save: (enabled) =>
+      Settings.updateCashierConfirmAll({ cashier_confirm_all: enabled }),
+  },
+  {
     key: "allow_cashier_manage_org_orders",
     title: "Cashiers can take company account orders",
     description:

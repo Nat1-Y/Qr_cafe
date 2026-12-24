@@ -461,6 +461,34 @@ export class SettingsController {
     return { status: "success", data };
   }
 
+  @ApiOperation({ summary: "Get whether cashiers may confirm all payments at once" })
+  @ForAnyStaff()
+  @Get("system/cashier-confirm-all")
+  async getCashierConfirmAllSettings(
+    @Headers("x-app-client") appClient: string,
+  ) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    const data = await this.settingsService.getCashierConfirmAllSettings();
+    return { status: "success", data };
+  }
+
+  @ApiOperation({ summary: "Let cashiers confirm all payments at once, or not (admin)" })
+  @Put("system/cashier-confirm-all")
+  async updateCashierConfirmAllSettings(
+    @Headers("x-app-client") appClient: string,
+    @Body() body: { cashier_confirm_all: boolean },
+  ) {
+    if (appClient !== "tauri-pos-app") {
+      throw new ForbiddenException("You can't do this.");
+    }
+    const data = await this.settingsService.updateCashierConfirmAllSettings({
+      cashier_confirm_all: Boolean(body.cashier_confirm_all),
+    });
+    return { status: "success", data };
+  }
+
   @ApiOperation({ summary: "Get inventory item ids exposed to waiters" })
   @ForAnyStaff()
   @Get("system/waiter-visible-inventory")

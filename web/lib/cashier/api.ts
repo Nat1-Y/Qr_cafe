@@ -161,6 +161,8 @@ export const cashierServices = {
     // Whether this branch requires a password to cancel an order.
     getCancelPasswordStatus: () =>
       cashierApi.get("/settings/system/cancel-password"),
+    // Owner switch (Order rules page): may cashiers confirm all at once?
+    getConfirmAll: () => cashierApi.get("/settings/system/cashier-confirm-all"),
     // Validate a typed cancel password against the branch's stored hash.
     verifyCancelPassword: (cancel_password: string) =>
       cashierApi.post("/settings/system/cancel-password/verify", {

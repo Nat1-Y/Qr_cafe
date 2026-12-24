@@ -440,6 +440,18 @@ export class SettingsService {
     return { waiter_receipts: data.waiter_receipts };
   }
 
+  // Owner switch: may cashiers confirm every payment on their screen at once?
+  // Off unless the owner turned it on: normally each order is confirmed alone.
+  async getCashierConfirmAllSettings(): Promise<{ cashier_confirm_all: boolean }> {
+    const raw = await this.getSystemSetting("cashier_confirm_all");
+    return { cashier_confirm_all: raw === "true" };
+  }
+
+  async updateCashierConfirmAllSettings(data: { cashier_confirm_all: boolean }): Promise<{ cashier_confirm_all: boolean }> {
+    await this.setSystemSetting("cashier_confirm_all", data.cashier_confirm_all ? "true" : "false");
+    return { cashier_confirm_all: data.cashier_confirm_all };
+  }
+
   // Per-branch list of inventory item ids the owner has chosen to expose to
   // waiters (e.g. on the sign-in page's Inventory tab). Stored as a single
   // JSON array under one key, mirroring role_history_lookback below.

@@ -30,6 +30,7 @@ vi.mock('@/infrastructure/database/local-db-query', () => {
   }
 })
 
+import { confirmAllOrders } from '@/lib/confirm-all'
 import { paymentsAdapter } from '@/infrastructure/adapters/payments.adapter'
 import { ordersForMe, ordersToPay } from '@/infrastructure/adapters/cashier-sections'
 
@@ -127,5 +128,34 @@ describe('taking payment for some sections on the till', () => {
     signInFor()
     expect((await paymentsAdapter.getAll(undefined, { localOnly: true })).data.data.payments).toHaveLength(2)
     expect(await ordersForMe([order()])).toEqual([order()])
+  })
+})
+
+describe('confirm all with real payments', () => {
+  const confirmAll = async () => {
+    const list = await ordersToPay([...db.orders.values()].filter((o: any) => o.payment_status !== 'paid'))
+    return confirmAllOrders(list as any[], async (o) => {
+      const res = await paymentsAdapter.create({ order_id: o.id, amount: o.total_amount, payment_method: 'cash', status: 'paid', processed_by: 'c1' })
+      await paymentsAdapter.confirm(res.data.data.payment.id, { processed_by: 'c1' })
+    })
+  }
+  beforeEach(() => {
+    db.orders.set('o2', { ...order(), id: 'o2', total_amount: 60, items: [{ main_category: 'coffee', subtotal: 60 }] })
+  })
+
+  it('a section cashier takes only their part of every order, once', async () => {
+    signInFor('coffee')
+    expect(await confirmAll()).toEqual({ paid: 2, failed: 0 })
+    expect(payments().map((p) => [p.order_id, p.amount])).toEqual([['o1', 60], ['o2', 60]])
+    expect(order().payment_status).toBe('pending')
+    await confirmAll()
+    expect(payments()).toHaveLength(2)
+  })
+
+  it('the main cashier closes every order', async () => {
+    signInFor()
+    expect(await confirmAll()).toEqual({ paid: 2, failed: 0 })
+    expect(payments().map((p) => p.amount)).toEqual([290, 60])
+    expect([...db.orders.values()].map((o: any) => o.payment_status)).toEqual(['paid', 'paid'])
   })
 })

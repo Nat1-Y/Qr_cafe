@@ -105,6 +105,8 @@ export const settings: Record<string, string> = {
   "When on, waiters see their order history, orders today, money still to pay and their wallet. When off, waiters only see the menu, send orders and change their PIN.": "ሲበራ ዌይተሮች የኦርደር ታሪካቸውን፣ የዛሬ ኦርደራቸውን፣ ገና የሚከፈለውን ብርና ዋሌታቸውን ያያሉ። ሲጠፋ ዌይተሮች ሜኑ ማየት፣ ኦርደር መላክና ፒናቸውን መቀየር ብቻ ይችላሉ።",
   "Waiters send bank receipts": "ዌይተሮች የባንክ ደረሰኝ ይላኩ",
   "When on, waiters add their bank accounts, verify transfer receipts and send them to you, and your Waiters page shows each waiter's receipts and money left to send. When off, waiters don't see any of this and the Waiters page shows earnings from orders.": "ሲበራ ዌይተሮች የባንክ አካውንታቸውን ያስገባሉ፣ የዝውውር ደረሰኞችን ያረጋግጣሉ እና ወደ እርስዎ ይልካሉ፤ የዌይተሮች ገጽዎም የእያንዳንዱን ዌይተር ደረሰኞችና ገና የሚላከውን ብር ያሳያል። ሲጠፋ ዌይተሮች ይህን ምንም አያዩም፤ የዌይተሮች ገጽም ከኦርደር የተገኘውን ገቢ ያሳያል።",
+  "Cashiers can confirm all at once": "ካሸሮች ሁሉንም በአንዴ ማረጋገጥ ይችላሉ",
+  "When on, cashiers see a Confirm all button that marks every order on their screen as paid. When off, they confirm orders one by one. Off at first.": "ሲበራ ካሸሮች «ሁሉንም አረጋግጥ» የሚል ቁልፍ ያያሉ፤ ሲነኩት ስክሪናቸው ላይ ያሉት ኦርደሮች በሙሉ እንደተከፈሉ ይመዘገባል። ሲጠፋ ኦርደሮችን አንድ በአንድ ያረጋግጣሉ። መጀመሪያ ላይ ጠፍቷል።",
   "Cashiers can take company account orders": "ካሸሮች የድርጅት አካውንት ኦርደር መቀበል ይችላሉ",
   "When on, cashiers (not only managers) can take and pay company account orders.": "ሲበራ ማናጀሮች ብቻ ሳይሆኑ ካሸሮችም የድርጅት አካውንት ኦርደር መቀበልና ማስከፈል ይችላሉ።",
   "Print cashier receipt": "የካሸር ደረሰኝ አትም",

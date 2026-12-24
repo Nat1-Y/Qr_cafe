@@ -11,6 +11,8 @@ import { EmployeeSelectView } from './components/CashierEmployees/EmployeeSelect
 import { EmployeeStatsGrid } from './components/CashierEmployees/EmployeeStatsGrid';
 import { ActiveInvoicesTable } from './components/CashierEmployees/ActiveInvoicesTable';
 import { CheckoutTimeline } from './components/CashierEmployees/CheckoutTimeline';
+import { ConfirmAll } from './components/ConfirmAll';
+import { t } from '@/i18n';
 import ConfirmCashPaymentModal from '@/pages/Dashboards/CashierDashboard/modals/ConfirmCashPaymentModal';
 
 const RANGE_LABELS: Record<string, string> = {
@@ -47,6 +49,8 @@ const CashierEmployees = () => {
     handleProcessPaymentNo,
     handleProcessPaymentYes,
     pendingSettleTotal,
+    userId,
+    reloadEmployee,
     formatOrderItemsPreview,
     formatCurrency
   } = useCashierEmployeesData();
@@ -113,6 +117,16 @@ const CashierEmployees = () => {
             openProcessPaymentConfirm={openProcessPaymentConfirm}
             formatCurrency={formatCurrency}
             pendingSettleTotal={pendingSettleTotal}
+            confirmAll={
+              <ConfirmAll
+                orders={ordersForPaymentSorted}
+                title={[selectedEmployee?.full_name, selectedTable && t('Table {n}', { n: selectedTable })]
+                  .filter(Boolean)
+                  .join(' · ')}
+                userId={userId}
+                onDone={reloadEmployee}
+              />
+            }
           />
 
           {/* Right: Recent Orders timeline tracker */}

@@ -1,6 +1,6 @@
 "use client";
 import { getLang, switchLang } from "@/lib/i18n";
-import { tn } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -49,6 +49,7 @@ import { cancelOrder, takePayment } from "@/lib/cashier/settle";
 import { useCancelPinRequired, useDeptLabels } from "@/components/cashier/queue/hooks";
 import { QueueOrderRow } from "@/components/cashier/queue/QueueOrderRow";
 import { ChargeBody } from "@/components/cashier/queue/ChargeBody";
+import { ConfirmAll } from "@/components/cashier/queue/ConfirmAll";
 import { CancelOrderDialog } from "@/components/cashier/queue/CancelOrderDialog";
 import { NotificationBell } from "@/components/notify/notification-bell";
 import { getCashierToken } from "@/lib/cashier/auth";
@@ -226,8 +227,7 @@ export default function CashierQueuePage() {
     [orders, selectedTable],
   );
 
-  // What the selected table still has to pay, to tell the guest. Each order is
-  // paid on its own; there is no "pay all".
+  // What the selected table still has to pay, to tell the guest.
   const tableTotal = useMemo(
     () => settleTotal(buildSettleTasks(filteredOrders, isAttached)),
     [filteredOrders, isAttached],
@@ -418,6 +418,19 @@ export default function CashierQueuePage() {
             <span className="rounded-full bg-highlight px-2.5 py-0.5 text-eyebrow text-highlight-foreground">
               {orders.length}
             </span>
+            <div className="ml-auto">
+              <ConfirmAll
+                orders={filteredOrders}
+                bySection={isAttached}
+                title={selectedTable == null ? t("All tables") : t("Table {n}", { n: selectedTable })}
+                userId={user?.id}
+                onStart={() => setConfirmTarget(null)}
+                onDone={() => {
+                  loadQueue(false);
+                  loadPayments();
+                }}
+              />
+            </div>
           </div>
 
           {tableSummaries.length > 1 ? (

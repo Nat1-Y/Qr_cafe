@@ -185,6 +185,12 @@ export const server: Record<string, string> = {
   // Menu, recipes
   "Enter a category name.": "የምድብ ስም ያስገቡ።",
   "Enter a section name.": "የክፍል ስም ያስገቡ።",
+  "Section saved": "ክፍሉ ተቀምጧል",
+  "Section deleted": "ክፍሉ ጠፍቷል",
+  "We couldn't find that section.": "ያንን ክፍል አላገኘንም።",
+  "The section name is too long.": "የክፍሉ ስም በጣም ረጅም ነው።",
+  "This section still has items. Move them or delete them first.": "ይህ ክፍል አሁንም አይነቶች አሉት። መጀመሪያ ያዛውሯቸው ወይም ያጥፏቸው።",
+  "Pick another section for the items.": "ለአይነቶቹ ሌላ ክፍል ይምረጡ።",
   "We couldn't find that recipe.": "ያንን ሪሲፒ አላገኘነውም።",
   "Pick where the stock comes from.": "ክምችቱ ከየት እንደሚመጣ ይምረጡ።",
   "Pick the store location for this recipe.": "ለዚህ ሪሲፒ የስቶር ቦታ ይምረጡ።",

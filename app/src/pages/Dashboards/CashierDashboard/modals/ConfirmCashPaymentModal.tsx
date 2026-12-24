@@ -47,7 +47,7 @@ interface ConfirmCashPaymentModalProps extends ChargeOrderProps {
 
 // Loads the active payment methods whenever the charge UI is showing, and
 // falls back to the first active one if the current choice isn't available.
-function usePaymentMethods(
+export function usePaymentMethods(
   active: boolean,
   paymentMethod: string,
   setPaymentMethod: (method: string) => void,
@@ -81,6 +81,47 @@ function usePaymentMethods(
 
   return { paymentMethods, loadingMethods };
 }
+
+/** "Paid with": one button per payment type of the café. */
+export const PaymentMethodPills: React.FC<{
+  paymentMethods: PaymentMethodOption[];
+  loadingMethods: boolean;
+  paymentMethod: string;
+  setPaymentMethod: (method: string) => void;
+  disabled: boolean;
+}> = ({ paymentMethods, loadingMethods, paymentMethod, setPaymentMethod, disabled }) => (
+  <div>
+    <p className="mb-2 text-sm font-medium text-foreground">Paid with</p>
+    {loadingMethods && paymentMethods.length === 0 ? (
+      <div className="flex gap-2">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-10 w-24 animate-pulse rounded-full bg-muted" />
+        ))}
+      </div>
+    ) : paymentMethods.length === 0 ? (
+      <p className="text-meta text-muted-foreground">No payment types are set up yet.</p>
+    ) : (
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Paid with">
+        {paymentMethods.map((method) => {
+          const selected = method.name === paymentMethod;
+          return (
+            <Button
+              key={method.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              variant={selected ? 'selected' : 'outline'}
+              disabled={disabled}
+              onClick={() => setPaymentMethod(method.name)}
+            >
+              {method.display_name}
+            </Button>
+          );
+        })}
+      </div>
+    )}
+  </div>
+);
 
 const orderTitle = (order: OrderRow | null | undefined) => {
   if (!order) return '';
@@ -144,37 +185,13 @@ const ChargeOrderBody: React.FC<
         </div>
       </div>
 
-      <div>
-        <p className="mb-2 text-sm font-medium text-foreground">Paid with</p>
-        {loadingMethods && paymentMethods.length === 0 ? (
-          <div className="flex gap-2">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-10 w-24 animate-pulse rounded-full bg-muted" />
-            ))}
-          </div>
-        ) : paymentMethods.length === 0 ? (
-          <p className="text-meta text-muted-foreground">No payment types are set up yet.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Paid with">
-            {paymentMethods.map((method) => {
-              const selected = method.name === paymentMethod;
-              return (
-                <Button
-                  key={method.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  variant={selected ? 'selected' : 'outline'}
-                  disabled={busy}
-                  onClick={() => setPaymentMethod(method.name)}
-                >
-                  {method.display_name}
-                </Button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      <PaymentMethodPills
+        paymentMethods={paymentMethods}
+        loadingMethods={loadingMethods}
+        paymentMethod={paymentMethod}
+        setPaymentMethod={setPaymentMethod}
+        disabled={busy}
+      />
     </div>
   );
 };

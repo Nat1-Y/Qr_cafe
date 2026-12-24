@@ -101,6 +101,25 @@ describe("Roles", () => {
     await as(waiter)(http().put("/api/settings/system/cancel-password")).send({ cancel_password: "1234" }).expect(403);
   });
 
+  it("cashiers confirm all at once only when the owner turned it on", async () => {
+    const path = "/api/settings/system/cashier-confirm-all";
+    const read = async () => (await as(cashier)(http().get(path)).expect(200)).body.data.cashier_confirm_all;
+    expect(await read()).toBe(false);
+    await as(cashier)(http().put(path)).send({ cashier_confirm_all: true }).expect(403);
+    expect(await read()).toBe(false);
+    await as(owner)(http().put(path)).send({ cashier_confirm_all: true }).expect(200);
+    expect(await read()).toBe(true);
+    // The till reads every switch in one go, with only its device token.
+    const all = await http()
+      .get("/api/settings/system/all")
+      .set("X-Device-Token", A.deviceToken)
+      .set("X-App-Client", "tauri-pos-app")
+      .expect(200);
+    expect(all.body.data.settings).toContainEqual({ key: "cashier_confirm_all", value: "true" });
+    await as(owner)(http().put(path)).send({ cashier_confirm_all: false }).expect(200);
+    expect(await read()).toBe(false);
+  });
+
   it("saving everything on still keeps the money closed for a waiter", async () => {
     const res = await as(owner)(http().put("/api/role-permissions/cafe_waiter"))
       .send({ permissions: await everythingOn() })

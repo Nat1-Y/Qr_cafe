@@ -564,6 +564,14 @@ export const useCashierEmployeesData = () => {
 
   const formatCurrency = formatETB;
 
+  /** Read this waiter's lists and numbers again (after "Confirm all"). */
+  const reloadEmployee = () => {
+    if (!selectedEmployeeId) return;
+    fetchEmployeeData(selectedEmployeeId).catch((err) => {
+      console.error("Reload after confirm all error:", err);
+    });
+  };
+
   return {
     loading,
     employees,
@@ -592,6 +600,8 @@ export const useCashierEmployeesData = () => {
     handleProcessPaymentYes,
     handleProcessPayment,
     pendingSettleTotal,
+    userId: user?.id,
+    reloadEmployee,
     formatOrderItemsPreview,
     formatCurrency,
   };
