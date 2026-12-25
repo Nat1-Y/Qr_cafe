@@ -1,6 +1,6 @@
 /**
- * The customer's number: a big plain number on otherwise blank paper, counted
- * 1, 2, 3… for each order that prints one, starting again from 1 every day.
+ * The customer's number: a plain number with a thank-you under it and nothing
+ * else, counted 1, 2, 3… for each order that prints one, from 1 every day.
  * It is separate from the branch's order number, which also counts orders that
  * never print a customer paper (coffee only, for example).
  *

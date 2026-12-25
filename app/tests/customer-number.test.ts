@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { findCustomerNumber, takeCustomerNumber } from '@/infrastructure/printing/customer-number'
 import { isNumberOnly } from '@/infrastructure/printing/printer-config'
+import { customerNumberBlocks } from '@/utils/receiptImage'
 
 const store = new Map<string, string>()
 globalThis.localStorage = {
@@ -35,6 +36,15 @@ describe('customer number', () => {
     takeCustomerNumber('a', 'order:a', today)
     expect(takeCustomerNumber('a', 'addition:1', today).source).toBe('order:a')
     expect(findCustomerNumber('never')).toBeNull()
+  })
+})
+
+describe('customer paper', () => {
+  it('has only the number and a thank-you in Amharic', () => {
+    expect(customerNumberBlocks(7)).toEqual([
+      { kind: 'number', text: '7' },
+      { kind: 'title', text: 'ስለመጡ እናመሰግናለን' },
+    ])
   })
 })
 

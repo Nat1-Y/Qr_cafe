@@ -50,7 +50,7 @@ import {
 } from "@/shared/utils/serverTime";
 import { checkOrderInventoryAvailability } from "@/application/inventory/order-inventory.service";
 import { settingsAdapter } from "@/infrastructure/adapters/settings.adapter";
-import { renderReceiptImages, ReceiptBlock } from "@/utils/receiptImage";
+import { customerNumberBlocks, renderReceiptImages, ReceiptBlock } from "@/utils/receiptImage";
 import {
   isQrOrder,
   pickTicketPrinter,
@@ -91,7 +91,7 @@ const DEFAULT_TABLE_COLUMN_ALIGNS: ("left" | "right")[] = ["left", "right"];
 
 // Kitchen ticket lines: quantity and item name each centered within their column,
 // matching the centered header/meta lines on the rest of the ticket.
-const ORDER_TICKET_COLUMN_WIDTHS = [9, 39];
+const ORDER_TICKET_COLUMN_WIDTHS = [11, 37];
 const ORDER_TICKET_COLUMN_ALIGNS: ("left" | "right" | "center")[] = [
   "center",
   "center",
@@ -2086,7 +2086,7 @@ const ordersAdapterImpl = {
       headerLabel: string,
       showPrices: boolean,
     ): ReceiptBlock[] => {
-      const colWidths = showPrices ? [9, 28, 11] : ORDER_TICKET_COLUMN_WIDTHS;
+      const colWidths = showPrices ? [11, 26, 11] : ORDER_TICKET_COLUMN_WIDTHS;
       const colAligns: ("left" | "right" | "center")[] = showPrices
         ? ["center", "left", "right"]
         : ORDER_TICKET_COLUMN_ALIGNS;
@@ -2252,11 +2252,11 @@ const ordersAdapterImpl = {
             skippedDepartments.push(`${dept} (${station.label || "station"})`);
             continue;
           }
-          // The customer's paper: blank, with only their number.
+          // The customer's paper: only their number and a thank-you.
           if (isNumberOnly(station)) {
             const { n } = takeCustomerNumber(order.id, `order:${order.id}`);
             await queueTicket(
-              [{ kind: "number", text: String(n) }],
+              customerNumberBlocks(n),
               pick.printer,
               station.copies,
               getTicketPaperSize(dept, station),
@@ -2397,7 +2397,7 @@ const ordersAdapterImpl = {
       headerLabel: string,
       showPrices: boolean,
     ): ReceiptBlock[] => {
-      const colWidths = showPrices ? [9, 28, 11] : ORDER_TICKET_COLUMN_WIDTHS;
+      const colWidths = showPrices ? [11, 26, 11] : ORDER_TICKET_COLUMN_WIDTHS;
       const colAligns: ("left" | "right" | "center")[] = showPrices
         ? ["center", "left", "right"]
         : ORDER_TICKET_COLUMN_ALIGNS;
@@ -2558,7 +2558,7 @@ const ordersAdapterImpl = {
           }
           if (isNumberOnly(station)) {
             await queueTicket(
-              [{ kind: "number", text: String(findCustomerNumber(order.id)) }],
+              customerNumberBlocks(findCustomerNumber(order.id)),
               pick.printer,
               station.copies,
               getTicketPaperSize(dept, station),

@@ -32,7 +32,7 @@ export type ReceiptBlock =
       /** Long text (a note): goes on to more lines instead of being cut. */
       wrap?: boolean;
     }
-  /** One very big number, alone on the paper (the customer's number). */
+  /** One big number: the customer's (see customerNumberBlocks). */
   | { kind: "number"; text: string }
   | { kind: "divider" }
   | { kind: "gap"; height?: number }
@@ -72,9 +72,9 @@ const MAX_STRIP_HEIGHT = 1200;
 const FONT_SIZE = 28;
 const TITLE_SIZE = 32;
 const LARGE_SIZE = 28;
-const NUMBER_SIZE = 260;
+const NUMBER_SIZE = 130;
 /** The waiter's name and the ordered items. */
-const BIG_SIZE = 42;
+const BIG_SIZE = 54;
 /** Every other line of a ticket that has big lines. */
 const SMALL_SIZE = 22;
 /** Bold Amharic letters fill up with ink when they are smaller than this. */
@@ -474,11 +474,19 @@ export async function renderReceiptImages(
   );
 }
 
+/** The customer's paper: their number and a thank-you, always in Amharic. */
+export function customerNumberBlocks(n: number | null): ReceiptBlock[] {
+  return [
+    { kind: "number", text: String(n ?? "") },
+    { kind: "title", text: "ስለመጡ እናመሰግናለን" },
+  ];
+}
+
 /** A made-up order, to show on screen or print how a size looks. */
 export function sampleTicketBlocks(): ReceiptBlock[] {
   const item = (qty: string, name: string, big = true): ReceiptBlock => ({
     kind: "row",
-    widths: [9, 39],
+    widths: [11, 37],
     align: ["center", "left"],
     bold: true,
     cells: [qty, name],
