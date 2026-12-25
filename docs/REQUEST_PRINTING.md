@@ -18,7 +18,7 @@ Print buttons are on every request card, in History & report (one request, or ev
 
 ## Items sold (owner)
 
-Daily work → Items sold → **Print**. Pick the days, section and item on the page first; the paper shows the same. Then tap a printer (any till's printer, or "This phone or computer" for the normal print window). The last printer is remembered.
+Daily work → Items sold → **Print**. Pick the days, section and item on the page first; the paper shows the same. Then tap one of the café's printers (any till's). A café with no till printer yet gets the normal print window instead. The last printer is remembered.
 
 It is the cashier's Items sold paper: item, how many, birr, a total per section, **paid items only**. An order paid for one section counts for that section only. This paper has money on it, so only the owner can print it.
 

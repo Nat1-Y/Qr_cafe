@@ -19,9 +19,9 @@ type Pick = { device_id: string; printer: string } | null;
 const same = (a: Pick, b: Pick) => a?.device_id === b?.device_id && a?.printer === b?.printer;
 
 /**
- * Owner: print items sold as the page shows it. Tap where it should print (a
- * printer on any till, or this phone or computer), then Print. The last
- * printer is remembered.
+ * Owner: print items sold as the page shows it, on one of the café's own
+ * printers (any till's). The last printer is remembered. Only a café with no
+ * till printer yet gets the print window of this phone or computer.
  */
 export function ItemsSoldPrint({ report, disabled }: { report: SoldReport; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -37,7 +37,8 @@ export function ItemsSoldPrint({ report, disabled }: { report: SoldReport; disab
       // A printer the till no longer has can't be picked.
       const last = s.picks.sold ?? null;
       const there = !!last && s.tills.some((d) => d.id === last.device_id && d.printers.includes(last.printer));
-      setPick(there ? last : null);
+      const till = s.tills.find((d) => d.on && d.printers.length) ?? s.tills.find((d) => d.printers.length);
+      setPick(there ? last : till ? { device_id: till.id, printer: till.printers[0] } : null);
       setSetup(s);
     } catch (e) {
       setOpen(false);
@@ -114,15 +115,17 @@ export function ItemsSoldPrint({ report, disabled }: { report: SoldReport; disab
                     </span>
                   </PrinterChoice>
                 ))}
-                <PrinterChoice
-                  on={!pick}
-                  busy={false}
-                  disabled={busy}
-                  onClick={() => setPick(null)}
-                  icon={<SmartphoneIcon className="size-5" />}>
-                  <span className="block font-semibold">This phone or computer</span>
-                  <span className="block text-sm text-muted-foreground">The print window opens. Pick any printer there.</span>
-                </PrinterChoice>
+                {printers.length === 0 && (
+                  <PrinterChoice
+                    on={!pick}
+                    busy={false}
+                    disabled={busy}
+                    onClick={() => setPick(null)}
+                    icon={<SmartphoneIcon className="size-5" />}>
+                    <span className="block font-semibold">This phone or computer</span>
+                    <span className="block text-sm text-muted-foreground">The print window opens. Pick any printer there.</span>
+                  </PrinterChoice>
+                )}
               </div>
               {printers.length === 0 && (
                 <p className="text-sm text-muted-foreground">
