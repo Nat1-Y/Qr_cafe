@@ -2104,7 +2104,7 @@ const ordersAdapterImpl = {
           text: `Order: ${formatOrderNumber(order)}`,
           align: "center",
           bold: true,
-          large: true,
+          big: true,
         },
         ...customerNumberLine(order),
         { kind: "divider" },
@@ -2119,6 +2119,7 @@ const ordersAdapterImpl = {
                     text: `Table: #${order.table_number}`,
                     align: "center",
                     bold: true,
+                    big: true,
                   }
                 : {
                     kind: "text",
@@ -2422,7 +2423,7 @@ const ordersAdapterImpl = {
           text: `Order: ${formatOrderNumber(order)}`,
           align: "center",
           bold: true,
-          large: true,
+          big: true,
         },
         ...customerNumberLine(order),
         { kind: "divider" },
@@ -2437,6 +2438,7 @@ const ordersAdapterImpl = {
                     text: `Table: #${order.table_number}`,
                     align: "center",
                     bold: true,
+                    big: true,
                   }
                 : {
                     kind: "text",
@@ -2712,7 +2714,7 @@ const ordersAdapterImpl = {
           text: `Order: ${formatOrderNumber(order)}`,
           align: "center",
           bold: true,
-          large: true,
+          big: true,
         },
         ...customerNumberLine(order),
         { kind: "divider" },
@@ -2722,6 +2724,7 @@ const ordersAdapterImpl = {
               text: `Table: #${order.table_number}`,
               align: "center",
               bold: true,
+              big: true,
             }
           : {
               kind: "text",

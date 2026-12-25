@@ -38,6 +38,10 @@ describe('waiter line', () => {
     expect(waiterTicketLine('')).toEqual([])
   })
 
+  it('a QR ticket shows its table number big', () => {
+    expect(qrTicketHeader({ table_number: 7 }, 'Sara')[0]).toMatchObject({ text: 'QR ORDER · Table 7', big: true })
+  })
+
   it('a QR ticket never says Unknown', () => {
     const text = JSON.stringify(qrTicketHeader({ table_number: 3, employee_name: 'Unknown' }, ''))
     expect(text).not.toContain('Unknown')

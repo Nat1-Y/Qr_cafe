@@ -89,7 +89,7 @@ export function qrTicketHeader(
   const meta = (order.meta ?? {}) as { qr_table_label?: unknown; paid_online?: unknown; pay_at_counter?: unknown };
   const table = order.table_number != null ? ` · Table ${String(order.table_number)}` : "";
   const blocks: ReceiptBlock[] = [
-    { kind: "text", text: `QR ORDER${table}`, align: "center", bold: true, large: true },
+    { kind: "text", text: `QR ORDER${table}`, align: "center", bold: true, big: true },
   ];
   if (typeof meta.qr_table_label === "string" && meta.qr_table_label.trim()) {
     blocks.push({ kind: "text", text: meta.qr_table_label.trim(), align: "center", bold: true });

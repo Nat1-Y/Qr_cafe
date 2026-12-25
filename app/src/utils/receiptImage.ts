@@ -12,9 +12,9 @@ import { tr } from "@/i18n";
 export type ReceiptAlign = "left" | "center" | "right";
 
 /**
- * On an order ticket the waiter's name (`big`) and the ordered items
- * (`bigCells`) are big and bold. As soon as a ticket has one of these, all its
- * other lines print small, so the two things staff look for stand out. Papers
+ * On an order ticket the order number, table number and waiter's name (`big`)
+ * and the ordered items (`bigCells`) are big and bold. As soon as a ticket has one of these, all its
+ * other lines print small, so what staff look for stands out. Papers
  * without them (reports, stock papers) keep one normal size.
  */
 export type ReceiptBlock =
@@ -25,7 +25,7 @@ export type ReceiptBlock =
       align?: ReceiptAlign;
       bold?: boolean;
       large?: boolean;
-      /** Very big and bold: the waiter's name. */
+      /** Very big and bold: the order number, table number and waiter's name. */
       big?: boolean;
       /** A warning the kitchen must not miss: stays normal size on a ticket. */
       warn?: boolean;
@@ -73,7 +73,7 @@ const FONT_SIZE = 28;
 const TITLE_SIZE = 32;
 const LARGE_SIZE = 28;
 const NUMBER_SIZE = 130;
-/** The waiter's name and the ordered items. */
+/** The order number, table number, waiter's name and the ordered items. */
 const BIG_SIZE = 54;
 /** Every other line of a ticket that has big lines. */
 const SMALL_SIZE = 22;
@@ -239,8 +239,8 @@ function layoutBlock(
       const title = b.kind === "title";
       const big = !title && !!b.big;
       const warn = !title && !!b.warn;
-      // Small lines are plain, except the ones that matter: the order number,
-      // totals and notes.
+      // Small lines are plain, except the ones that matter: totals
+      // and notes.
       const bold =
         big ||
         (title ? !quiet : quiet ? warn || !!b.large || !!b.wrap : !!b.bold);
@@ -492,17 +492,11 @@ export function sampleTicketBlocks(): ReceiptBlock[] {
     cells: [qty, name],
     ...(big ? { bigCells: [0, 1] } : {}),
   });
-  const line = (text: string): ReceiptBlock => ({
-    kind: "text",
-    text,
-    align: "center",
-    bold: true,
-  });
   return [
     { kind: "title", text: "SAMPLE" },
-    line("Order: 12"),
+    { kind: "text", text: "Order: 12", align: "center", big: true },
     { kind: "divider" },
-    line("Table: #5"),
+    { kind: "text", text: "Table: #5", align: "center", big: true },
     { kind: "text", text: "Waiter: Sara", align: "center", big: true },
     { kind: "divider" },
     item("Qty", "Item", false),
