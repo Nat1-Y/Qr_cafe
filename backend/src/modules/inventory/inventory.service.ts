@@ -23,7 +23,8 @@ import {
 import { emitCreated, emitDeleted, emitUpdated } from "../sync/sync-emit.util";
 import { getTenant, requireBranchId, tenantInsert } from "../../common/tenant/tenant-context";
 import { refuseStorekeeper } from "../../common/permissions/storekeeper";
-import { parseDateBoundInZone, resolveBranchTimezone } from "../../common/time/branch-timezone";
+import { parseDateBoundInZone, resolveBranchTimezone, todayInZone } from "../../common/time/branch-timezone";
+import { isAllAccessRole } from "../../common/permissions/permissions.constants";
 import { SettingsService } from "../settings/settings.service";
 import { RolePermissionsService } from "../role-permissions/role-permissions.service";
 import { ingredientNeed, resolveRecipeLocation } from "../recipes/recipe-location";
@@ -1472,6 +1473,149 @@ export class InventoryService {
         ),
       )
       .groupBy(stockMovements.inventory_item_id, stockMovements.location_id, stockMovements.movement_type);
+  }
+
+  /**
+   * The owner's Store day book: for every item in every store, how many there
+   * were before the chosen days, what came in, was sold, was given to another
+   * store or corrected by hand, and how many were left after them.
+   *
+   * Each change of stock is a row in stock_movements, so the past is worked
+   * out backwards from the amount in the store now. For every row:
+   *   was + came_in - sold - given + fixed = left
+   * With `itemId` it also gives the same numbers for each day, newest first.
+   */
+  async dayBook(filters: { itemId?: string; locationId?: string; dateFrom?: string; dateTo?: string }) {
+    const tenant = getTenant();
+    if (tenant?.scope !== "owner" && tenant?.scope !== "platform" && !isAllAccessRole(tenant?.role)) {
+      throw new ForbiddenException("Only the owner can do this.");
+    }
+    const branchId = requireBranchId();
+    const timeZone = await resolveBranchTimezone(branchId);
+    const today = todayInZone(timeZone);
+    const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+    let firstDay = filters.dateFrom || today;
+    let lastDay = filters.dateTo || today;
+    if (!isDay(firstDay) || !isDay(lastDay)) throw new BadRequestException("Pick a correct date.");
+    if (firstDay > lastDay) [firstDay, lastDay] = [lastDay, firstDay];
+    if (lastDay > today) lastDay = today;
+    if (firstDay > today) firstDay = today;
+    const from = parseDateBoundInZone(firstDay, timeZone, false);
+    const to = parseDateBoundInZone(lastDay, timeZone, true);
+
+    const m = stockMovements;
+    const inside = sql`${m.created_at} <= (${to.toISOString()}::timestamptz at time zone 'UTC')`;
+    const total = (when: ReturnType<typeof sql>) =>
+      sql<number>`coalesce(sum(case when ${when} then ${m.quantity_delta} else 0 end), 0)::float8`;
+    const sums = {
+      came_in: total(sql`${inside} and ${m.movement_type} in ('transfer_in', 'purchase', 'restock', 'initial')`),
+      sold: total(sql`${inside} and ${m.movement_type} in ('sale', 'sale_reversal', 'order_deduction')`),
+      given: total(sql`${inside} and ${m.movement_type} = 'transfer_out'`),
+      change: total(inside),
+      after: total(sql`not (${inside})`),
+    };
+    const mine = [
+      eq(m.branch_id, branchId),
+      gte(m.created_at, from),
+      ...(filters.itemId ? [eq(m.inventory_item_id, filters.itemId)] : []),
+      ...(filters.locationId ? [eq(m.location_id, filters.locationId)] : []),
+    ];
+
+    // One steady picture: a sale between the reads must not shift the numbers.
+    const { stock, moved, byDay } = await db.transaction(
+      async (tx) => {
+        const item = {
+          inventory_item_id: inventoryItems.id,
+          name: inventoryItems.name,
+          unit: inventoryItems.unit,
+          base_unit: inventoryItems.base_unit,
+          pieces_per_unit: inventoryItems.pieces_per_unit,
+        };
+        const stock = await tx
+          .select({ ...item, location_id: inventoryStock.location_id, quantity: inventoryStock.quantity })
+          .from(inventoryStock)
+          .innerJoin(inventoryItems, eq(inventoryStock.inventory_item_id, inventoryItems.id))
+          .where(
+            and(
+              eq(inventoryStock.branch_id, branchId),
+              ...(filters.itemId ? [eq(inventoryStock.inventory_item_id, filters.itemId)] : []),
+              ...(filters.locationId ? [eq(inventoryStock.location_id, filters.locationId)] : []),
+            ),
+          );
+        const moved = await tx
+          .select({ ...item, location_id: sql<string>`${m.location_id}`, ...sums })
+          .from(m)
+          .innerJoin(inventoryItems, eq(m.inventory_item_id, inventoryItems.id))
+          .where(and(...mine, sql`${m.location_id} is not null`))
+          .groupBy(inventoryItems.id, m.location_id);
+        const byDay = filters.itemId
+          ? await tx
+              .select({
+                day: sql<string>`to_char(${m.created_at} at time zone 'UTC' at time zone ${timeZone}, 'YYYY-MM-DD')`,
+                came_in: sums.came_in,
+                sold: sums.sold,
+                given: sums.given,
+                change: sums.change,
+              })
+              .from(m)
+              .where(and(...mine, sql`${m.location_id} is not null`, inside))
+              .groupBy(sql`1`)
+          : [];
+        return { stock, moved, byDay };
+      },
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    );
+
+    type Sums = { came_in: number; sold: number; given: number; change: number };
+    const nothing: Sums = { came_in: 0, sold: 0, given: 0, change: 0 };
+    /** The line for one stretch of time, from what was left at its end. */
+    const line = (left: number, s: Sums) => ({
+      was: left - s.change,
+      came_in: s.came_in,
+      sold: 0 - s.sold,
+      given: 0 - s.given,
+      fixed: s.change - s.came_in - s.sold - s.given,
+      left,
+    });
+
+    const keyOf = (r: { inventory_item_id: string; location_id: string }) => `${r.inventory_item_id}:${r.location_id}`;
+    const movedByKey = new Map(moved.map((r) => [keyOf(r), r]));
+    const inStock = new Set(stock.map(keyOf));
+    const items = [
+      ...stock,
+      // Taken out of the store since then: nothing there now, but it was.
+      ...moved.filter((r) => !inStock.has(keyOf(r))).map((r) => ({ ...r, quantity: 0 })),
+    ]
+      .map(({ quantity, ...r }) => {
+        const s = movedByKey.get(keyOf(r));
+        return {
+          location_id: r.location_id,
+          inventory_item_id: r.inventory_item_id,
+          name: r.name,
+          unit: r.unit,
+          base_unit: r.base_unit,
+          pieces_per_unit: r.pieces_per_unit,
+          ...line(Number(quantity) - (s?.after ?? 0), s ?? nothing),
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    const days: ({ day: string } & ReturnType<typeof line>)[] = [];
+    if (filters.itemId) {
+      const sumsOf = new Map(byDay.map((d) => [d.day, d]));
+      let left = items.reduce((n, i) => n + i.left, 0);
+      const d = new Date(`${lastDay}T00:00:00Z`);
+      // A year of days is plenty for one screen.
+      for (let n = 0; n < 366; n++) {
+        const day = d.toISOString().slice(0, 10);
+        if (day < firstDay) break;
+        const row = line(left, sumsOf.get(day) ?? nothing);
+        days.push({ day, ...row });
+        left = row.was;
+        d.setUTCDate(d.getUTCDate() - 1);
+      }
+    }
+    return { items, days };
   }
 
   async adjustStock(params: {

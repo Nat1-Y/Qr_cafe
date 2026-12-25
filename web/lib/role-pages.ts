@@ -20,6 +20,7 @@ export const OWNER_PAGES = [
   "/dashboard/settings/cash-in",
   "/dashboard/settings/purchase-steps",
   "/dashboard/settings/request-printing",
+  "/dashboard/store/day-book",
 ];
 
 /** Storekeepers see only their stores, their requests and their profile. */
@@ -48,11 +49,12 @@ export function hasFixedPages(role?: string | null): boolean {
 export function roleMayOpen(role: string | null | undefined, pathname: string): boolean {
   if (isOwnerRole(role)) return true;
   if (isTabletRole(role)) return false;
+  if (under(OWNER_PAGES, pathname)) return false;
   if (role === "storekeeper") return under(STOREKEEPER_PAGES, pathname);
   if (role === "purchaser") return under(PURCHASER_PAGES, pathname);
   if (role === "control_person") return under(CONTROL_PERSON_PAGES, pathname);
   if (under(CONTROL_REPORT_PAGES, pathname)) return role === "fb_manager";
-  return !under(OWNER_PAGES, pathname) && !under(CONTROL_ONLY_PAGES, pathname);
+  return !under(CONTROL_ONLY_PAGES, pathname);
 }
 
 /** A role's own first page, or null when it depends on their permissions. */

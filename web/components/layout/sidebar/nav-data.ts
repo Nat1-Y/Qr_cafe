@@ -3,6 +3,7 @@ import {
   ShoppingBagIcon,
   HomeIcon,
   PrinterIcon,
+  BookOpenIcon,
   ReceiptTextIcon,
   CreditCardIcon,
   ScanLineIcon,
@@ -168,16 +169,15 @@ export const ownerAreas: NavArea[] = [
     ],
   },
   {
-    // Owners reach the Store from its home card (one "Store locations" card;
-    // everything else is inside each store). Staff without Home use the menu.
+    // The home card opens the Store page; the side menu lists its pages.
     title: "Store",
     blurb: "Your stores and their items",
     icon: StoreIcon,
     tone: tones.sun,
     home: "/dashboard/store",
-    homeOnly: true,
     items: [
       { title: "Store locations", href: "/dashboard/store/locations", icon: WarehouseIcon, resource: "inventory" },
+      { title: "Store day book", href: "/dashboard/store/day-book", icon: BookOpenIcon, ownerOnly: true },
     ],
   },
   {

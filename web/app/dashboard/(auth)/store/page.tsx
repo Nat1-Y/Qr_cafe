@@ -6,12 +6,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/i18n/toast";
 
-import { ArrowRightIcon, ClipboardListIcon } from "@/components/icons";
+import { ArrowRightIcon, BookOpenIcon, ClipboardListIcon } from "@/components/icons";
 import { tones as navTones } from "@/components/layout/sidebar/nav-data";
 import { PageHeader } from "@/components/page-header";
 import { Inventory, StockLocations, StoreRequests } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
+import { getUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
+import { roleMayOpen } from "@/lib/role-pages";
+import { useIsClient } from "@/hooks/use-is-client";
 import { cn } from "@/lib/utils";
 import { placeStats, type StockItem, type StockPlace } from "@/lib/inventory/stock";
 import { useIsStorekeeper } from "@/components/store/store-shell";
@@ -23,6 +26,8 @@ const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? o
 export default function StorePage() {
   const router = useRouter();
   const storekeeper = useIsStorekeeper();
+  const isClient = useIsClient();
+  const owner = isClient && roleMayOpen(getUser()?.role, "/dashboard/store/day-book");
   const [places, setPlaces] = useState<StockPlace[] | null>(null);
   const [items, setItems] = useState<StockItem[] | null>(null);
   const [waiting, setWaiting] = useState<number | null>(null);
@@ -123,6 +128,30 @@ export default function StorePage() {
           <p className="text-sm text-white/90">Item and purchase requests from storekeepers</p>
         </div>
       </Link>
+
+      {/* How many there were on any day: owners only */}
+      {owner && (
+        <Link
+          href="/dashboard/store/day-book"
+          className={cn(
+            "group relative flex min-h-64 flex-col justify-between gap-8 overflow-hidden rounded-card p-7 text-white outline-none",
+            "shadow-soft transition-[transform,filter] duration-300 ease-out hover:brightness-110 motion-safe:hover:-translate-y-0.5",
+            "focus-visible:ring-4 focus-visible:ring-ring",
+            navTones.peach.bold,
+          )}>
+          <span aria-hidden className="pointer-events-none absolute -top-14 -right-14 size-52 rounded-full bg-white/10" />
+          <div className="flex items-start justify-between gap-3">
+            <span className="grid size-14 place-items-center rounded-2xl bg-white/20">
+              <BookOpenIcon className="size-7" />
+            </span>
+            <ArrowRightIcon className="size-6 opacity-70 transition-transform group-hover:translate-x-1" />
+          </div>
+          <div className="space-y-3">
+            <p className="text-2xl leading-tight font-semibold">Store day book</p>
+            <p className="text-sm text-white/90">How many there were on any day</p>
+          </div>
+        </Link>
+      )}
       </div>
     </div>
   );

@@ -45,7 +45,7 @@ describe("each role goes straight to its own first page", () => {
 describe("staff never get the owner's pages", () => {
   it("is stopped before the page is sent", () => {
     for (const role of STAFF) {
-      for (const page of ["/dashboard/home", "/dashboard/daily", "/dashboard/payments/mine", "/dashboard/debts", "/dashboard/expenses/profit"]) {
+      for (const page of ["/dashboard/home", "/dashboard/daily", "/dashboard/payments/mine", "/dashboard/debts", "/dashboard/expenses/profit", "/dashboard/store/day-book"]) {
         expect(visit(page, { pa_token: token(role) }).to).toBe(ownFirstPage(role) ?? "/dashboard/orders");
       }
     }

@@ -11,36 +11,11 @@ import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filte
 import { Inventory, StockLocations, type SoldItem } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
-import { amountParts, placeTones, qtyText, unitWord } from "@/components/store/store-theme";
+import { AmountCell as Cell } from "@/components/store/amount-cell";
+import { placeTones } from "@/components/store/store-theme";
 import { PlaceIcon, type PlaceWithNote } from "@/components/store/store-cards";
 import { useIsStorekeeper } from "@/components/store/store-shell";
 
-/** One number of a row: what it is, then the amount. */
-function Cell({ label, qty, item, cls, big }: { label: string; qty: number; item: SoldItem; cls: string; big?: boolean }) {
-  return (
-    <div className={cn("min-w-0 rounded-xl px-3 py-2", cls)}>
-      <p className="text-sm font-bold">{label}</p>
-      <Amount qty={qty} item={item} big={big} />
-    </div>
-  );
-}
-
-/** "5 bottles + 27 shots", with big numbers and small units. */
-function Amount({ qty, item, big }: { qty: number; item: SoldItem; big?: boolean }) {
-  return (
-    <span className="inline-flex flex-wrap items-baseline gap-x-1.5 text-base font-bold">
-      {amountParts(qty, item).map(([n, unit], i) => (
-        <span key={unit} className="whitespace-nowrap">
-          {i > 0 && <span className="mr-1.5">+</span>}
-          <span className={cn("text-xl tabular-nums", big && "text-2xl leading-none")}>
-            {qtyText(n)}
-          </span>{" "}
-          <span>{unitWord(n, unit)}</span>
-        </span>
-      ))}
-    </span>
-  );
-}
 
 // What was sold from each store, most sold first, with what came into the
 // store in the same days (item requests, transfers, bought) and what is left

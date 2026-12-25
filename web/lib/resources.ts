@@ -68,6 +68,26 @@ export type CameInRow = {
   came_in_after: number;
 };
 
+/** was + came_in - sold - given + fixed = left. In the small unit (base_unit). */
+export type DayBookLine = {
+  /** In the store before the chosen days. */
+  was: number;
+  came_in: number;
+  sold: number;
+  /** Given to another store. */
+  given: number;
+  /** Corrected by hand (up or down), thrown away or sent back. */
+  fixed: number;
+  /** In the store at the end of the chosen days. */
+  left: number;
+};
+
+export type DayBookItem = DayBookLine &
+  Pick<SoldItem, "location_id" | "inventory_item_id" | "name" | "unit" | "base_unit" | "pieces_per_unit">;
+
+/** One day of one item. */
+export type DayBookDay = DayBookLine & { day: string };
+
 export const Inventory = {
   // Every item in the branch: reads page after page, so big stores get all of them.
   list: async (): Promise<InventoryRow[]> => {
@@ -148,6 +168,14 @@ export const Inventory = {
   // How much came into each store in the chosen days (and after them).
   cameIn: (params: { date_from?: string; date_to?: string }): Promise<CameInRow[]> =>
     apiFetch(`/inventory/came-in${qs(params)}`).then((d) => d.data.items ?? []),
+  // The owner's Store day book. With an item, also that item day by day.
+  dayBook: (params: {
+    date_from?: string;
+    date_to?: string;
+    item_id?: string;
+    location_id?: string;
+  }): Promise<{ items: DayBookItem[]; days: DayBookDay[] }> =>
+    apiFetch(`/inventory/day-book${qs(params)}`).then((d) => ({ items: d.data.items ?? [], days: d.data.days ?? [] })),
   // One-to-many transfer links: a source item is received as its target item
   // (quantity × conversion_factor) when transferred. Create upserts by source.
   links: () => apiFetch("/inventory/links").then((d) => d.data.links ?? []),

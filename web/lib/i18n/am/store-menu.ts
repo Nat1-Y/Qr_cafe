@@ -364,6 +364,13 @@ export const storeMenu: Record<string, string> = {
   "Other unit": "ሌላ መለኪያ",
   "List": "ዝርዝር",
   "Other…": "ሌላ…",
+  // Store day book: how many there were on any day.
+  "Store day book": "የስቶር የቀን መዝገብ",
+  "How many there were on any day": "በየትኛውም ቀን ስንት እንደነበረ",
+  "Day by day": "በየቀኑ",
+  "Given to another store": "ለሌላ ስቶር የተሰጠ",
+  "Corrected by hand": "በእጅ የተስተካከለ",
+  "No items in this store yet.": "በዚህ ስቶር ውስጥ እስካሁን እቃ የለም።",
   // Items sold: what came into the store in the chosen days.
   "Came in": "የገባ",
   "Menu item:": "የሜኑ አይነት፦",

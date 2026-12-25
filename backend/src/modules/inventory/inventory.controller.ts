@@ -114,6 +114,20 @@ export class InventoryController {
     return { status: "success", data: { items } };
   }
 
+  @ApiOperation({
+    summary: "Store day book (owner only): was, came in, sold and left for each item in the chosen days",
+  })
+  @Get("day-book")
+  async getDayBook(
+    @Query("item_id") itemId?: string,
+    @Query("location_id") locationId?: string,
+    @Query("date_from") dateFrom?: string,
+    @Query("date_to") dateTo?: string,
+  ) {
+    const data = await this.inventoryService.dayBook({ itemId, locationId, dateFrom, dateTo });
+    return { status: "success", data };
+  }
+
   // Item links (one-to-many transfer relations). Declared before ":id" so
   // "links" isn't captured as an item id.
   @ApiOperation({ summary: "List one-to-many transfer links between items" })
