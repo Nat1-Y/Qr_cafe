@@ -155,6 +155,7 @@ export const CONFIGURABLE_ROLES = [
   "cashier",
   "tablet",
   "host",
+  "supervisor",
   "housekeeping",
   "admin",
   "fb_manager",
@@ -283,6 +284,13 @@ export const ROLE_RULES: Record<ConfigurableRole, RoleRule> = {
   host: {
     start: join({ orders: ["see", "add", "change"], tables: ["see"], menu: ["see"], housekeeping: ["see", "tick"] }, ASK_TO_BUY),
     needed: { tables: ["see"] },
+    never: FLOOR_NEVER,
+  },
+  supervisor: {
+    // Looks after the cleaning: keeps the cleaning list, and sends and checks
+    // places that are not clean (with the owner, managers and housekeepers).
+    start: join({ housekeeping: ["see", "tick"] }, ASK_TO_BUY),
+    needed: { housekeeping: ["see", "tick"] },
     never: FLOOR_NEVER,
   },
   housekeeping: {
@@ -550,3 +558,15 @@ export function storekeeperPageOf(pathname: string): StorekeeperPage | null {
   }
   return best;
 }
+
+// ── Cleaning problems ───────────────────────────────────────────────────────
+// Who sends and gets places that are not clean (Housekeeping), besides owners.
+// The leads see every one; a housekeeper only what they sent or got.
+
+export const CLEANING_PROBLEM_ROLES = ["admin", "supervisor", "housekeeping"];
+export const CLEANING_LEAD_ROLES = ["admin", "supervisor"];
+
+export const usesCleaningProblems = (role?: string | null): boolean =>
+  isAllAccessRole(role) || (!!role && CLEANING_PROBLEM_ROLES.includes(role));
+export const leadsCleaning = (role?: string | null): boolean =>
+  isAllAccessRole(role) || (!!role && CLEANING_LEAD_ROLES.includes(role));

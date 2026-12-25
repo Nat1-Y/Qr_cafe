@@ -33,6 +33,7 @@ const DELETE = [
   'purchase_returns', 'supplier_payments', 'purchase_invoices', 'goods_receipts',
   'purchase_orders', 'purchase_requests', 'purchase_events', 'store_requests', 'request_prints',
   'debt_entries', 'debt_people', 'expenses', 'housekeeping_done',
+  'housekeeping_photos', 'housekeeping_problem_steps', 'housekeeping_problems',
   'staff_penalties', 'notifications', 'sync_events',
 ];
 const KEEP = [

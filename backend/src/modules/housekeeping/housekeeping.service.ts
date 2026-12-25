@@ -45,7 +45,7 @@ const MAX_HISTORY_DAYS = 92;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Roles that may change the list (besides owners). Floor staff only tick jobs.
-const MANAGER_ROLES = new Set(["admin", "fb_manager"]);
+const MANAGER_ROLES = new Set(["admin", "fb_manager", "supervisor"]);
 
 type DbClient = Pick<typeof db, "select">;
 
@@ -84,7 +84,7 @@ const personName = (r: {
 
 @Injectable()
 export class HousekeepingService {
-  /** Owners, business admins, managers and food & drinks managers keep the list. */
+  /** Owners, business admins, managers, food & drinks managers and supervisors keep the list. */
   canManage(): boolean {
     const role = getTenant()?.role;
     if (!role) return false;
@@ -93,7 +93,7 @@ export class HousekeepingService {
 
   private assertManager() {
     if (!this.canManage()) {
-      throw new ForbiddenException("Only the owner or a manager can change the cleaning list.");
+      throw new ForbiddenException("Only the owner, a manager or a supervisor can change the cleaning list.");
     }
   }
 

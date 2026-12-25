@@ -99,6 +99,7 @@ export class RegisterUserRequestDto {
       "host",
       "storekeeper",
       "accountant",
+      "supervisor",
       "housekeeping",
       "buyer",
       "purchaser",

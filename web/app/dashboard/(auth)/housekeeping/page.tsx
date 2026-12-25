@@ -1,7 +1,8 @@
 "use client";
 
 import { t } from "@/lib/i18n";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "@/lib/i18n/toast";
 
 import {
@@ -32,21 +33,44 @@ import {
   type Job,
   type TodayData,
 } from "@/components/housekeeping/housekeeping-ui";
+import { ProblemsView } from "@/components/housekeeping/problems";
+import { getUser } from "@/lib/auth";
+import { can } from "@/lib/permissions";
+import { usesCleaningProblems } from "@/lib/shared/role-rules";
 import { Housekeeping } from "@/lib/resources";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 
 // Housekeeping: the cafe cleaning list. Staff tap Done when a job is
-// finished; the owner and managers change the list and see the history.
+// finished; the owner, managers and supervisors change the list and see the
+// history. The owner, managers, supervisors and housekeepers also send each
+// other places that are not clean, with a photo (components/housekeeping/problems).
 
-type View = "today" | "history";
+type View = "problems" | "today" | "history";
 type Range = "7" | "30";
 
 /** How often the list reloads by itself, so phones show what others did. */
 const REFRESH_MS = 60_000;
 
 export default function HousekeepingPage() {
-  const [view, setView] = useState<View>("today");
+  return (
+    <Suspense fallback={null}>
+      <HousekeepingScreen />
+    </Suspense>
+  );
+}
+
+function HousekeepingScreen() {
+  // An alert opens the page on its own problem (?problem=…).
+  const wanted = useSearchParams().get("problem");
+  const [canSend] = useState(() => usesCleaningProblems(getUser()?.role) && can("housekeeping", "write"));
+  const [view, setView] = useState<View>(canSend ? "problems" : "today");
+  const [openedFor, setOpenedFor] = useState(wanted);
+  if (openedFor !== wanted) {
+    // Another alert was tapped while the page was open.
+    setOpenedFor(wanted);
+    if (wanted && canSend) setView("problems");
+  }
   const [data, setData] = useState<TodayData | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -176,7 +200,11 @@ export default function HousekeepingPage() {
       <PageHeader
         title="Housekeeping"
         description={
-          data ? `${longDay(data.today)} · Tap Done when a job is finished.` : "Tap Done when a job is finished."
+          view === "problems"
+            ? "See something not clean? Take a photo and send it."
+            : data
+              ? `${longDay(data.today)} · Tap Done when a job is finished.`
+              : "Tap Done when a job is finished."
         }
         action={
           canManage &&
@@ -212,12 +240,15 @@ export default function HousekeepingPage() {
           setEditing(false);
         }}
         options={[
-          { value: "today", label: "Today" },
+          ...(canSend ? [{ value: "problems" as const, label: "Photos" }] : []),
+          { value: "today", label: canSend ? "Today's jobs" : "Today" },
           { value: "history", label: "History" },
         ]}
       />
 
-      {view === "history" ? (
+      {view === "problems" ? (
+        <ProblemsView wanted={wanted} />
+      ) : view === "history" ? (
         <HistoryView />
       ) : failed && !data ? (
         <div className="flex flex-col items-center gap-3 rounded-card bg-card px-6 py-12 text-center shadow-soft">

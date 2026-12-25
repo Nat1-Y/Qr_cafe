@@ -1,4 +1,4 @@
-import { apiFetch } from "./api";
+import { apiFetch, apiPicture } from "./api";
 import type { Paper } from "@/lib/shared/paper";
 import type { StockItem } from "./inventory/stock";
 
@@ -503,6 +503,40 @@ export const Debts = {
 // Housekeeping: the cafe cleaning list. Staff tap Done; the owner and
 // managers change the list.
 export type HowOften = "day" | "week";
+export type CleaningStepInput = { note?: string; photo_id?: string };
+export type CleaningStep = {
+  id: string;
+  kind: "sent" | "passed" | "cleaned" | "not_clean";
+  by: string | null;
+  to: string | null;
+  note: string | null;
+  photo_id: string | null;
+  at: string;
+};
+export type CleaningProblem = {
+  id: string;
+  place: string;
+  status: "open" | "clean";
+  sent_by: string | null;
+  sent_to: string | null;
+  sent_to_id: string | null;
+  for_me: boolean;
+  by_me: boolean;
+  created_at: string;
+  cleaned_at: string | null;
+  can_clean: boolean;
+  can_pass: boolean;
+  can_send_back: boolean;
+  can_remove: boolean;
+  steps: CleaningStep[];
+};
+export type CleaningPerson = { id: string; name: string; role: string };
+export type CleaningProblems = {
+  open: CleaningProblem[];
+  clean: CleaningProblem[];
+  people: CleaningPerson[];
+  places: string[];
+};
 export const Housekeeping = {
   /** The list with what is done today (and this week for weekly jobs). */
   today: () => apiFetch("/housekeeping").then((d) => d.data),
@@ -520,6 +554,20 @@ export const Housekeeping = {
   done: (id: string, note?: string) =>
     apiFetch(`/housekeeping/jobs/${id}/done`, j({ note })).then((d) => d.data.done),
   undo: (doneId: string) => apiFetch(`/housekeeping/done/${doneId}`, del),
+
+  // Places that are not clean, sent with a photo to one person.
+  problems: () => apiFetch("/housekeeping/problems").then((d) => d.data as CleaningProblems),
+  /** Upload a photo first; its id goes with the next step. */
+  putPhoto: (image: Blob) =>
+    apiFetch("/housekeeping/photos", { method: "POST", body: image, headers: { "Content-Type": image.type } }).then(
+      (d) => d.data.id as string,
+    ),
+  photo: (id: string) => apiPicture(`/housekeeping/photos/${id}`),
+  sendProblem: (b: { place: string; to: string } & CleaningStepInput) => apiFetch("/housekeeping/problems", j(b)),
+  passProblem: (id: string, b: { to: string } & CleaningStepInput) => apiFetch(`/housekeeping/problems/${id}/pass`, j(b)),
+  problemCleaned: (id: string, b: CleaningStepInput) => apiFetch(`/housekeeping/problems/${id}/cleaned`, j(b)),
+  problemNotClean: (id: string, b: CleaningStepInput) => apiFetch(`/housekeeping/problems/${id}/not-clean`, j(b)),
+  removeProblem: (id: string) => apiFetch(`/housekeeping/problems/${id}`, del),
 };
 
 // Buying (procurement). Types live in components/buying/buying-types.ts.

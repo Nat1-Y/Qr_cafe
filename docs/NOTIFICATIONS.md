@@ -63,7 +63,9 @@ to the cashiers when it has none (`order_ready`, kept 30 minutes).
 | A request was approved | Buyers | — |
 | A buy order was sent to the supplier | Storekeeper, buyer, managers | — |
 | Goods late (after the expected day, or 3 days with none) | Buyers and whoever made the order | `buying` (one daily list) |
-| Cleaning jobs not done at the check time (week jobs on Sunday) | Managers and cleaners | `housekeeping` |
+| A place that is not clean was sent, passed on or sent back (Housekeeping → Photos) | The person it is for | — |
+| A place was cleaned | Whoever sent it or passed it on | — |
+| Cleaning jobs not done at the check time (week jobs on Sunday) | Managers, supervisors and housekeepers | `housekeeping` |
 | A guest's transfer check failed twice | Cashiers, admin, the table's waiter | `transfer_check` (staff group) |
 | Daily profit at report time | Owner, only when low | `profit` (every day, loud when low) |
 | Someone owing for 30+ days, or above the debt limit | Owner, once per person | `debts` |

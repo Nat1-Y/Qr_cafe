@@ -73,6 +73,7 @@ export function ownFirstPage(role?: string | null): string | null {
       return "/dashboard/cash-in";
     case "fb_manager":
       return "/dashboard/fb";
+    case "supervisor":
     case "housekeeping":
       return "/dashboard/housekeeping";
     case "buyer":

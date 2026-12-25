@@ -17,7 +17,7 @@ function visit(path: string, cookies: Record<string, string>) {
   return { to: to ? new URL(to).pathname : null, setCookie: res.headers.get("set-cookie") ?? "" };
 }
 
-const STAFF = ["storekeeper", "purchaser", "control_person", "admin", "fb_manager", "finance", "accountant", "housekeeping", "buyer"];
+const STAFF = ["storekeeper", "purchaser", "control_person", "admin", "fb_manager", "finance", "accountant", "supervisor", "housekeeping", "buyer"];
 
 describe("each role goes straight to its own first page", () => {
   const first: Record<string, string> = {
@@ -26,6 +26,7 @@ describe("each role goes straight to its own first page", () => {
     storekeeper: "/dashboard/store/locations",
     purchaser: "/dashboard/purchases",
     fb_manager: "/dashboard/fb",
+    supervisor: "/dashboard/housekeeping",
     housekeeping: "/dashboard/housekeeping",
     buyer: "/dashboard/buying",
     control_person: "/dashboard/cash-in",

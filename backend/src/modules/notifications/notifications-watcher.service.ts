@@ -65,7 +65,7 @@ const can = {
   buy: (p: StaffMember) => abilitiesFor(p.role, p.isOwner).buy,
   receive: (p: StaffMember) => abilitiesFor(p.role, p.isOwner).receive,
   manager: (p: StaffMember) => p.isOwner || p.role === "admin" || p.role === "fb_manager",
-  cleaner: (p: StaffMember) => p.role === "housekeeping",
+  cleaner: (p: StaffMember) => p.role === "housekeeping" || p.role === "supervisor",
   cashier: (p: StaffMember) => p.role === "cashier" || p.role === "cafe_cashier" || p.role === "admin",
 };
 

@@ -73,9 +73,14 @@ function getDeviceToken(): string | null {
   }
 }
 
+/** A picture that needs the sign-in to open (an <img> can't send it). */
+export async function apiPicture(path: string): Promise<Blob> {
+  return apiFetch<Blob>(path, { picture: true });
+}
+
 export async function apiFetch<T = any>(
   path: string,
-  { anonymous, ...opts }: RequestInit & { anonymous?: boolean } = {},
+  { anonymous, picture, ...opts }: RequestInit & { anonymous?: boolean; picture?: boolean } = {},
 ): Promise<T> {
   // anonymous: no sign-in, branch or device key at all (for example a sign-in
   // QR code, where the code itself is the key).
@@ -134,6 +139,7 @@ export async function apiFetch<T = any>(
     throw Object.assign(new Error(message), { status: res.status });
   }
 
+  if (picture) return (await res.blob()) as T;
   if (res.status === 204) return undefined as T;
   return res.json();
 }

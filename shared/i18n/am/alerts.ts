@@ -92,6 +92,11 @@ export const alerts: Record<string, string> = {
     "ጥያቄ #{number} ወደ እርስዎ ተመልሷል። እባክዎ አስተካክለው እንደገና ይግዙ።",
   "Request #{number} was sent back to you. Please check it again.": "ጥያቄ #{number} ወደ እርስዎ ተመልሷል። እባክዎ እንደገና ይፈትሹ።",
 
+  // Places that are not clean
+  "Please clean: {place} (from {by})": "እባክዎ ያጽዱ፦ {place} (ከ{by})",
+  "Cleaned: {place} (by {by})": "ተጸድቷል፦ {place} (በ{by})",
+  "Not clean yet: {place} (from {by})": "ገና አልጸዳም፦ {place} (ከ{by})",
+
   // Cleaning, profit, debts, fines
   "1 cleaning job is not done": "1 የጽዳት ስራ አልተሰራም",
   "{count} cleaning jobs are not done": "{count} የጽዳት ስራዎች አልተሰሩም",

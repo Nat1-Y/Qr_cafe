@@ -131,4 +131,6 @@ English. Read the Amharic out loud: if a waiter would not say it, rewrite it.
 | warning / fine | ማስጠንቀቂያ / ቅጣት | |
 | alerts | ማሳወቂያዎች | |
 | housekeeping / cleaning | ጽዳት | |
+| housekeeper | ሃውስኪፐር | |
+| supervisor | ሱፐርቫይዘር | |
 | tip | ቲፕ | |
