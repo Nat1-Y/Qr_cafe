@@ -380,4 +380,9 @@ export const money: Record<string, string> = {
   "QR guests": "QR እንግዶች",
   "Way of paying": "የክፍያ አይነት",
   "Birr = paid orders only. Cancelled orders are not added in.": "ብር = የተከፈሉ ኦርደሮች ብቻ። የተሰረዙ ኦርደሮች አልተደመሩም።",
+  "Not written": "አልተጻፈም",
+  "Couldn't make the PDF file. Please try again.": "የPDF ፋይሉን መስራት አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+  "Couldn't make the Excel file. Please try again.": "የኤክሴል ፋይሉን መስራት አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+  "Couldn't load report data. Please try again.": "ሪፖርቱን መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+  "Excel": "ኤክሴል",
 };
