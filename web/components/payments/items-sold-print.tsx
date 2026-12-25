@@ -7,7 +7,7 @@ import { toast } from "@/lib/i18n/toast";
 import { Loader2, PrinterIcon, SmartphoneIcon } from "@/components/icons";
 import { PrinterChoice } from "@/components/printer-choice";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { friendlyError } from "@/lib/errors";
 import { formatETB } from "@/lib/format";
@@ -23,7 +23,12 @@ const same = (a: Pick, b: Pick) => a?.device_id === b?.device_id && a?.printer =
  * printers (any till's). The last printer is remembered. Only a café with no
  * till printer yet gets the print window of this phone or computer.
  */
-export function ItemsSoldPrint({ report, disabled }: { report: SoldReport; disabled?: boolean }) {
+export function ItemsSoldPrint({ report, unpaid, disabled }: {
+  report: SoldReport;
+  /** Nothing is paid yet: the paper lists what is not paid. */
+  unpaid?: boolean;
+  disabled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState<PrintSetup | null>(null);
   const [pick, setPick] = useState<Pick>(null);
@@ -77,7 +82,9 @@ export function ItemsSoldPrint({ report, disabled }: { report: SoldReport; disab
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Print items sold</DialogTitle>
-            <DialogDescription>Only paid items, like the cashier&apos;s paper.</DialogDescription>
+            <DialogDescription>
+              {unpaid ? "Nothing is paid yet. The paper shows what is not paid." : "Only paid items, like the cashier's paper."}
+            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-1 rounded-2xl bg-muted/40 p-4">
@@ -135,10 +142,13 @@ export function ItemsSoldPrint({ report, disabled }: { report: SoldReport; disab
             </div>
           )}
 
-          <Button size="lg" className="w-full" onClick={print} disabled={!setup || busy || empty}>
-            {busy ? <Loader2 className="animate-spin" /> : <PrinterIcon />}
-            Print
-          </Button>
+          {/* Stays in sight under a long list of printers, and says why when it can't print. */}
+          <DialogFooter>
+            <Button size="lg" className="w-full" onClick={print} disabled={!setup || busy || empty}>
+              {busy ? <Loader2 className="animate-spin" /> : <PrinterIcon />}
+              {empty ? "Nothing to print. Pick other days." : "Print"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

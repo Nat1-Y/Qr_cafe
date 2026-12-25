@@ -56,8 +56,11 @@ const cents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /**
  * Adds up what was sold between `from` and `to` (local days, YYYY-MM-DD, both
- * included). `section` = one section key, or "all". `only` = leave out items
- * whose name it says no to (one item picked, or a search).
+ * included). `section` = one section key, or "all". Options:
+ *   only        leave out items whose name it says no to (one item picked, or a search)
+ *   showIn      the section an item is listed and filtered under, when that is not
+ *               the one it was paid in (the menu changed after the order)
+ *   withUnpaid  also count what is not paid yet; `orders` still counts paid ones
  */
 export function itemsSold(
   orders: any[],
@@ -65,7 +68,7 @@ export function itemsSold(
   find: SectionFinder,
   range: { from: string; to: string },
   section = "all",
-  only?: (name: string) => boolean,
+  { only, showIn = find, withUnpaid = false }: { only?: (name: string) => boolean; showIn?: SectionFinder; withUnpaid?: boolean } = {},
 ): ItemsSold {
   const wholePaid = new Set(
     payments
@@ -94,15 +97,17 @@ export function itemsSold(
     let paidSections: Set<string> | null = null;
     if (!allPaid) {
       const paid = sectionPaymentsOf(o, paymentsByOrder.get(String(o?.id)) ?? []);
-      if (paid.length === 0) continue;
-      paidSections = new Set(sectionDues(items, paid, find).filter((s) => s.total > 0 && s.left <= 0).map((s) => s.department));
-      if (paidSections.size === 0) continue;
+      paidSections = new Set(
+        paid.length === 0 ? [] : sectionDues(items, paid, find).filter((s) => s.total > 0 && s.left <= 0).map((s) => s.department),
+      );
+      if (paidSections.size === 0 && !withUnpaid) continue;
     }
 
     let counted = false;
     for (const it of items) {
-      const sec = find(it);
-      if (paidSections && !paidSections.has(sec)) continue;
+      const itemPaid = !paidSections || paidSections.has(find(it));
+      if (!itemPaid && !withUnpaid) continue;
+      const sec = showIn(it);
       if (section !== "all" && sec !== section) continue;
       const name = String(it?.menu_item_name || it?.name || "").trim();
       const qty = parseFloat(it?.quantity) || 0;
@@ -112,7 +117,7 @@ export function itemsSold(
       row.qty += qty;
       row.money += lineMoney(it);
       rows.set(key, row);
-      counted = true;
+      if (itemPaid) counted = true;
     }
     if (counted) orderCount++;
   }

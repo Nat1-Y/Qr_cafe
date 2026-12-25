@@ -616,8 +616,9 @@ export default function PaymentsItemsPage() {
   }, [shownRows]);
 
   // The owner's paper: the days, section, item and search on this page, added
-  // up like the cashier's Items sold paper (only what is paid).
-  const soldReport = useMemo<SoldReport>(() => {
+  // up like the cashier's Items sold paper (only what is paid). When none of it
+  // is paid yet, the paper lists what is not paid and says so.
+  const { report: soldReport, unpaid: soldUnpaid } = useMemo<{ report: SoldReport; unpaid: boolean }>(() => {
     const names = new Map<string, string>();
     const sectionById = new Map<string, string>();
     for (const it of menuItems) {
@@ -629,20 +630,24 @@ export default function PaymentsItemsPage() {
     const q = search.trim().toLowerCase();
     const from = dateRange.from ?? todayIso();
     const to = dateRange.to ?? from;
-    const sold = itemsSold(
-      orders,
-      payments,
-      sectionFinder(sectionById),
-      { from, to },
-      unitFilter === "all" ? "all" : sectionKey(unitFilter),
-      (name) => (menuFilter === "all" || nameKey(name) === menuFilter) && name.toLowerCase().includes(q),
-    );
+    const find = sectionFinder(sectionById);
+    const add = (withUnpaid: boolean) =>
+      itemsSold(orders, payments, find, { from, to }, unitFilter === "all" ? "all" : sectionKey(unitFilter), {
+        only: (name) => (menuFilter === "all" || nameKey(name) === menuFilter) && name.toLowerCase().includes(q),
+        // This page lists items under their section on the menu now. An older
+        // order can still carry the section the item had before.
+        showIn: (it) => sectionById.get(String(it?.menu_item_id ?? "")) ?? find(it),
+        withUnpaid,
+      });
+    const paid = add(false);
+    const sold = paid.sections.length > 0 ? paid : add(true);
+    const unpaid = paid.sections.length === 0 && sold.sections.length > 0;
     const days = from === to ? slashDay(from) : `${slashDay(from)} – ${slashDay(to)}`;
     const choice = DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? "";
-    return {
+    const report: SoldReport = {
       ...sold,
       period: datePreset === "custom" || datePreset === "range" ? days : `${tr(choice)} · ${days}`,
-      filter: sectionText + (q ? ` · "${search.trim()}"` : ""),
+      filter: sectionText + (q ? ` · "${search.trim()}"` : "") + (unpaid ? ` · ${t("Not paid yet")}` : ""),
       sections: sold.sections.map((s) => ({
         section: names.get(s.section) ?? (s.section === "other" ? t("Other") : humanize(s.section)),
         rows: s.rows.map((r) => ({ item: r.item, qty: r.qty, money: r.money })),
@@ -650,6 +655,7 @@ export default function PaymentsItemsPage() {
         money: s.money,
       })),
     };
+    return { report, unpaid };
   }, [orders, payments, menuItems, dateRange, datePreset, unitFilter, menuFilter, search, sectionText]);
 
   const handleExportPdf = () => {
@@ -679,7 +685,7 @@ export default function PaymentsItemsPage() {
         description="For each item: what was in the store, what came in, how many sold, and what is left."
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {isOwner && <ItemsSoldPrint report={soldReport} disabled={loading || refreshing} />}
+            {isOwner && <ItemsSoldPrint report={soldReport} unpaid={soldUnpaid} disabled={loading || refreshing} />}
             <Button variant="outline" size="sm" onClick={handleExportPdf}>
               <Download />
               Download PDF

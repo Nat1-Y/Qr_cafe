@@ -56,9 +56,22 @@ describe('items sold', () => {
   })
 
   it('shows one item only when asked', () => {
-    const r = itemsSold([order('o1', { payment_status: 'paid' })], [], find, today, 'all', (n) => n === 'Tea')
+    const r = itemsSold([order('o1', { payment_status: 'paid' })], [], find, today, 'all', { only: (n) => n === 'Tea' })
     expect(r.sections.flatMap((s) => s.rows.map((x) => x.item))).toEqual(['Tea'])
     expect([r.qty, r.money, r.orders]).toEqual([1, 25, 1])
+  })
+
+  it('lists an item under its menu section of today, but keeps the section it was paid in', () => {
+    // Coffee was moved to Bar2 on the menu after this order.
+    const now = (it: any) => (find(it) === 'coffee' ? 'bar2' : find(it))
+    const r = itemsSold([order('o1')], [sectionPay('o1', 'coffee', 85)], find, today, 'bar2', { showIn: now })
+    expect(r.sections.map((s) => s.section)).toEqual(['bar2'])
+    expect([r.money, r.orders]).toEqual([85, 1])
+  })
+
+  it('counts what is not paid yet only when asked, and never cancelled orders', () => {
+    const r = itemsSold([order('o1'), order('o2', { status: 'cancelled' })], [], find, today, 'all', { withUnpaid: true })
+    expect([r.qty, r.money, r.orders]).toEqual([4, 265, 0])
   })
 
   it('a whole-order payment makes it paid', () => {

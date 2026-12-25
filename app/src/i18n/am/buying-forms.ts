@@ -366,6 +366,8 @@ export const buyingForms: Record<string, string> = {
   "This phone or computer": "ይህ ስልክ ወይም ኮምፒውተር",
   "The print window opens. Pick any printer there.": "የፕሪንት መስኮት ይከፈታል። እዚያ የፈለጉትን ፕሪንተር ይምረጡ።",
   "Only paid items, like the cashier's paper.": "የተከፈለባቸው ብቻ፣ ልክ እንደ ካሸሩ ወረቀት።",
+  "Nothing is paid yet. The paper shows what is not paid.": "ገና ምንም አልተከፈለም። ወረቀቱ ያልተከፈሉትን ያሳያል።",
+  "Nothing to print. Pick other days.": "ፕሪንት የሚሆን የለም። ሌላ ቀን ይምረጡ።",
   "Nothing was sold in these days.": "በእነዚህ ቀናት ምንም አልተሸጠም።",
   "All total": "ጠቅላላ ድምር",
   "Printed": "ፕሪንት የተደረገው",
