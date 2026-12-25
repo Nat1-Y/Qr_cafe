@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { isTrackedAt, qtyAt, type StockItem, type StockPlace } from "@/lib/inventory/stock";
 import { ItemCard, PlaceIcon, type PlaceWithNote } from "@/components/store/store-cards";
 import { AddMoreDialog, EditItemDialog, NewItemDialog } from "@/components/store/store-item-dialogs";
+import { PrintButton } from "@/components/requests/print-button";
 import { useIsStorekeeper } from "@/components/store/store-shell";
 import { locationsSection, placeTones, statusTone, stockStatus, toneFor } from "@/components/store/store-theme";
 
@@ -215,6 +216,7 @@ export default function StorePlacePage({ params }: { params: Promise<{ id: strin
               })}
             </div>
           )}
+          <PrintButton ask={{ store_id: id }} label="Print list" className="h-12 px-6 text-base" />
         </div>
       )}
 

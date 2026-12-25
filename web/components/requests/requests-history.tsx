@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
 import { toneFor } from "@/components/store/store-theme";
 import { EmptyBox, kindInfo, statusInfo } from "./request-card";
+import { PrintButton } from "./print-button";
 import { usePlaceTones, useRequestList } from "./requests-list";
 import { amountText } from "./stepper";
 
@@ -305,6 +306,7 @@ function HistoryRow({ r, open, onToggle, placeTone }: { r: StoreRequest; open: b
                 {t("Bought")}: “{r.bought_note}”
               </p>
             )}
+            <PrintButton ask={{ request_ids: [r.id] }} className="h-11 px-5 text-base" />
           </section>
         </div>
       )}
@@ -406,6 +408,12 @@ export function RequestsHistory() {
         <EmptyBox text={t("No requests in this time.")} />
       ) : (
         <div className="space-y-6">
+          {/* What is on the screen now, on one paper. */}
+          <PrintButton
+            ask={{ request_ids: days.flatMap(([, list]) => list.map((r) => r.id)), list: true }}
+            label="Print list"
+            className="h-12 px-6 text-base"
+          />
           {days.map(([day, list]) => (
             <section key={day} className="space-y-3">
               <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">

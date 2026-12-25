@@ -21,7 +21,10 @@ import { refuseIfPageOff, storeIdsFromMeta } from "../../common/permissions/stor
 import { storekeeperPagesFromMeta } from "../../common/permissions/role-rules";
 import { InventoryService } from "../inventory/inventory.service";
 import { NotificationsService, personName } from "../notifications/notifications.service";
+import { RolePermissionsService } from "../role-permissions/role-permissions.service";
 import { FB_MANAGER_ROLE, purchaseSteps, setPurchaseMode, type PurchaseMode } from "./purchase-steps";
+import { historyPaper, requestPaper, storePaper } from "./request-papers";
+import { RequestPrinterService } from "./request-printer.service";
 
 // Storekeeper requests (see store-requests.table.ts for the steps).
 //
@@ -100,6 +103,8 @@ export class StoreRequestsService {
   constructor(
     private readonly inventory: InventoryService,
     private readonly notifications: NotificationsService,
+    private readonly printer: RequestPrinterService,
+    private readonly rolePermissions: RolePermissionsService,
   ) {}
 
   // ── who is asking ─────────────────────────────────────────────────────
@@ -625,7 +630,7 @@ export class StoreRequestsService {
       return created;
     });
     await this.tell(row, "sent");
-    return this.get(row.id);
+    return this.printNew(row.id);
   }
 
   /** Fix a request that was sent back, and send it again. */
@@ -662,7 +667,83 @@ export class StoreRequestsService {
     });
     if (!updated) throw new BadRequestException("This request changed. Please look again.");
     await this.tell(updated, "sent");
-    return this.get(id);
+    return this.printNew(id);
+  }
+
+  // ── printing ──────────────────────────────────────────────────────────
+
+  /** A request was just sent: it comes out on the printer the owner picked. */
+  private async printNew(id: string) {
+    const r = await this.get(id);
+    await this.printer.sendQuietly(r.kind, () => requestPaper(r, true));
+    return r;
+  }
+
+  /**
+   * Someone tapped Print. Body { request_ids: [...] } (one = its own paper,
+   * more = the history list) or { store_id }. When the owner picked no
+   * printer, the paper comes back for the normal print window.
+   */
+  async print(body: { request_ids?: unknown; store_id?: unknown; list?: unknown }) {
+    if (body?.store_id) {
+      const paper = await this.storeList(String(body.store_id));
+      const sent = await this.printer.send("lists", paper);
+      return { ...sent, paper: sent.sent ? null : paper };
+    }
+    const ids = Array.isArray(body?.request_ids) ? body.request_ids.map(String) : [];
+    if (!ids.length) throw new BadRequestException("There is nothing to print.");
+    // Only what this person sees in their own lists.
+    const { requests } = await this.list("all");
+    const rows = ids.map((id) => requests.find((r) => r.id === id)).filter((r) => !!r);
+    if (!rows.length) throw new NotFoundException("We couldn't find that request.");
+    const one = rows.length === 1 && body.list !== true;
+    const paper = one ? requestPaper(rows[0]) : historyPaper(rows);
+    const sent = await this.printer.send(one ? rows[0].kind : "lists", paper);
+    return { ...sent, paper: sent.sent ? null : paper };
+  }
+
+  /** What is in one store now, for people who may see that store. */
+  private async storeList(storeId: string) {
+    const c = await this.caller();
+    if (c.keeper) {
+      await refuseIfPageOff("stores");
+      if (!c.stores.includes(storeId)) throw new ForbiddenException("This is not your store.");
+    } else if (!c.boss) {
+      const may = await this.rolePermissions.getEffective(c.role);
+      if (may.inventory?.read !== true) throw new ForbiddenException("Your role can't do this. Ask your manager.");
+      const places = await this.rolePermissions.getAllowedLocations("inventory");
+      if (places !== null && !places.includes(storeId)) throw new ForbiddenException("Your role can't do this. Ask your manager.");
+    }
+    const branchId = requireBranchId();
+    const [store] = /^[0-9a-f-]{36}$/i.test(storeId)
+      ? await db
+          .select({ name: stockLocations.name })
+          .from(stockLocations)
+          .where(and(eq(stockLocations.id, storeId), eq(stockLocations.branch_id, branchId)))
+      : [];
+    if (!store) throw new NotFoundException("We couldn't find that store.");
+    const items = await db
+      .select({
+        name: inventoryItems.name,
+        base_unit: inventoryItems.base_unit,
+        unit: inventoryItems.unit,
+        per: inventoryItems.pieces_per_unit,
+        quantity: inventoryStock.quantity,
+      })
+      .from(inventoryStock)
+      .innerJoin(inventoryItems, eq(inventoryStock.inventory_item_id, inventoryItems.id))
+      .where(and(eq(inventoryStock.branch_id, branchId), eq(inventoryStock.location_id, storeId)))
+      .orderBy(inventoryItems.name);
+    if (!items.length) throw new BadRequestException("There is nothing to print.");
+    return storePaper(
+      store.name,
+      items.map((i) => ({
+        name: i.name,
+        quantity: i.quantity,
+        unit: i.base_unit || "piece",
+        ...bigUnit(i.base_unit, i.unit, i.per),
+      })),
+    );
   }
 
   // ── deciding ──────────────────────────────────────────────────────────

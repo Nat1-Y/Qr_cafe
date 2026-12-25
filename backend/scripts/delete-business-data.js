@@ -31,7 +31,7 @@ const DELETE = [
   'delivery_order_details', 'org_credit_transactions', 'org_credit_payments',
   'order_item_additions', 'order_status_logs', 'order_items', 'orders', 'customer_sessions',
   'purchase_returns', 'supplier_payments', 'purchase_invoices', 'goods_receipts',
-  'purchase_orders', 'purchase_requests', 'purchase_events', 'store_requests',
+  'purchase_orders', 'purchase_requests', 'purchase_events', 'store_requests', 'request_prints',
   'debt_entries', 'debt_people', 'expenses', 'housekeeping_done',
   'staff_penalties', 'notifications', 'sync_events',
 ];

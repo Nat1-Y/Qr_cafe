@@ -24,6 +24,12 @@ const COPIES = {
     "backend/src/common/permissions/role-rules.ts",
     "web/lib/shared/role-rules.ts",
   ],
+  // Printed papers for store requests (server makes them, till and web print them).
+  "shared/print/paper.ts": [
+    "backend/src/common/print/paper.ts",
+    "web/lib/shared/paper.ts",
+    "app/src/lib/shared/paper.ts",
+  ],
   "shared/i18n/engine.ts": [
     "backend/src/common/i18n/engine.ts",
     "web/lib/shared/i18n-engine.ts",

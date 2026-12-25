@@ -1,5 +1,6 @@
 import React, { createContext, useContext } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { useRequestPapers } from "@/hooks/useRequestPapers";
 import {
   useCashierPrinting,
   type StuckPrintOrder,
@@ -26,6 +27,7 @@ export const CashierPrintingProvider: React.FC<{ children: React.ReactNode }> = 
 }) => {
   const { user } = useAuth() as any;
   const enabled = user?.role === "cashier";
+  useRequestPapers(!!user);
 
   const printing = useCashierPrinting({
     enabled,

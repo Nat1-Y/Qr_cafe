@@ -19,6 +19,7 @@ export const OWNER_PAGES = [
   "/dashboard/expenses/percents",
   "/dashboard/settings/cash-in",
   "/dashboard/settings/purchase-steps",
+  "/dashboard/settings/request-printing",
 ];
 
 /** Storekeepers see only their stores, their requests and their profile. */

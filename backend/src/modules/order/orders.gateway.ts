@@ -183,6 +183,11 @@ export class OrdersGateway implements OnGatewayConnection {
     this.server.to(this.room(branchId)).emit("qr_test_ticket", payload);
   }
 
+  /** A request paper waits for a till's printer: the tills look at once. */
+  notifyRequestPaper(branchId: string) {
+    this.server?.to(this.room(branchId)).emit("request_paper", {});
+  }
+
   /** A staff member handled an assist request — clear it on every screen. */
   notifyAssistDismissed(branchId: string | null | undefined, id: string) {
     if (!branchId || !this.server) return;

@@ -5,6 +5,7 @@ import {
   boolean,
   timestamp,
   index,
+  jsonb,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { businesses } from "./businesses.table";
@@ -41,6 +42,9 @@ export const branchDevices = pgTable(
     // header). Surfaced in the platform device monitor so we can see which build
     // each branch is running. Null until the device checks in on a build that reports it.
     app_version: varchar("app_version", { length: 40 }),
+    // Printers this till can print on (names), as the till last told us. The
+    // owner picks from them in Settings → Request printing.
+    printers: jsonb("printers").$type<string[]>(),
     created_at: timestamp("created_at").defaultNow(),
     updated_at: timestamp("updated_at").defaultNow(),
   },

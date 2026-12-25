@@ -1,4 +1,5 @@
 import { apiFetch } from "./api";
+import type { Paper } from "@/lib/shared/paper";
 import type { StockItem } from "./inventory/stock";
 
 /** An inventory item as the server sends it (more fields than the Store uses). */
@@ -301,6 +302,27 @@ export const StoreRequests = {
   cancel: (id: string) => apiFetch(`/store-requests/${id}/cancel`, j({})).then(oneRequest),
   bought: (id: string, note?: string) => apiFetch(`/store-requests/${id}/bought`, j({ note })).then(oneRequest),
   receive: (id: string) => apiFetch(`/store-requests/${id}/receive`, j({})).then(oneRequest),
+};
+
+// Papers for requests and store lists (Settings → Request printing).
+export type PrintKind = "item" | "purchase" | "lists";
+export type PrintSetup = {
+  picks: Record<PrintKind, { device_id: string; printer: string } | null>;
+  tills: { id: string; name: string | null; on: boolean; printers: string[] }[];
+  /** Papers that should be out by now. */
+  stuck: number;
+};
+/** One request, a list of them (history), or a store's items. */
+export type PrintAsk = { request_ids: string[]; list?: boolean } | { store_id: string };
+
+export const RequestPrints = {
+  setup: (): Promise<PrintSetup> => apiFetch("/request-prints/setup").then((d) => d.data),
+  save: (kind: PrintKind, pick: { device_id: string; printer: string } | null): Promise<PrintSetup> =>
+    apiFetch("/request-prints/setup", put({ kind, ...(pick ?? { printer: null }) })).then((d) => d.data),
+  test: (kind: PrintKind): Promise<{ till_on: boolean }> => apiFetch("/request-prints/test", j({ kind })).then((d) => d.data),
+  /** paper is set when no printer is picked: open the print window with it. */
+  print: (ask: PrintAsk): Promise<{ sent: boolean; till_on: boolean; paper: Paper | null }> =>
+    apiFetch("/request-prints", j(ask)).then((d) => d.data),
 };
 
 export const StockLocations = {

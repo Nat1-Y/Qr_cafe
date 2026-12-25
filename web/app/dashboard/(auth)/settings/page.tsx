@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   DatabaseIcon,
   MonitorSmartphoneIcon,
+  PrinterIcon,
   QrCodeIcon,
   SendIcon,
   ShoppingCartIcon,
@@ -46,6 +47,12 @@ const SECTIONS: SettingLink[] = [
     description: "Who gives the final approval: you, or the store.",
     href: "/dashboard/settings/item-requests",
     icon: ClipboardCheckIcon,
+  },
+  {
+    title: "Request printing",
+    description: "Pick the printer for item requests and purchase requests.",
+    href: "/dashboard/settings/request-printing",
+    icon: PrinterIcon,
   },
   {
     title: "QR ordering",

@@ -25,6 +25,7 @@ import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { tones, type Tone } from "@/components/layout/sidebar/nav-data";
 import { toneFor } from "@/components/store/store-theme";
+import { PrintButton } from "./print-button";
 import { AmountPicker, amountText } from "./stepper";
 import { BuyList, BuySummary, FlowSteps, PriceTable, readyPrices, type PriceDraft } from "./workflow-a";
 
@@ -365,8 +366,9 @@ export function RequestCard({
         {steps.length > 0 && <p className="text-xs text-muted-foreground">{steps.join(" · ")}</p>}
       </div>
 
-      {actions && any && (
-        <footer className="flex flex-wrap items-center gap-2 bg-muted/40 px-4 py-3">
+      <footer className="flex flex-wrap items-center gap-2 bg-muted/40 px-4 py-3">
+        {actions && any && (
+          <>
           {can.approve && (
             <Button size="sm" className="bg-[#13875c] text-white hover:bg-[#13875c]/90" disabled={busy} onClick={approve}>
               {busy ? <Loader2Icon className="animate-spin" /> : <CheckIcon />}
@@ -415,15 +417,17 @@ export function RequestCard({
               </Link>
             </Button>
           )}
-          <span className="flex-1" />
           {can.cancel && (
             <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={busy} onClick={() => actions.cancel(r)}>
               <XIcon />
               Cancel
             </Button>
           )}
-        </footer>
-      )}
+          </>
+        )}
+        <span className="flex-1" />
+        <PrintButton ask={{ request_ids: [r.id] }} />
+      </footer>
     </article>
   );
 }

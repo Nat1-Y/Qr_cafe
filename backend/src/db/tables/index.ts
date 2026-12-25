@@ -51,5 +51,6 @@ export * from "./transfer-receipts.table";
 export * from "./procurement.table";
 export * from "./notifications.table";
 export * from "./store-requests.table";
+export * from "./request-prints.table";
 export * from "./receipt-checks.table";
 export * from "./web-push.table";

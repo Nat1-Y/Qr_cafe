@@ -735,6 +735,9 @@ export const till: Record<string, string> = {
   "gram, piece…": "ግራም፣ ፍሬ…",
   "kg bag, box…": "ኪሎ ከረጢት፣ ካርቶን…",
   "{inventory_item_name} at {location_name}: needs {required}, has {available} {unit}": "{inventory_item_name} በ{location_name}፦ {required} ያስፈልጋል፣ ያለው {available} {unit}",
+  // Item and purchase request papers.
+  "Request printed": "ጥያቄው ፕሪንት ሆኗል",
+  "A request didn't print. Check the printer {printer} is on and has paper.": "ጥያቄው ፕሪንት አልሆነም። {printer} ፕሪንተር መብራቱንና ወረቀት እንዳለው ያረጋግጡ።",
   // Cashier Items sold page and paper.
   "What was sold, by section. Pick the days and the section, then print.": "በክፍል የተሸጠው። ቀናቱንና ክፍሉን ይምረጡ፣ ከዚያ ፕሪንት ያድርጉ።",
   "Days": "ቀናት",

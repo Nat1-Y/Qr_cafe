@@ -45,6 +45,7 @@ class OrderSocketManager {
   private readonly updateHandlers = new Set<OrderHandler>();
   private readonly itemsAddedHandlers = new Set<ItemsAddedHandler>();
   private readonly qrHandlers = new Set<QrEventHandler>();
+  private readonly requestPaperHandlers = new Set<(payload: unknown) => void>();
 
   /**
    * Begin tracking connectivity so the socket connects/reconnects as it comes
@@ -152,6 +153,11 @@ class OrderSocketManager {
       dispatch(this.qrHandlers, { type: "qr_test_ticket", payload });
     });
 
+    // A paper for an item or purchase request waits for one of the tills.
+    socket.on("request_paper", (payload: any) => {
+      dispatch(this.requestPaperHandlers, payload);
+    });
+
     this.socket = socket;
   }
 
@@ -206,6 +212,16 @@ class OrderSocketManager {
     this.connect();
     return () => {
       this.qrHandlers.delete(handler);
+    };
+  }
+
+  /** A request paper is waiting on the server (see useRequestPapers). */
+  subscribeRequestPaper(handler: () => void): () => void {
+    this.requestPaperHandlers.add(handler);
+    this.ensureStarted();
+    this.connect();
+    return () => {
+      this.requestPaperHandlers.delete(handler);
     };
   }
 
