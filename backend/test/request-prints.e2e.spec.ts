@@ -52,8 +52,9 @@ let bar2: string;
 let cola: string;
 let tillId: string;
 
-const pick = (kind: string, printer: string | null, device_id = tillId) =>
-  as(owner)(http().put("/api/request-prints/setup")).send({ kind, device_id, printer });
+/** Item requests have a printer per store; Bar 2 is the one that gives here. */
+const pick = (kind: string, printer: string | null, device_id = tillId, store_id = bar2) =>
+  as(owner)(http().put("/api/request-prints/setup")).send({ kind, device_id, printer, store_id });
 const take = async (token?: string) =>
   (await till(http().post("/api/request-prints/till/take"), token).expect(201)).body.data.papers as {
     id: string;
@@ -158,6 +159,41 @@ describe("Request printing", () => {
     expect(await take()).toEqual([]);
   });
 
+  it("each store has its own printer for item requests", async () => {
+    await pick("item", "Kitchen", tillId, bar1).expect(200);
+    const setup = (await as(owner)(http().get("/api/request-prints/setup")).expect(200)).body.data;
+    const printerOf = (id: string) => setup.stores.find((s: { id: string }) => s.id === id)?.pick?.printer;
+    expect([printerOf(bar1), printerOf(bar2)]).toEqual(["Kitchen", "Store"]);
+    await pick("item", "Kitchen", tillId, randomUUID()).expect(404);
+
+    await as(owner)(http().post("/api/inventory/store-add"))
+      .send({ location_id: bar1, name: "Water", unit: "bottle", quantity: 20 })
+      .expect(201)
+      .then(async (res) => {
+        const line = { inventory_item_id: res.body.data.item.id, quantity: 1 };
+        const send = { kind: "item", from_location_id: bar1, to_location_id: bar2, items: [line] };
+        const r = (await as(keeper2)(http().post("/api/store-requests")).send(send).expect(201)).body.data.request;
+        // By itself, and again when someone taps Print.
+        await as(keeper2)(http().post("/api/request-prints")).send({ request_ids: [r.id] }).expect(201);
+      });
+    await ask("item"); // Bar 2 gives
+    const papers = await take();
+    expect(papers.map((p) => [p.paper.parts[0].info[0].value, p.printer])).toEqual([
+      ["Bar 1", "Kitchen"],
+      ["Bar 1", "Kitchen"],
+      ["Bar 2", "Store"],
+    ]);
+    for (const p of papers) await done(p.id);
+
+    // Off for one store only.
+    await pick("item", null, tillId, bar1).expect(200);
+    await as(owner)(http().post("/api/request-prints/test")).send({ kind: "item", store_id: bar1 }).expect(400);
+    await as(owner)(http().post("/api/request-prints/test")).send({ kind: "item", store_id: bar2 }).expect(201);
+    const [p] = await take();
+    expect(p.printer).toBe("Store");
+    await done(p.id);
+  });
+
   it("a failed print comes again, a lost one too, and an old one does not", async () => {
     await ask("item");
     const [p] = await take();
@@ -224,10 +260,10 @@ describe("Request printing", () => {
 
   it("the test paper and turning a printer off", async () => {
     for (const x of await take()) await done(x.id);
-    await as(owner)(http().post("/api/request-prints/test")).send({ kind: "item" }).expect(201);
+    await as(owner)(http().post("/api/request-prints/test")).send({ kind: "item", store_id: bar2 }).expect(201);
     expect((await take())[0].paper.title).toBe("Test paper");
     await pick("item", null).expect(200);
-    await as(owner)(http().post("/api/request-prints/test")).send({ kind: "item" }).expect(400);
+    await as(owner)(http().post("/api/request-prints/test")).send({ kind: "item", store_id: bar2 }).expect(400);
     await ask("item");
     expect(await take()).toEqual([]);
   });

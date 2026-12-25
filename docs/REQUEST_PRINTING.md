@@ -4,11 +4,11 @@ Item requests and purchase requests come out on a printer the owner picks.
 
 ## For the owner
 
-Settings → **Request printing**. For each paper, tap a printer:
+Settings → **Request printing**. Item requests: tap a store, then its printer. For the other papers, tap a printer:
 
 | Paper | When it prints |
 |---|---|
-| Item requests | by itself, when one is sent (and when it is fixed and sent again) |
+| Item requests, one printer per store | by itself, when one is sent (and when it is fixed and sent again), on the printer of the store that **gives** the items |
 | Purchase requests | by itself, the same way |
 | History and item lists | when someone taps **Print list** |
 
@@ -29,6 +29,6 @@ The printer must be on a computer with the till app **0.4.37 or newer**, open an
 ## How it works
 
 - `shared/print/paper.ts`: the paper as plain data. The server makes it (`store-requests/request-papers.ts`), the till draws it (`app/src/utils/receipt/request-paper.ts`) and the web shows it (`web/lib/request-print.ts`).
-- `store-requests/request-printer.service.ts`: the owner's choice (`system_settings` key `request_printers`) and the waiting papers (table `request_prints`, migration 0044).
+- `store-requests/request-printer.service.ts`: the owner's choice (`system_settings` key `request_printers`; `stores` in it is store id → printer) and the waiting papers (table `request_prints`, migration 0044).
 - `shared/reports/items-sold.ts`: adds up what was sold, the same for the cashier's till and the owner's print. The till draws both with `app/src/utils/receipt/items-sold-blocks.ts`.
 - `app/src/hooks/useRequestPapers.ts`: the till sends its printer names, takes its papers (at once over the socket, or every 15 s), prints, and answers. A failed print is tried again.

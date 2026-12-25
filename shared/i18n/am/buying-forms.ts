@@ -328,7 +328,8 @@ export const buyingForms: Record<string, string> = {
   "Request printing": "የጥያቄ ፕሪንት",
   "Pick the printer for item requests and purchase requests.": "የእቃ ጥያቄና የግዢ ጥያቄ የሚወጣበትን ፕሪንተር ይምረጡ።",
   "Tap the printer each paper comes out on.": "እያንዳንዱ ወረቀት የሚወጣበትን ፕሪንተር ይንኩ።",
-  "Each new item request comes out by itself.": "አዲስ የእቃ ጥያቄ ሲላክ ራሱ ፕሪንት ይሆናል።",
+  "Each store has its own printer. The paper comes out at the store that gives the items.":
+    "እያንዳንዱ ስቶር የራሱ ፕሪንተር አለው። ወረቀቱ እቃውን በሚሰጠው ስቶር ይወጣል።",
   "Each new purchase request comes out by itself.": "አዲስ የግዢ ጥያቄ ሲላክ ራሱ ፕሪንት ይሆናል።",
   "History and item lists": "ሂስትሪና የእቃዎች ዝርዝር",
   "Comes out when someone taps Print list.": "\"ዝርዝሩን ፕሪንት\" ሲነካ ይወጣል።",

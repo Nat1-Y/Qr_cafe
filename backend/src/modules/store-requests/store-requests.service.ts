@@ -672,10 +672,11 @@ export class StoreRequestsService {
 
   // ── printing ──────────────────────────────────────────────────────────
 
-  /** A request was just sent: it comes out on the printer the owner picked. */
+  /** A request was just sent: it comes out on the printer the owner picked
+   * (an item request: the printer of the store that gives the items). */
   private async printNew(id: string) {
     const r = await this.get(id);
-    await this.printer.sendQuietly(r.kind, () => requestPaper(r, true));
+    await this.printer.sendQuietly(r.kind, () => requestPaper(r, true), r.from?.id);
     return r;
   }
 
@@ -698,7 +699,7 @@ export class StoreRequestsService {
     if (!rows.length) throw new NotFoundException("We couldn't find that request.");
     const one = rows.length === 1 && body.list !== true;
     const paper = one ? requestPaper(rows[0]) : historyPaper(rows);
-    const sent = await this.printer.send(one ? rows[0].kind : "lists", paper);
+    const sent = await this.printer.send(one ? rows[0].kind : "lists", paper, rows[0].from?.id);
     return { ...sent, paper: sent.sent ? null : paper };
   }
 

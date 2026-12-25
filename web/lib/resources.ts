@@ -334,8 +334,11 @@ export const StoreRequests = {
 
 // Papers for requests and store lists (Settings → Request printing).
 export type PrintKind = "item" | "purchase" | "lists" | "sold";
+export type PrintPick = { device_id: string; printer: string };
 export type PrintSetup = {
-  picks: Record<PrintKind, { device_id: string; printer: string } | null>;
+  picks: Record<Exclude<PrintKind, "item">, PrintPick | null>;
+  /** Item requests: each store has its own printer. */
+  stores: { id: string; name: string; pick: PrintPick | null }[];
   tills: { id: string; name: string | null; on: boolean; printers: string[] }[];
   /** Papers that should be out by now. */
   stuck: number;
@@ -345,9 +348,11 @@ export type PrintAsk = { request_ids: string[]; list?: boolean } | { store_id: s
 
 export const RequestPrints = {
   setup: (): Promise<PrintSetup> => apiFetch("/request-prints/setup").then((d) => d.data),
-  save: (kind: PrintKind, pick: { device_id: string; printer: string } | null): Promise<PrintSetup> =>
-    apiFetch("/request-prints/setup", put({ kind, ...(pick ?? { printer: null }) })).then((d) => d.data),
-  test: (kind: PrintKind): Promise<{ till_on: boolean }> => apiFetch("/request-prints/test", j({ kind })).then((d) => d.data),
+  /** storeId: only for "item", the store this printer is for. */
+  save: (kind: PrintKind, pick: PrintPick | null, storeId?: string): Promise<PrintSetup> =>
+    apiFetch("/request-prints/setup", put({ kind, store_id: storeId, ...(pick ?? { printer: null }) })).then((d) => d.data),
+  test: (kind: PrintKind, storeId?: string): Promise<{ till_on: boolean }> =>
+    apiFetch("/request-prints/test", j({ kind, store_id: storeId })).then((d) => d.data),
   /** paper is set when no printer is picked: open the print window with it. */
   print: (ask: PrintAsk): Promise<{ sent: boolean; till_on: boolean; paper: Paper | null }> =>
     apiFetch("/request-prints", j(ask)).then((d) => d.data),

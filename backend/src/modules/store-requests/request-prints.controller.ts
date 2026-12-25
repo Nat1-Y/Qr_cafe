@@ -19,16 +19,16 @@ export class RequestPrintsController {
     return { status: "success", data: await this.printer.setup() };
   }
 
-  @ApiOperation({ summary: "Owner: pick a printer, body { kind, device_id, printer } (printer null = none)" })
+  @ApiOperation({ summary: "Owner: pick a printer, body { kind, device_id, printer } (printer null = none); kind item also needs store_id" })
   @Put("setup")
   async save(@Body() body: any) {
     return { status: "success", message: "Saved", data: await this.printer.save(body) };
   }
 
-  @ApiOperation({ summary: "Owner: print a test paper, body { kind }" })
+  @ApiOperation({ summary: "Owner: print a test paper, body { kind, store_id for item }" })
   @Post("test")
   async test(@Body() body: any) {
-    return { status: "success", data: await this.printer.test(body?.kind) };
+    return { status: "success", data: await this.printer.test(body?.kind, body?.store_id) };
   }
 
   @ApiOperation({ summary: "Print one request, a list of them, or a store's items" })

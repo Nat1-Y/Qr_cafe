@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "../../db/drizzle";
-import { branchDevices, requestPrints, systemSettings } from "../../db/schema";
+import { branchDevices, requestPrints, stockLocations, systemSettings } from "../../db/schema";
 import { getTenant, requireBranchId, requireBusinessId, tenantInsert } from "../../common/tenant/tenant-context";
 import { isAllAccessRole } from "../../common/permissions/permissions.constants";
 import type { Paper } from "../../common/print/paper";
@@ -11,7 +11,8 @@ import { OrdersGateway } from "../order/orders.gateway";
 // Request printing. The owner picks a printer (one that a till of this branch
 // has) for each kind of paper; the till with that printer prints it.
 //
-//   item       a new item request prints by itself
+//   item       a new item request prints by itself. Each store has its own
+//              printer: the paper comes out at the store that gives the items
 //   purchase   a new purchase request prints by itself
 //   lists      history and store item lists, when someone taps Print
 //   sold       the owner's items sold, picked on that page when they print
@@ -22,7 +23,10 @@ import { OrdersGateway } from "../order/orders.gateway";
 export const PRINT_KINDS = ["item", "purchase", "lists", "sold"] as const;
 export type PrintKind = (typeof PRINT_KINDS)[number];
 type Pick = { device_id: string; printer: string };
-type Picks = Record<PrintKind, Pick | null>;
+type Picks = Record<Exclude<PrintKind, "item">, Pick | null> & {
+  /** Item requests: store id → its printer. */
+  stores: Record<string, Pick>;
+};
 
 const SETTING_KEY = "request_printers";
 /** A paper older than this is not printed any more: it would only confuse. */
@@ -54,17 +58,33 @@ export class RequestPrinterService {
       .select({ value: systemSettings.value })
       .from(systemSettings)
       .where(and(eq(systemSettings.branch_id, requireBranchId()), eq(systemSettings.key, SETTING_KEY)));
-    let saved: Record<string, Partial<Pick> | null> = {};
+    let saved: Record<string, any> = {};
     try {
       saved = JSON.parse(row?.value ?? "{}") ?? {};
     } catch {
       // a broken value counts as nothing picked
     }
-    const one = (k: PrintKind) => {
-      const p = saved[k];
-      return p?.device_id && p.printer ? { device_id: String(p.device_id), printer: String(p.printer) } : null;
-    };
-    return { item: one("item"), purchase: one("purchase"), lists: one("lists"), sold: one("sold") };
+    const one = (p: Partial<Pick> | null | undefined) =>
+      p?.device_id && p.printer ? { device_id: String(p.device_id), printer: String(p.printer) } : null;
+    const stores: Record<string, Pick> = {};
+    for (const [id, p] of Object.entries(saved.stores ?? {})) {
+      const pick = one(p as Partial<Pick>);
+      if (pick) stores[id] = pick;
+    }
+    return { purchase: one(saved.purchase), lists: one(saved.lists), sold: one(saved.sold), stores };
+  }
+
+  private pickFor(picks: Picks, kind: PrintKind, storeId?: string | null): Pick | null {
+    if (kind === "item") return (storeId && picks.stores[storeId]) || null;
+    return picks[kind];
+  }
+
+  private stores() {
+    return db
+      .select({ id: stockLocations.id, name: stockLocations.name })
+      .from(stockLocations)
+      .where(and(eq(stockLocations.branch_id, requireBranchId()), eq(stockLocations.is_active, true)))
+      .orderBy(asc(stockLocations.display_order), asc(stockLocations.name));
   }
 
   private tills() {
@@ -88,7 +108,8 @@ export class RequestPrinterService {
 
   async setup() {
     this.assertOwner();
-    const [picks, tills] = [await this.picks(), await this.tills()];
+    const [{ stores: storePicks, ...picks }, tills, stores] = [await this.picks(), await this.tills(), await this.stores()];
+    const picked = new Set([...Object.values(picks), ...stores.map((s) => storePicks[s.id])].map((p) => p?.device_id));
     // Papers that should be out by now, so the owner sees a printer problem.
     const [stuck] = await db
       .select({ n: sql<number>`count(*)::int` })
@@ -103,27 +124,35 @@ export class RequestPrinterService {
       );
     return {
       picks,
+      /** Item requests: each store and its printer. */
+      stores: stores.map((s) => ({ ...s, pick: storePicks[s.id] ?? null })),
       tills: tills
         // Tills in use that told us their printers, and any till already picked.
-        .filter((d) => (d.printers?.length && isSeen(d.last_seen_at, TILL_GONE_MS)) || PRINT_KINDS.some((k) => picks[k]?.device_id === d.id))
+        .filter((d) => (d.printers?.length && isSeen(d.last_seen_at, TILL_GONE_MS)) || picked.has(d.id))
         .map((d) => ({ id: d.id, name: d.name, on: isOn(d.last_seen_at), printers: d.printers ?? [] })),
       stuck: Number(stuck?.n ?? 0),
     };
   }
 
-  /** Body: { kind, device_id, printer }, or { kind, printer: null } for no printer. */
-  async save(body: { kind?: unknown; device_id?: unknown; printer?: unknown }) {
+  /** Body: { kind, device_id, printer }, printer null = no printer. "item" also needs store_id. */
+  async save(body: { kind?: unknown; store_id?: unknown; device_id?: unknown; printer?: unknown }) {
     this.assertOwner();
     const kind = body?.kind as PrintKind;
     if (!PRINT_KINDS.includes(kind)) throw new BadRequestException("Pick a printer.");
     const picks = await this.picks();
-    if (body.printer == null) picks[kind] = null;
-    else {
+    let pick: Pick | null = null;
+    if (body.printer != null) {
       const till = (await this.tills()).find((d) => d.id === body.device_id);
       const printer = String(body.printer);
       if (!till?.printers?.includes(printer)) throw new NotFoundException("We couldn't find that printer. Look again.");
-      picks[kind] = { device_id: till.id, printer };
+      pick = { device_id: till.id, printer };
     }
+    if (kind === "item") {
+      const store = (await this.stores()).find((s) => s.id === body.store_id);
+      if (!store) throw new NotFoundException("We couldn't find that store.");
+      if (pick) picks.stores[store.id] = pick;
+      else delete picks.stores[store.id];
+    } else picks[kind] = pick;
     const value = JSON.stringify(picks);
     await db
       .insert(systemSettings)
@@ -136,14 +165,16 @@ export class RequestPrinterService {
   }
 
   /** The owner tries a printer. */
-  async test(kind: unknown) {
+  async test(kind: unknown, storeId?: unknown) {
     this.assertOwner();
     if (!PRINT_KINDS.includes(kind as PrintKind)) throw new BadRequestException("Pick a printer.");
-    const sent = await this.send(kind as PrintKind, {
+    const store = kind === "item" ? (await this.stores()).find((s) => s.id === storeId) : undefined;
+    const paper: Paper = {
       title: "Test paper",
       time: new Date().toISOString(),
-      parts: [{ info: [], items: [], note: "This printer works." }],
-    });
+      parts: [{ info: store ? [{ label: "Store", value: store.name }] : [], items: [], note: "This printer works." }],
+    };
+    const sent = await this.send(kind as PrintKind, paper, store?.id);
     if (!sent.sent) throw new BadRequestException("Pick a printer first.");
     return sent;
   }
@@ -158,9 +189,12 @@ export class RequestPrinterService {
 
   // ── sending a paper ───────────────────────────────────────────────────
 
-  /** Give the paper to the picked printer. { sent: false } when none is picked. */
-  async send(kind: PrintKind, paper: Paper): Promise<{ sent: boolean; till_on: boolean }> {
-    const pick = (await this.picks())[kind];
+  /**
+   * Give the paper to the picked printer. { sent: false } when none is picked.
+   * An item request needs the store that gives the items.
+   */
+  async send(kind: PrintKind, paper: Paper, storeId?: string | null): Promise<{ sent: boolean; till_on: boolean }> {
+    const pick = this.pickFor(await this.picks(), kind, storeId);
     if (!pick) return { sent: false, till_on: false };
     const till = (await this.tills()).find((d) => d.id === pick.device_id);
     // That till was taken away: same as no printer.
@@ -187,9 +221,9 @@ export class RequestPrinterService {
   }
 
   /** For papers that print by themselves: a printer problem never stops a request. */
-  async sendQuietly(kind: PrintKind, paper: () => Paper): Promise<void> {
+  async sendQuietly(kind: PrintKind, paper: () => Paper, storeId?: string | null): Promise<void> {
     try {
-      await this.send(kind, paper());
+      await this.send(kind, paper(), storeId);
     } catch (e) {
       this.logger.error("Request paper not sent", e as Error);
     }
