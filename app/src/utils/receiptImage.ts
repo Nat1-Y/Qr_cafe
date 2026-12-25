@@ -12,10 +12,11 @@ import { tr } from "@/i18n";
 export type ReceiptAlign = "left" | "center" | "right";
 
 /**
- * On an order ticket the order number, table number and waiter's name (`big`)
- * and the ordered items (`bigCells`) are big and bold. As soon as a ticket has one of these, all its
- * other lines print small, so what staff look for stands out. Papers
- * without them (reports, stock papers) keep one normal size.
+ * On an order ticket the order number and table number (`big`) and the ordered
+ * items (`bigCells`) are big and bold; the waiter's name (`medium`) is a step
+ * lighter. As soon as a ticket has one of these, all its other lines print
+ * small, so what staff look for stands out. Papers without them (reports,
+ * stock papers) keep one normal size.
  */
 export type ReceiptBlock =
   | { kind: "title"; text: string }
@@ -25,8 +26,10 @@ export type ReceiptBlock =
       align?: ReceiptAlign;
       bold?: boolean;
       large?: boolean;
-      /** Very big and bold: the order number, table number and waiter's name. */
+      /** Very big and bold: the order number and table number. */
       big?: boolean;
+      /** A step smaller and lighter than `big`: the waiter's name. */
+      medium?: boolean;
       /** A warning the kitchen must not miss: stays normal size on a ticket. */
       warn?: boolean;
       /** Long text (a note): goes on to more lines instead of being cut. */
@@ -73,8 +76,13 @@ const FONT_SIZE = 28;
 const TITLE_SIZE = 32;
 const LARGE_SIZE = 28;
 const NUMBER_SIZE = 130;
-/** The order number, table number, waiter's name and the ordered items. */
+/** The order number, table number and the ordered items. */
 const BIG_SIZE = 54;
+/** The waiter's name: easy to read, but lighter than the big lines. */
+const MEDIUM_SIZE = 42;
+const MEDIUM_WEIGHT = 500;
+/** Extra thickness of the customer's number, as a part of its size. */
+const NUMBER_STROKE = 0.045;
 /** Every other line of a ticket that has big lines. */
 const SMALL_SIZE = 22;
 /** Bold Amharic letters fill up with ink when they are smaller than this. */
@@ -108,9 +116,9 @@ function ensureEthiopicFont(): Promise<void> {
   return fontReady;
 }
 
-function fontFor(bold: boolean, size: number) {
+function fontFor(bold: boolean, size: number, weight: number | "bold" = "bold") {
   return bold && size >= MIN_BOLD
-    ? `bold ${size}px ${BOLD_FAMILY}, ${FONT_FAMILY}`
+    ? `${weight} ${size}px ${BOLD_FAMILY}, ${FONT_FAMILY}`
     : `${size}px ${FONT_FAMILY}`;
 }
 
@@ -228,8 +236,8 @@ function layoutBlock(
   const fontPx = (n: number) => Math.max(MIN_FONT, Math.round(n * scale));
   const contentX = PADDING;
   const contentW = PRINT_WIDTH - PADDING * 2;
-  const measureFor = (bold: boolean) => (text: string, size: number) => {
-    ctx.font = fontFor(bold, size);
+  const measureFor = (bold: boolean, weight?: number) => (text: string, size: number) => {
+    ctx.font = fontFor(bold, size, weight);
     return ctx.measureText(text).width;
   };
 
@@ -238,34 +246,39 @@ function layoutBlock(
     case "text": {
       const title = b.kind === "title";
       const big = !title && !!b.big;
+      const medium = !title && !big && !!b.medium;
+      const weight = medium ? MEDIUM_WEIGHT : undefined;
       const warn = !title && !!b.warn;
       // Small lines are plain, except the ones that matter: totals
       // and notes.
       const bold =
         big ||
+        medium ||
         (title ? !quiet : quiet ? warn || !!b.large || !!b.wrap : !!b.bold);
       const base = big
         ? BIG_SIZE
-        : quiet && !warn
-          ? SMALL_SIZE
-          : title
-            ? TITLE_SIZE
-            : b.large
-              ? LARGE_SIZE
-              : FONT_SIZE;
+        : medium
+          ? MEDIUM_SIZE
+          : quiet && !warn
+            ? SMALL_SIZE
+            : title
+              ? TITLE_SIZE
+              : b.large
+                ? LARGE_SIZE
+                : FONT_SIZE;
       const align = title ? "center" : (b.align ?? "left");
       const size = fontPx(base);
-      const lineH = size + px(title && !quiet ? 14 : quiet && !big ? 8 : 12);
+      const lineH = size + px(title && !quiet ? 14 : quiet && !big && !medium ? 8 : 12);
       // At the normal size a line stays one line, as it always was.
       const lines =
-        scale > 1 || big || (!title && b.wrap)
-          ? fitLines(b.text, contentW, size, measureFor(bold))
+        scale > 1 || big || medium || (!title && b.wrap)
+          ? fitLines(b.text, contentW, size, measureFor(bold, weight))
           : [{ text: b.text, size }];
       return {
         height: lineH * lines.length,
         draw: (c, y) =>
           lines.forEach((line, i) => {
-            c.font = fontFor(bold, line.size);
+            c.font = fontFor(bold, line.size, weight);
             drawAligned(c, line.text, contentX, contentW, y + i * lineH, align);
           }),
       };
@@ -286,6 +299,11 @@ function layoutBlock(
           c.textAlign = "center";
           c.textBaseline = "middle";
           c.fillText(b.text, contentX + contentW / 2, y + height / 2);
+          // A little thicker than Arial's own bold.
+          c.lineWidth = Math.max(1, size * NUMBER_STROKE);
+          c.lineJoin = "round";
+          c.strokeStyle = "#000000";
+          c.strokeText(b.text, contentX + contentW / 2, y + height / 2);
           c.textBaseline = "top";
         },
       };
@@ -440,7 +458,7 @@ export async function renderReceiptImages(
   const ruler = document.createElement("canvas").getContext("2d")!;
   // Every ticket and receipt line is put in the chosen language here, once.
   const quiet = blocks.some(
-    (b) => (b.kind === "text" && b.big) || (b.kind === "row" && b.bigCells),
+    (b) => (b.kind === "text" && (b.big || b.medium)) || (b.kind === "row" && b.bigCells),
   );
   const laidOut = blocks.map((b) =>
     layoutBlock(ruler, translateBlock(b), scale, quiet),
@@ -493,15 +511,17 @@ export function sampleTicketBlocks(): ReceiptBlock[] {
     ...(big ? { bigCells: [0, 1] } : {}),
   });
   return [
-    { kind: "title", text: "SAMPLE" },
     { kind: "text", text: "Order: 12", align: "center", big: true },
+    { kind: "title", text: "SAMPLE" },
     { kind: "divider" },
     { kind: "text", text: "Table: #5", align: "center", big: true },
-    { kind: "text", text: "Waiter: Sara", align: "center", big: true },
+    { kind: "text", text: "Waiter: Sara", align: "center", medium: true },
     { kind: "divider" },
     item("Qty", "Item", false),
     item("X 2", "ማኪያቶ"),
     item("X 1", "ክትፎ ስፔሻል"),
     item("X 3", "Ambo water"),
+    { kind: "divider" },
+    { kind: "text", text: `Date: ${new Date().toLocaleString()}`, align: "center" },
   ];
 }

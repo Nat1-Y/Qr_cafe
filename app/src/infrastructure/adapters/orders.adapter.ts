@@ -307,6 +307,26 @@ const ticketSections = (imageDatas: string[]) => [
   { Cut: { mode: "partial", feed: 0 } },
 ];
 
+/** The order number: the first line of every order ticket. */
+const orderNumberLine = (order: any): ReceiptBlock => ({
+  kind: "text",
+  text: `Order: ${formatOrderNumber(order)}`,
+  align: "center",
+  bold: true,
+  big: true,
+});
+
+/** The date and time: the last line of every order ticket. */
+const ticketDateLines = (label: string, at: Date): ReceiptBlock[] => [
+  { kind: "divider" },
+  {
+    kind: "text",
+    text: `${label}: ${at.toLocaleString()}`,
+    align: "center",
+    bold: true,
+  },
+];
+
 /** "Customer number: 7" on the butcher's and kitchen's tickets, so they can
  * match the plain number paper the customer holds. */
 const customerNumberLine = (order: any): ReceiptBlock[] => {
@@ -2092,19 +2112,13 @@ const ordersAdapterImpl = {
         : ORDER_TICKET_COLUMN_ALIGNS;
 
       const blocks: ReceiptBlock[] = [
+        orderNumberLine(order),
         { kind: "title", text: brandName() },
         {
           kind: "text",
           text: headerLabel,
           align: "center",
           bold: true,
-        },
-        {
-          kind: "text",
-          text: `Order: ${formatOrderNumber(order)}`,
-          align: "center",
-          bold: true,
-          big: true,
         },
         ...customerNumberLine(order),
         { kind: "divider" },
@@ -2129,12 +2143,6 @@ const ordersAdapterImpl = {
                   },
               ...waiterTicketLine(waiterName),
             ] as ReceiptBlock[])),
-        {
-          kind: "text",
-          text: `Date: ${printedAtDate.toLocaleString()}`,
-          align: "center",
-          bold: true,
-        },
         { kind: "divider" },
         {
           kind: "row",
@@ -2197,6 +2205,7 @@ const ordersAdapterImpl = {
         );
       }
 
+      blocks.push(...ticketDateLines("Date", printedAtDate));
       return blocks;
     };
 
@@ -2404,6 +2413,7 @@ const ordersAdapterImpl = {
         : ORDER_TICKET_COLUMN_ALIGNS;
 
       const blocks: ReceiptBlock[] = [
+        orderNumberLine(order),
         { kind: "title", text: brandName() },
         {
           kind: "text",
@@ -2417,13 +2427,6 @@ const ordersAdapterImpl = {
           text: headerLabel,
           align: "center",
           bold: true,
-        },
-        {
-          kind: "text",
-          text: `Order: ${formatOrderNumber(order)}`,
-          align: "center",
-          bold: true,
-          big: true,
         },
         ...customerNumberLine(order),
         { kind: "divider" },
@@ -2448,12 +2451,6 @@ const ordersAdapterImpl = {
                   },
               ...waiterTicketLine(waiterName),
             ] as ReceiptBlock[])),
-        {
-          kind: "text",
-          text: `Added: ${printedAtDate.toLocaleString()}`,
-          align: "center",
-          bold: true,
-        },
         { kind: "divider" },
         {
           kind: "row",
@@ -2505,6 +2502,7 @@ const ordersAdapterImpl = {
         );
       }
 
+      blocks.push(...ticketDateLines("Added", printedAtDate));
       return blocks;
     };
 
@@ -2695,6 +2693,7 @@ const ordersAdapterImpl = {
       const colAligns = ORDER_TICKET_COLUMN_ALIGNS;
 
       return [
+        orderNumberLine(order),
         { kind: "title", text: brandName() },
         {
           kind: "text",
@@ -2708,13 +2707,6 @@ const ordersAdapterImpl = {
           text: headerLabel,
           align: "center",
           bold: true,
-        },
-        {
-          kind: "text",
-          text: `Order: ${formatOrderNumber(order)}`,
-          align: "center",
-          bold: true,
-          big: true,
         },
         ...customerNumberLine(order),
         { kind: "divider" },
@@ -2733,12 +2725,6 @@ const ordersAdapterImpl = {
               bold: true,
             },
         ...waiterTicketLine(waiterName),
-        {
-          kind: "text",
-          text: `Cancelled: ${cancelledAtDate.toLocaleString()}`,
-          align: "center",
-          bold: true,
-        },
         { kind: "divider" },
         {
           kind: "row",
@@ -2776,6 +2762,7 @@ const ordersAdapterImpl = {
           bold: true,
           warn: true,
         },
+        ...ticketDateLines("Cancelled", cancelledAtDate),
       ];
     };
 

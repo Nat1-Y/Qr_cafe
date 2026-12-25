@@ -67,7 +67,7 @@ export async function runTicketJobs(
 export function waiterTicketLine(waiterName?: string | null): ReceiptBlock[] {
   const name = cleanStaffName(waiterName);
   return name
-    ? [{ kind: "text", text: `Waiter: ${name}`, align: "center", bold: true, big: true }]
+    ? [{ kind: "text", text: `Waiter: ${name}`, align: "center", bold: true, medium: true }]
     : [];
 }
 
@@ -107,7 +107,7 @@ export function qrTicketHeader(
     text: waiter ? `Waiter: ${waiter}` : "Waiter: none",
     align: "center",
     bold: true,
-    big: Boolean(waiter),
+    medium: Boolean(waiter),
   });
   return blocks;
 }

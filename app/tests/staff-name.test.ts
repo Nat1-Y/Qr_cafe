@@ -34,7 +34,7 @@ describe('waiter name on tickets', () => {
 
 describe('waiter line', () => {
   it('prints the name, and is left out when there is none', () => {
-    expect(waiterTicketLine('Sara')).toMatchObject([{ text: 'Waiter: Sara', big: true }])
+    expect(waiterTicketLine('Sara')).toMatchObject([{ text: 'Waiter: Sara', medium: true }])
     expect(waiterTicketLine('')).toEqual([])
   })
 
