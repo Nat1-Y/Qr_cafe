@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const apiFetch = vi.fn();
 vi.mock("@/lib/api", () => ({ apiFetch: (...a: unknown[]) => apiFetch(...a) }));
 
-import { countsOf, hasMore, queueTap, queuedTaps, sendTaps, withTaps, type QueuedTap, type ScreenOrder } from "@/lib/screens";
+import { countsOf, hasMore, queueTap, queuedTaps, sendTaps, stillShown, withTaps, type QueuedTap, type ScreenOrder } from "@/lib/screens";
 
 const store = new Map<string, string>();
 globalThis.localStorage = {
@@ -12,7 +12,7 @@ globalThis.localStorage = {
   removeItem: (k: string) => void store.delete(k),
 } as unknown as Storage;
 
-const line = (key: string, quantity: number, done = false) => ({ id: key + done, key, name: key, quantity, note: null, section: "kitchen", created_at: null, added: false, done });
+const line = (key: string, quantity: number, done = false): ScreenOrder["items"][number] => ({ id: key + done, key, name: key, quantity, note: null, section: "kitchen", created_at: null, added: false, done });
 const order = (items: ReturnType<typeof line>[], status: ScreenOrder["status"] = "new"): ScreenOrder => ({
   id: "o1", order_number: 1, table_number: 2, no_table: false, takeaway: false, qr: false, waiter_name: null, notes: null,
   created_at: "2026-12-18T10:00:00.000Z", status, started_at: null, ready_at: null, items,
@@ -33,6 +33,17 @@ describe("order tablet", () => {
     expect(hasMore(order([line("tibs", 1), line("tibs", 2, true)]), { tibs: 2 })).toBe(true);
     expect(hasMore(order([line("tibs", 3)], "cooking"), { tibs: 2 })).toBe(true);
     expect(hasMore(order([line("tibs", 2, true)], "ready"), undefined)).toBe(false);
+  });
+
+  it("hide after: more of the same dish brings the order back with only the new part", () => {
+    const at = (iso: string, l: ReturnType<typeof line>) => ({ ...l, created_at: iso });
+    const now = Date.parse("2026-12-18T10:40:05.000Z");
+    const old = at("2026-12-18T10:00:00.000Z", line("tibs", 2));
+    const more = at("2026-12-18T10:40:00.000Z", line("tibs", 1));
+    expect(stillShown([order([old])], 30_000, now)).toEqual([]);
+    expect(stillShown([order([old, more])], 30_000, now)[0].items).toEqual([more]);
+    expect(stillShown([order([old, more])], 30_000, now + 30_000)).toEqual([]);
+    expect(stillShown([order([old, more])], 0, now)[0].items).toHaveLength(2);
   });
 
   it("a waiting Ready covers only what was on the card", () => {

@@ -214,6 +214,26 @@ describe("Order tablets", () => {
     expect(o.items.reduce((n: number, i: any) => n + i.quantity, 0)).toBe(4);
   });
 
+  it("the waiter adds one more of the same dish before any tap: it comes with its own time", async () => {
+    const id = await order(A, 52);
+    // The order came 20 minutes ago (long after "hide after").
+    const old = new Date(Date.now() - 20 * 60_000);
+    await db.update(orderItems).set({ created_at: old }).where(eq(orderItems.order_id, id));
+    const add = (more: object = {}) =>
+      as(owner, A)(http().post(`/api/orders/${id}/items`))
+        .send({ items: [{ menu_item_id: A.items.firfir, quantity: 1, unit_price: 150, note: "No onion" }], ...more })
+        .expect(201);
+    const lines = async () =>
+      (await mine(cook)).orders
+        .find((o: any) => o.id === id)
+        .items.map((i: any) => [i.quantity, i.added, i.done, Date.now() - Date.parse(i.created_at) < 60_000]);
+    await add();
+    expect(await lines()).toEqual([[2, false, false, false], [1, true, false, true]]);
+    // Printed on paper by the till: not new for the tablet.
+    await add({ on_paper: true });
+    expect((await lines()).filter((l: any) => l[3] && !l[2])).toEqual([[1, true, false, true]]);
+  });
+
   it("till orders reach the tablet by sync; paper ones and held QR orders do not", async () => {
     const send = (more: object) => {
       const id = randomUUID();

@@ -18,6 +18,20 @@ export function arrivedAt(o: Pick<ScreenOrder, "created_at" | "items">): number 
   for (const it of o.items) at = Math.max(at, Date.parse(it.created_at ?? "") || 0);
   return at;
 }
+
+/**
+ * With "hide after" on: the orders to show now. An order that comes back
+ * because the waiter added items shows only the new ones (and what is made):
+ * the rest was already on the tablet, so it must not be made twice.
+ */
+export function stillShown(orders: ScreenOrder[], hideMs: number, serverNow: number): ScreenOrder[] {
+  if (hideMs <= 0) return orders;
+  return orders.flatMap((o) => {
+    if (serverNow - arrivedAt(o) >= hideMs) return [];
+    const items = o.items.filter((i) => i.done || serverNow - (Date.parse(i.created_at ?? o.created_at ?? "") || 0) < hideMs);
+    return items.length > 0 ? [{ ...o, items }] : [];
+  });
+}
 export type ScreenPerson = { id: string; role: string; name: string; active: boolean };
 
 /** How many of each dish (by dish + note, see itemKey on the server). */

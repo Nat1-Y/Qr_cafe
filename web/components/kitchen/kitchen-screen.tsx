@@ -37,7 +37,6 @@ import { usePhoneAlerts } from "@/lib/notify/use-phone-alerts";
 import { apiBase } from "@/lib/staff/qr-live";
 import {
   Screens,
-  arrivedAt,
   cacheScreen,
   cachedScreen,
   clearScreenCache,
@@ -47,6 +46,7 @@ import {
   queueTap,
   queuedTaps,
   sendTaps,
+  stillShown,
   withTaps,
   type Counts,
   type MyScreen,
@@ -267,7 +267,7 @@ export function KitchenScreen() {
   const allOrders = useMemo(() => withTaps(data?.orders ?? [], taps, data?.screen?.id), [data, taps]);
   // Owner's "hide after": a new order shows for a short time, then goes away.
   const orders = useMemo(
-    () => (hideMs > 0 ? allOrders.filter((o) => now + clockGap.current - arrivedAt(o) < hideMs) : allOrders),
+    () => stillShown(allOrders, hideMs, now + clockGap.current),
     [allOrders, hideMs, now],
   );
   // With "hide after" on, the clock ticks every second so orders leave on time.
@@ -340,14 +340,16 @@ export function KitchenScreen() {
           }),
         TAP_GAP_MS,
       );
+      // The whole order, also the part "hide after" took off the card: that was made before.
+      const whole = allOrders.find((o) => o.id === order.id) ?? order;
       // Shown at once and kept on the tablet; the server catches up.
-      queueTap({ order_id: order.id, screen_id: screenId, status: to, at: Date.now(), items: countsOf(order) });
+      queueTap({ order_id: order.id, screen_id: screenId, status: to, at: Date.now(), items: countsOf(whole) });
       setTaps(queuedTaps());
       validFrom.current = loadNo.current + 1; // checks from before this tap are old
       if (await flush()) void load();
       else toast("Saved on this tablet. It will be sent when the internet is back.");
     },
-    [data, flush, load],
+    [data, allOrders, flush, load],
   );
 
   function begin() {

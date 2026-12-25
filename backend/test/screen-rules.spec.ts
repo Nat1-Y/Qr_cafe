@@ -147,6 +147,22 @@ describe("order tablets: rules", () => {
     expect(lines(r)).toEqual([["Tibs", 1, true, false], ["Tibs", 2, false, true]]);
   });
 
+  it("more of the same dish nobody tapped yet has its own time and is marked added", () => {
+    const at = "2026-12-18T10:40:00.000Z";
+    const r = row({ additions: [{ at, items: [{ menu_item_id: "tibs", note: "no pepper", quantity: 1 }] }] });
+    r.items[0].quantity = 3;
+    const parts = () => screenView(r, kitchen)!.items.map((i) => [i.quantity, i.created_at, i.added, i.done]);
+    expect(parts()).toEqual([[2, "2026-12-18T10:00:00.000Z", false, false], [1, at, true, false]]);
+    expect(new Set(screenView(r, kitchen)!.items.map((i) => i.id)).size).toBe(2);
+    // Ready takes all of it; edited down, never more than is on the order.
+    const ready = nextMark(null, "ready", screenView(r, kitchen)!, T("10:41"));
+    r.meta = meta(ready);
+    expect(screenView(r, kitchen)!.status).toBe("ready");
+    r.meta = {};
+    r.items[0].quantity = 1;
+    expect(parts()).toEqual([[1, at, true, false]]);
+  });
+
   it("an edited order (new row ids) stays ready", () => {
     const ready = nextMark(null, "ready", screenView(row(), kitchen)!, T("10:10"));
     const r = row({ meta: meta(ready) });

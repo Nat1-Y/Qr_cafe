@@ -241,6 +241,13 @@ export type ScreenOrderRow = {
   created_at: string | null;
   waiter_name: string | null;
   items: ScreenItem[];
+  /** What was added after the order was sent, oldest first (not what a till printed on paper). */
+  additions?: ScreenAddition[];
+};
+
+export type ScreenAddition = {
+  at: string | null;
+  items: Array<{ menu_item_id?: unknown; note?: unknown; quantity?: unknown }>;
 };
 
 export type ScreenLine = ScreenItem & {
@@ -302,6 +309,31 @@ const countLines = (lines: ScreenLine[]): Counts => {
   return out;
 };
 
+/** Some of one dish that came at one time. at = null: with the order itself. */
+type Part = { at: string | null; left: number };
+
+/**
+ * Each dish split by when it came, oldest first. More of a dish already on the
+ * order only makes its row's number bigger, so the row's own time is too old.
+ */
+function partsByTime(items: ScreenItem[], additions: ScreenAddition[]): Record<string, Part[]> {
+  const out: Record<string, Part[]> = {};
+  for (const [key, total] of Object.entries(countItems(items))) {
+    let left = total;
+    const parts: Part[] = [];
+    // Newest first: if the order was edited down, the oldest parts give way.
+    for (const a of [...additions].reverse()) {
+      const n = Math.min(left, countItems(a.items)[key] ?? 0);
+      if (n <= 0 || !a.at) continue;
+      parts.unshift({ at: a.at, left: n });
+      left -= n;
+    }
+    if (left > 0) parts.unshift({ at: null, left });
+    out[key] = parts;
+  }
+  return out;
+}
+
 export function markOf(meta: unknown, screenId: string): ScreenMark | null {
   const m = (meta as { screens?: Record<string, unknown> } | null)?.screens?.[screenId] as ScreenMark | undefined;
   if (!m || (m.status !== "cooking" && m.status !== "ready")) return null;
@@ -342,10 +374,13 @@ export function screenView(row: ScreenOrderRow, screen: Pick<Screen, "id" | "sec
   const cooking = mark?.status === "cooking";
   const later = !!mark || Object.keys(paper).length > 0;
 
+  const parts = partsByTime(mine, row.additions ?? []);
   const lines: ScreenLine[] = [];
-  for (const it of mine) {
+  const addLines = (it: ScreenItem, part: Part, quantity: number, n: number) => {
     const key = itemKey(it);
-    let left = it.quantity;
+    const created_at = part.at ?? it.created_at;
+    const id = n > 0 ? `${it.id}:${n}` : it.id;
+    let left = quantity;
     const take = (from: Counts) => {
       const n = Math.min(left, from[key] ?? 0);
       if (n > 0) from[key] -= n;
@@ -354,9 +389,21 @@ export function screenView(row: ScreenOrderRow, screen: Pick<Screen, "id" | "sec
     };
     const done = take(made);
     const base = cooking ? take(seen) : 0;
-    if (done > 0) lines.push({ ...it, id: `${it.id}:done`, key, quantity: done, done: true, added: false });
-    if (base > 0) lines.push({ ...it, key, quantity: base, done: false, added: false });
-    if (left > 0) lines.push({ ...it, id: later ? `${it.id}:added` : it.id, key, quantity: left, done: false, added: later });
+    const added = later || part.at !== null;
+    if (done > 0) lines.push({ ...it, id: `${id}:done`, created_at, key, quantity: done, done: true, added: false });
+    if (base > 0) lines.push({ ...it, id, created_at, key, quantity: base, done: false, added: false });
+    if (left > 0) lines.push({ ...it, id: added ? `${id}:added` : id, created_at, key, quantity: left, done: false, added });
+  };
+  for (const it of mine) {
+    let left = it.quantity;
+    let n = 0;
+    for (const part of parts[itemKey(it)] ?? []) {
+      const take = Math.min(left, part.left);
+      if (take <= 0) continue;
+      part.left -= take;
+      left -= take;
+      addLines(it, part, take, n++);
+    }
   }
   const waiting = lines.some((l) => !l.done);
   // Everything was made from paper: nothing for the tablet to do.

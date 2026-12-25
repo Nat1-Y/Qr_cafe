@@ -22,6 +22,9 @@ money (`role-pages.ts` sends them to `/kitchen`; the role has no permissions).
 Each tablet has **How long a new order stays**: Always (until Ready), or 10 s,
 30 s, 1, 2 or 5 min. With a time set, a new order rings, says who sent it, shows
 for that time and then leaves the tablet (`hide_after` on the tablet section).
+When the waiter adds items, the order comes back for that time with only the new
+items. Their time is read from `order_item_additions`, because more of the same
+dish only makes the old row's number bigger.
 
 Menu, recipes and stock work exactly as before.
 

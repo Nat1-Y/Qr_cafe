@@ -199,7 +199,17 @@ export class ScreensService {
                from order_items oi
                left join menu_items mi on mi.id = oi.menu_item_id
                where oi.order_id = o.id and oi.quantity > 0
-             ), '[]'::json) as items
+             ), '[]'::json) as items,
+             coalesce((
+               select json_agg(json_build_object(
+                 'at', to_char(a.added_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+                 'items', a.items
+               ) order by a.added_at, a.id)
+               from order_item_additions a
+               where a.order_id = o.id
+                 and jsonb_typeof(a.items) = 'array'
+                 and not coalesce(a.items @> '[{"on_paper": true}]'::jsonb, false)
+             ), '[]'::json) as additions
       from orders o
       left join users u on u.id = o.waiter_id
       where o.branch_id = ${branchId}
@@ -224,7 +234,9 @@ export class ScreensService {
       const v = screenView(r, screen);
       if (!v) return [];
       // Settled by the till and never touched here: not work for the kitchen.
-      if (r.status === "done" && v.status !== "ready" && now - Date.parse(r.created_at ?? "") > FINISHED_MS) return [];
+      // (Counted from the newest item: food added late is still work.)
+      const newest = Math.max(...[r.created_at, ...v.items.map((i) => i.created_at)].map((d) => Date.parse(d ?? "") || 0));
+      if (r.status === "done" && v.status !== "ready" && now - newest > FINISHED_MS) return [];
       if (Date.parse(r.created_at ?? "") < modeSince) return [];
       // Ready long ago: off the screen.
       if (v.status === "ready" && v.ready_at && now - Date.parse(v.ready_at) > READY_SHOWN_MS) return [];

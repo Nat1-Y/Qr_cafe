@@ -2825,6 +2825,8 @@ export class OrderService {
           item_type: item.item_type || "food",
           main_category: item.main_category,
           note,
+          // Printed by the till: the order tablets do not count it as new.
+          ...(options.onPaper ? { on_paper: true } : {}),
         });
 
         if (existingItem) {
