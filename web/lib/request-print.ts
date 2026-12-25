@@ -1,7 +1,7 @@
 // Papers for requests and store lists in the normal print window, when the
 // owner picked no till printer for them. Same content as the till's paper.
 import { t, tr } from "@/lib/i18n";
-import { paperAmount, type Paper } from "@/lib/shared/paper";
+import { paperAmount, type Paper, type SoldReport } from "@/lib/shared/paper";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -9,7 +9,43 @@ const esc = (s: string) =>
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
+const num = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const birr = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Items sold: one small table per section, like the cashier's paper. Fits a receipt printer and A4. */
+function soldHtml(sold: SoldReport, time: string): string {
+  const row = (name: string, qty: number, money: number) =>
+    `<tr><td>${esc(name)}</td><td class="n">${num(qty)}</td><td class="n">${birr(money)}</td></tr>`;
+  const head = `<tr><th>${esc(t("Item"))}</th><th class="n">${esc(t("How many"))}</th><th class="n">${esc(t("Birr"))}</th></tr>`;
+  const sections = sold.sections
+    .map(
+      (s) =>
+        `<h2>${esc(s.section)}</h2><table><thead>${head}</thead><tbody>${s.rows.map((r) => row(r.item, r.qty, r.money)).join("")}</tbody>
+<tbody class="total">${row(t("Total"), s.qty, s.money)}</tbody></table>`,
+    )
+    .join("");
+  const all = sold.sections.length > 1 ? `<table class="all"><tbody class="total">${row(t("All total"), sold.qty, sold.money)}</tbody></table>` : "";
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(t("Items sold"))}</title>
+<style>
+  @page{margin:4mm}
+  body{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Ethiopic",sans-serif;color:#000;margin:0;max-width:640px}
+  h1{font-size:20px;margin:0;text-align:center} h2{font-size:16px;margin:14px 0 2px;break-after:avoid}
+  p{margin:3px 0;font-size:13px} .c{text-align:center}
+  table{width:100%;border-collapse:collapse} tr{break-inside:avoid}
+  th{font-size:11px;text-align:left;border-bottom:1px solid #000;padding:2px 0}
+  td{font-size:13px;padding:4px 0;vertical-align:top;overflow-wrap:anywhere}
+  .n{text-align:right;white-space:nowrap;padding-left:8px}
+  .total td{font-weight:800;border-top:1px solid #000}
+  .all{margin-top:14px} .foot{border-top:1px dashed #000;margin-top:12px;padding-top:6px}
+</style></head><body>
+<h1>${esc(t("Items sold"))}</h1><p class="c"><b>${esc(sold.period)}</b></p><p class="c">${esc(sold.filter)}</p>
+${sections}${all}
+<div class="foot"><p>${esc(t("Paid orders"))}: ${num(sold.orders)}</p><p>${esc(t("Printed"))}: ${esc(when(time))}</p></div>
+</body></html>`;
+}
+
 export function paperHtml(paper: Paper): string {
+  if (paper.sold) return soldHtml(paper.sold, paper.time);
   const one = paper.parts.length === 1 && paper.parts[0].number != null;
   const heading = one ? `${tr(paper.title)} #${paper.parts[0].number}` : tr(paper.title);
   const parts = paper.parts

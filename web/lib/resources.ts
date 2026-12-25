@@ -1,5 +1,5 @@
 import { apiFetch, apiPicture } from "./api";
-import type { Paper } from "@/lib/shared/paper";
+import type { Paper, SoldReport } from "@/lib/shared/paper";
 import type { StockItem } from "./inventory/stock";
 
 /** An inventory item as the server sends it (more fields than the Store uses). */
@@ -333,7 +333,7 @@ export const StoreRequests = {
 };
 
 // Papers for requests and store lists (Settings → Request printing).
-export type PrintKind = "item" | "purchase" | "lists";
+export type PrintKind = "item" | "purchase" | "lists" | "sold";
 export type PrintSetup = {
   picks: Record<PrintKind, { device_id: string; printer: string } | null>;
   tills: { id: string; name: string | null; on: boolean; printers: string[] }[];
@@ -351,6 +351,9 @@ export const RequestPrints = {
   /** paper is set when no printer is picked: open the print window with it. */
   print: (ask: PrintAsk): Promise<{ sent: boolean; till_on: boolean; paper: Paper | null }> =>
     apiFetch("/request-prints", j(ask)).then((d) => d.data),
+  /** Owner: items sold, on the printer picked for "sold". */
+  sold: (sold: SoldReport): Promise<{ sent: boolean; till_on: boolean; paper: Paper | null }> =>
+    apiFetch("/request-prints/sold", j({ sold })).then((d) => d.data),
 };
 
 export const StockLocations = {

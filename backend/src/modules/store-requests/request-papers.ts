@@ -1,6 +1,7 @@
-import type { Paper, PaperItem, PaperPart } from "../../common/print/paper";
+import { BadRequestException } from "@nestjs/common";
+import type { Paper, PaperItem, PaperPart, SoldReport } from "../../common/print/paper";
 
-// Turns requests and store lists into papers. Prices are never on them: the
+// Turns requests and store lists into papers. Prices are never on those: the
 // paper lies on a counter, and only the owner and the purchaser may see money.
 // What the giving store has is not on them either.
 
@@ -87,4 +88,47 @@ export function historyPaper(rows: PrintableRequest[]): Paper {
 
 export function storePaper(store: string, items: PaperItem[]): Paper {
   return { title: "Items in store", time: new Date().toISOString(), parts: [{ info: [{ label: "Store", value: store }], items }] };
+}
+
+const cents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+const words = (v: unknown, max = 200) => String(v ?? "").trim().slice(0, max);
+const listOf = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const amount = (v: unknown) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+/**
+ * Items sold, with money: only the owner prints it. The page works out the
+ * rows; the totals are added up here, so they always match the rows.
+ */
+export function soldPaper(input: unknown): Paper {
+  const body = (input ?? {}) as Record<string, unknown>;
+  const sections: SoldReport["sections"] = listOf(body.sections)
+    .map((s) => {
+      const rows = listOf(s?.rows)
+        .map((r) => ({ item: words(r?.item), qty: amount(r?.qty), money: cents(amount(r?.money)) }))
+        .filter((r) => r.item && r.qty > 0);
+      return {
+        section: words(s?.section),
+        rows,
+        qty: rows.reduce((n, r) => n + r.qty, 0),
+        money: cents(rows.reduce((n, r) => n + r.money, 0)),
+      };
+    })
+    .filter((s) => s.rows.length > 0);
+  if (!sections.length) throw new BadRequestException("There is nothing to print.");
+  return {
+    title: "Items sold",
+    time: new Date().toISOString(),
+    parts: [],
+    sold: {
+      period: words(body.period),
+      filter: words(body.filter),
+      sections,
+      qty: sections.reduce((n, s) => n + s.qty, 0),
+      money: cents(sections.reduce((n, s) => n + s.money, 0)),
+      orders: Math.round(amount(body.orders)),
+    },
+  };
 }

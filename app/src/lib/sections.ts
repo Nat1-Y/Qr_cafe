@@ -1,3 +1,4 @@
+// GENERATED FILE — do not edit. Edit shared/ordering/sections.ts and run `node scripts/sync-shared.mjs`.
 /**
  * A cashier can be held to some menu sections (Coffee, Bar1, Kitchen1 …): they
  * see and take money for those only. One order can be paid section by section,

@@ -359,6 +359,16 @@ export const buyingForms: Record<string, string> = {
   "Approved by": "የፈቀደው",
   "Bought by": "የገዛው",
 
+  // Items sold: the owner prints it on a printer they pick
+  "Print items sold": "የተሸጡትን ፕሪንት",
+  "Where should it print?": "የት ፕሪንት ይሁን?",
+  "This phone or computer": "ይህ ስልክ ወይም ኮምፒውተር",
+  "The print window opens. Pick any printer there.": "የፕሪንት መስኮት ይከፈታል። እዚያ የፈለጉትን ፕሪንተር ይምረጡ።",
+  "Only paid items, like the cashier's paper.": "የተከፈለባቸው ብቻ፣ ልክ እንደ ካሸሩ ወረቀት።",
+  "Nothing was sold in these days.": "በእነዚህ ቀናት ምንም አልተሸጠም።",
+  "All total": "ጠቅላላ ድምር",
+  "Printed": "ፕሪንት የተደረገው",
+
   // No purchaser (owner: Settings → Purchase steps)
   "No purchaser": "ያለ ገዢ",
   "Your OK puts the items in the store at once.": "እርስዎ ሲያጸድቁ እቃዎቹ ወዲያው ስቶር ይገባሉ።",

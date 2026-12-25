@@ -37,6 +37,12 @@ export class RequestPrintsController {
     return { status: "success", data: await this.requests.print(body) };
   }
 
+  @ApiOperation({ summary: "Owner: print items sold on the printer picked for it, body { sold }" })
+  @Post("sold")
+  async sold(@Body() body: any) {
+    return { status: "success", data: await this.printer.printSold(body?.sold) };
+  }
+
   @ApiOperation({ summary: "Till: the printers it has" })
   @Put("till/printers")
   async printers(@Body() body: any) {

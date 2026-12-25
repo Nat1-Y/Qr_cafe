@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { requestPaperBlocks } from '@/utils/receipt/request-paper'
+import { itemsSoldBlocks } from '@/utils/receipt/items-sold-blocks'
 import type { Paper } from '@/lib/shared/paper'
 
 // The real one reads the local database.
@@ -23,6 +24,26 @@ describe('request paper', () => {
     expect(lines).toContain('የተጠየቀው 3 ጠርሙስ')
     expect(lines.filter((l) => l.includes('____'))).toHaveLength(2)
     expect(requestPaperBlocks(one).find((b) => b.kind === 'row')).toMatchObject({ bigCells: [0, 1] })
+  })
+
+  it('items sold from the owner: the same paper as the cashier prints', () => {
+    const rows = [{ item: 'Macchiato', qty: 2, money: 60 }, { item: 'Tea', qty: 1, money: 25 }]
+    const sold = {
+      period: '25/12/2026',
+      filter: 'All sections',
+      sections: [
+        { section: 'Coffee', rows, qty: 3, money: 85 },
+        { section: 'Kitchen1', rows: [{ item: 'Shiro', qty: 1, money: 180 }], qty: 1, money: 180 },
+      ],
+      qty: 4,
+      money: 265,
+      orders: 1,
+    }
+    const paper = { title: 'Items sold', time: one.time, parts: [], sold }
+    const lines = texts(paper)
+    expect(lines).toEqual(expect.arrayContaining(['25/12/2026', 'Coffee', 'Macchiato|2|60.00', 'Total|3|85.00', 'All total|4|265.00']))
+    const cashier = itemsSoldBlocks(sold, { periodLabel: sold.period, sectionLabel: sold.filter, sectionName: (k) => k }, 'x')
+    expect(requestPaperBlocks(paper)).toHaveLength(cashier.length)
   })
 
   it('a list: every request under its own number, and long names are never cut', () => {

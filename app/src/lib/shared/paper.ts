@@ -1,6 +1,6 @@
 // GENERATED FILE — do not edit. Edit shared/print/paper.ts and run `node scripts/sync-shared.mjs`.
-// The papers for item requests, purchase requests, their history and a store's
-// item list. The server makes one as plain data; the till draws it on its
+// The papers for item requests, purchase requests, their history, a store's
+// item list and the owner's items sold. The server makes one as plain data; the till draws it on its
 // printer and the web app shows it in a normal print window, so both look the
 // same. Labels are English: each app translates them when it prints.
 //
@@ -29,11 +29,26 @@ export type PaperPart = {
   note?: string | null;
 };
 
+/** What was sold: the same paper the cashier prints from Items sold. */
+export type SoldReport = {
+  /** The days, in words: "Today · 25/12/2026". */
+  period: string;
+  /** "All sections", or the section and item picked. */
+  filter: string;
+  sections: { section: string; rows: { item: string; qty: number; money: number }[]; qty: number; money: number }[];
+  qty: number;
+  money: number;
+  /** How many paid orders. */
+  orders: number;
+};
+
 export type Paper = {
   title: string;
   /** When it was made (ISO). */
   time: string;
   parts: PaperPart[];
+  /** Set on the owner's Items sold paper; `parts` is empty then. */
+  sold?: SoldReport;
   /** Lines to sign on. */
   sign?: string[];
 };

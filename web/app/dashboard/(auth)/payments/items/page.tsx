@@ -1,6 +1,6 @@
 "use client";
 
-import { t, tn } from "@/lib/i18n";
+import { t, tn, tr } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Coffee, Coins, Download, PackageIcon, RefreshCw, TrendingUp } from "@/components/icons";
 import { toast } from "@/lib/i18n/toast";
@@ -17,7 +17,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
-import { DateFilterBar, todayIso, type DateRange } from "@/components/date-filter-bar";
+import { DATE_PRESETS, DateFilterBar, todayIso, type DateFilterPreset, type DateRange } from "@/components/date-filter-bar";
+import { ItemsSoldPrint } from "@/components/payments/items-sold-print";
 import { Orders, Payments, Menu, Inventory, Recipes, type CameInRow } from "@/lib/resources";
 import { formatETB, humanize } from "@/lib/format";
 import {
@@ -31,6 +32,12 @@ import {
 } from "@/lib/reports";
 import { friendlyError } from "@/lib/errors";
 import { makeStoreMatcher } from "@/lib/store-match";
+import { isAllAccessRole } from "@/lib/permissions";
+import { itemsSold } from "@/lib/shared/items-sold";
+import { sectionFinder, sectionKey } from "@/lib/shared/sections";
+import type { SoldReport } from "@/lib/shared/paper";
+import { useIsClient } from "@/hooks/use-is-client";
+import { getUser } from "@/lib/auth";
 
 type AggregatedItemRow = {
   unit: string;
@@ -154,6 +161,9 @@ export default function PaymentsItemsPage() {
 
   const [dateRange, setDateRange] = useState<DateRange>(() => ({ from: todayIso(), to: todayIso() }));
   const [viewingLabel, setViewingLabel] = useState("Today");
+  const [datePreset, setDatePreset] = useState<DateFilterPreset>("today");
+  const isClient = useIsClient();
+  const isOwner = isClient && isAllAccessRole(getUser()?.role);
   const [unitFilter, setUnitFilter] = useState<string>("all");
   // One menu item (its name, lower case) inside the chosen section, or "all".
   const [menuFilter, setMenuFilter] = useState<string>("all");
@@ -605,6 +615,43 @@ export default function PaymentsItemsPage() {
     return { qty, money: round2(money) };
   }, [shownRows]);
 
+  // The owner's paper: the days, section, item and search on this page, added
+  // up like the cashier's Items sold paper (only what is paid).
+  const soldReport = useMemo<SoldReport>(() => {
+    const names = new Map<string, string>();
+    const sectionById = new Map<string, string>();
+    for (const it of menuItems) {
+      const key = sectionKey(it?.main_category);
+      if (!key) continue;
+      if (!names.has(key)) names.set(key, humanize(String(it.main_category)));
+      if (it?.id != null) sectionById.set(String(it.id), key);
+    }
+    const q = search.trim().toLowerCase();
+    const from = dateRange.from ?? todayIso();
+    const to = dateRange.to ?? from;
+    const sold = itemsSold(
+      orders,
+      payments,
+      sectionFinder(sectionById),
+      { from, to },
+      unitFilter === "all" ? "all" : sectionKey(unitFilter),
+      (name) => (menuFilter === "all" || nameKey(name) === menuFilter) && name.toLowerCase().includes(q),
+    );
+    const days = from === to ? slashDay(from) : `${slashDay(from)} – ${slashDay(to)}`;
+    const choice = DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? "";
+    return {
+      ...sold,
+      period: datePreset === "custom" || datePreset === "range" ? days : `${tr(choice)} · ${days}`,
+      filter: sectionText + (q ? ` · "${search.trim()}"` : ""),
+      sections: sold.sections.map((s) => ({
+        section: names.get(s.section) ?? (s.section === "other" ? t("Other") : humanize(s.section)),
+        rows: s.rows.map((r) => ({ item: r.item, qty: r.qty, money: r.money })),
+        qty: s.qty,
+        money: s.money,
+      })),
+    };
+  }, [orders, payments, menuItems, dateRange, datePreset, unitFilter, menuFilter, search, sectionText]);
+
   const handleExportPdf = () => {
     try {
       exportItemsSoldPdf(itemsRows.map((r) => ({ ...r, ...storeFor(r) })), {
@@ -632,6 +679,7 @@ export default function PaymentsItemsPage() {
         description="For each item: what was in the store, what came in, how many sold, and what is left."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {isOwner && <ItemsSoldPrint report={soldReport} disabled={loading || refreshing} />}
             <Button variant="outline" size="sm" onClick={handleExportPdf}>
               <Download />
               Download PDF
@@ -664,6 +712,7 @@ export default function PaymentsItemsPage() {
                 onChange={(range, meta) => {
                   setDateRange(range);
                   setViewingLabel(meta.label);
+                  setDatePreset(meta.preset);
                 }}
               />
 
@@ -1002,6 +1051,9 @@ function Sign({ children }: { children: React.ReactNode }) {
     </span>
   );
 }
+
+/** 25/12/2026, as on the cashier's paper. */
+const slashDay = (iso: string) => iso.split("-").reverse().join("/");
 
 const niceDay = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", {

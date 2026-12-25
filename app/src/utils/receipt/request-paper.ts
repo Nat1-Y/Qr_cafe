@@ -8,6 +8,7 @@ import { t, tr } from "@/i18n";
 import { brandName } from "@/lib/tenant-brand";
 import { paperAmount, type Paper, type PaperItem } from "@/lib/shared/paper";
 import type { ReceiptBlock } from "@/utils/receiptImage";
+import { itemsSoldBlocks } from "./items-sold-blocks";
 
 /** Longer names get their own line on a list, so they are never cut. */
 const NAME_ROOM = 20;
@@ -19,6 +20,10 @@ const askedLine = (i: PaperItem): ReceiptBlock[] =>
   i.asked != null ? [{ kind: "text", text: t("Asked for {amount}", { amount: paperAmount(i.asked, i, tr) }) }] : [];
 
 export function requestPaperBlocks(paper: Paper): ReceiptBlock[] {
+  if (paper.sold) {
+    const { period, filter } = paper.sold;
+    return itemsSoldBlocks(paper.sold, { periodLabel: period, sectionLabel: filter, sectionName: (name) => name }, when(paper.time));
+  }
   const one = paper.parts.length === 1 && paper.parts[0].number != null;
   const blocks: ReceiptBlock[] = [{ kind: "title", text: brandName() }];
   const heading = one ? `${tr(paper.title)} #${paper.parts[0].number}` : tr(paper.title);

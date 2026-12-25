@@ -1,9 +1,10 @@
+// GENERATED FILE — do not edit. Edit shared/reports/items-sold.ts and run `node scripts/sync-shared.mjs`.
 /**
- * Items sold, for the cashier: every paid item in the chosen days, added up by
+ * Items sold, for the cashier's page and the owner's print: every paid item in the chosen days, added up by
  * section and item. A section paid on its own (one cashier per bar/kitchen)
  * counts as sold even when the rest of the order is still open.
  */
-import { sectionDues, sectionPaymentsOf, isSectionPayment, type SectionFinder } from "@/lib/sections";
+import { sectionDues, sectionPaymentsOf, isSectionPayment, type SectionFinder } from "./sections";
 
 export type DatePreset = "today" | "yesterday" | "week" | "month" | "custom" | "range";
 
@@ -55,7 +56,8 @@ const cents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /**
  * Adds up what was sold between `from` and `to` (local days, YYYY-MM-DD, both
- * included). `section` = one section key, or "all".
+ * included). `section` = one section key, or "all". `only` = leave out items
+ * whose name it says no to (one item picked, or a search).
  */
 export function itemsSold(
   orders: any[],
@@ -63,6 +65,7 @@ export function itemsSold(
   find: SectionFinder,
   range: { from: string; to: string },
   section = "all",
+  only?: (name: string) => boolean,
 ): ItemsSold {
   const wholePaid = new Set(
     payments
@@ -103,7 +106,7 @@ export function itemsSold(
       if (section !== "all" && sec !== section) continue;
       const name = String(it?.menu_item_name || it?.name || "").trim();
       const qty = parseFloat(it?.quantity) || 0;
-      if (!name || qty <= 0) continue;
+      if (!name || qty <= 0 || (only && !only(name))) continue;
       const key = `${sec}__${name}`;
       const row = rows.get(key) ?? { section: sec, item: name, qty: 0, money: 0 };
       row.qty += qty;

@@ -24,6 +24,9 @@ const COPIES = {
     "backend/src/common/permissions/role-rules.ts",
     "web/lib/shared/role-rules.ts",
   ],
+  // Section payments, and what was sold (cashier's and owner's Items sold paper).
+  "shared/ordering/sections.ts": ["web/lib/shared/sections.ts", "app/src/lib/sections.ts"],
+  "shared/reports/items-sold.ts": ["web/lib/shared/items-sold.ts", "app/src/lib/items-sold.ts"],
   // Printed papers for store requests (server makes them, till and web print them).
   "shared/print/paper.ts": [
     "backend/src/common/print/paper.ts",

@@ -232,6 +232,40 @@ describe("Request printing", () => {
     expect(await take()).toEqual([]);
   });
 
+  it("items sold: only the owner, on the picked printer, totals added up from the rows", async () => {
+    for (const x of await take()) await done(x.id);
+    const sold = {
+      period: "Today · 25/12/2026",
+      filter: "Bar1",
+      sections: [
+        { section: "Bar1", rows: [{ item: "Beer", qty: 2, money: 240 }, { item: "Cola", qty: 1, money: 60.5 }, { item: "", qty: 5, money: 5 }], qty: 99, money: 99 },
+        { section: "Empty", rows: [] },
+      ],
+      qty: 99,
+      money: 99,
+      orders: 2,
+    };
+    const print = (p: Person, body: object) => as(p)(http().post("/api/request-prints/sold")).send(body);
+    await print(keeper1, { sold }).expect(403);
+    await print(waiter, { sold }).expect(403);
+    await till(http().post("/api/request-prints/sold")).send({ sold }).expect(403);
+    await print(owner, { sold: { sections: "x" } }).expect(400);
+    await print(owner, {}).expect(400);
+
+    // No printer picked: the paper comes back for the print window.
+    const back = (await print(owner, { sold }).expect(201)).body.data;
+    expect(back.sent).toBe(false);
+    expect(back.paper.sold).toMatchObject({ qty: 3, money: 300.5, orders: 2, filter: "Bar1" });
+    expect(back.paper.sold.sections).toHaveLength(1);
+
+    await pick("sold", "Kitchen").expect(200);
+    expect((await print(owner, { sold }).expect(201)).body.data).toMatchObject({ sent: true, paper: null });
+    const [p] = await take();
+    expect(p.printer).toBe("Kitchen");
+    expect(p.paper.sold.sections[0].rows).toEqual([{ item: "Beer", qty: 2, money: 240 }, { item: "Cola", qty: 1, money: 60.5 }]);
+    await done(p.id);
+  });
+
   it("a phone set up for the branch can't take papers of the till", async () => {
     const token = randomBytes(32).toString("hex");
     await db.insert(branchDevices).values({

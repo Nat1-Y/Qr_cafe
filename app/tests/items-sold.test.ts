@@ -55,6 +55,12 @@ describe('items sold', () => {
     expect(r.money).toBe(180)
   })
 
+  it('shows one item only when asked', () => {
+    const r = itemsSold([order('o1', { payment_status: 'paid' })], [], find, today, 'all', (n) => n === 'Tea')
+    expect(r.sections.flatMap((s) => s.rows.map((x) => x.item))).toEqual(['Tea'])
+    expect([r.qty, r.money, r.orders]).toEqual([1, 25, 1])
+  })
+
   it('a whole-order payment makes it paid', () => {
     const r = itemsSold([order('o1')], [{ id: 'p1', order_id: 'o1', status: 'paid', amount: 265 }], find, today)
     expect(r.money).toBe(265)

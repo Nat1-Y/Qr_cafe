@@ -56,16 +56,19 @@ export function useRequestPapers(enabled: boolean) {
         try {
           await printReceiptImage(w.printer, requestPaperBlocks(w.paper));
           recordOrderPrintedHere(key);
-          toast.success("Request printed", { duration: 2000 });
+          toast.success(w.paper.sold ? "Items sold printed" : "Request printed", { duration: 2000 });
         } catch (e: any) {
           ok = false;
           error = String(e?.message ?? e ?? "");
           console.error("[Request paper] did not print:", e);
           if (Date.now() - lastToast > 30_000) {
             lastToast = Date.now();
-            toast.error(t("A request didn't print. Check the printer {printer} is on and has paper.", { printer: w.printer }), {
-              duration: 4000,
-            });
+            toast.error(
+              w.paper.sold
+                ? t("Items sold didn't print. Check the printer {printer} is on and has paper.", { printer: w.printer })
+                : t("A request didn't print. Check the printer {printer} is on and has paper.", { printer: w.printer }),
+              { duration: 4000 },
+            );
           }
         }
       }

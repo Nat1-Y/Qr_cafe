@@ -5,6 +5,7 @@ import { branchDevices, requestPrints, systemSettings } from "../../db/schema";
 import { getTenant, requireBranchId, requireBusinessId, tenantInsert } from "../../common/tenant/tenant-context";
 import { isAllAccessRole } from "../../common/permissions/permissions.constants";
 import type { Paper } from "../../common/print/paper";
+import { soldPaper } from "./request-papers";
 import { OrdersGateway } from "../order/orders.gateway";
 
 // Request printing. The owner picks a printer (one that a till of this branch
@@ -13,11 +14,12 @@ import { OrdersGateway } from "../order/orders.gateway";
 //   item       a new item request prints by itself
 //   purchase   a new purchase request prints by itself
 //   lists      history and store item lists, when someone taps Print
+//   sold       the owner's items sold, picked on that page when they print
 //
 // No printer picked = nothing prints by itself, and Print opens the normal
 // print window on that phone or computer.
 
-export const PRINT_KINDS = ["item", "purchase", "lists"] as const;
+export const PRINT_KINDS = ["item", "purchase", "lists", "sold"] as const;
 export type PrintKind = (typeof PRINT_KINDS)[number];
 type Pick = { device_id: string; printer: string };
 type Picks = Record<PrintKind, Pick | null>;
@@ -62,7 +64,7 @@ export class RequestPrinterService {
       const p = saved[k];
       return p?.device_id && p.printer ? { device_id: String(p.device_id), printer: String(p.printer) } : null;
     };
-    return { item: one("item"), purchase: one("purchase"), lists: one("lists") };
+    return { item: one("item"), purchase: one("purchase"), lists: one("lists"), sold: one("sold") };
   }
 
   private tills() {
@@ -144,6 +146,14 @@ export class RequestPrinterService {
     });
     if (!sent.sent) throw new BadRequestException("Pick a printer first.");
     return sent;
+  }
+
+  /** The owner prints items sold, as the page shows it. */
+  async printSold(sold: unknown) {
+    this.assertOwner();
+    const paper = soldPaper(sold);
+    const sent = await this.send("sold", paper);
+    return { ...sent, paper: sent.sent ? null : paper };
   }
 
   // ── sending a paper ───────────────────────────────────────────────────

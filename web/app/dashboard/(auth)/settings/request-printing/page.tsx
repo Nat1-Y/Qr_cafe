@@ -6,7 +6,6 @@ import { t } from "@/lib/i18n";
 import { toast } from "@/lib/i18n/toast";
 import {
   AlertCircleIcon,
-  CheckIcon,
   ClipboardCheckIcon,
   Loader2,
   PrinterIcon,
@@ -15,6 +14,7 @@ import {
   XIcon,
 } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
+import { PrinterChoice } from "@/components/printer-choice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { tones } from "@/components/layout/sidebar/nav-data";
@@ -30,38 +30,6 @@ const PAPERS = [
   { kind: "purchase", title: "Purchase requests", what: "Each new purchase request comes out by itself.", icon: ShoppingCartIcon, tone: tones.lilac },
   { kind: "lists", title: "History and item lists", what: "Comes out when someone taps Print list.", icon: ClipboardCheckIcon, tone: tones.mint },
 ] as const;
-
-function Choice({ on, busy, disabled, onClick, icon, children }: {
-  on: boolean;
-  busy: boolean;
-  disabled: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={on}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        "flex w-full items-center gap-4 rounded-2xl p-4 text-left outline-none transition focus-visible:ring-4 focus-visible:ring-ring",
-        on ? "bg-success/10" : "bg-muted/40 hover:bg-muted",
-      )}>
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-muted-foreground">{icon}</span>
-      <span className="min-w-0 flex-1">{children}</span>
-      {busy ? (
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-      ) : (
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", on ? "bg-[#13875c] text-white" : "bg-card text-transparent")}>
-          <CheckIcon className="size-5" />
-        </span>
-      )}
-    </button>
-  );
-}
 
 export default function RequestPrintingPage() {
   const [setup, setSetup] = useState<PrintSetup | null>(null);
@@ -145,7 +113,7 @@ export default function RequestPrintingPage() {
                   {printers.map(({ till, name }) => {
                     const key = `${p.kind}:${till.id}:${name}`;
                     return (
-                      <Choice
+                      <PrinterChoice
                         key={key}
                         on={now?.device_id === till.id && now.printer === name}
                         busy={saving === key}
@@ -158,17 +126,17 @@ export default function RequestPrintingPage() {
                           <span data-no-translate>{till.name ?? t("Till")}</span>
                           <span>{till.on ? "On" : "Off"}</span>
                         </span>
-                      </Choice>
+                      </PrinterChoice>
                     );
                   })}
-                  <Choice
+                  <PrinterChoice
                     on={!now}
                     busy={saving === `${p.kind}:none`}
                     disabled={!!saving}
                     onClick={() => pick(p.kind, null, `${p.kind}:none`)}
                     icon={<XIcon className="size-5" />}>
                     <span className="block font-semibold">No printer</span>
-                  </Choice>
+                  </PrinterChoice>
                 </div>
 
                 {gone && (
