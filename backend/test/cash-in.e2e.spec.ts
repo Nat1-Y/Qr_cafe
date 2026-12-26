@@ -123,13 +123,14 @@ describe("Cash in", () => {
   it("shows each cashier's cash only, then takes it one by one", async () => {
     // No owner switch needed: the control person sees every cashier at once.
     const open = await today(control);
-    // The control person sees the cashiers but not the system amount until he counts.
-    expect(open.cashiers.map((c: any) => c.cash)).toEqual([null, null]);
+    // The control person sees every cashier of the branch (also the branch's
+    // own "Cashier C", who took no cash) but not the system amount until he counts.
+    expect(open.cashiers.map((c: any) => c.cash)).toEqual([null, null, null]);
     expect(open.cashiers[0].name).toBe("Abebe Cashier");
     // The owner sees the amounts.
     const forOwner = await today(owner);
     const cash = Object.fromEntries(forOwner.cashiers.map((c: any) => [c.cashier_id, c.cash]));
-    expect(cash).toEqual({ [c1]: 300, [c2]: 120 });
+    expect(cash).toEqual({ [c1]: 300, [c2]: 120, [A.cashierId]: 0 });
 
     await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c1, bono: 300, amount: "" }).expect(400);
     // A bono line needs how many were sold.
@@ -163,7 +164,11 @@ describe("Cash in", () => {
     // Cash taken after the handover shows up on its own.
     await paid(A, c1, 40);
     const after = await today(control);
-    expect(Object.fromEntries((await today(owner)).cashiers.map((c: any) => [c.cashier_id, c.cash]))).toEqual({ [c1]: 40, [c2]: 120 });
+    expect(Object.fromEntries((await today(owner)).cashiers.map((c: any) => [c.cashier_id, c.cash]))).toEqual({
+      [c1]: 40,
+      [c2]: 120,
+      [A.cashierId]: 0,
+    });
     expect(after.received).toHaveLength(1);
 
     await as(control, A)(http().post("/api/cash-in/receive")).send({ cashier_id: c2, bono: 120, amount: 120 }).expect(201);
@@ -182,7 +187,7 @@ describe("Cash in", () => {
 
     // All taken: the cashiers stay listed, nothing owed.
     const done = await today(owner);
-    expect(done.cashiers.map((c: any) => c.cash)).toEqual([0, 0]);
+    expect(done.cashiers.map((c: any) => c.cash)).toEqual([0, 0, 0]);
     // A cashier with nothing in the system can still hand over bono money.
     const extra = await as(control, A)(http().post("/api/cash-in/receive"))
       .send({ cashier_id: c2, amount: 20, bonos: [{ name: "Tibs", count: 1, amount: 20 }] })
