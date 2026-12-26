@@ -39,6 +39,8 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/drizzle ./drizzle
 COPY drizzle.config.ts ./
 COPY scripts/ ./scripts/
+# Menu and setup data sent through git, applied once at start-up (scripts/data-changes.js)
+COPY data-changes/ ./data-changes/
 
 # Expose NestJS server port
 EXPOSE 3000

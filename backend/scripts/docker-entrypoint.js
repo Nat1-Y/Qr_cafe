@@ -13,6 +13,7 @@ const { drizzle } = require('drizzle-orm/node-postgres');
 const { migrate } = require('drizzle-orm/node-postgres/migrator');
 const { readMigrationFiles } = require('drizzle-orm/migrator');
 const { seedDefaults } = require('./setup_complete_db');
+const { applyOnDeploy } = require('./data-changes');
 
 const MIGRATIONS_FOLDER = path.join(__dirname, '..', 'drizzle');
 
@@ -255,10 +256,14 @@ async function main() {
     await baselineUnmanagedDb(client);
 
     await migrateWithoutHanging(client);
-    console.log('[db] ready');
   } finally {
     await client.end();
   }
+  // Menu and setup data sent through git (data-changes/*.json): lists the files
+  // that wait for a confirmation (applies them only with
+  // DATA_CHANGES_AUTO_APPLY=true). Never stops the start-up.
+  await applyOnDeploy();
+  console.log('[db] ready');
 }
 
 main().catch((err) => {
